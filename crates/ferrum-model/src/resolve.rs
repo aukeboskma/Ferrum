@@ -1,0 +1,521 @@
+//! From templates and instances to concrete tags.
+
+use crate::object::{Access, Attribute, Instance, Template};
+use ferrum_core::DataType;
+use ferrum_s7::S7Address;
+use serde::Serialize;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use thiserror::Error;
+
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ModelError {
+    #[error("template `{0}` does not exist")]
+    UnknownTemplate(String),
+    #[error("template `{0}` derives from itself (directly or indirectly)")]
+    TemplateCycle(String),
+    #[error("{0} `{1}` is defined twice")]
+    Duplicate(&'static str, String),
+    #[error("instance `{instance}`: parent `{parent}` does not exist")]
+    UnknownParent { instance: String, parent: String },
+    #[error("instance `{instance}` ({child}) cannot be placed in `{parent}` ({parent_level})")]
+    Level {
+        instance: String,
+        child: String,
+        parent: String,
+        parent_level: String,
+    },
+    #[error("instance `{instance}` is its own ancestor")]
+    ParentCycle { instance: String },
+    #[error("instance `{instance}`: parameter `{param}` is missing")]
+    MissingParameter { instance: String, param: String },
+    #[error("instance `{instance}`, attribute `{attribute}`: {msg}")]
+    Io {
+        instance: String,
+        attribute: String,
+        msg: String,
+    },
+    #[error("instance `{instance}` has I/O but no device")]
+    NoDevice { instance: String },
+    #[error("instance `{instance}`: override for unknown attribute `{attribute}`")]
+    UnknownOverride { instance: String, attribute: String },
+    #[error("invalid name `{0}`: use letters, digits, `_` and `-`, starting with a letter")]
+    Name(String),
+}
+
+/// A concrete tag produced from an instance attribute.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ResolvedTag {
+    /// `<instance>.<attribute>`
+    pub name: String,
+    pub instance: String,
+    pub attribute: String,
+    pub data_type: DataType,
+    pub device: Option<String>,
+    pub address: Option<S7Address>,
+    pub historize: bool,
+    pub access: Access,
+    pub scan_group: String,
+    pub unit: Option<String>,
+    pub description: String,
+}
+
+/// Names of objects: start with a letter; letters, digits, `_`, `-`.
+pub fn valid_name(s: &str) -> bool {
+    let mut c = s.chars();
+    matches!(c.next(), Some(ch) if ch.is_ascii_alphabetic())
+        && c.all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
+}
+
+/// Expand `{name}` and `{name+N}` / `{name-N}` placeholders.
+pub fn expand(pattern: &str, params: &BTreeMap<String, String>) -> Result<String, String> {
+    let mut out = String::with_capacity(pattern.len());
+    let mut rest = pattern;
+    while let Some(i) = rest.find('{') {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 1..];
+        let end = after
+            .find('}')
+            .ok_or_else(|| format!("unclosed `{{` in `{pattern}`"))?;
+        let expr = after[..end].trim();
+        let (name, delta) = match expr.find(['+', '-']) {
+            Some(p) => {
+                let n: i64 = expr[p + 1..]
+                    .trim()
+                    .parse()
+                    .map_err(|_| format!("bad offset in `{{{expr}}}`"))?;
+                (
+                    expr[..p].trim(),
+                    if &expr[p..p + 1] == "-" { -n } else { n },
+                )
+            }
+            None => (expr, 0),
+        };
+        let v = params
+            .get(name)
+            .ok_or_else(|| format!("parameter `{name}` is not set"))?;
+        if delta == 0 {
+            out.push_str(v);
+        } else {
+            let base: i64 = v
+                .trim()
+                .parse()
+                .map_err(|_| format!("parameter `{name}` = `{v}` is not a number"))?;
+            out.push_str(&(base + delta).to_string());
+        }
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
+/// Holds a consistent set of templates and instances.
+pub struct Resolver<'a> {
+    templates: HashMap<&'a str, &'a Template>,
+    instances: HashMap<&'a str, &'a Instance>,
+}
+
+impl<'a> Resolver<'a> {
+    pub fn new(templates: &'a [Template], instances: &'a [Instance]) -> Result<Self, ModelError> {
+        let mut t = HashMap::new();
+        for x in templates {
+            if !valid_name(&x.name) {
+                return Err(ModelError::Name(x.name.clone()));
+            }
+            if t.insert(x.name.as_str(), x).is_some() {
+                return Err(ModelError::Duplicate("template", x.name.clone()));
+            }
+        }
+        let mut i = HashMap::new();
+        for x in instances {
+            if !valid_name(&x.name) {
+                return Err(ModelError::Name(x.name.clone()));
+            }
+            if i.insert(x.name.as_str(), x).is_some() {
+                return Err(ModelError::Duplicate("instance", x.name.clone()));
+            }
+        }
+        Ok(Self {
+            templates: t,
+            instances: i,
+        })
+    }
+
+    pub fn template(&self, name: &str) -> Result<&'a Template, ModelError> {
+        self.templates
+            .get(name)
+            .copied()
+            .ok_or_else(|| ModelError::UnknownTemplate(name.to_string()))
+    }
+
+    /// Attributes including inherited ones (a derived template replaces an attribute with the same name),
+    /// and required parameters of the whole chain.
+    pub fn effective(&self, template: &str) -> Result<(Vec<Attribute>, Vec<String>), ModelError> {
+        let mut chain = Vec::new();
+        let mut seen = HashSet::new();
+        let mut cur = Some(template.to_string());
+        while let Some(name) = cur {
+            if !seen.insert(name.clone()) {
+                return Err(ModelError::TemplateCycle(template.to_string()));
+            }
+            let t = self.template(&name)?;
+            chain.push(t);
+            cur = t.parent.clone();
+        }
+        let mut attrs: Vec<Attribute> = Vec::new();
+        let mut params: Vec<String> = Vec::new();
+        for t in chain.iter().rev() {
+            for a in &t.attributes {
+                match attrs.iter_mut().find(|x| x.name == a.name) {
+                    Some(x) => *x = a.clone(),
+                    None => attrs.push(a.clone()),
+                }
+            }
+            for p in &t.parameters {
+                if !params.contains(p) {
+                    params.push(p.clone());
+                }
+            }
+        }
+        Ok((attrs, params))
+    }
+
+    /// Check every instance: template, parameters, hierarchy and I/O.
+    pub fn validate(&self) -> Result<(), Vec<ModelError>> {
+        let mut errors = Vec::new();
+        let mut names: Vec<&&str> = self.instances.keys().collect();
+        names.sort();
+        for name in names {
+            let inst = self.instances[*name];
+            if let Err(e) = self.check_hierarchy(inst) {
+                errors.push(e);
+            }
+            if let Err(e) = resolve_instance(self, inst) {
+                errors.push(e);
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
+    }
+
+    fn check_hierarchy(&self, inst: &Instance) -> Result<(), ModelError> {
+        let level = self.template(&inst.template)?.level;
+        if let Some(p) = &inst.parent {
+            let parent =
+                self.instances
+                    .get(p.as_str())
+                    .ok_or_else(|| ModelError::UnknownParent {
+                        instance: inst.name.clone(),
+                        parent: p.clone(),
+                    })?;
+            let plevel = self.template(&parent.template)?.level;
+            if !plevel.may_contain(level) {
+                return Err(ModelError::Level {
+                    instance: inst.name.clone(),
+                    child: level.to_string(),
+                    parent: p.clone(),
+                    parent_level: plevel.to_string(),
+                });
+            }
+        }
+        // Ancestor cycle check.
+        let mut seen = HashSet::new();
+        let mut cur = inst.parent.as_deref();
+        while let Some(p) = cur {
+            if p == inst.name || !seen.insert(p) {
+                return Err(ModelError::ParentCycle {
+                    instance: inst.name.clone(),
+                });
+            }
+            cur = self.instances.get(p).and_then(|i| i.parent.as_deref());
+        }
+        Ok(())
+    }
+
+    /// Path from the top of the hierarchy, e.g. `Fabriek/Ontvangst/Tank1/P101`.
+    pub fn path(&self, instance: &str) -> String {
+        let mut parts = vec![instance.to_string()];
+        let mut cur = self.instances.get(instance).and_then(|i| i.parent.clone());
+        let mut guard = 0;
+        while let Some(p) = cur {
+            guard += 1;
+            if guard > 64 {
+                break;
+            }
+            cur = self
+                .instances
+                .get(p.as_str())
+                .and_then(|i| i.parent.clone());
+            parts.push(p);
+        }
+        parts.reverse();
+        parts.join("/")
+    }
+
+    /// All tags of all instances, sorted by name.
+    pub fn all_tags(&self) -> Result<Vec<ResolvedTag>, ModelError> {
+        let mut out = Vec::new();
+        for inst in self.instances.values() {
+            out.extend(resolve_instance(self, inst)?);
+        }
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(out)
+    }
+}
+
+/// Tags of one instance.
+pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<ResolvedTag>, ModelError> {
+    let (attrs, params) = r.effective(&inst.template)?;
+    for p in &params {
+        if !inst.parameters.contains_key(p) {
+            return Err(ModelError::MissingParameter {
+                instance: inst.name.clone(),
+                param: p.clone(),
+            });
+        }
+    }
+    for k in inst.overrides.keys() {
+        if !attrs.iter().any(|a| &a.name == k) {
+            return Err(ModelError::UnknownOverride {
+                instance: inst.name.clone(),
+                attribute: k.clone(),
+            });
+        }
+    }
+    let mut out = Vec::with_capacity(attrs.len());
+    for a in attrs {
+        let ov = inst.overrides.get(&a.name);
+        let io = ov.and_then(|o| o.io.clone()).or(a.io.clone());
+        let io_err = |msg: String| ModelError::Io {
+            instance: inst.name.clone(),
+            attribute: a.name.clone(),
+            msg,
+        };
+        let address = match io {
+            Some(pattern) if !pattern.trim().is_empty() => {
+                if inst.device.is_none() {
+                    return Err(ModelError::NoDevice {
+                        instance: inst.name.clone(),
+                    });
+                }
+                let text = expand(&pattern, &inst.parameters).map_err(io_err)?;
+                // The attribute's data type wins; a type in the pattern must agree with it.
+                let base = text.split(':').next().unwrap_or(&text).to_string();
+                let addr: S7Address = format!("{base}:{}", a.data_type)
+                    .parse()
+                    .map_err(|e: ferrum_s7::AddressError| io_err(e.to_string()))?;
+                Some(addr)
+            }
+            _ => None,
+        };
+        out.push(ResolvedTag {
+            name: format!("{}.{}", inst.name, a.name),
+            instance: inst.name.clone(),
+            attribute: a.name.clone(),
+            data_type: a.data_type,
+            device: inst.device.clone(),
+            address,
+            historize: ov.and_then(|o| o.historize).unwrap_or(a.historize),
+            access: a.access,
+            scan_group: ov
+                .and_then(|o| o.scan_group.clone())
+                .or(a.scan_group.clone())
+                .unwrap_or_else(|| "default".into()),
+            unit: ov.and_then(|o| o.unit.clone()).or(a.unit.clone()),
+            description: ov
+                .and_then(|o| o.description.clone())
+                .unwrap_or(a.description.clone()),
+        });
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::hierarchy::EquipmentLevel as L;
+    use crate::object::AttributeOverride;
+
+    pub fn library() -> Vec<Template> {
+        vec![
+            Template::new("Area", L::Area),
+            Template::new("Tank", L::Unit).attr(
+                Attribute::new("Level", DataType::Real)
+                    .io("DB{db}.DBD0")
+                    .historize()
+                    .unit("%"),
+            ),
+            Template::new("Motor", L::ControlModule)
+                .param("db")
+                .param("base")
+                .attr(
+                    Attribute::new("Running", DataType::Bool)
+                        .io("DB{db}.DBX{base}.0")
+                        .historize(),
+                )
+                .attr(
+                    Attribute::new("Fault", DataType::Bool)
+                        .io("DB{db}.DBX{base}.1")
+                        .historize(),
+                )
+                .attr(
+                    Attribute::new("Speed", DataType::Real)
+                        .io("DB{db}.DBD{base+2}")
+                        .unit("rpm"),
+                ),
+            Template::new("Pomp", L::ControlModule)
+                .derive_from("Motor")
+                .attr(
+                    Attribute::new("Flow", DataType::Real)
+                        .io("DB{db}.DBD{base+6}")
+                        .historize()
+                        .unit("m3/h"),
+                )
+                .attr(
+                    Attribute::new("Speed", DataType::Real)
+                        .io("DB{db}.DBD{base+2}")
+                        .unit("%")
+                        .writable(),
+                ),
+        ]
+    }
+
+    pub fn plant() -> Vec<Instance> {
+        vec![
+            Instance::new("Ontvangst", "Area"),
+            Instance::new("Tank1", "Tank")
+                .in_parent("Ontvangst")
+                .on_device("PLC1")
+                .param("db", 20),
+            Instance::new("P101", "Pomp")
+                .in_parent("Tank1")
+                .on_device("PLC1")
+                .param("db", 10)
+                .param("base", 0),
+            Instance::new("P102", "Pomp")
+                .in_parent("Tank1")
+                .on_device("PLC1")
+                .param("db", 10)
+                .param("base", 10),
+        ]
+    }
+
+    #[test]
+    fn expands_placeholders() {
+        let p: BTreeMap<String, String> = [
+            ("db".to_string(), "10".to_string()),
+            ("base".to_string(), "20".to_string()),
+        ]
+        .into();
+        assert_eq!(
+            expand("DB{db}.DBD{base+4}", &p).as_deref(),
+            Ok("DB10.DBD24")
+        );
+        assert_eq!(
+            expand("DB{db}.DBX{base - 2}.1", &p).as_deref(),
+            Ok("DB10.DBX18.1")
+        );
+        assert!(expand("DB{nope}", &p).is_err());
+        assert!(expand("DB{db", &p).is_err());
+    }
+
+    #[test]
+    fn inheritance_and_resolution() {
+        let (t, i) = (library(), plant());
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(r.validate(), Ok(()));
+        let tags = resolve_instance(&r, &i[3]).unwrap_or_default();
+        let names: Vec<&str> = tags.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(
+            names,
+            vec!["P102.Running", "P102.Fault", "P102.Speed", "P102.Flow"]
+        );
+        let speed = &tags[2];
+        assert_eq!(
+            speed.address.as_ref().map(ToString::to_string).as_deref(),
+            Some("DB10.DBD12:REAL")
+        );
+        assert_eq!(
+            speed.unit.as_deref(),
+            Some("%"),
+            "derived template overrides the attribute"
+        );
+        assert_eq!(speed.access, Access::ReadWrite);
+        assert_eq!(
+            tags[0].address.as_ref().map(ToString::to_string).as_deref(),
+            Some("DB10.DBX10.0")
+        );
+        assert_eq!(r.path("P101"), "Ontvangst/Tank1/P101");
+        assert_eq!(r.all_tags().map(|t| t.len()).unwrap_or(0), 9);
+    }
+
+    #[test]
+    fn validation_errors() {
+        let t = library();
+        let mut i = plant();
+        i[2].parameters.remove("base");
+        i.push(
+            Instance::new("Tank9", "Tank")
+                .in_parent("P101")
+                .on_device("PLC1")
+                .param("db", 1),
+        );
+        i.push(Instance::new("M1", "Motor").param("db", 1).param("base", 0));
+        let mut bad_override = Instance::new("P103", "Pomp")
+            .on_device("PLC1")
+            .param("db", 1)
+            .param("base", 0);
+        bad_override
+            .overrides
+            .insert("Nope".into(), AttributeOverride::default());
+        i.push(bad_override);
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        let errs = r.validate().err().unwrap_or_default();
+        assert!(errs
+            .iter()
+            .any(|e| matches!(e, ModelError::MissingParameter { param, .. } if param == "base")));
+        assert!(errs
+            .iter()
+            .any(|e| matches!(e, ModelError::Level { instance, .. } if instance == "Tank9")));
+        assert!(errs
+            .iter()
+            .any(|e| matches!(e, ModelError::NoDevice { instance } if instance == "M1")));
+        assert!(errs
+            .iter()
+            .any(|e| matches!(e, ModelError::UnknownOverride { .. })));
+    }
+
+    #[test]
+    fn rejects_duplicates_cycles_and_bad_names() {
+        let mut t = library();
+        t.push(Template::new("Tank", L::Unit));
+        assert!(matches!(
+            Resolver::new(&t, &[]),
+            Err(ModelError::Duplicate(..))
+        ));
+        let t = vec![
+            Template::new("A", L::Unit).derive_from("B"),
+            Template::new("B", L::Unit).derive_from("A"),
+        ];
+        let r = Resolver::new(&t, &[]).unwrap_or_else(|e| panic!("{e}"));
+        assert!(matches!(
+            r.effective("A"),
+            Err(ModelError::TemplateCycle(_))
+        ));
+        assert!(Resolver::new(&[Template::new("1x", L::Unit)], &[]).is_err());
+    }
+
+    #[test]
+    fn io_type_must_fit() {
+        let t = vec![Template::new("X", L::ControlModule)
+            .attr(Attribute::new("V", DataType::Real).io("DB1.DBW0"))];
+        let i = vec![Instance::new("X1", "X").on_device("PLC1")];
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        assert!(matches!(
+            resolve_instance(&r, &i[0]),
+            Err(ModelError::Io { .. })
+        ));
+    }
+}

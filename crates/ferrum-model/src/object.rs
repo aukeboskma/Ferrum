@@ -1,0 +1,243 @@
+//! Templates, attributes and instances.
+
+use crate::hierarchy::EquipmentLevel;
+use ferrum_core::DataType;
+use semver::Version;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Access mode of an attribute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Access {
+    #[default]
+    Read,
+    ReadWrite,
+}
+
+/// One attribute of a template, e.g. `PV`, `Running`, `SP`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Attribute {
+    pub name: String,
+    pub data_type: DataType,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub access: Access,
+    /// Store changes in the historian.
+    #[serde(default)]
+    pub historize: bool,
+    /// PLC address pattern, e.g. `DB{db}.DBD{base+4}`. Placeholders are
+    /// instance parameters; `{name+N}` adds N. The data type is appended
+    /// automatically. `None` for attributes not connected to the PLC.
+    #[serde(default)]
+    pub io: Option<String>,
+    /// Scan group (e.g. `fast`, `slow`) when connected.
+    #[serde(default)]
+    pub scan_group: Option<String>,
+}
+
+impl Attribute {
+    pub fn new(name: impl Into<String>, data_type: DataType) -> Self {
+        Self {
+            name: name.into(),
+            data_type,
+            description: String::new(),
+            unit: None,
+            access: Access::Read,
+            historize: false,
+            io: None,
+            scan_group: None,
+        }
+    }
+
+    pub fn io(mut self, pattern: impl Into<String>) -> Self {
+        self.io = Some(pattern.into());
+        self
+    }
+
+    pub fn historize(mut self) -> Self {
+        self.historize = true;
+        self
+    }
+
+    pub fn writable(mut self) -> Self {
+        self.access = Access::ReadWrite;
+        self
+    }
+
+    pub fn unit(mut self, u: impl Into<String>) -> Self {
+        self.unit = Some(u.into());
+        self
+    }
+
+    pub fn scan_group(mut self, g: impl Into<String>) -> Self {
+        self.scan_group = Some(g.into());
+        self
+    }
+}
+
+/// A kind of equipment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Template {
+    /// Unique name, e.g. `Pomp`. By convention templates start with `$` in AVEVA;
+    /// Ferrum does not require that.
+    pub name: String,
+    #[serde(default = "initial_version")]
+    pub version: Version,
+    #[serde(default)]
+    pub description: String,
+    /// ISA-88/95 level of instances of this template.
+    pub level: EquipmentLevel,
+    /// Template this one derives from; its attributes are inherited.
+    #[serde(default)]
+    pub parent: Option<String>,
+    #[serde(default)]
+    pub attributes: Vec<Attribute>,
+    /// Parameters every instance must supply (e.g. `db`, `base`).
+    #[serde(default)]
+    pub parameters: Vec<String>,
+}
+
+impl Template {
+    pub fn new(name: impl Into<String>, level: EquipmentLevel) -> Self {
+        Self {
+            name: name.into(),
+            version: Version::new(1, 0, 0),
+            description: String::new(),
+            level,
+            parent: None,
+            attributes: Vec::new(),
+            parameters: Vec::new(),
+        }
+    }
+
+    pub fn attr(mut self, a: Attribute) -> Self {
+        self.attributes.push(a);
+        self
+    }
+
+    pub fn param(mut self, p: impl Into<String>) -> Self {
+        self.parameters.push(p.into());
+        self
+    }
+
+    pub fn derive_from(mut self, parent: impl Into<String>) -> Self {
+        self.parent = Some(parent.into());
+        self
+    }
+}
+
+/// Per-instance change to one attribute.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct AttributeOverride {
+    #[serde(default)]
+    pub io: Option<String>,
+    #[serde(default)]
+    pub historize: Option<bool>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub scan_group: Option<String>,
+}
+
+fn initial_version() -> Version {
+    Version::new(1, 0, 0)
+}
+
+/// One piece of equipment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Instance {
+    /// Unique name, used as tag prefix: `P101` gives tags `P101.Running`, ...
+    pub name: String,
+    #[serde(default = "initial_version")]
+    pub version: Version,
+    pub template: String,
+    #[serde(default)]
+    pub description: String,
+    /// Containing object in the equipment hierarchy (`None` for the top).
+    #[serde(default)]
+    pub parent: Option<String>,
+    /// PLC this instance's I/O lives in.
+    #[serde(default)]
+    pub device: Option<String>,
+    #[serde(default)]
+    pub parameters: BTreeMap<String, String>,
+    #[serde(default)]
+    pub overrides: BTreeMap<String, AttributeOverride>,
+}
+
+impl Instance {
+    pub fn new(name: impl Into<String>, template: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            version: Version::new(1, 0, 0),
+            template: template.into(),
+            description: String::new(),
+            parent: None,
+            device: None,
+            parameters: BTreeMap::new(),
+            overrides: BTreeMap::new(),
+        }
+    }
+
+    pub fn in_parent(mut self, p: impl Into<String>) -> Self {
+        self.parent = Some(p.into());
+        self
+    }
+
+    pub fn on_device(mut self, d: impl Into<String>) -> Self {
+        self.device = Some(d.into());
+        self
+    }
+
+    pub fn param(mut self, k: impl Into<String>, v: impl ToString) -> Self {
+        self.parameters.insert(k.into(), v.to_string());
+        self
+    }
+}
+
+/// Kind of device an instance's I/O lives in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DeviceKind {
+    /// Siemens S7 over ISO-on-TCP.
+    S7 {
+        address: String,
+        #[serde(default)]
+        rack: u8,
+        #[serde(default = "default_slot")]
+        slot: u8,
+        #[serde(default)]
+        pdu_size: Option<u16>,
+    },
+}
+
+fn default_slot() -> u8 {
+    2
+}
+
+/// A PLC (or other I/O source) and its scan groups.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Device {
+    pub name: String,
+    #[serde(flatten)]
+    pub kind: DeviceKind,
+    /// Scan group name -> interval in ms. Tags with an unknown group use `default`.
+    #[serde(default = "default_groups")]
+    pub scan_groups: BTreeMap<String, u64>,
+    #[serde(default = "enabled")]
+    pub enabled: bool,
+}
+
+fn default_groups() -> BTreeMap<String, u64> {
+    [("default".to_string(), 1000)].into()
+}
+
+fn enabled() -> bool {
+    true
+}

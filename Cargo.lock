@@ -433,6 +433,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferrum-model"
+version = "0.1.0"
+dependencies = [
+ "ferrum-core",
+ "ferrum-s7",
+ "semver",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "ferrum-s7"
 version = "0.1.0"
 dependencies = [

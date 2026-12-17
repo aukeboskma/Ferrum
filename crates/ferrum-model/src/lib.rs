@@ -1,0 +1,31 @@
+//! # ferrum-model
+//!
+//! The engineering object model, in the spirit of AVEVA System Platform and
+//! structured after ISA-88 / ISA-95:
+//!
+//! * A [`Template`] describes a kind of equipment (`Pomp`, `Klep`, `Tank`):
+//!   its attributes, which of them are historised or writable, and how each
+//!   attribute maps onto PLC memory (an address *pattern* with placeholders).
+//!   Templates can derive from another template.
+//! * An [`Instance`] is one piece of equipment (`P101`): a template plus
+//!   parameter values (DB number, base offset, PLC), its place in the
+//!   equipment hierarchy and optional attribute overrides.
+//! * Both carry a Semantic Version. [`versioning`] computes the next version
+//!   from what changed, so the runtime can always say which version runs.
+//! * [`resolve`] turns instances into concrete tags (name + S7 address).
+//! * [`deploy`] compares what runs with what is configured and produces a
+//!   deploy plan with per-object version changes.
+//! * [`bulk`] creates many instances at once from CSV or JSON, so a script or
+//!   spreadsheet can generate them.
+
+pub mod bulk;
+pub mod deploy;
+pub mod hierarchy;
+pub mod object;
+pub mod resolve;
+pub mod runtime;
+pub mod versioning;
+
+pub use hierarchy::EquipmentLevel;
+pub use object::{Access, Attribute, AttributeOverride, Device, DeviceKind, Instance, Template};
+pub use resolve::{resolve_instance, ResolvedTag, Resolver};
