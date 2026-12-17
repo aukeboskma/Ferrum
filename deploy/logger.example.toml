@@ -10,6 +10,15 @@ conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_
 [audit]
 conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_audit"
 
+# Optie A: PLC's en tags uit de configuratiedatabase (aanbevolen).
+# Alles wat met `ferrum deploy --node logger1` is gedeployd wordt gelogd
+# (alleen attributen met historize = true). Dan zijn de [[plc]]-secties niet nodig.
+# [config_db]
+# conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_config"
+# node = "logger1"
+# poll_secs = 10
+
+# Optie B: PLC's en tags direct in dit bestand (alles wordt gelogd).
 [[plc]]
 name = "PLC_ONTVANGST"
 address = "192.168.10.11"   # IP van de CP

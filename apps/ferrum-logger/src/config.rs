@@ -17,6 +17,8 @@ use std::time::Duration;
 pub struct Config {
     pub historian: DbConfig,
     pub audit: Option<DbConfig>,
+    /// Take PLCs and tags from what is deployed to `node` in the configuration database.
+    pub config_db: Option<ConfigDb>,
     #[serde(default, rename = "plc")]
     pub plcs: Vec<PlcConfig>,
 }
@@ -27,6 +29,21 @@ pub struct DbConfig {
     /// libpq connection string. `${VAR}` is replaced by the environment variable VAR
     /// so passwords need not be in the file.
     pub conn: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConfigDb {
+    pub conn: String,
+    /// Runtime node name, as used in `ferrum deploy --node`.
+    pub node: String,
+    /// Seconds between checks for a new deployment.
+    #[serde(default = "default_poll")]
+    pub poll_secs: u64,
+}
+
+fn default_poll() -> u64 {
+    10
 }
 
 #[derive(Debug, Deserialize)]

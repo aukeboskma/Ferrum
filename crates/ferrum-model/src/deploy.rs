@@ -21,7 +21,7 @@ pub struct Model {
     pub devices: Vec<crate::object::Device>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum DeployStep {
     Add {
@@ -41,7 +41,7 @@ pub enum DeployStep {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize, Default)]
 pub struct DeployPlan {
     pub steps: Vec<DeployStep>,
     /// Instances whose definition changed but whose version was not bumped yet,

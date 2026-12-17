@@ -388,6 +388,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferrum-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "ferrum-audit",
+ "ferrum-config",
+ "ferrum-model",
+ "serde_json",
+ "tokio",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "ferrum-config"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "ferrum-core",
+ "ferrum-model",
+ "semver",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
 name = "ferrum-core"
 version = "0.1.0"
 dependencies = [
@@ -420,9 +450,12 @@ dependencies = [
  "anyhow",
  "clap",
  "ferrum-audit",
+ "ferrum-config",
  "ferrum-core",
  "ferrum-historian",
+ "ferrum-model",
  "ferrum-s7",
+ "semver",
  "serde",
  "serde_json",
  "snap7-server",

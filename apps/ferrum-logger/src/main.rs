@@ -1,8 +1,16 @@
-//! `ferrum-logger`: the phase 1 datalogger.
+//! `ferrum-logger`: the datalogger service.
 //!
-//! Polls every configured PLC and writes every change to the historian.
-//! Service events (start, stop, PLC connected/disconnected) go to the audit
-//! database when one is configured.
+//! Polls PLCs and writes changes to the historian. Service events (start,
+//! stop, PLC connected/disconnected, new deployment) go to the audit database
+//! when one is configured.
+//!
+//! Two ways to configure PLCs and tags:
+//!
+//! * `[config_db]` in the TOML: everything deployed to this node with
+//!   `ferrum deploy --node <name>` (templates/instances). Only attributes marked
+//!   *historize* are stored. New deployments are picked up automatically, and the
+//!   node reports which object versions it runs.
+//! * `[[plc]]` sections (and CSV) in the TOML: every tag is stored. Handy for a quick start.
 //!
 //! ```text
 //! ferrum-logger --config /etc/ferrum/logger.toml
@@ -14,8 +22,10 @@ mod config;
 use anyhow::Result;
 use clap::Parser;
 use ferrum_audit::{AuditEvent, AuditLog, Category};
+use ferrum_config::{ConfigStore, Kind};
 use ferrum_historian::{Historian, HistorianConfig};
-use ferrum_s7::{LinkState, S7Driver};
+use ferrum_s7::{DriverConfig, LinkState, S7Driver};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -43,6 +53,59 @@ struct Cli {
     status_every: u64,
 }
 
+/// What to run: driver configs plus which tags go to the historian (`None` = all).
+struct Plan {
+    drivers: Vec<DriverConfig>,
+    historize: Option<Arc<HashSet<Arc<str>>>>,
+    deployment: Option<i64>,
+    running: Vec<(Kind, String, semver::Version)>,
+}
+
+async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
+    let deployment = store.latest_deployment(node).await?;
+    let model = store.deployed(node).await?;
+    let (drivers, tags) = ferrum_model::runtime::driver_configs(&model)?;
+    let historize: HashSet<Arc<str>> = tags
+        .iter()
+        .filter(|t| t.historize)
+        .map(|t| Arc::from(t.name.as_str()))
+        .collect();
+    let mut running: Vec<(Kind, String, semver::Version)> = Vec::new();
+    running.extend(
+        model
+            .instances
+            .iter()
+            .map(|i| (Kind::Instance, i.name.clone(), i.version.clone())),
+    );
+    running.extend(
+        model
+            .templates
+            .iter()
+            .map(|t| (Kind::Template, t.name.clone(), t.version.clone())),
+    );
+    Ok(Plan {
+        drivers,
+        historize: Some(Arc::new(historize)),
+        deployment,
+        running,
+    })
+}
+
+struct Audit {
+    log: Option<Arc<AuditLog>>,
+    station: String,
+}
+
+impl Audit {
+    async fn record(&self, e: AuditEvent) {
+        if let Some(a) = &self.log {
+            if let Err(err) = a.record(&e.station(self.station.clone())).await {
+                warn!(error = %err, "could not write audit event");
+            }
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
@@ -53,8 +116,26 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
     let cfg = config::Config::load(&cli.config)?;
     let base = cli.config.parent().map(PathBuf::from).unwrap_or_default();
-    let drivers = cfg.drivers(&base)?;
-    let tag_count: usize = drivers
+
+    let store = match &cfg.config_db {
+        Some(c) => Some((
+            ConfigStore::connect(&config::expand_env(&c.conn)?).await?,
+            c.node.clone(),
+            c.poll_secs,
+        )),
+        None => None,
+    };
+    let mut plan = match &store {
+        Some((s, node, _)) => plan_from_db(s, node).await?,
+        None => Plan {
+            drivers: cfg.drivers(&base)?,
+            historize: None,
+            deployment: None,
+            running: Vec::new(),
+        },
+    };
+    let tag_count: usize = plan
+        .drivers
         .iter()
         .flat_map(|d| &d.groups)
         .map(|g| g.tags.len())
@@ -62,9 +143,9 @@ async fn main() -> Result<()> {
     if cli.check {
         println!(
             "configuration OK: {} PLC(s), {tag_count} tag(s)",
-            drivers.len()
+            plan.drivers.len()
         );
-        for d in &drivers {
+        for d in &plan.drivers {
             for g in &d.groups {
                 println!(
                     "  {} / {}: {} tags every {:?}",
@@ -81,54 +162,117 @@ async fn main() -> Result<()> {
     let historian = Historian::start(HistorianConfig::new(config::expand_env(
         &cfg.historian.conn,
     )?));
-    let audit = match &cfg.audit {
-        Some(a) => match AuditLog::connect(&config::expand_env(&a.conn)?).await {
-            Ok(l) => Some(Arc::new(l)),
-            Err(e) => {
-                // Not fatal for data logging; the log line keeps the evidence.
-                error!(error = %e, "audit database unavailable; service events are only logged locally");
-                None
-            }
+    let audit = Arc::new(Audit {
+        log: match &cfg.audit {
+            Some(a) => match AuditLog::connect(&config::expand_env(&a.conn)?).await {
+                Ok(l) => Some(Arc::new(l)),
+                Err(e) => {
+                    error!(error = %e, "audit database unavailable; service events are only logged locally");
+                    None
+                }
+            },
+            None => None,
         },
-        None => None,
-    };
-    let audit_event = |e: AuditEvent| {
-        let audit = audit.clone();
-        async move {
-            if let Some(a) = audit {
-                if let Err(err) = a.record(&e).await {
-                    warn!(error = %err, "could not write audit event");
+        station: std::env::var("HOSTNAME").unwrap_or_else(|_| "ferrum".into()),
+    });
+    audit
+        .record(
+            AuditEvent::new(Category::System, "service_start", "ferrum-logger")
+                .details(serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "plcs": plan.drivers.len(), "tags": tag_count, "deployment": plan.deployment })),
+        )
+        .await;
+    info!(plcs = plan.drivers.len(), tags = tag_count, deployment = ?plan.deployment, "ferrum-logger starting");
+
+    let mut handles = start(&plan, &historian, &audit);
+    if let Some((s, node, _)) = &store {
+        if let Err(e) = s.report_running(node, &plan.running).await {
+            warn!(error = %e, "could not report running objects");
+        }
+    }
+
+    let mut status = tokio::time::interval(Duration::from_secs(cli.status_every.max(1)));
+    status.tick().await;
+    let mut poll = tokio::time::interval(Duration::from_secs(
+        store.as_ref().map_or(3600, |s| s.2.max(1)),
+    ));
+    poll.tick().await;
+    let stop = shutdown_signal();
+    tokio::pin!(stop);
+    loop {
+        tokio::select! {
+            _ = &mut stop => break,
+            _ = status.tick() => {
+                for (name, d) in &handles {
+                    let s = d.status().borrow().clone();
+                    info!(device = %name, state = ?s.state, cycles = s.cycles, overruns = s.overruns, item_errors = s.item_errors, "driver status");
+                }
+                let hs = historian.stats().borrow().clone();
+                info!(connected = hs.connected, written = hs.written, buffered = hs.buffered, dropped = hs.dropped, "historian status");
+            }
+            _ = poll.tick(), if store.is_some() => {
+                let Some((s, node, _)) = &store else { continue };
+                match s.latest_deployment(node).await {
+                    Ok(id) if id != plan.deployment => match plan_from_db(s, node).await {
+                        Ok(p) => {
+                            info!(from = ?plan.deployment, to = ?p.deployment, "new deployment, restarting drivers");
+                            for (_, d) in &handles {
+                                d.shutdown().await;
+                            }
+                            plan = p;
+                            handles = start(&plan, &historian, &audit);
+                            if let Err(e) = s.report_running(node, &plan.running).await {
+                                warn!(error = %e, "could not report running objects");
+                            }
+                            audit.record(AuditEvent::new(Category::System, "deployment_applied", "ferrum-logger")
+                                .object(node.clone())
+                                .details(serde_json::json!({ "deployment": plan.deployment }))).await;
+                        }
+                        Err(e) => error!(error = %e, "new deployment cannot be loaded; keeping the running one"),
+                    },
+                    Ok(_) => {}
+                    Err(e) => warn!(error = %e, "configuration database unavailable"),
                 }
             }
         }
-    };
-    let host = std::env::var("HOSTNAME").unwrap_or_else(|_| "ferrum".into());
-    audit_event(
-        AuditEvent::new(Category::System, "service_start", "ferrum-logger")
-            .station(host.clone())
-            .details(serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "plcs": drivers.len(), "tags": tag_count })),
-    )
-    .await;
-    info!(
-        plcs = drivers.len(),
-        tags = tag_count,
-        "ferrum-logger starting"
-    );
+    }
 
+    info!("stopping");
+    for (_, d) in &handles {
+        d.shutdown().await;
+    }
+    // Let the forwarders hand over the final (out of service) samples before the last flush.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    historian.flush().await;
+    audit
+        .record(AuditEvent::new(
+            Category::System,
+            "service_stop",
+            "ferrum-logger",
+        ))
+        .await;
+    Ok(())
+}
+
+/// Spawn drivers and their forwarding tasks.
+fn start(plan: &Plan, historian: &Historian, audit: &Arc<Audit>) -> Vec<(String, S7Driver)> {
     let mut handles = Vec::new();
-    for dcfg in drivers {
+    for dcfg in &plan.drivers {
         let name = dcfg.name.clone();
-        let driver = S7Driver::spawn(dcfg);
-        // Forward value changes. Tag names are global, so the device is not part of the key.
+        let driver = S7Driver::spawn(dcfg.clone());
+
         let mut rx = driver.subscribe();
         let h = historian.clone();
         let dev = name.clone();
+        let filter = plan.historize.clone();
         tokio::spawn(async move {
             loop {
                 match rx.recv().await {
                     Ok(batch) => {
-                        h.record_many(batch.iter().map(|u| (u.tag.clone(), u.sample.clone())))
-                            .await
+                        let items = batch
+                            .iter()
+                            .filter(|u| filter.as_ref().is_none_or(|f| f.contains(&u.tag)))
+                            .map(|u| (u.tag.clone(), u.sample.clone()));
+                        h.record_many(items).await
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
                         warn!(device = %dev, missed = n, "historian forwarder lagged; some changes not stored")
@@ -137,16 +281,14 @@ async fn main() -> Result<()> {
                 }
             }
         });
-        // Connection state changes to the audit trail.
+
         let mut st = driver.status();
-        let ae = audit.clone();
+        let audit = audit.clone();
         let dev = name.clone();
-        let station = host.clone();
         tokio::spawn(async move {
             let mut was_connected = false;
             while st.changed().await.is_ok() {
                 let state = st.borrow_and_update().state.clone();
-                let connected = matches!(state, LinkState::Connected { .. });
                 let event = match (&state, was_connected) {
                     (LinkState::Connected { pdu_size }, false) => Some(
                         AuditEvent::new(Category::System, "plc_connected", "ferrum-logger")
@@ -160,41 +302,15 @@ async fn main() -> Result<()> {
                     ),
                     _ => None,
                 };
-                was_connected = connected;
-                if let (Some(e), Some(a)) = (event, ae.as_ref()) {
-                    let _ = a.record(&e.station(station.clone())).await;
+                was_connected = matches!(state, LinkState::Connected { .. });
+                if let Some(e) = event {
+                    audit.record(e).await;
                 }
             }
         });
         handles.push((name, driver));
     }
-
-    let mut every = tokio::time::interval(Duration::from_secs(cli.status_every.max(1)));
-    every.tick().await;
-    let stop = shutdown_signal();
-    tokio::pin!(stop);
-    loop {
-        tokio::select! {
-            _ = &mut stop => break,
-            _ = every.tick() => {
-                for (name, d) in &handles {
-                    let s = d.status().borrow().clone();
-                    info!(device = %name, state = ?s.state, cycles = s.cycles, overruns = s.overruns, item_errors = s.item_errors, "driver status");
-                }
-                let hs = historian.stats().borrow().clone();
-                info!(connected = hs.connected, written = hs.written, buffered = hs.buffered, dropped = hs.dropped, "historian status");
-            }
-        }
-    }
-
-    info!("stopping");
-    for (_, d) in &handles {
-        d.shutdown().await;
-    }
-    historian.flush().await;
-    audit_event(AuditEvent::new(Category::System, "service_stop", "ferrum-logger").station(host))
-        .await;
-    Ok(())
+    handles
 }
 
 async fn shutdown_signal() {

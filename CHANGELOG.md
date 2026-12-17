@@ -20,4 +20,12 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   SHA-256-hashketen en verificatie.
 - `ferrum-logger`: datalogger-service (PLC's naar historian, systeemgebeurtenissen naar
   audit), TOML-configuratie met CSV-import van tags, systemd-unit.
+- `ferrum-model`: objectmodel met templates (overerving, adrespatronen), instanties,
+  ISA-88/95-hiërarchie, SemVer per object afgeleid uit de wijziging, deployplan,
+  bulk-aanmaak uit CSV, JSON en genummerde series.
+- `ferrum-config`: configuratiedatabase met onveranderlijke versies per object,
+  deployments per node en rapportage van draaiende versies.
+- `ferrum` CLI: import, series, delete, validate, tags, export, deploy, history, running.
+- `ferrum-logger` kan zijn configuratie uit de configuratiedatabase halen (`[config_db]`),
+  logt alleen attributen met *historize*, en pikt nieuwe deployments automatisch op.
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

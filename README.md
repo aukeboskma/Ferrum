@@ -14,6 +14,9 @@ bevat de code.
 | `crates/ferrum-s7`     | S7Comm-driver voor S7-300/400 (en S7-1200/1500 met PUT/GET)            |
 | `crates/ferrum-historian` | Procesdata naar PostgreSQL/TimescaleDB, bulk-writes, queries        |
 | `crates/ferrum-audit`  | Audit trail in een aparte database, append-only met hashketen          |
+| `crates/ferrum-model`  | Objectmodel: templates, instanties, ISA-88/95-hiërarchie, SemVer per object, deployplan, bulk-import |
+| `crates/ferrum-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
+| `apps/ferrum-cli`      | Engineering-CLI `ferrum`: importeren, series aanmaken, valideren, deployen, historie |
 | `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
 | `apps/ferrum-logger`   | Datalogger-service: PLC's → historian, systeemgebeurtenissen → audit    |
 
@@ -41,7 +44,7 @@ resultaten en geen bit-writes heeft.
 
 ## Testen tegen een S7-300
 
-Benodigd: Rust 1.80+ (`curl https://sh.rustup.rs -sSf | sh`) op een Ubuntu-machine
+Benodigd: Rust 1.85+ (`curl https://sh.rustup.rs -sSf | sh`) op een Ubuntu-machine
 die de PLC kan bereiken (TCP-poort 102 open in de firewall/VLAN).
 
 ```bash
@@ -95,6 +98,34 @@ Zie `deploy/ferrum-logger.service` voor draaien als systemd-service.
 
 De TOML-configuratie is tijdelijk: in fase 2 komt de configuratie in de database
 en bewerk je die in de engineering-GUI.
+
+## Objecten maken en deployen (fase 2, eerste versie)
+
+Zolang de engineering-GUI er nog niet is, gaat het via `ferrum` (en scripts):
+
+```bash
+export FERRUM_CONFIG_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_config"
+export FERRUM_AUDIT_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_audit"
+
+ferrum import deploy/examples/library.json          # PLC, templates (Tank, Motor, Pomp) en instanties
+ferrum series --name 'P{n}' --template Pomp --from 102 --to 120 \
+       --device PLC_ONTVANGST --parent Tank1 --param db=10 --param base=10+10
+ferrum import pompen.csv                            # of uit Excel: name;template;parent;device;db;base
+ferrum validate
+ferrum deploy --node logger1 --dry-run              # wat verandert er, met versies
+ferrum deploy --node logger1 --comment "pompen ontvangst"
+ferrum history instance P101                        # alle versies, wie, wanneer, wat
+ferrum running --node logger1                       # welke versie draait er echt
+```
+
+- Een template beschrijft attributen met een adrespatroon, bv. `DB{db}.DBD{base+2}`;
+  een instantie geeft de parameters (`db=10`, `base=20`). Templates kunnen van elkaar erven.
+- Elke opslag maakt per gewijzigd object een nieuwe SemVer-versie (zie
+  [docs/versioning.md](docs/versioning.md)); een templatewijziging hoogt ook de versie op van
+  alle instanties waarvan de tags daardoor veranderen.
+- Elke opslag en deploy komt in de auditdatabase.
+- `ferrum-logger` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
+  pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
 
 ## Ontwikkelen
 

@@ -11,6 +11,9 @@ repository.workspace = true
 anyhow.workspace = true
 clap = { workspace = true, features = ["env"] }
 ferrum-audit.workspace = true
+ferrum-config.workspace = true
+ferrum-model.workspace = true
+semver.workspace = true
 ferrum-core.workspace = true
 ferrum-historian.workspace = true
 ferrum-s7.workspace = true
