@@ -1,0 +1,37 @@
+# Ferrum datalogger — voorbeeldconfiguratie.
+# Tijdelijk formaat voor fase 1; vanaf fase 2 staat dit in de configuratiedatabase
+# en bewerk je het in de engineering-GUI.
+
+[historian]
+# Wachtwoord uit een omgevingsvariabele, zodat het niet in dit bestand staat.
+conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_history"
+
+# Aparte database voor de audit trail (bedieningen, systeemgebeurtenissen).
+[audit]
+conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_audit"
+
+[[plc]]
+name = "PLC_ONTVANGST"
+address = "192.168.10.11"   # IP van de CP
+rack = 0
+slot = 2                    # S7-300: CPU in slot 2
+# pdu_size = 480            # optioneel; standaard 960 aanvragen
+# max_gap = 32              # tags samenvoegen bij max. 32 ongebruikte bytes ertussen
+# Veel tags? Zet ze in CSV (naam;adres;groep), bijvoorbeeld gegenereerd met een script:
+# tags_csv = ["ontvangst-tags.csv"]
+
+  [[plc.group]]
+  name = "snel"
+  interval_ms = 500
+  tags = [
+    { name = "ONTV.TT101.PV",      address = "DB10.DBD0:REAL" },
+    { name = "ONTV.P101.Draait",   address = "DB10.DBX4.0" },
+    { name = "ONTV.P101.Storing",  address = "DB10.DBX4.1" },
+  ]
+
+  [[plc.group]]
+  name = "traag"
+  interval_ms = 5000
+  tags = [
+    { name = "ONTV.Tank1.Product", address = "DB11.DBB0:STRING[20]" },
+  ]

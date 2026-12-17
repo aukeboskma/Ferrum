@@ -35,6 +35,34 @@ impl Quality {
     pub fn is_good(&self) -> bool {
         matches!(self, Quality::Good)
     }
+
+    /// Compact numeric code for storage (historian, bus). Stable: never renumber.
+    pub fn code(&self) -> i16 {
+        match self {
+            Quality::Good => 0,
+            Quality::Uncertain => 1,
+            Quality::Initial => 2,
+            Quality::Bad(BadReason::NotConnected) => 10,
+            Quality::Bad(BadReason::CommFailure) => 11,
+            Quality::Bad(BadReason::DeviceFailure) => 12,
+            Quality::Bad(BadReason::ConfigError) => 13,
+            Quality::Bad(BadReason::OutOfService) => 14,
+        }
+    }
+
+    pub fn from_code(code: i16) -> Option<Quality> {
+        Some(match code {
+            0 => Quality::Good,
+            1 => Quality::Uncertain,
+            2 => Quality::Initial,
+            10 => Quality::Bad(BadReason::NotConnected),
+            11 => Quality::Bad(BadReason::CommFailure),
+            12 => Quality::Bad(BadReason::DeviceFailure),
+            13 => Quality::Bad(BadReason::ConfigError),
+            14 => Quality::Bad(BadReason::OutOfService),
+            _ => return None,
+        })
+    }
 }
 
 impl fmt::Display for Quality {
@@ -45,5 +73,18 @@ impl fmt::Display for Quality {
             Quality::Initial => f.write_str("initial"),
             Quality::Bad(r) => write!(f, "bad ({r:?})"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codes_roundtrip() {
+        for c in [0, 1, 2, 10, 11, 12, 13, 14] {
+            assert_eq!(Quality::from_code(c).map(|q| q.code()), Some(c));
+        }
+        assert_eq!(Quality::from_code(99), None);
     }
 }

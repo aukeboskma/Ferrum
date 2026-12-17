@@ -12,7 +12,10 @@ bevat de code.
 |------------------------|------------------------------------------------------------------------|
 | `crates/ferrum-core`   | Gedeelde typen: `Value`, `DataType`, `Quality`, `Sample`, SemVer-hulp  |
 | `crates/ferrum-s7`     | S7Comm-driver voor S7-300/400 (en S7-1200/1500 met PUT/GET)            |
+| `crates/ferrum-historian` | Procesdata naar PostgreSQL/TimescaleDB, bulk-writes, queries        |
+| `crates/ferrum-audit`  | Audit trail in een aparte database, append-only met hashketen          |
 | `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
+| `apps/ferrum-logger`   | Datalogger-service: PLC's → historian, systeemgebeurtenissen → audit    |
 
 ### De S7-driver
 
@@ -71,12 +74,36 @@ cargo run -p ferrum-s7 --example simulator -- 127.0.0.1:10102
 cargo run -p ferrum-s7-cli -- --host 127.0.0.1:10102 poll DB1.DBD0:REAL DB1.DBX4.0
 ```
 
+## Datalogger
+
+De eerste bruikbare toepassing: alle wijzigingen van de geconfigureerde tags
+gaan naar de historian, en systeemgebeurtenissen (start/stop, PLC verbonden of
+weg) naar de aparte auditdatabase.
+
+```bash
+sudo -u postgres createuser -P ferrum
+sudo -u postgres createdb -O ferrum ferrum_history
+sudo -u postgres createdb -O ferrum ferrum_audit
+cp deploy/logger.example.toml logger.toml       # aanpassen
+FERRUM_DB_PASSWORD=... target/release/ferrum-logger -c logger.toml --check
+FERRUM_DB_PASSWORD=... target/release/ferrum-logger -c logger.toml
+```
+
+Is TimescaleDB geïnstalleerd, dan maakt de historian er automatisch een
+gecomprimeerde hypertable van; anders werkt het op gewone PostgreSQL.
+Zie `deploy/ferrum-logger.service` voor draaien als systemd-service.
+
+De TOML-configuratie is tijdelijk: in fase 2 komt de configuratie in de database
+en bewerk je die in de engineering-GUI.
+
 ## Ontwikkelen
 
 ```bash
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+# met database-tests:
+FERRUM_TEST_PG="host=127.0.0.1 user=ferrum password=ferrum dbname=ferrum_test" cargo test --workspace
 ```
 
 Versiebeheer volgt Semantic Versioning, zie [docs/versioning.md](docs/versioning.md)

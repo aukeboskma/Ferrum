@@ -13,17 +13,22 @@ authors = ["Ferrum contributors"]
 [workspace.dependencies]
 ferrum-core = { path = "crates/ferrum-core", version = "0.1.0" }
 ferrum-s7 = { path = "crates/ferrum-s7", version = "0.1.0" }
+ferrum-historian = { path = "crates/ferrum-historian", version = "0.1.0" }
+ferrum-audit = { path = "crates/ferrum-audit", version = "0.1.0" }
 
 anyhow = "1"
 bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
 clap = { version = "4", features = ["derive"] }
+sha2 = "0.10"
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 snap7-client = "=0.1.7"
 snap7-server = "=0.1.7"
 thiserror = "2"
+tokio-postgres = { version = "0.7", features = ["with-chrono-0_4", "with-serde_json-1"] }
+toml = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

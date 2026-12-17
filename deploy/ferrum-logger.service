@@ -1,0 +1,24 @@
+# systemd unit voor de Ferrum datalogger.
+#   sudo cp target/release/ferrum-logger /usr/local/bin/
+#   sudo mkdir -p /etc/ferrum && sudo cp deploy/logger.example.toml /etc/ferrum/logger.toml
+#   echo 'FERRUM_DB_PASSWORD=...' | sudo tee /etc/ferrum/logger.env && sudo chmod 600 /etc/ferrum/logger.env
+#   sudo cp deploy/ferrum-logger.service /etc/systemd/system/ && sudo systemctl enable --now ferrum-logger
+[Unit]
+Description=Ferrum datalogger
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ferrum
+EnvironmentFile=-/etc/ferrum/logger.env
+ExecStart=/usr/local/bin/ferrum-logger --config /etc/ferrum/logger.toml
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

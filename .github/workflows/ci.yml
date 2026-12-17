@@ -11,6 +11,19 @@ env:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        # TimescaleDB image, so the hypertable path is tested too.
+        image: timescale/timescaledb:latest-pg16
+        env:
+          POSTGRES_USER: ferrum
+          POSTGRES_PASSWORD: ferrum
+          POSTGRES_DB: ferrum_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ferrum" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      FERRUM_TEST_PG: "host=127.0.0.1 user=ferrum password=ferrum dbname=ferrum_test"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
