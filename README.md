@@ -1,0 +1,83 @@
+# Ferrum
+
+Ferrum is een SCADA-platform voor Siemens-PLC's, geschreven in Rust, bedoeld om op
+Linux (Ubuntu) te draaien. Het ontwerp staat in het projectdocument; deze repository
+bevat de code.
+
+> Status: fase 1 in opbouw. Nog niet geschikt voor productie.
+
+## Wat er nu is
+
+| Crate / app            | Inhoud                                                                 |
+|------------------------|------------------------------------------------------------------------|
+| `crates/ferrum-core`   | Gedeelde typen: `Value`, `DataType`, `Quality`, `Sample`, SemVer-hulp  |
+| `crates/ferrum-s7`     | S7Comm-driver voor S7-300/400 (en S7-1200/1500 met PUT/GET)            |
+| `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
+
+### De S7-driver
+
+- STEP 7-adressen zoals in SIMATIC Manager, Engels én Duits: `DB10.DBX4.0`,
+  `DB10.DBD8:REAL`, `DB1.DBB20:STRING[32]`, `E0.1`/`I0.1`, `AW4`/`QW4`, `MW10`, `PEW256`, `T5`, `Z3`.
+- Leesoptimalisatie: tags in hetzelfde gebied worden samengevoegd en de PDU's
+  zo vol mogelijk gepakt (max. 20 items per job). 1.000 WORD-tags in één DB
+  zijn zo een handvol jobs per cyclus.
+- Fouten per item: één fout adres (bijv. een DB die niet geladen is) maakt
+  alleen die tag *bad*; de driver isoleert zo'n tag automatisch.
+- Echte bit-writes (transport size BIT): een commando-bit schrijven raakt de
+  andere 7 bits in die byte niet.
+- Writes gaan voor polling, en na een write wordt de betreffende scan group
+  direct opnieuw gelezen.
+- Kwaliteit per tag (`good`, `bad (CommFailure)`, ...), laatste waarde blijft bewaard.
+- Automatisch herverbinden met exponentiële back-off.
+- Status: cycli, jobs, overruns, itemfouten en cyclustijd per scan group.
+
+De verbinding (COTP en PDU-onderhandeling) komt uit de crate
+[`snap7-client`](https://crates.io/crates/snap7-client); de lees- en schrijfjobs
+codeert Ferrum zelf, omdat de high-level API van die crate geen per-item
+resultaten en geen bit-writes heeft.
+
+## Testen tegen een S7-300
+
+Benodigd: Rust 1.80+ (`curl https://sh.rustup.rs -sSf | sh`) op een Ubuntu-machine
+die de PLC kan bereiken (TCP-poort 102 open in de firewall/VLAN).
+
+```bash
+cargo build --release
+B=target/release/ferrum-s7
+
+# Verbinden en CPU-gegevens tonen (S7-300 via CP: rack 0, slot 2)
+$B --host 192.168.0.10 --rack 0 --slot 2 info
+
+# Eenmalig lezen
+$B --host 192.168.0.10 read DB10.DBD0:REAL DB10.DBX4.0 MW20
+
+# Schrijven (let op: dit schrijft echt in de PLC)
+$B --host 192.168.0.10 write DB99.DBW0:INT 42
+
+# Wijzigingen volgen
+$B --host 192.168.0.10 poll --interval 500 DB10.DBD0:REAL DB10.DBX4.0
+
+# Doorvoer meten: 1.000 WORDs uit DB10, 30 seconden
+$B --host 192.168.0.10 bench --db 10 --count 1000 --seconds 30
+```
+
+Gebruik `RUST_LOG=debug` voor details over verbinding en leesplan.
+Slot: 2 voor S7-300, meestal 3 voor S7-400 (kijk in HW Config), 1 voor S7-1500.
+
+Zonder hardware kan het met de simulator:
+
+```bash
+cargo run -p ferrum-s7 --example simulator -- 127.0.0.1:10102
+cargo run -p ferrum-s7-cli -- --host 127.0.0.1:10102 poll DB1.DBD0:REAL DB1.DBX4.0
+```
+
+## Ontwikkelen
+
+```bash
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Versiebeheer volgt Semantic Versioning, zie [docs/versioning.md](docs/versioning.md)
+en [CHANGELOG.md](CHANGELOG.md).

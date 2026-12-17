@@ -1,0 +1,25 @@
+[package]
+name = "ferrum-s7"
+description = "Ferrum S7Comm driver for Siemens S7-300/400 (and S7-1200/1500 with PUT/GET)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+bytes.workspace = true
+chrono.workspace = true
+ferrum-core.workspace = true
+serde.workspace = true
+snap7-client.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+snap7-server.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true
