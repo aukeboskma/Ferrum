@@ -34,7 +34,9 @@ pub enum ConfigError {
     Db(#[from] tokio_postgres::Error),
     #[error("stored definition is invalid: {0}")]
     Corrupt(String),
-    #[error("model is invalid:\n{}", .0.iter().map(|e| format!("  - {e}")).collect::<Vec<_>>().join("\n"))]
+    #[error("model is invalid ({} problem(s)):\n{}{}", .0.len(),
+        .0.iter().take(50).map(|e| format!("  - {e}")).collect::<Vec<_>>().join("\n"),
+        if .0.len() > 50 { format!("\n  ... and {} more", .0.len() - 50) } else { String::new() })]
     Invalid(Vec<ModelError>),
     #[error("{kind} `{name}` does not exist")]
     NotFound { kind: &'static str, name: String },

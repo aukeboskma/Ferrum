@@ -37,4 +37,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 - Redundantie: twee of meer runtimes met dezelfde `[redundancy] group` vormen een
   actief/stand-by-paar via een lease in de configuratiedatabase. Alleen de actieve node
   pollt PLC's; de stand-by neemt over na `ttl_ms` (standaard 3 s), bij netjes stoppen direct.
+- `ferrum-dexpi`: DEXPI 2.0-import (apparatuur, instrumenten, kleppen) met instelbare
+  mapping naar templates en ISA-95-hiërarchie uit tagnummers; `ferrum dexpi` maakt er een
+  CSV-voorstel van om in Excel aan te vullen.
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

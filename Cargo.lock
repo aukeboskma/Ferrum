@@ -507,9 +507,11 @@ dependencies = [
  "clap",
  "ferrum-audit",
  "ferrum-config",
+ "ferrum-dexpi",
  "ferrum-model",
  "serde_json",
  "tokio",
+ "toml",
  "tracing-subscriber",
 ]
 
@@ -538,6 +540,18 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "ferrum-dexpi"
+version = "0.1.0"
+dependencies = [
+ "ferrum-model",
+ "regex",
+ "roxmltree",
+ "serde",
+ "thiserror",
+ "toml",
 ]
 
 [[package]]
@@ -1262,6 +1276,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "regex"
+version = "1.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9807af0e638c12e753aa1b4e601791bf2a8f71274023c8bbeec12fc149950857"
+dependencies = [
+ "aho-corasick",
+ "memchr",
+ "regex-automata",
+ "regex-syntax",
+]
+
+[[package]]
 name = "regex-automata"
 version = "0.4.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1290,6 +1316,15 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

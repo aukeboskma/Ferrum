@@ -1,0 +1,74 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<Model name="mini" uri="urn:test:mini">
+  <Import prefix="Core" source="https://data.dexpi.org/models/2.0.1/Core.xml"/>
+  <Import prefix="Plant" source="https://data.dexpi.org/models/2.0.1/Plant.xml"/>
+  <Object type="Core/EngineeringModel">
+    <Components property="ConceptualModel">
+      <Object type="Plant/PlantModel" id="PlantModel">
+        <Components property="TaggedPlantItems">
+          <Object type="Plant/ProcessEquipment.Tank" id="Tank_TA_110129">
+            <Data property="EquipmentDescription">
+              <AggregatedDataValue type="Core/DataTypes.MultiLanguageString">
+                <Data property="SingleLanguageStrings">
+                  <AggregatedDataValue type="Core/DataTypes.SingleLanguageString">
+                    <Data property="Language"><String>nl</String></Data>
+                    <Data property="Value"><String>melktank</String></Data>
+                  </AggregatedDataValue>
+                </Data>
+              </AggregatedDataValue>
+            </Data>
+            <Components property="Nozzles">
+              <Object type="Plant/ProcessEquipment.InstrumentNozzle" id="InstrumentNozzle_TA_110129"/>
+            </Components>
+            <Data property="TagName"><String>TA-110129</String></Data>
+          </Object>
+          <Object type="Plant/ProcessEquipment.CentrifugalPump" id="CentrifugalPump_PU_110110">
+            <Data property="TagName"><String>PU-110110</String></Data>
+          </Object>
+          <Object type="Plant/ProcessEquipment.HeatExchanger" id="HeatExchanger_EH_110100">
+            <Data property="TagName"><String>EH-110100</String></Data>
+          </Object>
+          <Object type="Plant/ProcessEquipment.CentrifugalPump" id="CentrifugalPump_x">
+            <Data property="TagName"><String>P03.1201:UNTAGGED_42179</String></Data>
+          </Object>
+        </Components>
+        <Components property="ProcessInstrumentationFunctions">
+          <Object type="Plant/Instrumentation.ProcessInstrumentationFunction" id="PIF_LT_110130">
+            <Data property="Location"><DataReference data="Plant/Enumerations.LocationClassification.Field"/></Data>
+            <Data property="ProcessInstrumentationFunctionNumber"><String>LT-110130</String></Data>
+            <Components property="ProcessSignalGeneratingFunctions">
+              <Object type="Plant/Instrumentation.ProcessSignalGeneratingFunction" id="PSGF_LT_110130">
+                <References objects="#InstrumentNozzle_TA_110129" property="SensingLocation"/>
+              </Object>
+            </Components>
+          </Object>
+          <Object type="Plant/Instrumentation.ProcessInstrumentationFunction" id="PIF_PT_110120">
+            <Data property="ProcessInstrumentationFunctionNumber"><String>PT-110120</String></Data>
+          </Object>
+          <Object type="Plant/Instrumentation.ProcessInstrumentationFunction" id="PIF_u">
+            <Data property="ProcessInstrumentationFunctionNumber"><String>PT (untagged)</String></Data>
+          </Object>
+        </Components>
+        <Components property="PipingNetworkSystems">
+          <Object type="Plant/Piping.PipingNetworkSystem" id="PNS1">
+            <Components property="Segments">
+              <Object type="Plant/Piping.PipingNetworkSegment" id="S1">
+                <Components property="Items">
+                  <Object type="Plant/Piping.OperatedValve" id="OperatedValve_YV_110111">
+                    <Data property="PipingComponentName"><String>YV-110111</String></Data>
+                  </Object>
+                  <Object type="Plant/Piping.OperatedValve" id="OperatedValve_dup">
+                    <Data property="PipingComponentName"><String>YV-110111</String></Data>
+                  </Object>
+                  <Object type="Plant/Piping.ButterflyValve" id="BV1">
+                    <Data property="PipingComponentName"><String>vlinderklep</String></Data>
+                  </Object>
+                </Components>
+              </Object>
+            </Components>
+          </Object>
+        </Components>
+      </Object>
+    </Components>
+  </Object>
+</Model>

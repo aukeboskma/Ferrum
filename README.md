@@ -16,6 +16,7 @@ bevat de code.
 | `crates/ferrum-audit`  | Audit trail in een aparte database, append-only met hashketen          |
 | `crates/ferrum-model`  | Objectmodel: templates, instanties, ISA-88/95-hiërarchie, SemVer per object, deployplan, bulk-import |
 | `crates/ferrum-alarms` | Alarmengine met ISA-18.2-toestanden en alarmjournaal                    |
+| `crates/ferrum-dexpi`  | DEXPI 2.0-import: apparatuur, instrumenten en kleppen uit P&ID's als voorstel voor objecten |
 | `crates/ferrum-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
 | `apps/ferrum-cli`      | Engineering-CLI `ferrum`: importeren, series aanmaken, valideren, deployen, historie |
 | `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
@@ -173,6 +174,33 @@ ferrum running --node node1                       # welke versie draait er echt
 - Elke opslag en deploy komt in de auditdatabase.
 - `ferrum-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
   pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
+
+## Objecten uit P&ID's (DEXPI 2.0)
+
+De DEXPI-export van de P&ID's (uit het AutoCAD-naar-DEXPI-project) levert de lijst
+apparatuur, instrumenten en kleppen. Ferrum maakt daar een voorstel voor objecten van:
+
+```sh
+ferrum import deploy/examples/dexpi-templates.json   # Proceslijn, Meting, Schakelaar, Klep
+ferrum dexpi zuivelfabriek.xml --map deploy/examples/dexpi-mapping.toml --csv voorstel.csv
+# voorstel.csv in Excel: device en parameters (db, base, ...) invullen
+ferrum import voorstel.csv
+```
+
+- De mapping zegt welke template een DEXPI-klasse (`Tank`, `CentrifugalPump`,
+  `OperatedValve`) of ISA-lettercode (`TT`, `LSHH`) wordt. Wat niet in de mapping staat
+  wordt overgeslagen en geteld in het rapport.
+- Gebied en proceslijn (ISA-95) volgen uit het tagnummer met een regex: `PU-110310`
+  wordt gebied `Gebied_11`, lijn `Lijn_1103`.
+- Een instrument dat op een nozzle van een tank meet, komt onder die tank te hangen
+  (als de templateniveaus dat toelaten), anders onder de proceslijn.
+- Namen die geen tag zijn (`vlinderklep`, `PT (untagged)`) worden niet overgenomen.
+- Bestaande instanties worden nooit overschreven; je kunt de import dus herhalen
+  als er P&ID's bijkomen. Het DEXPI-id staat als parameter `dexpi_id` op elke instantie.
+- Een P&ID kent geen PLC-adressen. Die vul je zelf in; zolang ze ontbreken weigert de
+  configuratiedatabase de objecten.
+
+Op het voorbeeldbestand (44 P&ID's, 25 MB): inlezen in 0,2 s, 3.005 voorgestelde objecten.
 
 ## Ontwikkelen
 

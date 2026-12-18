@@ -13,6 +13,7 @@
 //! ferrum history instance P001
 //! ferrum running --node logger1
 //! ferrum export --csv > instanties.csv
+//! ferrum dexpi plant.xml --map dexpi-mapping.toml --csv voorstel.csv
 //! ```
 //!
 //! Every save and deploy is written to the audit database.
@@ -24,7 +25,8 @@ use ferrum_config::{Changes, ConfigStore, Kind, Saved};
 use ferrum_model::bulk::{self, SeriesParam};
 use ferrum_model::deploy::DeployStep;
 use ferrum_model::resolve::Resolver;
-use std::collections::BTreeMap;
+use ferrum_model::EquipmentLevel;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -100,6 +102,18 @@ enum Cmd {
     },
     /// Version history of one object.
     History { kind: String, name: String },
+    /// Propose instances from a DEXPI 2.0 P&ID export (equipment, instruments, valves).
+    /// Instances that already exist are left untouched.
+    Dexpi {
+        file: PathBuf,
+        /// Mapping (TOML or JSON): DEXPI class / ISA letters -> template, hierarchy.
+        #[arg(long)]
+        map: PathBuf,
+        /// Write the proposal as CSV, to complete device and parameters in Excel
+        /// and then load with `ferrum import`.
+        #[arg(long)]
+        csv: Option<PathBuf>,
+    },
     /// Which object versions a node reports as running.
     Running {
         #[arg(long)]
@@ -143,6 +157,87 @@ async fn main() -> Result<()> {
             };
             let saved = store.save(&changes, &user, comment.as_deref()).await?;
             report(&saved, audit.as_ref(), &user, comment.as_deref()).await;
+        }
+        Cmd::Dexpi { file, map, csv } => {
+            let xml = std::fs::read_to_string(&file)
+                .with_context(|| format!("read {}", file.display()))?;
+            let inv = ferrum_dexpi::Inventory::parse(&xml)?;
+            let map_text =
+                std::fs::read_to_string(&map).with_context(|| format!("read {}", map.display()))?;
+            let mapping: ferrum_dexpi::Mapping = if map
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+            {
+                serde_json::from_str(&map_text)?
+            } else {
+                toml::from_str(&map_text).with_context(|| format!("parse {}", map.display()))?
+            };
+            let model = store.configured().await?;
+            let levels: HashMap<String, EquipmentLevel> = model
+                .templates
+                .iter()
+                .map(|t| (t.name.clone(), t.level))
+                .collect();
+            let root_level = mapping
+                .hierarchy
+                .as_ref()
+                .and_then(|h| h.root.as_deref())
+                .and_then(|r| model.instances.iter().find(|i| i.name == r))
+                .and_then(|i| levels.get(&i.template).copied());
+            let plan = mapping.plan(&inv, &levels, root_level)?;
+
+            println!(
+                "{} (DEXPI {}): {} equipment, {} instruments, {} valves/components with a tag",
+                inv.name,
+                inv.version.as_deref().unwrap_or("?"),
+                inv.equipment.len(),
+                inv.instruments.len(),
+                inv.components.len()
+            );
+            println!(
+                "  without a usable tag: {} equipment, {} instruments, {} components",
+                inv.untagged_equipment, inv.untagged_instruments, inv.untagged_components
+            );
+            let existing: HashSet<&str> = model.instances.iter().map(|i| i.name.as_str()).collect();
+            let (new, kept): (Vec<_>, Vec<_>) = plan
+                .instances
+                .into_iter()
+                .partition(|i| !existing.contains(i.name.as_str()));
+            let mut per_template = BTreeMap::<&str, usize>::new();
+            for i in &new {
+                *per_template.entry(i.template.as_str()).or_default() += 1;
+            }
+            println!("proposal: {} new instances {per_template:?}", new.len());
+            if !kept.is_empty() {
+                println!("  {} already configured, left untouched", kept.len());
+            }
+            if !plan.unmapped.is_empty() {
+                println!(
+                    "  no template in the mapping (skipped): {:?}",
+                    plan.unmapped
+                );
+            }
+            if !plan.duplicates.is_empty() {
+                println!(
+                    "  {} tags appear more than once (first kept): {}",
+                    plan.duplicates.len(),
+                    plan.duplicates.join(", ")
+                );
+            }
+            if !plan.unknown_templates.is_empty() {
+                bail!(
+                    "the mapping names templates that do not exist: {} (import them first)",
+                    plan.unknown_templates.join(", ")
+                );
+            }
+            if let Some(path) = csv {
+                std::fs::write(&path, bulk::to_csv(&new))
+                    .with_context(|| format!("write {}", path.display()))?;
+                println!(
+                    "written to {}: fill in device and parameters, then `ferrum import`",
+                    path.display()
+                );
+            }
         }
         Cmd::Series {
             name,
