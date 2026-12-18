@@ -12,18 +12,18 @@ conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_
 
 # Optie A: PLC's en tags uit de configuratiedatabase (aanbevolen).
 # Alles wat met `ferrum deploy --node logger1` is gedeployd wordt gelogd
-# (alleen attributen met historize = true). Dan zijn de # Actief/stand-by: zet op beide servers dezelfde group en een eigen node_id.
+# (alleen attributen met historize = true). Dan zijn de [[plc]]-secties niet nodig.
+# [config_db]
+# conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_config"
+# node = "logger1"
+# poll_secs = 10
+
+# Actief/stand-by: zet op beide servers dezelfde group en een eigen node_id.
 # Werkt alleen samen met [config_db]; de lease staat in die database.
 # [redundancy]
 # group = "hal1"
 # node_id = "scada-a"
 # ttl_ms = 3000
-
-[[plc]]-secties niet nodig.
-# [config_db]
-# conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_config"
-# node = "logger1"
-# poll_secs = 10
 
 # Optie B: PLC's en tags direct in dit bestand (alles wordt gelogd).
 [[plc]]

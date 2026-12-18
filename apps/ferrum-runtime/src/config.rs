@@ -334,4 +334,12 @@ mod tests {
         );
         assert!(expand_env("${FERRUM_NOT_SET_123}").is_err());
     }
+
+    #[test]
+    fn example_config_in_repo_is_valid() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../deploy");
+        let cfg =
+            Config::load(&dir.join("runtime.example.toml")).unwrap_or_else(|e| panic!("{e:#}"));
+        cfg.drivers(&dir).unwrap_or_else(|e| panic!("{e:#}"));
+    }
 }
