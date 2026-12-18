@@ -701,6 +701,8 @@
       "pattern": "Objectpatroon",
       "pattern_help": "Namen van de xfer-objecten, * is willekeurige tekst, {object} is dit object. Bijv. *_{object}_Xfer (alles wat naar deze lijn stroomt).",
       "select": "Selectie-attribuut",
+      "checked": "Aangevinkt als (attribuut)",
+      "checked_ph": "zelfde als selectie",
       "prio": "Prioriteitsattribuut",
       "active": "Actief-attribuut",
       "available": "Beschikbaar als"
