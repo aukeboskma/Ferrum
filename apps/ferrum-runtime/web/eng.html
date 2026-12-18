@@ -29,7 +29,7 @@
   th { color:var(--muted); font-weight:500; font-size:12px; background:var(--panel); }
   td input:not([type=checkbox]), td select { width:100%; min-width:60px; }
   td input.num { width:80px; min-width:0; }
-  td select[data-f=type] { min-width:92px; } td select[data-f=access] { min-width:128px; } td select[data-f=role] { min-width:96px; } td select[data-f=historize] { min-width:120px; }
+  td select[data-f=type] { min-width:92px; } td select[data-f=access] { min-width:128px; } td select[data-f=role] { min-width:96px; } td select[data-f=historize], td select[data-f=publish] { min-width:120px; }
   .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
   .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
   .btn.danger { background:none; color:var(--bad); border:1px solid var(--line); }
@@ -290,6 +290,8 @@ function templateForm(t) {
       <td><input data-f="unit" value="${esc(a.unit || '')}" class="num"></td>
       <td style="text-align:center"><input data-f="historize" type="checkbox" ${a.historize ? 'checked' : ''}></td>
       <td><input data-f="log_deadband" class="num" type="number" step="any" min="0" value="${a.log_deadband ?? ''}"></td>
+      <td style="text-align:center"><input data-f="publish" type="checkbox" ${a.publish ? 'checked' : ''} title="Waarde en alarmen via MQTT publiceren"></td>
+      <td><input data-f="publish_deadband" class="num" type="number" step="any" min="0" value="${a.publish_deadband ?? ''}" title="Alleen publiceren bij een verandering van minstens deze grootte"></td>
       <td><input data-f="scan_group" value="${esc(a.scan_group || '')}" class="num" placeholder="default"></td>
       <td><select data-f="role">${ROLES.map(r => opt(r, a.role || '', r || '–')).join('')}</select></td>
       <td><input data-f="description" value="${esc(a.description || '')}" style="min-width:140px"></td>
@@ -320,7 +322,7 @@ function templateForm(t) {
     ${inherited.length ? `<h3>Geërfde attributen <span class="pill">${inherited.length}</span></h3><p class="muted" style="margin:0">${inherited.map(a => `${esc(a.name)} <span class="sub">(${esc(a.from)})</span>`).join(', ')}</p>` : ''}
     <h3>Attributen <button class="btn small sec" id="add-attr">+ Attribuut</button></h3>
     <div class="wide"><table id="attrs">
-      <thead><tr><th>Naam</th><th>Type</th><th>PLC-adres (patroon)</th><th>Toegang</th><th>Eenheid</th><th>Log</th><th>Deadband</th><th>Scangroep</th><th>Rol</th><th>Omschrijving</th><th></th><th></th></tr></thead>
+      <thead><tr><th>Naam</th><th>Type</th><th>PLC-adres (patroon)</th><th>Toegang</th><th>Eenheid</th><th>Log</th><th>Deadband</th><th title="Publiceren via MQTT">MQTT</th><th title="MQTT-deadband">MQTT-db</th><th>Scangroep</th><th>Rol</th><th>Omschrijving</th><th></th><th></th></tr></thead>
       <tbody>${(t.attributes || []).map(attrRow).join('') || '<tr><td colspan="12" class="muted">Nog geen eigen attributen.</td></tr>'}</tbody>
     </table></div>
     <h3>Scripts (Python) <button class="btn small sec" id="add-script">+ Script</button></h3>
@@ -338,10 +340,13 @@ function instanceForm(i) {
   const parents = list('instances').filter(o => o.name !== i.name);
   const ov = i.overrides || {};
   const ovRow = a => { const o = ov[a.name] || {}; const h = o.historize === true ? 'ja' : o.historize === false ? 'nee' : '';
+    const pu = o.publish === true ? 'ja' : o.publish === false ? 'nee' : '';
     return `<tr data-a="${esc(a.name)}"><td>${esc(a.name)}</td><td class="muted">${esc(a.io || '–')}</td>
       <td><input data-f="io" value="${esc(o.io || '')}" placeholder="${a.io ? 'zoals template' : 'niet gekoppeld'}"></td>
       <td><select data-f="historize">${opt('', h, `template (${a.historize ? 'ja' : 'nee'})`)}${opt('ja', h)}${opt('nee', h)}</select></td>
       <td><input data-f="log_deadband" type="number" step="any" min="0" class="num" value="${o.log_deadband ?? ''}" placeholder="${a.log_deadband ?? ''}"></td>
+      <td><select data-f="publish">${opt('', pu, `template (${a.publish ? 'ja' : 'nee'})`)}${opt('ja', pu)}${opt('nee', pu)}</select></td>
+      <td><input data-f="publish_deadband" type="number" step="any" min="0" class="num" value="${o.publish_deadband ?? ''}" placeholder="${a.publish_deadband ?? ''}"></td>
       <td><input data-f="scan_group" class="num" value="${esc(o.scan_group || '')}" placeholder="${esc(a.scan_group || 'default')}"></td>
       <td><input data-f="unit" class="num" value="${esc(o.unit || '')}" placeholder="${esc(a.unit || '')}"></td>
       <td><input data-f="description" value="${esc(o.description || '')}" placeholder="${esc(a.description || '')}"></td></tr>`; };
@@ -355,7 +360,7 @@ function instanceForm(i) {
     </div>
     ${attrs.length ? `<h3>Attributen en afwijkingen per object</h3>
     <p class="muted" style="margin:0 0 6px">Leeg = zoals in de template.</p>
-    <div class="wide"><table id="ovs"><thead><tr><th>Attribuut</th><th>Template-adres</th><th>Adres</th><th>Loggen</th><th>Deadband</th><th>Scangroep</th><th>Eenheid</th><th>Omschrijving</th></tr></thead>
+    <div class="wide"><table id="ovs"><thead><tr><th>Attribuut</th><th>Template-adres</th><th>Adres</th><th>Loggen</th><th>Deadband</th><th>MQTT</th><th>MQTT-db</th><th>Scangroep</th><th>Eenheid</th><th>Omschrijving</th></tr></thead>
       <tbody>${attrs.map(ovRow).join('')}</tbody></table></div>` : ''}
     <h3>Tags zoals opgeslagen</h3><div id="tags" class="muted">${S.isNew || status('instances', i.name) ? 'Sla eerst op om de berekende PLC-adressen te zien.' : 'Laden…'}</div>
     <h3>Versies</h3><div id="history" class="muted">${S.isNew ? '–' : 'Laden…'}</div>`;
@@ -393,6 +398,8 @@ function readForm(kind) {
         io: g('io').value.trim() || null, access: g('access').value, unit: g('unit').value.trim() || null, historize: g('historize').checked,
         scan_group: g('scan_group').value.trim() || null, description: g('description').value, alarms: old.alarms || [] };
       const db = g('log_deadband').value; if (db === '') delete a.log_deadband; else a.log_deadband = +db;
+      if (g('publish').checked) a.publish = true; else delete a.publish;
+      const pdb = g('publish_deadband').value; if (pdb === '') delete a.publish_deadband; else a.publish_deadband = +pdb;
       const role = g('role').value; if (role) a.role = role; else delete a.role;
       return a;
     });
@@ -416,6 +423,8 @@ function readForm(kind) {
       if (g('io')) o.io = g('io');
       if (g('historize')) o.historize = g('historize') === 'ja';
       if (g('log_deadband') !== '') o.log_deadband = +g('log_deadband');
+      if (g('publish')) o.publish = g('publish') === 'ja';
+      if (g('publish_deadband') !== '') o.publish_deadband = +g('publish_deadband');
       if (g('scan_group')) o.scan_group = g('scan_group');
       if (g('unit')) o.unit = g('unit');
       if (g('description')) o.description = g('description');
@@ -526,7 +535,7 @@ async function loadTags(name) {
   try {
     const t = await api(`/api/eng/tags?instance=${encodeURIComponent(name)}`);
     el.classList.remove('muted');
-    el.innerHTML = `<p class="muted" style="margin:0 0 6px">Pad: ${esc(t.path)}</p><div class="wide"><table><thead><tr><th>Tag</th><th>Type</th><th>PLC</th><th>Adres</th><th>Toegang</th><th>Log</th><th>Deadband</th><th>Scangroep</th><th>Alarmen</th></tr></thead><tbody>${t.tags.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.data_type)}</td><td>${esc(x.device || '–')}</td><td><code>${esc(x.address || '–')}</code></td><td>${x.access === 'read_write' ? 'L/S' : 'L'}</td><td>${x.historize ? 'ja' : ''}</td><td>${x.log_deadband ?? ''}</td><td>${esc(x.scan_group)}</td><td>${x.alarms || ''}</td></tr>`).join('')}</tbody></table></div>`;
+    el.innerHTML = `<p class="muted" style="margin:0 0 6px">Pad: ${esc(t.path)}</p><div class="wide"><table><thead><tr><th>Tag</th><th>Type</th><th>PLC</th><th>Adres</th><th>Toegang</th><th>Log</th><th>Deadband</th><th>MQTT-topic</th><th>Scangroep</th><th>Alarmen</th></tr></thead><tbody>${t.tags.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.data_type)}</td><td>${esc(x.device || '–')}</td><td><code>${esc(x.address || '–')}</code></td><td>${x.access === 'read_write' ? 'L/S' : 'L'}</td><td>${x.historize ? 'ja' : ''}</td><td>${x.log_deadband ?? ''}</td><td>${x.mqtt_topic ? `<code>${esc(x.mqtt_topic)}</code>${x.publish_deadband ? ` (±${x.publish_deadband})` : ''}` : ''}</td><td>${esc(x.scan_group)}</td><td>${x.alarms || ''}</td></tr>`).join('')}</tbody></table></div>`;
   } catch (e) { el.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 }
 

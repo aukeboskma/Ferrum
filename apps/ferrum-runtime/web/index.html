@@ -156,7 +156,7 @@ function update(name) {
 function select(name) {
   selected = name; document.querySelectorAll('tr.sel').forEach(e => e.classList.remove('sel')); rowEls.get(name)?.classList.add('sel');
   const t = tags.get(name);
-  $('#detail').innerHTML = `${esc(t.description)}<br>${esc(t.device)} · ${esc(t.address)} · ${t.data_type?.STRING ? 'STRING[' + esc(t.data_type.STRING) + ']' : esc(t.data_type)}${t.historize ? ' · historie' : ''}` +
+  $('#detail').innerHTML = `${esc(t.description)}<br>${esc(t.device)} · ${esc(t.address)} · ${t.data_type?.STRING ? 'STRING[' + esc(t.data_type.STRING) + ']' : esc(t.data_type)}${t.historize ? ' · historie' : ''}${t.publish ? ' · MQTT' : ''}` +
     (t.writable && info.can_write ? `<div style="margin-top:8px"><button class="btn" id="wbtn">Waarde schrijven…</button></div>` : '');
   if ($('#wbtn')) $('#wbtn').onclick = () => openWrite(t);
   trend();
@@ -319,7 +319,7 @@ async function start() {
     info = await api('/api/info');
     const list = await api('/api/tags'); tags.clear(); list.forEach(t => tags.set(t.name, t));
     const devs = info.devices.map(d => `<span class="dot" style="background:${d.status.state.state === 'connected' ? 'var(--good)' : 'var(--bad)'}"></span>${esc(d.name)}`).join(' ');
-    $('#meta').innerHTML = `node ${esc(info.node)}${info.role && info.role !== 'single' ? ` (${info.role === 'active' ? 'actief' : 'stand-by'})` : ''} · v${esc(info.version)} · deployment ${info.deployment ?? '–'} · ${info.tags} tags · ${devs}`;
+    $('#meta').innerHTML = `node ${esc(info.node)}${info.role && info.role !== 'single' ? ` (${info.role === 'active' ? 'actief' : 'stand-by'})` : ''} · v${esc(info.version)} · deployment ${info.deployment ?? '–'} · ${info.tags} tags · ${devs}${info.mqtt ? ` · <span class="dot" style="background:${info.mqtt.connected ? 'var(--good)' : 'var(--bad)'}" title="${esc(info.mqtt.last_error || info.mqtt.broker)}"></span>MQTT (${info.mqtt.topics} topics, ${info.mqtt.published} berichten)` : ''}`;
     $('#who').textContent = info.user; $('#tab-audit').hidden = !info.can_audit; $('#tab-eng').hidden = !info.can_engineer;
     render(); connect(); loadObjects();
   } catch (e) { $('#meta').textContent = 'fout: ' + e.message; setTimeout(start, 5000); }

@@ -14,7 +14,7 @@
     { "name": "Tank", "level": "unit", "parameters": ["db"],
       "attributes": [
         { "name": "Niveau", "data_type": "REAL", "unit": "%", "historize": true, "io": "DB{db}.DBD0" },
-        { "name": "Temp", "data_type": "REAL", "unit": "°C", "historize": true, "io": "DB{db}.DBD4",
+        { "name": "Temp", "data_type": "REAL", "unit": "°C", "historize": true, "publish": true, "publish_deadband": 0.2, "io": "DB{db}.DBD4",
           "alarms": [ { "name": "HI", "condition": { "op": "above", "limit": 80 }, "priority": 2, "deadband": 1, "message": "Temperatuur hoog: {value} °C" } ] },
         { "name": "Product", "data_type": { "STRING": 20 }, "io": "DB{db}.DBB8" }
       ] },
