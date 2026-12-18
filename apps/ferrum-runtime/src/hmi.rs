@@ -138,13 +138,23 @@ impl DocKind {
 
 /// Element types a display (or symbol) may contain.
 const ELEMENT_TYPES: &[&str] = &[
-    "rect", "ellipse", "line", "text", "image", "symbol", "value", "bar", "button",
+    "rect", "ellipse", "line", "text", "image", "symbol", "value", "bar", "button", "card",
 ];
 /// Element types allowed inside a symbol.
 const SYMBOL_SHAPES: &[&str] = &["rect", "ellipse", "line", "text"];
 /// Control types a faceplate section may contain.
 const CONTROL_TYPES: &[&str] = &[
-    "value", "state", "buttons", "setpoint", "phase", "alarms", "trend", "text",
+    "value",
+    "state",
+    "buttons",
+    "setpoint",
+    "phase",
+    "phaselist",
+    "interlocks",
+    "routes",
+    "alarms",
+    "trend",
+    "text",
 ];
 
 /// Check a name: what operators see in lists and what links refer to.
@@ -948,6 +958,22 @@ mod tests {
         assert!(validate(DocKind::Display, &d).is_err());
         d["elements"][2]["href"] = json!("data:image/png;base64,iVBORw0KGgo=");
         assert_eq!(validate(DocKind::Display, &d), Ok(()));
+    }
+
+    #[test]
+    fn cards_and_line_controls_are_known() {
+        let mut d = display();
+        d["elements"].as_array_mut().expect("array").push(json!({
+            "id": "c", "type": "card", "layer": "eq", "object": "T101",
+            "rows": [{ "attr": "Product" }], "level": { "attr": "Niveau" }
+        }));
+        assert_eq!(validate(DocKind::Display, &d), Ok(()));
+        let f = json!({ "tabs": true, "sections": [{ "title": "Fasen", "controls": [
+            { "id": "c1", "type": "phaselist", "phases": [] },
+            { "id": "c2", "type": "interlocks", "items": [] },
+            { "id": "c3", "type": "routes", "pattern": "XU_*_{object}" }
+        ]}]});
+        assert_eq!(validate(DocKind::Faceplate, &f), Ok(()));
     }
 
     #[test]

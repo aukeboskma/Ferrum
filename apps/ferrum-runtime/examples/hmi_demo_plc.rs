@@ -1,5 +1,6 @@
-//! A simulated S7 PLC for `deploy/examples/hmi-demo.json`: two tanks, two pumps,
-//! four valves and a temperature transmitter, with a simple ISA-88 phase per tank.
+//! A simulated S7 PLC for `deploy/examples/hmi-demo.json`: three tanks, two pumps,
+//! four valves, a temperature transmitter, three lines and the transfers (xfers)
+//! between tanks and lines, with a simple ISA-88 phase per tank and per line.
 //! For trying out the process displays without hardware:
 //!
 //! ```text
@@ -12,6 +13,13 @@
 //! through XV102/XV103. Phase commands (FaseCommando, DBW32) move FaseStatus (DBW30)
 //! through Idle/Running/Paused/Held/Stopped/Aborted with the default numbers of the
 //! faceplate editor; the PLC clears the command once handled.
+//!
+//! Lines L201 (fills the tanks), L202 and L203 (take from the tanks) live in DB50..52;
+//! the xfers in DB60, four bytes each: `Gevraagd` (requested, written by the operator)
+//! in byte 0, `Actief`/`Storing`/`Vrij` in byte 1, `Volgorde` (order of selection) in
+//! the word at byte 2. An xfer is active when it is requested and its line runs the
+//! production phase; production only starts when all interlocks of the line are met.
+//! L203 has `KleppenOk` false to show a blocked start, XU_T102_L203 is not free.
 //!
 //! Every writable bit sits alone in its byte (bit 0): the snap7-server simulator
 //! writes a bit as a whole byte, a real S7 CPU does not.
@@ -49,6 +57,20 @@ fn set_string(s: &DataStore, db: u16, at: u32, max: u8, text: &str) {
     s.write_bytes(db, at, &b);
 }
 
+/// Line `n` (0..3): DB of the line.
+const LINES: [u16; 3] = [50, 51, 52];
+/// Tank `n` (0..3): DB of the tank.
+const TANKS: [u16; 3] = [20, 21, 22];
+const XFER_DB: u16 = 60;
+
+/// Byte offset of the xfer between tank `t` and line `l` in DB60, if it exists.
+fn xfer(t: usize, l: usize) -> Option<u32> {
+    if (t, l) == (2, 2) {
+        return None; // XU_T103_L203 does not exist
+    }
+    u32::try_from((t * 3 + l) * 4).ok()
+}
+
 /// ISA-88 phase per tank: (state, command) -> new state.
 fn phase(state: i16, cmd: i16) -> Option<i16> {
     Some(match (state, cmd) {
@@ -73,13 +95,40 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     set_real(&s, 20, 0, 42.0);
     set_real(&s, 20, 4, 4.2);
     set_string(&s, 20, 8, 20, "Rauwe melk");
-    set_real(&s, 21, 0, 18.0);
+    set_real(&s, 21, 0, 64.0);
     set_real(&s, 21, 4, 4.0);
     set_string(&s, 21, 8, 20, "Rauwe melk");
     for v in 0..4 {
         set_bit(&s, 30, v * 4 + 2, 1, true); // valves start closed
     }
+    set_real(&s, 22, 0, 77.0);
+    set_real(&s, 22, 4, 3.8);
+    set_string(&s, 22, 8, 20, "Room");
     set_real(&s, 40, 0, 6.5);
+    for (l, (db, product)) in LINES
+        .iter()
+        .zip(["Rauwe melk", "Rauwe melk", "Room"])
+        .enumerate()
+    {
+        set_string(&s, *db, 10, 20, product);
+        set_bit(&s, *db, 44, 0, true); // NoodstopOk
+        set_bit(&s, *db, 44, 1, l != 2); // KleppenOk: false on L203
+        set_real(&s, *db, 32, 4.0);
+    }
+    for t in 0..3 {
+        for l in 0..3 {
+            if let Some(b) = xfer(t, l) {
+                set_bit(&s, XFER_DB, b + 1, 2, (t, l) != (1, 2)); // Vrij
+            }
+        }
+    }
+    // Start the demo with T101 receiving from L201 and L202 taking from T102.
+    for (t, l) in [(0usize, 0usize), (1, 1)] {
+        if let Some(b) = xfer(t, l) {
+            set_bit(&s, XFER_DB, b, 0, true);
+        }
+        set_int(&s, LINES[l], 36, 1);
+    }
     let server = S7Server::bind(ServerConfig {
         bind_addr: bind.parse()?,
         max_connections: 16,
@@ -133,8 +182,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .clamp(0.0, 100.0);
         set_real(&s, 20, 0, l1);
         set_real(&s, 21, 0, l2);
+        lines(&s, dt);
+        for db in TANKS {
+            set_real(&s, db, 34, real(&s, db, 0) * 300.0); // 30 m3 of milk ≈ 30 t
+        }
         // Phases and temperature.
-        for db in [20u16, 21] {
+        for db in TANKS {
             let state = int(&s, db, 30);
             let cmd = int(&s, db, 32);
             if cmd != 0 {
@@ -149,5 +202,88 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             set_real(&s, db, 4, temp + (target - temp) * 0.01);
         }
         set_real(&s, 40, 0, 6.5 + (t / 7.0).sin() * 0.4);
+    }
+}
+
+/// Lines, their phases and interlocks, and the xfers to and from the tanks.
+fn lines(s: &DataStore, dt: f32) {
+    for (l, &db) in LINES.iter().enumerate() {
+        // Requested xfers of this line, with their tanks.
+        let requested: Vec<(usize, u32)> = (0..3)
+            .filter_map(|t| xfer(t, l).map(|b| (t, b)))
+            .filter(|&(_, b)| bit(s, XFER_DB, b, 0))
+            .collect();
+        let tank_side = !requested.is_empty();
+        set_bit(s, db, 44, 2, l != 0 || tank_side); // BronOk: L201 comes from the trucks
+        set_bit(s, db, 44, 3, l == 0 && tank_side || l != 0); // BestemmingOk
+        let ok = (0..4).all(|b| bit(s, db, 44, b));
+        // Production phase (DBW36/38) and CIP phase (DBW40/42).
+        for at in [36u32, 40] {
+            let state = int(s, db, at);
+            let cmd = int(s, db, at + 2);
+            if cmd != 0 {
+                let blocked = at == 36 && cmd == 1 && !ok;
+                if let Some(n) = phase(state, cmd).filter(|_| !blocked) {
+                    set_int(s, db, at, n);
+                }
+                set_int(s, db, at + 2, 0);
+            }
+        }
+        let running = int(s, db, 36) == 1;
+        let cip = int(s, db, 40) == 1;
+        // Xfers: active when requested and the line produces; order of selection.
+        let mut order = 0i16;
+        for t in 0..3 {
+            let Some(b) = xfer(t, l) else { continue };
+            let req = bit(s, XFER_DB, b, 0);
+            let free = bit(s, XFER_DB, b + 1, 2);
+            set_bit(s, XFER_DB, b + 1, 0, req && running && free);
+            if req {
+                order += 1;
+            }
+            set_int(s, XFER_DB, b + 2, if req { order } else { 0 });
+        }
+        let active = requested
+            .iter()
+            .filter(|&&(_, b)| bit(s, XFER_DB, b + 1, 0))
+            .count();
+        let target = if running && active > 0 { 20.0 } else { 0.0 };
+        let flow = real(s, db, 2);
+        let flow = flow + (target - flow) * 0.2;
+        let flow = if flow < 0.05 { 0.0 } else { flow };
+        set_real(s, db, 2, flow);
+        set_real(s, db, 6, real(s, db, 6) + flow * 1000.0 / 3600.0 * dt);
+        let temp = real(s, db, 32);
+        set_real(
+            s,
+            db,
+            32,
+            temp + ((if cip { 75.0 } else { 4.0 }) - temp) * 0.02,
+        );
+        // Step number: 0 idle, 10 waiting for a route, 20 production, 100 CIP.
+        let step = match (cip, running, active > 0) {
+            (true, _, _) => 100,
+            (false, true, true) => 20,
+            (false, true, false) => 10,
+            _ => 0,
+        };
+        set_int(s, db, 0, step);
+        // Level: the flow goes to (L201) or comes from (L202/L203) the active tanks.
+        if active > 0 {
+            let per_tank = flow / f32::from(u8::try_from(active).unwrap_or(1)) * dt / 3600.0 / 30.0
+                * 100.0
+                * 4.0;
+            for &(t, b) in &requested {
+                if bit(s, XFER_DB, b + 1, 0) {
+                    let level = real(s, TANKS[t], 0);
+                    let next = if l == 0 {
+                        level + per_tank
+                    } else {
+                        level - per_tank
+                    };
+                    set_real(s, TANKS[t], 0, next.clamp(0.0, 100.0));
+                }
+            }
+        }
     }
 }

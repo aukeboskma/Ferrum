@@ -197,13 +197,21 @@ audit trail.
   (start, pauze, hervat, hold, stop, abort, reset; nummers en toegestane toestanden
   instelbaar), alarmen en trend. Het menu onder de rechtermuisknop op een symbool komt
   ook uit de faceplate. De editor toont een voorbeeld met live waarden.
+- **Tanks, lijnen en xfers.** Objectkaarten tonen een tank of lijn als blok met
+  status, product, temperatuur, gewicht en niveaubalk. De knop *Tank/lijn-matrix…* tekent
+  tanks als kolommen en lijnen als rijen met een xfer-blokje (▽ naar de tank, △ uit de
+  tank) op elk kruispunt; een actieve xfer is groen met zijn volgnummer. De faceplate
+  *Lijn* heeft tabbladen met bron- en bestemmingslijsten (aanvinken = xfer aanvragen) en
+  een fasenlijst (Productie, CIP) met de voorwaarden (interlocks) per fase.
 - Bediening gaat altijd via `/api/write`: rol `operator`, niet op de stand-by node, en
   elke actie in de audit trail met waar hij vandaan kwam (beeld en faceplate).
   Interlocks blijven in de PLC.
 
 Uitproberen zonder PLC: `deploy/examples/hmi-demo.json` importeren en deployen, en
-`cargo run -p ferrum-runtime --example hmi_demo_plc` start een gesimuleerde S7 met twee
-tanks, pompen, kleppen en een fase per tank. Zie [procesbeelden.md](procesbeelden.md)
+`cargo run -p ferrum-runtime --example hmi_demo_plc` start een gesimuleerde S7 met drie
+tanks, pompen, kleppen, een fase per tank en drie lijnen met xfers (L201 vult de
+tanks, L202 en L203 halen eruit; bij L203 is "klepfout" actief om een geblokkeerde start
+te laten zien). Zie [procesbeelden.md](procesbeelden.md)
 voor het documentformaat.
 
 ### Redundantie (actief/stand-by)

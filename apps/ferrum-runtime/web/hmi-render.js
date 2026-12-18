@@ -140,6 +140,37 @@ window.FerrumHMI = (() => {
         { name: 'uit', when: [], fill: C.off },
       ],
     },
+    // Transfer between a tank and a line (PLC "xfer"), drawn where the tank's vertical
+    // line crosses the line. ▽ = into the tank, △ = out of the tank. The badge shows
+    // the order/priority number when it is not 0.
+    'Xfer in': {
+      title: 'Transfer into tank (▽)', title_i18n: { nl: 'Xfer naar tank (▽)' }, w: 20, h: 20, faceplate: 'Xfer', builtin: true,
+      shapes: [
+        { id: 's1', type: 'rect', x: 0, y: 0, w: 20, h: 20, rx: 2, fill: 'state', stroke: '#8a929a', sw: 1 },
+        { id: 's2', type: 'line', points: [[5, 6], [15, 6], [10, 15]], closed: true, fill: 'none', stroke: 'state-inv', sw: 1.4 },
+      ],
+      badge: { attr: 'Volgorde' },
+      states: [
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm2, blink: true },
+        { name: 'actief', when: [{ attr: 'Actief', op: '==', value: true }], fill: '#5cb85c' },
+        { name: 'gevraagd', when: [{ attr: 'Gevraagd', op: '==', value: true }], fill: '#cfe8cf', blink: true },
+        { name: 'vrij', when: [], fill: '#f4f5f6' },
+      ],
+    },
+    'Xfer uit': {
+      title: 'Transfer out of tank (△)', title_i18n: { nl: 'Xfer uit tank (△)' }, w: 20, h: 20, faceplate: 'Xfer', builtin: true,
+      shapes: [
+        { id: 's1', type: 'rect', x: 0, y: 0, w: 20, h: 20, rx: 2, fill: 'state', stroke: '#8a929a', sw: 1 },
+        { id: 's2', type: 'line', points: [[5, 14], [15, 14], [10, 5]], closed: true, fill: 'none', stroke: 'state-inv', sw: 1.4 },
+      ],
+      badge: { attr: 'Volgorde' },
+      states: [
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm2, blink: true },
+        { name: 'actief', when: [{ attr: 'Actief', op: '==', value: true }], fill: '#5cb85c' },
+        { name: 'gevraagd', when: [{ attr: 'Gevraagd', op: '==', value: true }], fill: '#cfe8cf', blink: true },
+        { name: 'vrij', when: [], fill: '#f4f5f6' },
+      ],
+    },
   };
 
   // ---- ISA-88 phase states and commands: defaults, every number can be changed per faceplate ----
@@ -150,7 +181,7 @@ window.FerrumHMI = (() => {
     { value: 9, text: 'Stopped' }, { value: 10, text: 'Aborting' }, { value: 11, text: 'Aborted' },
   ];
   const ISA88_COMMANDS = [
-    { text: 'Start', value: 1, allowedIn: [0], confirm: true },
+    { text: 'Start', value: 1, allowedIn: [0], confirm: true, interlocked: true },
     { text: 'Pause', text_i18n: { nl: 'Pauze' }, value: 3, allowedIn: [1] },
     { text: 'Resume', text_i18n: { nl: 'Hervat' }, value: 4, allowedIn: [4] },
     { text: 'Hold', value: 5, allowedIn: [1, 4] },
@@ -225,6 +256,58 @@ window.FerrumHMI = (() => {
         { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c2', type: 'alarms' }, { id: 'c3', type: 'trend', attrs: ['PV'] }] },
       ],
     },
+    'Xfer': {
+      title: '{object}', appliesTo: ['Xfer'], builtin: true,
+      menu: [
+        { text: 'Request', text_i18n: { nl: 'Aanvragen' }, attr: 'Gevraagd', value: true },
+        { text: 'Release', text_i18n: { nl: 'Vrijgeven' }, attr: 'Gevraagd', value: false },
+      ],
+      sections: [
+        { title: 'Status', controls: [
+          { id: 'c1', type: 'state', label: 'Transfer', label_i18n: { nl: 'Xfer' }, map: [
+            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Fault', text_i18n: { nl: 'Storing' }, color: C.alarm2 },
+            { when: [{ attr: 'Actief', op: '==', value: true }], text: 'Active', text_i18n: { nl: 'Actief' }, color: '#3f9a3f' },
+            { when: [{ attr: 'Gevraagd', op: '==', value: true }], text: 'Requested', text_i18n: { nl: 'Gevraagd' } },
+            { when: [], text: 'Free', text_i18n: { nl: 'Vrij' } }] },
+          { id: 'c2', type: 'value', label: 'Order', label_i18n: { nl: 'Volgorde' }, attr: 'Volgorde', decimals: 0 },
+          { id: 'c3', type: 'state', label: 'Tank', map: [
+            { when: [{ attr: 'Vrij', op: '==', value: false }], text: 'Not available', text_i18n: { nl: 'Niet beschikbaar' }, color: C.alarm2 },
+            { when: [], text: 'Available', text_i18n: { nl: 'Beschikbaar' } }] },
+        ] },
+        { title: 'Control', title_i18n: { nl: 'Bediening' }, controls: [
+          { id: 'c4', type: 'buttons', label: 'Transfer', label_i18n: { nl: 'Xfer' }, buttons: [
+            { text: 'Request', text_i18n: { nl: 'Aanvragen' }, attr: 'Gevraagd', value: true, activeWhen: [{ attr: 'Gevraagd', op: '==', value: true }] },
+            { text: 'Release', text_i18n: { nl: 'Vrijgeven' }, attr: 'Gevraagd', value: false, confirm: true, activeWhen: [{ attr: 'Gevraagd', op: '!=', value: true }] }] },
+        ] },
+      ],
+    },
+    // A line (route) in the style of the tank/line matrix: sources and destinations are
+    // the transfers named XU_<tank>_<line> (out of a tank) and XI_<tank>_<line> (into a tank).
+    'Lijn': {
+      title: '{object}', appliesTo: ['Lijn'], builtin: true, tabs: true, width: 560,
+      sections: [
+        { title: 'Production', title_i18n: { nl: 'Productie' }, controls: [
+          { id: 'c1', type: 'value', label: 'Step', label_i18n: { nl: 'Stap' }, attr: 'Status', steptext: true },
+          { id: 'c2', type: 'value', label: 'Product', attr: 'Product' },
+          { id: 'c3', type: 'value', label: 'Flow', label_i18n: { nl: 'Debiet' }, attr: 'Debiet', decimals: 0 },
+          { id: 'c4', type: 'value', label: 'Total', label_i18n: { nl: 'Totaal' }, attr: 'Totaal', decimals: 0 },
+          { id: 'c5', type: 'routes', label: 'Source', label_i18n: { nl: 'Bron' }, pattern: 'XU_*_{object}', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] },
+          { id: 'c6', type: 'routes', label: 'Destination', label_i18n: { nl: 'Bestemming' }, pattern: 'XI_*_{object}', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] },
+        ] },
+        { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
+          { id: 'c7', type: 'phaselist', phases: [
+            { label: 'Production', label_i18n: { nl: 'Productie' }, stateAttr: 'FaseStatus', commandAttr: 'FaseCommando', interlocks: [
+              { text: 'Emergency stop OK', text_i18n: { nl: 'Noodstop in orde' }, when: [{ attr: 'NoodstopOk', op: '==', value: true }] },
+              { text: 'No valve fault', text_i18n: { nl: 'Geen klepfout' }, when: [{ attr: 'KleppenOk', op: '==', value: true }] },
+              { text: 'Source available', text_i18n: { nl: 'Bron beschikbaar' }, when: [{ attr: 'BronOk', op: '==', value: true }] },
+              { text: 'Destination available', text_i18n: { nl: 'Bestemming beschikbaar' }, when: [{ attr: 'BestemmingOk', op: '==', value: true }] }] },
+            { label: 'CIP', stateAttr: 'CipStatus', commandAttr: 'CipCommando', interlocks: [
+              { text: 'Emergency stop OK', text_i18n: { nl: 'Noodstop in orde' }, when: [{ attr: 'NoodstopOk', op: '==', value: true }] }] },
+          ] },
+        ] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c8', type: 'alarms' }, { id: 'c9', type: 'trend', attrs: ['Debiet', 'Totaal', 'Status'] }] },
+      ],
+    },
   };
 
   // ---- helpers ----
@@ -234,7 +317,8 @@ window.FerrumHMI = (() => {
     if (parent) parent.appendChild(e);
     return e;
   }
-  function tagOf(obj, attr, map) { const a = (map && map[attr]) || attr; return obj ? obj + '.' + a : a; }
+  // Attribute of an object; a name with a dot is already a full tag (another object's).
+  function tagOf(obj, attr, map) { const a = String((map && map[attr]) || attr || ''); return obj && !a.includes('.') ? obj + '.' + a : a; }
   function num(v) { if (typeof v === 'boolean') return v ? 1 : 0; const n = Number(v); return Number.isFinite(n) ? n : NaN; }
   function same(a, b) {
     if (typeof a === 'boolean' || typeof b === 'boolean') return (a === true || a === 1 || a === 'true') === (b === true || b === 1 || b === 'true');
@@ -265,6 +349,14 @@ window.FerrumHMI = (() => {
     if (typeof v === 'number') { const d = e.decimals ?? (Number.isInteger(v) ? 0 : 1); return v.toLocaleString(window.I18n ? I18n.locale : undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); }
     return String(v);
   }
+  // Value as text: value → text list, step text from the catalogue, or formatted.
+  function valueText(smp, c, obj, ctx) {
+    if (!smp || smp.v === null || smp.v === undefined) return '–';
+    const m = (c.map || []).find(x => same(x.value, smp.v));
+    if (m) return L(m, 'text');
+    if (c.steptext && ctx.stepText) { const t = ctx.stepText(obj, smp.v); if (t) return `${fmtValue(smp.v, { decimals: 0 })} - ${t}`; }
+    return fmtValue(smp.v, c);
+  }
   function fill(template, vars) { return String(template ?? '').replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m); }
   function symbolOf(name, lib) { return (lib.symbols && lib.symbols[name]) || BUILTIN_SYMBOLS[name] || null; }
   function faceplateFor(obj, lib, objects, explicit) {
@@ -287,6 +379,7 @@ window.FerrumHMI = (() => {
     }
     if (e.type === 'text') { const s = e.size || 14, w = (String(e.text || '').length || 1) * s * 0.55; const ax = e.anchor === 'middle' ? w / 2 : e.anchor === 'end' ? w : 0; return { x: e.x - ax, y: e.y - s, w, h: s * 1.25 }; }
     if (e.type === 'value') { const s = e.size || 14; return { x: e.x, y: e.y, w: e.w || 90, h: e.h || s + 10 }; }
+    if (e.type === 'card') return { x: e.x || 0, y: e.y || 0, w: e.w || 190, h: cardHeight(e) };
     return { x: e.x || 0, y: e.y || 0, w: e.w || 0, h: e.h || 0 };
   }
 
@@ -337,6 +430,14 @@ window.FerrumHMI = (() => {
       for (const sh of sym.shapes) shape(sh, inner, { fill: fillC, inv });
     }
     if (state?.blink && !ctx.editor) g.classList.add('hmi-blink');
+    if (sym.badge?.attr) {
+      const b = ctx.editor ? null : ctx.value(tagOf(e.object, sym.badge.attr, map));
+      if (b && b.v && num(b.v) !== 0) {
+        const t = String(fmtValue(b.v, { decimals: 0 }));
+        el('rect', { x: w - 1, y: h - 11, width: 6 + t.length * 6, height: 12, fill: '#ffffff', stroke: C.line, 'stroke-width': 0.8 }, g);
+        const bt = el('text', { x: w + 2, y: h - 1.5, 'font-size': 10, fill: C.text, 'font-family': 'system-ui, sans-serif' }, g); bt.textContent = t;
+      }
+    }
     if (e.manualAttr && !ctx.editor && test([{ attr: e.manualAttr, op: '==', value: e.manualValue ?? true }], e.object, ctx, map)) {
       // Hand-mode marker: a small "H" box at the top right (ISA-101: show a deviation from normal).
       el('rect', { x: w - 2, y: -10, width: 12, height: 12, fill: C.manual }, g);
@@ -377,6 +478,61 @@ window.FerrumHMI = (() => {
     const ag = el('g', { transform: `translate(${-14} ${-14})`, class: a.unacked ? 'hmi-blink' : '' }, g);
     el('rect', { x: 0, y: 0, width: 14, height: 14, fill: col, stroke: '#000', 'stroke-width': 0.8 }, ag);
     const t = el('text', { x: 7, y: 11, 'font-size': 10, 'text-anchor': 'middle', fill: a.prio === 3 ? '#000' : '#fff', 'font-weight': 700 }, ag); t.textContent = a.prio;
+  }
+
+  // ---- object card (tank, line, unit): title, status, level bar and rows of values ----
+  const CARD_HEAD = 24;
+  function cardHeight(e) { return e.h && e.h > CARD_HEAD ? Math.max(e.h, CARD_HEAD + 8) : CARD_HEAD + 8 + (e.rows || []).length * ((e.rowH || 20) + 2); }
+  function drawCard(e, g, ctx) {
+    const w = e.w || 190, h = cardHeight(e), rh = e.rowH || 20, fs = e.size || 11;
+    const obj = e.object;
+    el('rect', { x: 0, y: 0, width: w, height: h, rx: 3, fill: e.bg || '#f2f3f4', stroke: '#9aa3ad', 'stroke-width': 1 }, g);
+    // Status indicator: colour from the status list (first match), grey otherwise.
+    let stColor = '#b8bec4';
+    if (e.statusAttr && !ctx.editor) {
+      const smp = ctx.value(tagOf(obj, e.statusAttr));
+      const m = smp ? (e.statusMap || []).find(x => same(x.value, smp.v)) : null;
+      if (m?.color) stColor = m.color; else if (smp && !smp.good) stColor = C.bad;
+    } else if (ctx.editor && e.statusAttr) stColor = (e.statusMap || [])[0]?.color || stColor;
+    el('rect', { x: 6, y: 6, width: 7, height: 13, fill: stColor }, g);
+    const title = el('text', { x: 18, y: 17, 'font-size': fs + 1, 'font-weight': 700, fill: C.text, 'font-family': 'system-ui, sans-serif' }, g);
+    title.textContent = fill(L(e, 'title') || '{object}', { object: obj || '', description: L(ctx.objects?.get?.(obj), 'description') });
+    // Optional value in the header, right-aligned (a line card: "L201 ... 7,750 kg").
+    const hv = e.headValue;
+    if (hv?.attr) {
+      const smp = ctx.editor ? null : ctx.value(tagOf(obj, hv.attr));
+      const unit = hv.unit ?? ctx.tags?.get?.(tagOf(obj, hv.attr))?.unit ?? '';
+      const t = el('text', { x: w - 6, y: 17, 'font-size': fs, 'text-anchor': 'end', fill: smp && !smp.good ? C.bad : C.text, 'font-family': 'system-ui, sans-serif', 'font-variant-numeric': 'tabular-nums' }, g);
+      t.textContent = ctx.editor ? `${hv.attr}${unit ? ' ' + unit : ''}` : `${valueText(smp, hv, obj, ctx)}${unit ? ' ' + unit : ''}`;
+    }
+    const lv = e.level;
+    const barW = lv?.attr ? 8 : 0;
+    if (barW) {
+      const smp = ctx.editor ? { v: ((lv.max ?? 100) - (lv.min ?? 0)) * 0.6 + (lv.min ?? 0) } : ctx.value(tagOf(obj, lv.attr));
+      const min = lv.min ?? 0, max = lv.max ?? 100;
+      const frac = smp && smp.v !== null && smp.v !== undefined ? Math.max(0, Math.min(1, (num(smp.v) - min) / ((max - min) || 1))) : 0;
+      const bh = h - CARD_HEAD - 6;
+      el('rect', { x: w - barW - 5, y: CARD_HEAD - 18, width: barW, height: bh + 18, fill: '#ffffff', stroke: '#b8bec4', 'stroke-width': 0.8 }, g);
+      el('rect', { x: w - barW - 5, y: CARD_HEAD - 18 + (bh + 18) * (1 - frac), width: barW, height: (bh + 18) * frac, fill: lv.fill || '#8c8ff0' }, g);
+    }
+    const inner = w - 10 - (barW ? barW + 6 : 0);
+    (e.rows || []).forEach((r, i) => {
+      const y = CARD_HEAD + 4 + i * (rh + 2);
+      const lw = r.label ? Math.round(inner * (r.split ?? 0.55)) : 0;
+      const smp = ctx.editor ? null : ctx.value(tagOf(obj, r.attr));
+      const m = smp ? (r.map || []).find(x => same(x.value, smp.v)) : null;
+      if (r.label) {
+        el('rect', { x: 5, y, width: lw - 2, height: rh, fill: m?.labelColor || r.labelBg || '#dde1e5', stroke: '#c4c9ce', 'stroke-width': 0.6 }, g);
+        const lt = el('text', { x: 8, y: y + rh / 2 + fs * 0.36, 'font-size': fs, fill: C.text, 'font-family': 'system-ui, sans-serif' }, g); lt.textContent = L(r, 'label');
+      }
+      const vx = 5 + lw, vw = inner - lw;
+      el('rect', { x: vx, y, width: vw, height: rh, fill: m?.color || '#ffffff', stroke: '#c4c9ce', 'stroke-width': 0.6 }, g);
+      const unit = r.unit ?? ctx.tags?.get?.(tagOf(obj, r.attr))?.unit ?? '';
+      const txt = ctx.editor ? (r.attr ? `${r.attr}${unit ? ' ' + unit : ''}` : '') : `${valueText(smp, r, obj, ctx)}${unit && !m ? ' ' + unit : ''}`;
+      const right = r.align !== 'start' && (!smp || typeof smp.v === 'number');
+      const vt = el('text', { x: right ? vx + vw - 4 : vx + 4, y: y + rh / 2 + fs * 0.36, 'font-size': fs, 'text-anchor': right ? 'end' : 'start', fill: smp && !smp.good ? C.bad : (m?.color ? '#ffffff' : C.text), 'font-family': 'system-ui, sans-serif', 'font-variant-numeric': 'tabular-nums' }, g);
+      vt.textContent = txt;
+    });
   }
 
   // ---- one display element; returns its <g> ----
@@ -440,6 +596,7 @@ window.FerrumHMI = (() => {
         if (e.label?.show && ownLabel) drawLabel(Object.assign({}, e, { object: e.label.text ? obj : tag }), outer, ctx, w, h);
         break;
       }
+      case 'card': drawCard(e, outer, ctx); break;
       case 'bar': {
         const w = e.w || 16, h = e.h || 100, min = e.min ?? 0, max = e.max ?? 100;
         const smp = ctx.editor ? { v: min + (max - min) * 0.6 } : ctx.value(e.tag);
@@ -457,7 +614,8 @@ window.FerrumHMI = (() => {
         break;
       }
     }
-    if (e.type === 'symbol' && !ctx.editor) outer.classList.add('hmi-click');
+    if (e.type === 'card') drawAlarm(e, outer, ctx, e.w || 190);
+    if ((e.type === 'symbol' || e.type === 'card') && !ctx.editor) outer.classList.add('hmi-click');
     if (e.type === 'button') outer.classList.add('hmi-click');
     return outer;
   }
@@ -483,6 +641,13 @@ window.FerrumHMI = (() => {
       for (const s of sym?.states || []) for (const c of s.when || []) d.add(tagOf(e.object, c.attr, map));
       if (sym?.level) d.add(tagOf(e.object, sym.level.attr, map));
       if (e.manualAttr) d.add(tagOf(e.object, e.manualAttr, map));
+      if (sym?.badge?.attr) d.add(tagOf(e.object, sym.badge.attr, map));
+    }
+    if (e.type === 'card' && e.object) {
+      for (const r of e.rows || []) if (r.attr) d.add(tagOf(e.object, r.attr));
+      if (e.statusAttr) d.add(tagOf(e.object, e.statusAttr));
+      if (e.level?.attr) d.add(tagOf(e.object, e.level.attr));
+      if (e.headValue?.attr) d.add(tagOf(e.object, e.headValue.attr));
     }
     return d;
   }
@@ -543,9 +708,25 @@ window.FerrumHMI = (() => {
     root.textContent = '';
     const h = (name, cls, text, parent) => { const n = document.createElement(name); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; if (parent) parent.appendChild(n); return n; };
     const updaters = [];
-    for (const sec of fp.sections || []) {
+    // Sections as tabs (like Production / Phases / Parameters / Alarms) or one below the other.
+    const tabs = fp.tabs && (fp.sections || []).length > 1;
+    const tabBar = tabs ? h('div', 'fp-tabs', undefined, root) : null;
+    const panes = [];
+    const showTab = i => { panes.forEach((p, j) => { p.hidden = i !== j; }); tabBar?.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', i === j)); if (ctx.onTab) ctx.onTab(i); };
+    // Interlocks: [{ text, when }] — a condition that holds is "ok".
+    const ilState = list => (list || []).map(it => ({ it, ok: test(it.when, obj, ctx) }));
+    const renderInterlocks = (box, list) => {
+      box.textContent = '';
+      const st = ilState(list), bad = st.filter(x => !x.ok);
+      const head = h('div', 'fp-il-head ' + (bad.length ? 'bad' : 'ok'), bad.length ? T('hmi.fp.il_blocked', { count: bad.length }) : T('hmi.fp.il_all_ok'), box);
+      head.title = '';
+      for (const { it, ok } of st) h('div', 'fp-il ' + (ok ? 'ok' : 'bad'), (ok ? '✓ ' : '⛔ ') + L(it, 'text'), box);
+    };
+    (fp.sections || []).forEach((sec, si) => {
       const s = h('div', 'fp-section', undefined, root);
-      if (sec.title) h('div', 'fp-section-title', L(sec, 'title'), s);
+      panes.push(s);
+      if (tabs) { const b = h('button', 'fp-tab', L(sec, 'title') || String(si + 1), tabBar); b.onclick = () => showTab(si); }
+      else if (sec.title) h('div', 'fp-section-title', L(sec, 'title'), s);
       for (const c of sec.controls || []) {
         const row = h('div', 'fp-row fp-ctl-' + c.type, undefined, s);
         const label = L(c, 'label');
@@ -557,7 +738,7 @@ window.FerrumHMI = (() => {
           case 'value': {
             const tag = tagOf(obj, c.attr); const unit = c.unit ?? ctx.tags?.get?.(tag)?.unit ?? '';
             const v = h('span', 'fp-value' + (c.big ? ' big' : ''), '–', body); const u = h('span', 'fp-unit', unit, body);
-            updaters.push(() => { const smp = ctx.value(tag); v.textContent = smp ? fmtValue(smp.v, c) : '–'; v.classList.toggle('bad', !!smp && !smp.good); u.textContent = unit; });
+            updaters.push(() => { const smp = ctx.value(tag); v.textContent = valueText(smp, c, obj, ctx); v.classList.toggle('bad', !!smp && !smp.good); u.textContent = (c.map || []).some(x => smp && same(x.value, smp.v)) ? '' : unit; });
             if (!ctx.tags?.has?.(tag)) { v.title = T('hmi.fp.unknown_tag', { tag }); v.classList.add('missing'); }
             break;
           }
@@ -605,6 +786,92 @@ window.FerrumHMI = (() => {
             });
             break;
           }
+          case 'interlocks': {
+            const box = h('div', 'fp-ils', undefined, body);
+            updaters.push(() => renderInterlocks(box, c.items));
+            break;
+          }
+          case 'routes': {
+            // Sources or destinations: objects matching a pattern such as XF_*_{object}
+            // (the transfers of this line), plus fixed items. Ticking one writes the
+            // select attribute of that object; the PLC decides what happens.
+            const list = h('div', 'fp-routes', undefined, body);
+            const items = [];
+            if (c.pattern) {
+              const esc = x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+              const re = new RegExp('^' + esc(c.pattern).replace('\\{object\\}', esc(obj)).replace(/\*/g, '(.+?)') + '$');
+              for (const name of [...(ctx.objects?.keys?.() || [])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
+                const m = name.match(re); if (m) items.push({ object: name, text: m.slice(1).join(' ') || name });
+              }
+            }
+            for (const it of c.items || []) items.push({ object: it.object, text: L(it, 'text') || it.object });
+            // Operators do not need an empty list (a line that only fills tanks has no
+            // tank as source); the editor preview says why it is empty.
+            if (!items.length) { if ('preview' in ctx) h('div', 'fp-note', T('hmi.fp.no_routes', { pattern: c.pattern || '' }), list); else row.hidden = true; }
+            const rows = items.map(it => {
+              const r = h('div', 'fp-route', undefined, list);
+              const cb = h('input', '', undefined, r); cb.type = 'checkbox';
+              const prio = h('span', 'fp-prio', '', r);
+              h('span', 'fp-route-name', it.text, r);
+              const blk = h('span', 'fp-blocked', '⛔', r);
+              const sel = tagOf(it.object, c.select || 'Gevraagd');
+              cb.onchange = () => { const on = cb.checked; cb.checked = !on; ctx.write(sel, on ? (c.selectValue ?? true) : (c.deselectValue ?? false), { text: `${label || T('hmi.fp.route')}: ${it.text} ${on ? T('hmi.fp.select') : T('hmi.fp.deselect')}`, confirm: !!c.confirm }); };
+              return { it, cb, prio, blk, r, sel };
+            });
+            updaters.push(() => {
+              for (const x of rows) {
+                const v = ctx.value(x.sel)?.v;
+                const on = v === true || (typeof v === 'number' && v !== 0);
+                x.cb.checked = on; x.r.classList.toggle('on', on);
+                const p = c.prio ? ctx.value(tagOf(x.it.object, c.prio))?.v : null;
+                x.prio.textContent = p && num(p) !== 0 ? String(p) : '';
+                const avail = !c.available?.length || test(c.available, x.it.object, ctx);
+                x.blk.hidden = avail; x.cb.disabled = !ctx.canWrite || (!avail && !on);
+                const act = c.active ? ctx.value(tagOf(x.it.object, c.active))?.v : null;
+                x.r.classList.toggle('active', act === true || (typeof act === 'number' && act !== 0));
+              }
+            });
+            break;
+          }
+          case 'phaselist': {
+            // Several phases of one unit: pick one, see its state, its interlocks and its commands.
+            const states = c.states?.length ? c.states : ISA88_STATES, cmds = c.commands?.length ? c.commands : ISA88_COMMANDS;
+            const list = h('div', 'fp-phases', undefined, body);
+            let cur = 0;
+            const rows = (c.phases || []).map((ph, i) => {
+              const r = h('div', 'fp-phase', undefined, list);
+              const ic = h('span', 'fp-phase-ic', '', r);
+              h('span', 'fp-phase-name', L(ph, 'label') || ph.stateAttr, r);
+              const st = h('span', 'fp-phase-st', '', r);
+              const blk = h('span', 'fp-blocked', '⛔', r);
+              r.onclick = () => { cur = i; update(); };
+              return { ph, r, ic, st, blk };
+            });
+            const bar = h('div', 'fp-phase-cmds', undefined, body);
+            const ils = h('div', 'fp-ils', undefined, body);
+            const btns = cmds.map(cm => {
+              const b = h('button', 'fp-btn' + (cm.danger ? ' danger' : ''), L(cm, 'text'), bar);
+              b.onclick = () => { const ph = c.phases[cur]; if (ph) ctx.write(tagOf(obj, ph.commandAttr), cm.value, { text: `${L(ph, 'label') || T('hmi.fp.phase')}: ${L(cm, 'text')}`, confirm: !!cm.confirm }); };
+              return [b, cm];
+            });
+            updaters.push(() => {
+              rows.forEach((x, i) => {
+                const smp = ctx.value(tagOf(obj, x.ph.stateAttr)); const v = smp ? num(smp.v) : NaN;
+                const s = states.find(y => num(y.value) === v);
+                x.st.textContent = s ? L(s, 'text') : (smp ? String(smp.v) : '–');
+                x.ic.textContent = v === 1 ? '▶' : (v === 4 || v === 6) ? '❚❚' : (v === 10 || v === 11) ? '✕' : '';
+                x.r.classList.toggle('run', v === 1);
+                x.r.classList.toggle('sel', i === cur);
+                x.blk.hidden = ilState(x.ph.interlocks).every(y => y.ok);
+              });
+              const ph = c.phases?.[cur];
+              const smp = ph ? ctx.value(tagOf(obj, ph.stateAttr)) : null; const v = smp ? num(smp.v) : NaN;
+              const ok = ph ? ilState(ph.interlocks).every(y => y.ok) : false;
+              for (const [b, cm] of btns) b.disabled = !ph || !enabled() || !(cm.allowedIn || []).some(x => num(x) === v) || (cm.interlocked && !ok);
+              if (ph?.interlocks?.length) renderInterlocks(ils, ph.interlocks); else ils.textContent = '';
+            });
+            break;
+          }
           case 'alarms': {
             const list = h('div', 'fp-alarms', undefined, body);
             updaters.push(() => {
@@ -622,11 +889,12 @@ window.FerrumHMI = (() => {
           }
         }
       }
-    }
-    const update = () => updaters.forEach(f => f());
+    });
+    if (tabs) showTab(Math.min(ctx.tab || 0, panes.length - 1));
+    function update() { updaters.forEach(f => f()); }
     update();
     return { update };
   }
 
-  return { L, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
+  return { L, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
 })();

@@ -1,54 +1,88 @@
 {
   "devices": [
-    { "name": "PLC_DEMO", "kind": "s7", "address": "127.0.0.1:10102", "rack": 0, "slot": 2,
-      "scan_groups": { "default": 500, "snel": 250 } }
+    {"name": "PLC_DEMO", "kind": "s7", "address": "127.0.0.1:10102", "rack": 0, "slot": 2, "scan_groups": {"default": 500, "snel": 250}}
   ],
   "templates": [
-    { "name": "Area", "level": "area" },
-    { "name": "Tank", "level": "unit", "parameters": ["db"],
+    {"name": "Area", "level": "area"},
+    {"name": "Tank", "level": "unit", "parameters": ["db"],
       "attributes": [
-        { "name": "Niveau", "data_type": "REAL", "unit": "%", "historize": true, "log_deadband": 0.5, "io": "DB{db}.DBD0" },
-        { "name": "Temp", "data_type": "REAL", "unit": "°C", "historize": true, "log_deadband": 0.2, "io": "DB{db}.DBD4",
-          "alarms": [ { "name": "HI", "condition": { "op": "above", "limit": 70 }, "priority": 2, "deadband": 1, "message": "Temperatuur hoog: {value} °C" } ] },
-        { "name": "Product", "data_type": { "STRING": 20 }, "io": "DB{db}.DBB8" },
-        { "name": "FaseStatus", "data_type": "INT", "role": "state", "historize": true, "io": "DB{db}.DBW30" },
-        { "name": "FaseCommando", "data_type": "INT", "access": "read_write", "io": "DB{db}.DBW32" }
+        {"name": "Niveau", "data_type": "REAL", "unit": "%", "historize": true, "log_deadband": 0.5, "io": "DB{db}.DBD0"},
+        {"name": "Temp", "data_type": "REAL", "unit": "°C", "historize": true, "log_deadband": 0.2, "io": "DB{db}.DBD4", "alarms": [{"name": "HI", "condition": {"op": "above", "limit": 70}, "priority": 2, "deadband": 1, "message": "Temperatuur hoog: {value} °C"}]},
+        {"name": "Product", "data_type": {"STRING": 20}, "io": "DB{db}.DBB8"},
+        {"name": "FaseStatus", "data_type": "INT", "role": "state", "historize": true, "io": "DB{db}.DBW30"},
+        {"name": "FaseCommando", "data_type": "INT", "access": "read_write", "io": "DB{db}.DBW32"},
+        {"name": "Massa", "data_type": "REAL", "unit": "kg", "historize": true, "log_deadband": 50, "io": "DB{db}.DBD34"}
       ] },
-    { "name": "Klep", "level": "control_module", "parameters": ["db", "byte"],
+    {"name": "Klep", "level": "control_module", "parameters": ["db", "byte"],
       "attributes": [
-        { "name": "Open", "data_type": "BOOL", "access": "read_write", "historize": true, "io": "DB{db}.DBX{byte}.0", "scan_group": "snel" },
-        { "name": "IsOpen", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{byte+2}.0", "scan_group": "snel" },
-        { "name": "IsDicht", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{byte+2}.1", "scan_group": "snel" },
-        { "name": "Hand", "data_type": "BOOL", "access": "read_write", "historize": true, "io": "DB{db}.DBX{byte+1}.0" }
+        {"name": "Open", "data_type": "BOOL", "access": "read_write", "historize": true, "io": "DB{db}.DBX{byte}.0", "scan_group": "snel"},
+        {"name": "IsOpen", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{byte+2}.0", "scan_group": "snel"},
+        {"name": "IsDicht", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{byte+2}.1", "scan_group": "snel"},
+        {"name": "Hand", "data_type": "BOOL", "access": "read_write", "historize": true, "io": "DB{db}.DBX{byte+1}.0"}
       ] },
-    { "name": "Motor", "level": "control_module", "parameters": ["db", "base"],
+    {"name": "Motor", "level": "control_module", "parameters": ["db", "base"],
       "attributes": [
-        { "name": "Draait", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.0", "scan_group": "snel" },
-        { "name": "Storing", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.1", "scan_group": "snel",
-          "alarms": [ { "name": "Storing", "condition": { "op": "equals", "value": true }, "priority": 1, "message": "Motor in storing" } ] },
-        { "name": "Start", "data_type": "BOOL", "access": "read_write", "io": "DB{db}.DBX{base+1}.0" },
-        { "name": "Toerental", "data_type": "REAL", "unit": "rpm", "historize": true, "io": "DB{db}.DBD{base+2}" }
+        {"name": "Draait", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.0", "scan_group": "snel"},
+        {"name": "Storing", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.1", "scan_group": "snel", "alarms": [{"name": "Storing", "condition": {"op": "equals", "value": true}, "priority": 1, "message": "Motor in storing"}]},
+        {"name": "Start", "data_type": "BOOL", "access": "read_write", "io": "DB{db}.DBX{base+1}.0"},
+        {"name": "Toerental", "data_type": "REAL", "unit": "rpm", "historize": true, "io": "DB{db}.DBD{base+2}"}
       ] },
-    { "name": "Pomp", "level": "control_module", "parent": "Motor",
+    {"name": "Pomp", "level": "control_module", "parent": "Motor",
       "attributes": [
-        { "name": "Debiet", "data_type": "REAL", "unit": "m3/h", "historize": true, "io": "DB{db}.DBD{base+6}" }
+        {"name": "Debiet", "data_type": "REAL", "unit": "m3/h", "historize": true, "io": "DB{db}.DBD{base+6}"}
       ] },
-    { "name": "Meting", "level": "control_module", "parameters": ["db", "base"],
+    {"name": "Meting", "level": "control_module", "parameters": ["db", "base"],
       "attributes": [
-        { "name": "PV", "data_type": "REAL", "unit": "°C", "historize": true, "io": "DB{db}.DBD{base}" },
-        { "name": "Storing", "data_type": "BOOL", "io": "DB{db}.DBX{base+4}.0" }
+        {"name": "PV", "data_type": "REAL", "unit": "°C", "historize": true, "io": "DB{db}.DBD{base}"},
+        {"name": "Storing", "data_type": "BOOL", "io": "DB{db}.DBX{base+4}.0"}
+      ] },
+    {"name": "Lijn", "level": "unit", "parameters": ["db"],
+      "attributes": [
+        {"name": "Status", "data_type": "INT", "role": "state", "historize": true, "io": "DB{db}.DBW0"},
+        {"name": "Debiet", "data_type": "REAL", "unit": "m3/h", "historize": true, "log_deadband": 0.2, "io": "DB{db}.DBD2"},
+        {"name": "Totaal", "data_type": "REAL", "unit": "kg", "historize": true, "log_deadband": 50, "io": "DB{db}.DBD6"},
+        {"name": "Product", "data_type": {"STRING": 20}, "io": "DB{db}.DBB10"},
+        {"name": "Temp", "data_type": "REAL", "unit": "°C", "historize": true, "log_deadband": 0.2, "io": "DB{db}.DBD32"},
+        {"name": "FaseStatus", "data_type": "INT", "role": "state", "historize": true, "io": "DB{db}.DBW36"},
+        {"name": "FaseCommando", "data_type": "INT", "access": "read_write", "io": "DB{db}.DBW38"},
+        {"name": "CipStatus", "data_type": "INT", "historize": true, "io": "DB{db}.DBW40"},
+        {"name": "CipCommando", "data_type": "INT", "access": "read_write", "io": "DB{db}.DBW42"},
+        {"name": "NoodstopOk", "data_type": "BOOL", "io": "DB{db}.DBX44.0"},
+        {"name": "KleppenOk", "data_type": "BOOL", "io": "DB{db}.DBX44.1"},
+        {"name": "BronOk", "data_type": "BOOL", "io": "DB{db}.DBX44.2"},
+        {"name": "BestemmingOk", "data_type": "BOOL", "io": "DB{db}.DBX44.3"}
+      ] },
+    {"name": "Xfer", "level": "equipment_module", "parameters": ["db", "byte"],
+      "attributes": [
+        {"name": "Gevraagd", "data_type": "BOOL", "access": "read_write", "historize": true, "io": "DB{db}.DBX{byte}.0"},
+        {"name": "Actief", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{byte+1}.0"},
+        {"name": "Storing", "data_type": "BOOL", "io": "DB{db}.DBX{byte+1}.1", "alarms": [{"name": "FOUT", "condition": {"op": "equals", "value": true}, "priority": 2, "message": "Xfer storing"}]},
+        {"name": "Vrij", "data_type": "BOOL", "io": "DB{db}.DBX{byte+1}.2"},
+        {"name": "Volgorde", "data_type": "INT", "io": "DB{db}.DBW{byte+2}"}
       ] }
   ],
   "instances": [
-    { "name": "Ontvangst", "template": "Area", "description": "Melkontvangst" },
-    { "name": "T101", "template": "Tank", "parent": "Ontvangst", "description": "Opslagtank rauwe melk 1", "device": "PLC_DEMO", "parameters": { "db": "20" } },
-    { "name": "T102", "template": "Tank", "parent": "Ontvangst", "description": "Opslagtank rauwe melk 2", "device": "PLC_DEMO", "parameters": { "db": "21" } },
-    { "name": "P101", "template": "Pomp", "parent": "Ontvangst", "description": "Ontvangstpomp", "device": "PLC_DEMO", "parameters": { "db": "10", "base": "0" } },
-    { "name": "P102", "template": "Pomp", "parent": "Ontvangst", "description": "Overpomp T101 → T102", "device": "PLC_DEMO", "parameters": { "db": "10", "base": "10" } },
-    { "name": "XV101", "template": "Klep", "parent": "T101", "description": "Inlaat T101", "device": "PLC_DEMO", "parameters": { "db": "30", "byte": "0" } },
-    { "name": "XV102", "template": "Klep", "parent": "T101", "description": "Uitlaat T101", "device": "PLC_DEMO", "parameters": { "db": "30", "byte": "4" } },
-    { "name": "XV103", "template": "Klep", "parent": "T102", "description": "Inlaat T102", "device": "PLC_DEMO", "parameters": { "db": "30", "byte": "8" } },
-    { "name": "XV104", "template": "Klep", "parent": "T102", "description": "Uitlaat T102", "device": "PLC_DEMO", "parameters": { "db": "30", "byte": "12" } },
-    { "name": "TT101", "template": "Meting", "parent": "T101", "description": "Temperatuur inlaat", "device": "PLC_DEMO", "parameters": { "db": "40", "base": "0" } }
+    {"name": "Ontvangst", "template": "Area", "description": "Melkontvangst"},
+    {"name": "T101", "template": "Tank", "parent": "Ontvangst", "description": "Opslagtank rauwe melk 1", "device": "PLC_DEMO", "parameters": {"db": "20"}},
+    {"name": "T102", "template": "Tank", "parent": "Ontvangst", "description": "Opslagtank rauwe melk 2", "device": "PLC_DEMO", "parameters": {"db": "21"}},
+    {"name": "T103", "template": "Tank", "parent": "Ontvangst", "description": "Opslagtank rauwe melk 3", "device": "PLC_DEMO", "parameters": {"db": "22"}},
+    {"name": "P101", "template": "Pomp", "parent": "Ontvangst", "description": "Ontvangstpomp", "device": "PLC_DEMO", "parameters": {"db": "10", "base": "0"}},
+    {"name": "P102", "template": "Pomp", "parent": "Ontvangst", "description": "Overpomp T101 → T102", "device": "PLC_DEMO", "parameters": {"db": "10", "base": "10"}},
+    {"name": "XV101", "template": "Klep", "parent": "T101", "description": "Inlaat T101", "device": "PLC_DEMO", "parameters": {"db": "30", "byte": "0"}},
+    {"name": "XV102", "template": "Klep", "parent": "T101", "description": "Uitlaat T101", "device": "PLC_DEMO", "parameters": {"db": "30", "byte": "4"}},
+    {"name": "XV103", "template": "Klep", "parent": "T102", "description": "Inlaat T102", "device": "PLC_DEMO", "parameters": {"db": "30", "byte": "8"}},
+    {"name": "XV104", "template": "Klep", "parent": "T102", "description": "Uitlaat T102", "device": "PLC_DEMO", "parameters": {"db": "30", "byte": "12"}},
+    {"name": "TT101", "template": "Meting", "parent": "T101", "description": "Temperatuur inlaat", "device": "PLC_DEMO", "parameters": {"db": "40", "base": "0"}},
+    {"name": "L201", "template": "Lijn", "parent": "Ontvangst", "description": "Ontvangst", "device": "PLC_DEMO", "parameters": {"db": "50"}},
+    {"name": "L202", "template": "Lijn", "parent": "Ontvangst", "description": "Thermiseur 1235", "device": "PLC_DEMO", "parameters": {"db": "51"}},
+    {"name": "L203", "template": "Lijn", "parent": "Ontvangst", "description": "Thermiseur 1255", "device": "PLC_DEMO", "parameters": {"db": "52"}},
+    {"name": "XI_T101_L201", "template": "Xfer", "parent": "T101", "description": "Xfer L201 naar T101", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "0"}},
+    {"name": "XU_T101_L202", "template": "Xfer", "parent": "T101", "description": "Xfer T101 naar L202", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "4"}},
+    {"name": "XU_T101_L203", "template": "Xfer", "parent": "T101", "description": "Xfer T101 naar L203", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "8"}},
+    {"name": "XI_T102_L201", "template": "Xfer", "parent": "T102", "description": "Xfer L201 naar T102", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "12"}},
+    {"name": "XU_T102_L202", "template": "Xfer", "parent": "T102", "description": "Xfer T102 naar L202", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "16"}},
+    {"name": "XU_T102_L203", "template": "Xfer", "parent": "T102", "description": "Xfer T102 naar L203", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "20"}},
+    {"name": "XI_T103_L201", "template": "Xfer", "parent": "T103", "description": "Xfer L201 naar T103", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "24"}},
+    {"name": "XU_T103_L202", "template": "Xfer", "parent": "T103", "description": "Xfer T103 naar L202", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "28"}}
   ]
 }

@@ -301,7 +301,13 @@
       "phase": "Phase",
       "set": "Set",
       "tags_missing": "Tags {state} / {command} not found on {object}.",
-      "unknown_tag": "unknown tag {tag}"
+      "unknown_tag": "unknown tag {tag}",
+      "il_blocked": "{count} condition(s) not met",
+      "il_all_ok": "All conditions are OK",
+      "no_routes": "No objects match {pattern}",
+      "route": "Route",
+      "select": "Select",
+      "deselect": "Deselect"
     },
     "layers": "Layers",
     "load_failed": "Loading display: {msg}",
@@ -366,7 +372,10 @@
       "phase": "Phase (ISA-88)",
       "state": "State (text)",
       "trend": "Trend button",
-      "value": "Value"
+      "value": "Value",
+      "phaselist": "Phase list",
+      "interlocks": "Conditions (interlocks)",
+      "routes": "Sources / destinations"
     },
     "dash": "Dashes",
     "decimals": "Decimals",
@@ -541,7 +550,8 @@
       "rect": "Rectangle",
       "symbol": "Symbol",
       "text": "Text",
-      "value": "Value"
+      "value": "Value",
+      "card": "Object card"
     },
     "tag_help": "For example Tank1.Temp or Tank1.Level.",
     "tagnames_of": "Tag names of {count} symbols",
@@ -571,7 +581,66 @@
     "visible_when": "Only show when",
     "what_changed": "What changed? (goes into the version history and audit trail)",
     "when": "When",
-    "width_px": "Width (px)"
+    "width_px": "Width (px)",
+    "steptext": "step text",
+    "steptext_help": "Show the value as \"number - step text\" from the step-text catalogue of the object's unit.",
+    "object": "Object",
+    "fp_tabs": "Show sections as tabs",
+    "card": {
+      "row_h": "Row height",
+      "status": "Status attribute",
+      "status_colors": "Status colours",
+      "status_help": "One per line: value=text colour, e.g. \"1=Running #5cb85c\". Unlisted values stay grey.",
+      "level": "Level bar (attribute, min, max)",
+      "rows": "Rows",
+      "step": "Show as step text",
+      "apply": "Apply layout to similar cards",
+      "apply_tip": "Copy rows, status and size to all cards of objects with the same template",
+      "apply_none": "No other cards of the same template",
+      "apply_confirm": "Apply this layout to {count} other card(s)?",
+      "applied": "Layout applied to {count} card(s)",
+      "help": "A card shows an object as a block with a coloured status square, rows of values and an optional level bar. Click opens the faceplate.",
+      "head_value": "Value in header"
+    },
+    "il": {
+      "estop": "Emergency stop OK",
+      "items": "Conditions",
+      "placeholder": "Emergency stop: NoodstopOk == true",
+      "format": "Line not understood: {line}",
+      "help": "One condition per line: \"Text: condition\". The condition uses the same syntax as elsewhere, e.g. KleppenOk == true."
+    },
+    "rt": {
+      "source": "Source",
+      "production": "Production",
+      "pattern": "Object pattern",
+      "pattern_help": "Names of the xfer objects, * is any text, {object} is this object. E.g. XU_*_{object}.",
+      "select": "Select attribute",
+      "prio": "Priority attribute",
+      "active": "Active attribute",
+      "available": "Available when"
+    },
+    "pl": {
+      "phases": "Phases",
+      "add": "Add phase",
+      "help": "Each phase has its own state and command attribute. Start is blocked while one of its conditions is not met."
+    },
+    "mx": {
+      "open": "Tank/line matrix…",
+      "title": "Tank/line matrix",
+      "intro": "Tanks as columns, lines as rows, a transfer (xfer) where they cross. Names are deployed objects.",
+      "tanks": "Tanks (columns, in order)",
+      "lines_in": "Lines into the tanks (▽), one row each",
+      "lines_out": "Lines out of the tanks (△), one row each",
+      "pattern_in": "Xfer name into the tank",
+      "pattern_out": "Xfer name out of the tank",
+      "col": "Column width",
+      "row": "Row height",
+      "existing": "only where the xfer object exists",
+      "make": "Draw",
+      "need": "Enter at least one tank and one line.",
+      "done": "Drew {tanks} tanks and {lines} lines",
+      "missing": "{count} xfer(s) skipped because the object does not exist"
+    }
   },
   "level": {
     "area": "area",

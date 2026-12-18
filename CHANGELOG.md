@@ -11,6 +11,14 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
+- Procesbeelden: tank/lijn-overzichten zoals in PlantMaster. Objectkaarten (`card`:
+  status, rijen, niveaubalk, waarde in de kop), xfer-symbolen ▽/△ met volgnummer en
+  faceplate *Xfer*, en een generator *Tank/lijn-matrix* in de editor. Faceplates kunnen
+  tabbladen hebben en nieuwe bedienelementen: `routes` (bron/bestemming = xfers aanvragen),
+  `interlocks` (voorwaarden met ✓/⛔) en `phaselist` (meerdere fasen per unit, Start
+  geblokkeerd zolang een voorwaarde niet klopt). Ingebouwde faceplate *Lijn*. Waarden en
+  kaartrijen kunnen een stapnummer als staptekst tonen. Demo uitgebreid met drie lijnen en
+  xfers.
 - Meertaligheid: Engels is de basistaal van alle schermen (operator, engineering, trend,
   procesbeelden, faceplates), Nederlands wordt meegeleverd. Taal per gebruiker
   (taalmenu, `language` per gebruiker, `[i18n] default_language`), extra talen als

@@ -109,6 +109,27 @@
   .fp-btn { padding:4px 10px; } .fp-btn.on { background:#30353b; color:#fff; } .fp-btn.danger { border-color:var(--bad); color:var(--bad); }
   .fp-input { width:80px; }
   .fp-phase-cmds { display:flex; gap:4px; flex-wrap:wrap; width:100%; }
+  .fp-tabs { display:flex; gap:2px; padding:6px 10px 0; border-bottom:2px solid #2348a8; }
+  .fp-tab { background:var(--bg); color:var(--text); border:1px solid var(--line); border-bottom:0; border-radius:5px 5px 0 0; padding:4px 12px; cursor:pointer; font:inherit; font-size:12px; }
+  .fp-tab.on { background:#2348a8; color:#fff; border-color:#2348a8; }
+  .fp-ctl-routes, .fp-ctl-phaselist, .fp-ctl-interlocks { align-items:flex-start; }
+  .fp-routes, .fp-phases, .fp-ils { display:flex; flex-direction:column; gap:2px; width:100%; }
+  .fp-route, .fp-phase { display:flex; gap:6px; align-items:center; padding:3px 6px; border:1px solid var(--line); border-radius:4px; background:var(--bg); }
+  .fp-route.on { border-color:#5cb85c; }
+  .fp-route.active { background:color-mix(in srgb, #5cb85c 22%, var(--bg)); }
+  .fp-route-name, .fp-phase-name { flex:1; font-weight:600; }
+  .fp-prio { min-width:16px; text-align:center; font-size:11px; font-weight:700; color:#2348a8; }
+  .fp-blocked { font-size:12px; }
+  .fp-phase { cursor:pointer; }
+  .fp-phase.sel { outline:2px solid #2348a8; }
+  .fp-phase.run .fp-phase-ic { color:#3f9a3f; }
+  .fp-phase-ic { width:18px; text-align:center; }
+  .fp-phase-st { color:var(--muted); font-size:12px; }
+  .fp-il-head { font-weight:600; padding:2px 0; }
+  .fp-il-head.ok, .fp-il.ok { color:var(--good, #1f7a3d); }
+  .fp-il-head.bad, .fp-il.bad { color:var(--bad, #b42318); }
+  .fp-il.ok { opacity:.7; }
+  .fp-ctl-phaselist .fp-phase-cmds { margin:6px 0; }
   .prio { display:inline-block; min-width:20px; text-align:center; border-radius:3px; color:#fff; font-weight:600; font-size:11px; padding:0 4px; }
   .p1 { background:#d4202a; } .p2 { background:#e8780c; } .p3 { background:#e6c700; color:#000; } .p4 { background:#2f6fb5; }
   .toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#30353b; color:#fff; padding:8px 14px; border-radius:6px; z-index:30; max-width:80vw; }
@@ -152,6 +173,7 @@
     <div class="pane" id="p-add" hidden>
       <h3 data-i18n="hmie.draw">Draw</h3>
       <div class="tools" id="tools"></div>
+      <div style="padding:6px 8px 0" class="display-only"><button id="b-matrix" style="width:100%" data-i18n="hmie.mx.open">Tank/line matrix…</button></div>
       <h3 data-i18n="hmie.symbols">Symbols</h3>
       <div class="syms" id="syms"></div>
       <p class="hint" data-i18n="hmie.symbols_hint"></p>
@@ -191,6 +213,22 @@
   <label style="display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" id="save-release"> <span data-i18n="hmie.release_now">release to operators right away</span></label>
   <div class="err" id="save-err"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button><button class="pri" value="ok" data-i18n="common.save">Save</button></div>
+</form></dialog>
+<dialog id="d-matrix"><form method="dialog" id="f-matrix">
+  <strong data-i18n="hmie.mx.title">Tank/line matrix</strong>
+  <div class="meta" data-i18n="hmie.mx.intro">Tanks as columns, lines as rows, a transfer (xfer) where they cross. Names are deployed objects.</div>
+  <label data-i18n="hmie.mx.tanks">Tanks (columns, in order)</label><input id="mx-tanks" list="dl-obj" placeholder="T101, T102, T103">
+  <label data-i18n="hmie.mx.lines_in">Lines into the tanks (▽), one row each</label><input id="mx-in" placeholder="L201">
+  <label data-i18n="hmie.mx.lines_out">Lines out of the tanks (△), one row each</label><input id="mx-out" placeholder="L202, L203">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
+    <div><label data-i18n="hmie.mx.pattern_in">Xfer name into the tank</label><input id="mx-pin" value="XI_{tank}_{line}"></div>
+    <div><label data-i18n="hmie.mx.pattern_out">Xfer name out of the tank</label><input id="mx-pout" value="XU_{tank}_{line}"></div>
+    <div><label data-i18n="hmie.mx.col">Column width</label><input id="mx-col" type="number" value="130"></div>
+    <div><label data-i18n="hmie.mx.row">Row height</label><input id="mx-row" type="number" value="40"></div>
+  </div>
+  <label style="display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" id="mx-existing" checked> <span data-i18n="hmie.mx.existing">only where the xfer object exists</span></label>
+  <div class="err" id="mx-err"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button><button class="pri" value="ok" data-i18n="hmie.mx.make">Draw</button></div>
 </form></dialog>
 <dialog id="d-versions"><form method="dialog">
   <strong><span data-i18n="hmie.versions_of">Versions of</span> <span id="ver-name"></span></strong>
@@ -421,12 +459,13 @@ $('#l-add').onclick = () => { checkpoint(); const id = uid('l'); doc.layers.push
 
 const TOOLS = kind => kind === 'symbol'
   ? [['select', T('hmie.tool.select')], ['line', T('hmie.tool.line')], ['polygon', T('hmie.tool.polygon')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')]]
-  : [['select', T('hmie.tool.select')], ['line', T('hmie.tool.pipe')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')], ['value', T('hmie.t.value')], ['bar', T('hmie.t.bar')], ['button', T('hmi.button')], ['image', T('hmie.t.image')]];
+  : [['select', T('hmie.tool.select')], ['line', T('hmie.tool.pipe')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')], ['value', T('hmie.t.value')], ['bar', T('hmie.t.bar')], ['button', T('hmi.button')], ['card', T('hmie.t.card')], ['image', T('hmie.t.image')]];
 function renderTools() {
   const box = $('#tools'); box.textContent = '';
   for (const [t, label] of TOOLS(kind)) box.append(h('button', { class: t === tool ? 'on' : '', onclick: () => setTool(t) }, label));
   const sb = $('#syms'); sb.textContent = '';
   $('#syms').previousElementSibling.hidden = sb.hidden = kind !== 'display';
+  document.querySelectorAll('.display-only').forEach(n => n.hidden = kind !== 'display');
   if (kind !== 'display') return;
   const all = Object.assign({}, H.BUILTIN_SYMBOLS, lib.symbols);
   for (const [n, s] of Object.entries(all)) {
@@ -491,6 +530,32 @@ function addSymbol(sym, obj, x, y) {
   const prev = activeLayer; if (layer && activeLayer !== layer && doc.layers.find(l => l.id === activeLayer)?.name.match(/waard|value|tagnam/i)) activeLayer = layer;
   addElement(e); activeLayer = prev;
 }
+// Card with the object's own values: texts first (product), then measurements with a unit.
+// ISA-88 colours for a status square fed by a phase state: running green, paused and
+// held blue, stopped/aborted red, the rest grey.
+const CARD_STATUS = [{ value: 1, text: '', color: '#5cb85c' }, { value: 4, text: '', color: '#2f6fb5' }, { value: 6, text: '', color: '#2f6fb5' }, { value: 9, text: '', color: '#d4202a' }, { value: 11, text: '', color: '#d4202a' }];
+// A card in the style of a tank overview: status square from the state attribute,
+// level bar from a percentage, then the text attribute (product) and a few values
+// with their unit and without a label.
+function defaultCard(obj, x, y, w) {
+  const own = obj ? [...tags.values()].filter(t => t.name.startsWith(obj + '.') && !t.writable) : [];
+  const attr = t => t.name.slice(obj.length + 1);
+  const isText = t => typeof t.data_type === 'object';
+  const state = own.find(t => t.role === 'state');
+  const level = own.find(t => t.data_type === 'REAL' && t.unit === '%');
+  const rows = own.filter(isText).slice(0, 1).map(t => ({ attr: attr(t), align: 'start' }))
+    .concat(own.filter(t => !isText(t) && t.data_type !== 'BOOL' && t !== state && t !== level).slice(0, 3)
+      .map(t => ({ attr: attr(t), decimals: t.data_type === 'REAL' && !/^(kg|l|t)$/.test(t.unit || '') ? 1 : 0 })));
+  const card = { type: 'card', object: obj || undefined, title: '{object}', x: snapG(x), y: snapG(y), w: w || 150, rows };
+  if (state) { card.statusAttr = attr(state); card.statusMap = clone(CARD_STATUS); }
+  if (level) card.level = { attr: attr(level), min: 0, max: 100 };
+  return card;
+}
+function addCard(obj, x, y) {
+  const layer = doc.layers.find(l => /tank|machine|equip|lijn/i.test(l.name))?.id;
+  const prev = activeLayer; if (layer) activeLayer = layer;
+  addElement(defaultCard(obj, x, y)); activeLayer = prev;
+}
 function addValue(tag, x, y) {
   const layer = doc.layers.find(l => /waard|value/i.test(l.name))?.id;
   const prev = activeLayer; if (layer) activeLayer = layer;
@@ -503,6 +568,7 @@ $('#canvas').addEventListener('drop', ev => {
   let d; try { d = JSON.parse(ev.dataTransfer.getData('text/x-ferrum')); } catch { return; }
   const [x, y] = toDoc(ev);
   if (d.symbol) addSymbol(d.symbol, null, x, y);
+  else if (d.object && ev.shiftKey) addCard(d.object, x, y);
   else if (d.object) addSymbol(symbolForTemplate(objects.get(d.object)?.template), d.object, x, y);
   else if (d.tag) addValue(d.tag, x, y);
 });
@@ -549,7 +615,7 @@ svgEl.addEventListener('pointerdown', ev => {
     } else drawing.points.push(drawing.points[drawing.points.length - 1].slice());
     drawPreview(); return;
   }
-  if (['rect', 'ellipse', 'text', 'value', 'bar', 'button'].includes(tool)) { drag = { mode: 'create', x0: snapG(x), y0: snapG(y), x1: snapG(x), y1: snapG(y) }; return; }
+  if (['rect', 'ellipse', 'text', 'value', 'bar', 'button', 'card'].includes(tool)) { drag = { mode: 'create', x0: snapG(x), y0: snapG(y), x1: snapG(x), y1: snapG(y) }; return; }
   const t = ev.target;
   if (t.dataset.vertex !== undefined) { const e = items().find(i => sel.has(i.id)); checkpoint(); drag = { mode: 'vertex', e, i: +t.dataset.vertex }; return; }
   if (t.dataset.handle) { const e = items().find(i => sel.has(i.id)); checkpoint(); drag = { mode: 'resize', e, hd: t.dataset.handle, b: H.bbox(e), x0: x, y0: y, ratio: (e.w || 1) / (e.h || 1) }; return; }
@@ -633,6 +699,7 @@ svgEl.addEventListener('pointerup', ev => {
       case 'value': e = { type: 'value', tag: '', x, y, w: small ? 90 : w, h: small ? 24 : hh, size: 14, format: '{value} {unit}', align: 'end' }; break;
       case 'bar': e = { type: 'bar', tag: '', x, y, w: small ? 16 : w, h: small ? 100 : hh, min: 0, max: 100 }; break;
       case 'button': e = { type: 'button', text: T('hmi.button'), x, y, w: small ? 120 : w, h: small ? 32 : hh, action: { type: 'display', target: '' } }; break;
+      case 'card': e = defaultCard(null, x, y, small ? 0 : w); break;
     }
     if (e) addElement(e);
     setTool('select'); return;
@@ -773,7 +840,7 @@ function renderProps() {
     return;
   }
   const e = list[0];
-  const typeName = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), button: T('hmi.button') }[e.type];
+  const typeName = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), button: T('hmi.button'), card: T('hmie.t.card') }[e.type];
   box.append(h('h4', {}, typeName + (e.object ? ' · ' + e.object : '')));
   const add = (f, help) => box.append(...field(e, f, redraw, help));
   if (kind === 'display') {
@@ -820,6 +887,7 @@ function renderProps() {
       add(['unit', T('eng.col.unit'), 'text', { placeholder: T('hmie.from_tag') }]);
       add(['onText', T('hmie.on_text'), 'text', { placeholder: T('common.on') }]);
       add(['offText', T('hmie.off_text'), 'text', { placeholder: T('common.off') }]);
+      add(['steptext', T('hmie.steptext'), 'check'], T('hmie.steptext_help'));
       {
         const mt = h('textarea', { rows: 3, placeholder: '0=Idle\n1=Running\n9=Stopped #d4202a' }, (e.map || []).map(m => `${m.value}=${m.text}${m.color ? ' ' + m.color : ''}`).join('\n'));
         mt.onchange = () => {
@@ -843,6 +911,7 @@ function renderProps() {
       add(['label.size', T('hmie.font_size'), 'num']);
       if (kind === 'display') add(['label.layer', T('hmie.on_layer'), 'select', [['', T('hmie.same_as_value')]].concat(doc.layers.map(l => [l.id, l.name]))]);
       break;
+    case 'card': cardProps(box, e, add); break;
     case 'bar':
       add(['tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); add(['min', T('trend.col.min'), 'num']); add(['max', T('trend.col.max'), 'num']);
       add(['orient', 'Richting', 'select', [['vertical', 'staand'], ['horizontal', 'liggend']]]);
@@ -894,6 +963,62 @@ function renderProps() {
     h('button', { onclick: deleteSel }, T('eng.delete'))));
 }
 
+// Value → text/colour list as text: "1=Running #5cb85c", one per line.
+function mapText(m) { return (m || []).map(x => `${x.value}=${x.text ?? ''}${x.color ? ' ' + x.color : ''}`).join('\n'); }
+function parseMap(text) {
+  const out = [];
+  for (const line of String(text).split('\n')) {
+    const i = line.indexOf('='); if (i < 1) continue;
+    let rest = line.slice(i + 1).trim(), color;
+    const c = rest.match(/(^|\s)(#[0-9a-fA-F]{6})$/); if (c) { color = c[2]; rest = rest.slice(0, rest.length - c[0].length).trim(); }
+    out.push(Object.assign({ value: parseVal(line.slice(0, i)), text: rest }, color ? { color } : {}));
+  }
+  return out;
+}
+function cardProps(box, e, add) {
+  add(['object', T('hmie.object'), 'text', { list: 'dl-obj' }]);
+  add(['title', T('hmie.title'), 'text', { placeholder: '{object}' }]);
+  add(['size', T('hmie.font_size'), 'num']);
+  add(['rowH', T('hmie.card.row_h'), 'num']);
+  add(['faceplate', T('hmie.faceplate'), 'select', [['', T('hmie.fp_auto')]].concat(Object.keys(Object.assign({}, H.BUILTIN_FACEPLATES, lib.faceplates)).map(n => [n, n]))]);
+  box.append(h('h4', {}, T('hmie.card.status')));
+  add(['statusAttr', T('eng.col.attribute'), 'text', { list: attrList(e.object), placeholder: 'FaseStatus' }]);
+  const sm = h('textarea', { rows: 3, placeholder: '1=Running #5cb85c\n6=Held #2f6fb5' }, mapText(e.statusMap));
+  sm.onchange = () => { checkpoint(); const m = parseMap(sm.value); if (m.length) e.statusMap = m; else delete e.statusMap; draw(); updateState(); };
+  box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.card.status_colors')), sm), h('div', { class: 'help' }, T('hmie.card.status_help')));
+  box.append(h('h4', {}, T('hmie.card.level')));
+  add(['level.attr', T('eng.col.attribute'), 'text', { list: attrList(e.object), placeholder: T('hmie.eg_level') }]);
+  box.append(h('div', { class: 'row' }, h('label', {}, 'Min / max'), h('div', { class: 'pair' }, field(e, ['level.min', '', 'num'], () => draw())[0].lastChild, field(e, ['level.max', '', 'num'], () => draw())[0].lastChild)));
+  if (e.level && !e.level.attr) delete e.level;
+  add(['headValue.attr', T('hmie.card.head_value'), 'text', { list: attrList(e.object), placeholder: 'Totaal' }]);
+  add(['headValue.decimals', T('hmie.decimals'), 'num']);
+  if (e.headValue && !e.headValue.attr) delete e.headValue;
+  box.append(h('h4', {}, T('hmie.card.rows')));
+  const al = attrList(e.object);
+  const tbl = h('table', { class: 'mini' }, h('tr', {}, h('th', {}, T('hmie.label')), h('th', {}, T('eng.col.attribute')), h('th', {}, T('eng.col.unit')), h('th', { title: T('hmie.decimals') }, ',0'), h('th', { title: T('hmie.steptext') }, T('hmie.card.step')), h('th', {})),
+    (e.rows || []).map((r, i) => {
+      const mapBtn = h('button', { class: 'icon', title: T('hmie.value_text') + '\n' + mapText(r.map), onclick: () => { const v = prompt(T('hmie.value_text_help'), mapText(r.map).replace(/\n/g, '; ')); if (v === null) return; checkpoint(); const m = parseMap(v.replace(/;\s*/g, '\n')); if (m.length) r.map = m; else delete r.map; draw(); renderProps(); updateState(); } }, r.map?.length ? '≡' : '=');
+      return h('tr', {}, h('td', {}, field(r, ['label', '', 'text'], () => draw())[0].lastChild), h('td', {}, field(r, ['attr', '', 'text', { list: al }], () => draw())[0].lastChild),
+        h('td', { style: 'width:44px' }, field(r, ['unit', '', 'text'], () => draw())[0].lastChild), h('td', { style: 'width:34px' }, field(r, ['decimals', '', 'num'], () => draw())[0].lastChild),
+        h('td', {}, field(r, ['steptext', '', 'check'], () => draw())[0].lastChild),
+        h('td', { style: 'white-space:nowrap' }, mapBtn,
+          h('button', { class: 'icon', title: T('hmie.up'), onclick: () => { if (i) { checkpoint(); [e.rows[i - 1], e.rows[i]] = [e.rows[i], e.rows[i - 1]]; draw(); renderProps(); updateState(); } } }, '▲'),
+          h('button', { class: 'icon', title: T('eng.delete'), onclick: () => { checkpoint(); e.rows.splice(i, 1); draw(); renderProps(); updateState(); } }, '✕')));
+    }));
+  box.append(tbl, h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px' },
+    h('button', { onclick: () => { checkpoint(); (e.rows = e.rows || []).push({ label: '', attr: '' }); draw(); renderProps(); updateState(); } }, T('hmie.add_row')),
+    h('button', { title: T('hmie.card.apply_tip'), onclick: () => {
+      const tpl = objects.get(e.object)?.template;
+      const same = doc.elements.filter(x => x !== e && x.type === 'card' && x.object && (tpl ? objects.get(x.object)?.template === tpl : true));
+      if (!same.length) return toast(T('hmie.card.apply_none'));
+      if (!confirm(T('hmie.card.apply_confirm', { count: same.length }))) return;
+      checkpoint();
+      for (const x of same) for (const k of ['rows', 'statusAttr', 'statusMap', 'level', 'headValue', 'title', 'size', 'rowH', 'w', 'faceplate']) { if (e[k] === undefined) delete x[k]; else x[k] = clone(e[k]); }
+      draw(); updateState(); toast(T('hmie.card.applied', { count: same.length }));
+    } }, T('hmie.card.apply'))));
+  box.append(h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.card.help')));
+}
+
 // Symbol settings and its state rules.
 function symbolProps(box) {
   const redraw = () => { draw(); fit(); };
@@ -921,7 +1046,7 @@ function symbolProps(box) {
 }
 
 // ---------------------------------------------------------------- faceplate editor
-const CONTROL_TYPES_FN = () => [['value', T('hmie.t.value')], ['state', T('hmie.ct.state')], ['buttons', T('hmie.ct.buttons')], ['setpoint', T('hmie.setpoint')], ['phase', T('hmie.ct.phase')], ['alarms', T('hmi.alarms')], ['trend', T('hmie.ct.trend')], ['text', T('hmie.t.text')]];
+const CONTROL_TYPES_FN = () => [['value', T('hmie.t.value')], ['state', T('hmie.ct.state')], ['buttons', T('hmie.ct.buttons')], ['setpoint', T('hmie.setpoint')], ['phase', T('hmie.ct.phase')], ['phaselist', T('hmie.ct.phaselist')], ['interlocks', T('hmie.ct.interlocks')], ['routes', T('hmie.ct.routes')], ['alarms', T('hmi.alarms')], ['trend', T('hmie.ct.trend')], ['text', T('hmie.t.text')]];
 function fpPreviewObj() { return $('#fp-obj').value; }
 function renderFpEditor() {
   const f = $('#fp-form'); f.textContent = '';
@@ -931,7 +1056,7 @@ function renderFpEditor() {
   f.append(h('h3', {}, T('hmie.faceplate_name', { name })));
   const tplInput = h('input', { value: (doc.appliesTo || []).join(', '), placeholder: T('hmie.eg_templates') });
   tplInput.onchange = () => { checkpoint(); doc.appliesTo = tplInput.value.split(',').map(s => s.trim()).filter(Boolean); updateState(); fillFpObjects(); };
-  f.append(h('div', { class: 'grid' }, ...g(doc, ['title', T('hmie.title'), 'text', { placeholder: '{object}' }]), h('label', {}, T('hmie.for_templates')), tplInput, ...g(doc, ['width', T('hmie.width_px'), 'num'])));
+  f.append(h('div', { class: 'grid' }, ...g(doc, ['title', T('hmie.title'), 'text', { placeholder: '{object}' }]), h('label', {}, T('hmie.for_templates')), tplInput, ...g(doc, ['width', T('hmie.width_px'), 'num']), ...g(doc, ['tabs', T('hmie.fp_tabs'), 'check'])));
   // Right-click menu
   f.append(h('div', { class: 'card' }, h('div', { class: 'hd' }, h('b', { style: 'flex:1' }, T('hmie.menu')), h('button', { onclick: () => { checkpoint(); (doc.menu = doc.menu || []).push({ text: T('hmie.new_row'), attr: '', value: true }); re(); updateState(); } }, T('hmie.add_row'))),
     h('div', { class: 'bd' }, (doc.menu || []).length ? menuTable(doc.menu, re) : h('div', { class: 'meta' }, T('hmie.no_menu')))));
@@ -956,6 +1081,9 @@ function newControl(type) {
     case 'state': return { id, type, label: T('hmie.state'), map: [{ when: [{ attr: 'Status', op: '==', value: 1 }], text: T('common.on') }, { when: [], text: T('common.off') }] };
     case 'phase': return { id, type, label: T('hmi.fp.phase'), stateAttr: 'FaseStatus', commandAttr: 'FaseCommando', states: clone(H.ISA88_STATES), commands: clone(H.ISA88_COMMANDS) };
     case 'setpoint': return { id, type, label: T('hmie.setpoint'), attr: 'SP', confirm: true };
+    case 'interlocks': return { id, type, label: T('hmie.ct.interlocks'), items: [{ text: T('hmie.il.estop'), when: [{ attr: 'NoodstopOk', op: '==', value: true }] }] };
+    case 'routes': return { id, type, label: T('hmie.rt.source'), pattern: 'XU_*_{object}', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] };
+    case 'phaselist': return { id, type, phases: [{ label: T('hmie.rt.production'), stateAttr: 'FaseStatus', commandAttr: 'FaseCommando', interlocks: [] }], states: clone(H.ISA88_STATES), commands: clone(H.ISA88_COMMANDS) };
     case 'trend': return { id, type, label: T('nav.trend'), attrs: [] };
     case 'text': return { id, type, text: '' };
     case 'alarms': return { id, type, label: T('hmi.alarms') };
@@ -996,6 +1124,25 @@ function controlEditor(sec, c, ci, re) {
           h('td', {}, h('button', { class: 'icon', onclick: () => { checkpoint(); c.buttons.splice(i, 1); re(); updateState(); } }, '✕'))))),
         h('button', { onclick: () => { checkpoint(); (c.buttons = c.buttons || []).push({ text: T('hmi.button'), attr: '', value: true }); re(); updateState(); } }, T('hmie.add_button'))));
       break;
+    case 'interlocks': grid.append(h('label', {}, T('hmie.il.items')), ilEditor(c, 'items')); break;
+    case 'routes':
+      grid.append(...g(c, ['pattern', T('hmie.rt.pattern'), 'text', { placeholder: 'XU_*_{object}' }], T('hmie.rt.pattern_help')),
+        ...g(c, ['select', T('hmie.rt.select'), 'text', { placeholder: 'Gevraagd' }]), ...g(c, ['prio', T('hmie.rt.prio'), 'text', { placeholder: 'Volgorde' }]),
+        ...g(c, ['active', T('hmie.rt.active'), 'text', { placeholder: 'Actief' }]), ...g(c, ['available', T('hmie.rt.available'), 'conds', 'Vrij == true']),
+        ...g(c, ['confirm', T('hmie.confirm'), 'check']));
+      break;
+    case 'phaselist': {
+      if (!c.states?.length) c.states = clone(H.ISA88_STATES);
+      if (!c.commands?.length) c.commands = clone(H.ISA88_COMMANDS);
+      grid.append(...g(c, ['enabledWhen', T('hmie.only_if'), 'conds']));
+      grid.append(h('label', {}, T('hmie.pl.phases')), h('div', {}, ...(c.phases || []).map((ph, i) => h('div', { class: 'ctl' },
+        h('div', { class: 'grid' }, ...g(ph, ['label', T('hmie.label'), 'text']), ...g(ph, ['stateAttr', T('hmie.state_attr'), 'text', { list: al }]), ...g(ph, ['commandAttr', T('hmie.command_attr'), 'text', { list: al }]),
+          h('label', {}, T('hmie.ct.interlocks')), ilEditor(ph, 'interlocks')),
+        h('button', { onclick: () => { checkpoint(); c.phases.splice(i, 1); re(); updateState(); } }, T('eng.delete')))),
+        h('button', { onclick: () => { checkpoint(); (c.phases = c.phases || []).push({ label: T('hmi.fp.phase'), stateAttr: '', commandAttr: '', interlocks: [] }); re(); updateState(); } }, T('hmie.pl.add')),
+        h('div', { class: 'meta' }, T('hmie.pl.help'))));
+      break;
+    }
     case 'phase':
       grid.append(...g(c, ['stateAttr', T('hmie.state_attr'), 'text', { list: al }]), ...g(c, ['commandAttr', T('hmie.command_attr'), 'text', { list: al }]), ...g(c, ['enabledWhen', T('hmie.only_if'), 'conds']));
       if (!c.states?.length) c.states = clone(H.ISA88_STATES);
@@ -1014,6 +1161,21 @@ function controlEditor(sec, c, ci, re) {
   }
   box.append(grid);
   return box;
+}
+// Interlocks as text, one per line: "Emergency stop: NoodstopOk == true".
+function ilEditor(target, key) {
+  const ta = h('textarea', { rows: Math.max(2, (target[key] || []).length + 1), placeholder: T('hmie.il.placeholder') }, (target[key] || []).map(it => `${it.text}: ${condText(it.when)}`).join('\n'));
+  ta.onchange = () => {
+    try {
+      const items = [];
+      for (const line of ta.value.split('\n').map(x => x.trim()).filter(Boolean)) {
+        const i = line.lastIndexOf(':'); if (i < 1) throw new Error(T('hmie.il.format', { line }));
+        items.push({ text: line.slice(0, i).trim(), when: parseConds(line.slice(i + 1)) });
+      }
+      checkpoint(); target[key] = items; ta.style.borderColor = ''; renderFpPreview(); updateState();
+    } catch (e) { ta.style.borderColor = 'var(--bad)'; toast(e.message, true); }
+  };
+  return h('div', {}, ta, h('div', { class: 'meta' }, T('hmie.il.help')));
 }
 function menuTable(menu, re) {
   const al = attrList(fpPreviewObj());
@@ -1034,9 +1196,71 @@ function renderFpPreview() {
   if (kind !== 'faceplate' || !doc) return;
   const obj = fpPreviewObj() || 'OBJECT';
   $('#fp-prev-title').textContent = H.fill(H.L(doc, 'title') || '{object}', { object: obj, description: H.L(objects.get(obj), 'description') });
-  fpView = H.renderFaceplate($('#fp-prev'), doc, obj, { value: t => values.get(t), tags, alarms: () => [], canWrite: true, preview: !fpPreviewObj(), write: (t, v, o) => toast(T('hmie.preview_write', { text: o.text, tag: t, value: JSON.stringify(v) })), trend: l => toast(T('hmie.preview_trend', { tags: l.join(', ') })) });
+  fpView = H.renderFaceplate($('#fp-prev'), doc, obj, { value: t => values.get(t), tags, objects, alarms: () => [], canWrite: true, preview: !fpPreviewObj(), write: (t, v, o) => toast(T('hmie.preview_write', { text: o.text, tag: t, value: JSON.stringify(v) })), trend: l => toast(T('hmie.preview_trend', { tags: l.join(', ') })) });
 }
 $('#fp-obj').onchange = () => renderFpEditor();
+
+// ---------------------------------------------------------------- tank/line matrix
+const splitNames = v => String(v || '').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+$('#b-matrix').onclick = () => {
+  datalists();
+  const tanks = [...objects.values()].filter(o => o.level === 'unit' && /tank|silo/i.test(o.template)).map(o => o.name);
+  if (!$('#mx-tanks').value && tanks.length) $('#mx-tanks').value = tanks.join(', ');
+  const lines = [...objects.values()].filter(o => /lijn|line|route/i.test(o.template)).map(o => o.name);
+  if (!$('#mx-in').value && !$('#mx-out').value && lines.length) {
+    const pin = $('#mx-pin').value;
+    const isIn = l => tanks.some(t => objects.has(pin.replace('{tank}', t).replace('{line}', l)));
+    $('#mx-in').value = lines.filter(isIn).join(', '); $('#mx-out').value = lines.filter(l => !isIn(l)).join(', ');
+  }
+  $('#mx-err').textContent = ''; $('#d-matrix').showModal();
+};
+$('#f-matrix').onsubmit = ev => {
+  if (ev.submitter?.value !== 'ok') return;
+  ev.preventDefault();
+  const tanks = splitNames($('#mx-tanks').value);
+  const rows = splitNames($('#mx-in').value).map(l => [l, 'in']).concat(splitNames($('#mx-out').value).map(l => [l, 'out']));
+  if (!tanks.length || !rows.length) { $('#mx-err').textContent = T('hmie.mx.need'); return; }
+  const colW = Math.max(60, +$('#mx-col').value || 130), rowH = Math.max(24, +$('#mx-row').value || 40);
+  const only = $('#mx-existing').checked;
+  const eq = doc.layers.find(l => /tank|machine|equip|lijn/i.test(l.name))?.id || activeLayer;
+  const tl = labelLayer() || eq;
+  // Start at the top left of what is visible.
+  const x0 = snapG(Math.max(0, vb[0]) + 40), y0 = snapG(Math.max(0, vb[1]) + 40);
+  checkpoint();
+  const made = [];
+  const put = e => { e.id = uid('e'); e.layer = e.layer || eq; doc.elements.push(e); made.push(e.id); return e; };
+  const cardW = colW - 14;
+  const cards = tanks.map((t, i) => put(Object.assign(defaultCard(objects.has(t) ? t : null, x0 + i * colW, y0, cardW), { object: t })));
+  const cardH = Math.max(...cards.map(c => H.cardHeight(c)));
+  const firstY = y0 + cardH + rowH;
+  const cx = i => x0 + i * colW + cardW / 2;
+  const lastX = cx(tanks.length - 1);
+  let missing = 0;
+  rows.forEach(([line, dir], r) => {
+    const y = firstY + r * rowH;
+    put({ type: 'line', points: [[cx(0) - 30, y], [lastX + 60, y]], stroke: '#e8eaec', sw: 3, pipe: true });
+    tanks.forEach((t, i) => {
+      const name = $(dir === 'in' ? '#mx-pin' : '#mx-pout').value.replace('{tank}', t).replace('{line}', line);
+      if (only && objects.size && !objects.has(name)) { missing++; return; }
+      put({ type: 'symbol', symbol: dir === 'in' ? 'Xfer in' : 'Xfer uit', object: name, x: cx(i) - 10, y: y - 10, w: 20, h: 20, label: { show: false } });
+    });
+    const lc = put(Object.assign(defaultCard(objects.has(line) ? line : null, lastX + 60, y - 16, 170), { object: line }));
+    // A line is one header row: status, name and its totaliser (or first value).
+    const tot = tags.has(line + '.Totaal') ? 'Totaal' : lc.rows.find(r => r.decimals !== undefined)?.attr;
+    lc.rows = []; lc.level = undefined; lc.w = 170;
+    if (tot) lc.headValue = { attr: tot, decimals: 0 };
+    put({ type: 'text', layer: tl, object: line, text: '{description}', x: lastX + 60 + lc.w + 12, y: y + 5, size: 13, bold: true, color: H.C.text });
+  });
+  // Vertical lines from each tank card down to the last row, drawn under the xfers.
+  const lastY = firstY + (rows.length - 1) * rowH;
+  tanks.forEach((t, i) => { const e = { id: uid('e'), layer: eq, type: 'line', points: [[cx(i), y0 + cardH], [cx(i), lastY + 14]], stroke: '#e8eaec', sw: 3, pipe: true }; doc.elements.splice(doc.elements.indexOf(cards[0]), 0, e); made.push(e.id); });
+  // Horizontal lines also under the xfers and cards.
+  for (const e of doc.elements.filter(x => made.includes(x.id) && x.type === 'line')) { doc.elements.splice(doc.elements.indexOf(e), 1); doc.elements.splice(doc.elements.indexOf(cards[0]), 0, e); }
+  sel = new Set(made);
+  $('#d-matrix').close();
+  draw(); renderProps(); renderLayers(); updateState();
+  toast(T('hmie.mx.done', { tanks: tanks.length, lines: rows.length }) + (missing ? ' ' + T('hmie.mx.missing', { count: missing }) : ''));
+};
 
 // ---------------------------------------------------------------- toolbar actions
 document.querySelectorAll('#kinds button').forEach(b => b.onclick = async () => {
