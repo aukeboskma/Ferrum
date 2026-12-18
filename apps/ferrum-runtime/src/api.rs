@@ -13,6 +13,8 @@
 //! | `GET /api/alarms`    | viewer    | Current alarm list                                |
 //! | `POST /api/alarms/ack` | operator | Acknowledge an alarm; audited                    |
 //! | `GET /api/alarms/journal` | viewer | Alarm history                                   |
+//!
+//! The engineering routes (`/eng`, `/api/eng/*`) are in [`crate::eng`].
 
 use crate::auth::{Authenticator, Role};
 use crate::Audit;
@@ -236,6 +238,8 @@ pub struct ApiState {
     pub audit: Arc<Audit>,
     pub audit_log: Option<Arc<AuditLog>>,
     pub historian_conn: String,
+    /// Configuration database, for the engineering screen.
+    pub config: Option<Arc<ferrum_config::ConfigStore>>,
     pub node: String,
 }
 
@@ -256,6 +260,7 @@ pub fn router(state: St) -> Router {
         .route("/api/objects", get(objects))
         .route("/api/alarms/ack", post(ack))
         .route("/api/alarms/journal", get(journal))
+        .merge(crate::eng::routes())
         .with_state(state)
 }
 
@@ -271,7 +276,7 @@ fn unauthorized() -> Response {
         .into_response()
 }
 
-fn require(st: &ApiState, headers: &HeaderMap, role: Role) -> Result<String, Response> {
+pub fn require(st: &ApiState, headers: &HeaderMap, role: Role) -> Result<String, Response> {
     let h = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok());
@@ -337,6 +342,7 @@ async fn info(State(st): State<St>, headers: HeaderMap) -> Response {
         "tags": tags, "devices": devices, "user": user,
         "can_write": node_role != "standby" && role.is_some_and(|r| r >= Role::Operator),
         "can_audit": role.is_some_and(|r| r >= Role::Engineer),
+        "can_engineer": st.config.is_some() && role.is_some_and(|r| r >= Role::Engineer),
     }))
     .into_response()
 }

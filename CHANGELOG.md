@@ -7,6 +7,11 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 ## [Unreleased]
 
 ### Toegevoegd
+- Engineeringscherm in de browser (`/eng`, rol `engineer`): objecten, templates
+  (attributen, alarmen, scripts, batchkoppeling) en PLC's bewerken, wijzigingen vooraf
+  controleren met de nieuwe versienummers, opslaan, deployen en historie bekijken;
+  alles geaudit. `ConfigStore::preview` controleert wijzigingen zonder op te slaan.
+- Het deployplan noemt ook oudertemplates van gebruikte templates.
 - `ferrum-events`: tabel `batch_event` (ISA-88: batch en stap start/einde, hold, restart,
   met workid en batchid) in de historian-database, en afleiding van events uit de
   contexttags per unit.

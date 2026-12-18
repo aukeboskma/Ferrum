@@ -131,12 +131,22 @@ pub fn plan(deployed: &Model, configured: &Model) -> Result<DeployPlan, Vec<Mode
             });
         }
     }
-    // Only templates that are in use matter to the runtime.
-    let used: std::collections::HashSet<&str> = configured
-        .instances
-        .iter()
-        .map(|i| i.template.as_str())
-        .collect();
+    // Only templates that are in use matter to the runtime: directly, or as the
+    // ancestor of a template in use.
+    let mut used: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    for i in &configured.instances {
+        let mut t = Some(i.template.as_str());
+        while let Some(name) = t {
+            if !used.insert(name) {
+                break;
+            }
+            t = configured
+                .templates
+                .iter()
+                .find(|x| x.name == name)
+                .and_then(|x| x.parent.as_deref());
+        }
+    }
     for t in &configured.templates {
         let old_t = deployed.templates.iter().find(|o| o.name == t.name);
         if old_t.is_some_and(|o| o.version == t.version) {

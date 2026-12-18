@@ -241,3 +241,56 @@ async fn invalid_changes_are_rejected() {
     assert!(err.is_err());
     assert!(s.configured().await.expect("model").instances.is_empty());
 }
+
+#[tokio::test]
+async fn preview_reports_versions_without_saving() {
+    let Some(s) = store("prev").await else { return };
+    let base = Changes {
+        templates: vec![pomp()],
+        devices: vec![plc()],
+        instances: vec![Instance::new("P1", "Pomp")
+            .on_device("PLC1")
+            .param("db", 1)
+            .param("base", 0)],
+        ..Default::default()
+    };
+    s.save(&base, "auke", None).await.expect("save");
+    let changed = pomp().attr(Attribute::new("Current", DataType::Real).io("DB{db}.DBD{base+6}"));
+    let p = s
+        .preview(&Changes {
+            templates: vec![changed],
+            ..Default::default()
+        })
+        .await
+        .expect("preview");
+    let t = p
+        .iter()
+        .find(|x| x.kind == Kind::Template)
+        .expect("template");
+    assert_eq!(
+        (t.from.clone(), t.to.clone()),
+        (Some(v("1.0.0")), v("1.1.0"))
+    );
+    assert!(p
+        .iter()
+        .any(|x| x.kind == Kind::Instance && x.name == "P1" && x.to == v("1.1.0")));
+    // Nothing written.
+    let m = s.configured().await.expect("model");
+    assert_eq!(m.templates[0].version, v("1.0.0"));
+    assert_eq!(m.templates[0].attributes.len(), 2);
+    assert_eq!(
+        s.history(Kind::Template, "Pomp")
+            .await
+            .expect("history")
+            .len(),
+        1
+    );
+    // Invalid changes are reported, not saved.
+    let bad = s
+        .preview(&Changes {
+            instances: vec![Instance::new("P2", "Pomp").param("db", 1)],
+            ..Default::default()
+        })
+        .await;
+    assert!(bad.is_err());
+}

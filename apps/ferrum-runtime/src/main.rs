@@ -20,6 +20,7 @@
 mod api;
 mod auth;
 mod config;
+mod eng;
 mod logfilter;
 mod scripts;
 
@@ -168,7 +169,7 @@ async fn main() -> Result<()> {
 
     let store = match &cfg.config_db {
         Some(c) => Some((
-            ConfigStore::connect(&config::expand_env(&c.conn)?).await?,
+            Arc::new(ConfigStore::connect(&config::expand_env(&c.conn)?).await?),
             c.node.clone(),
             c.poll_secs,
         )),
@@ -292,6 +293,7 @@ async fn main() -> Result<()> {
             audit: audit.clone(),
             audit_log: audit_log.clone(),
             historian_conn: historian_conn.clone(),
+            config: store.as_ref().map(|s| s.0.clone()),
             node: store
                 .as_ref()
                 .map_or_else(|| "local".to_string(), |s| s.1.clone()),

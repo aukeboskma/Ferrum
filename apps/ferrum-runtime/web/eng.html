@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrum engineering</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --unc:#a15c07; --accent:#2457c5; --chg:#a15c07; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --unc:#f0a33a; --accent:#6c9cff; --chg:#f0a33a; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  nav button { background:none; border:0; padding:6px 10px; color:var(--muted); cursor:pointer; font:inherit; border-radius:6px; }
+  nav button.on { color:var(--text); background:var(--bg); }
+  main { padding:16px; display:grid; gap:16px; grid-template-columns: 340px minmax(0,1fr); }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; }
+  h3 { font-size:13px; margin:18px 0 6px; display:flex; gap:8px; align-items:center; }
+  input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  textarea { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); white-space:nowrap; vertical-align:middle; }
+  th { color:var(--muted); font-weight:500; font-size:12px; background:var(--panel); }
+  td input:not([type=checkbox]), td select { width:100%; min-width:60px; }
+  td input.num { width:80px; min-width:0; }
+  td select[data-f=type] { min-width:92px; } td select[data-f=access] { min-width:128px; } td select[data-f=role] { min-width:96px; } td select[data-f=historize] { min-width:120px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .btn.danger { background:none; color:var(--bad); border:1px solid var(--line); }
+  .btn.small { padding:2px 8px; font-size:12px; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .pad { padding:12px; }
+  .muted { color:var(--muted); }
+  .err { color:var(--bad); }
+  .ok { color:var(--good); }
+  .pill { font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .pill.chg { color:var(--chg); border-color:var(--chg); }
+  .pill.new { color:var(--good); border-color:var(--good); }
+  .pill.del { color:var(--bad); border-color:var(--bad); }
+  .side-tools { display:flex; gap:6px; padding:8px; border-bottom:1px solid var(--line); }
+  .side-tools input { flex:1; min-width:0; }
+  .scroll { max-height: calc(100vh - 190px); overflow:auto; }
+  .tree ul { list-style:none; margin:0; padding-left:16px; }
+  .tree > ul { padding:6px 8px; }
+  .tree li > div { display:flex; gap:6px; align-items:center; padding:2px 6px; border-radius:5px; cursor:pointer; white-space:nowrap; }
+  .tree li > div:hover { background:color-mix(in srgb, var(--accent) 6%, transparent); }
+  .tree li > div.sel { background:color-mix(in srgb, var(--accent) 14%, transparent); }
+  .tree .lvl { font-size:10px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  .tree .sub { color:var(--muted); font-size:12px; }
+  .form { display:grid; grid-template-columns: 150px minmax(0,1fr); gap:6px 12px; align-items:center; max-width:760px; }
+  .form label { color:var(--muted); font-size:12px; }
+  .form .hint { grid-column:2; color:var(--muted); font-size:12px; margin-top:-4px; }
+  .ed-head { display:flex; gap:10px; align-items:center; padding:12px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .ed-head h3 { margin:0; font-size:18px; }
+  .ed-body { padding:12px; overflow:auto; max-height: calc(100vh - 250px); }
+  .ed-foot { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); align-items:center; }
+  .wide { overflow-x:auto; border:1px solid var(--line); border-radius:6px; }
+  body.has-pending { padding-bottom:140px; }
+  body.has-pending .ed-body { max-height: calc(100vh - 330px); }
+  #pending { position:fixed; left:16px; right:16px; bottom:12px; max-height:130px; overflow:auto; box-shadow:0 4px 20px rgba(0,0,0,.12); display:flex; gap:12px; align-items:center; padding:10px 14px; background:var(--panel); border:1px solid var(--chg); border-radius:8px; flex-wrap:wrap; }
+  #pending ul { margin:4px 0 0; padding-left:18px; font-size:12px; }
+  #pending .grow { flex:1; min-width:280px; }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); min-width:420px; max-width:90vw; }
+  dialog label { display:block; margin:8px 0 4px; color:var(--muted); font-size:12px; }
+  dialog input, dialog textarea, dialog select { width:100%; }
+  .script { border:1px solid var(--line); border-radius:6px; padding:8px; margin-bottom:8px; }
+  .script .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
+  .script textarea { width:100%; min-height:110px; }
+  .plan td { white-space:normal; }
+  code { font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ferrum engineering</h1>
+  <span class="meta" id="meta"></span>
+  <nav>
+    <button data-tab="instances" class="on">Objecten</button>
+    <button data-tab="templates">Templates</button>
+    <button data-tab="devices">PLC's</button>
+    <button data-tab="deploy">Deploy</button>
+  </nav>
+  <span class="spacer"></span>
+  <a href="/">Bedienscherm</a>
+  <span class="meta" id="who"></span>
+</header>
+
+<main>
+  <section id="side">
+    <div class="side-tools">
+      <input id="search" placeholder="Zoeken…" autocomplete="off">
+      <button class="btn small" id="new">+ Nieuw</button>
+      <button class="btn small sec" id="import" title="Veel objecten tegelijk plakken (JSON)">Import</button>
+    </div>
+    <div class="scroll tree" id="list"></div>
+  </section>
+  <section id="editor"><div class="pad muted">Kies links een object, of maak een nieuw object.</div></section>
+</main>
+
+<div id="pending" hidden>
+  <div class="grow">
+    <b id="pending-title"></b>
+    <div id="pending-list"></div>
+  </div>
+  <input id="comment" placeholder="Opmerking (komt in historie en audit)" style="min-width:260px">
+  <button class="btn sec" id="discard">Verwerpen</button>
+  <button class="btn" id="save">Opslaan</button>
+</div>
+
+<dialog id="alarm-dlg">
+  <h3 style="margin-top:0">Alarmen op <span id="alarm-attr"></span></h3>
+  <div class="wide"><table>
+    <thead><tr><th>Naam</th><th>Conditie</th><th>Grens</th><th>Prio</th><th>Hysterese</th><th>Tekst ({value} = waarde)</th><th></th></tr></thead>
+    <tbody id="alarm-rows"></tbody>
+  </table></div>
+  <p><button class="btn small sec" id="alarm-add">+ Alarm</button></p>
+  <div style="display:flex; gap:8px; justify-content:flex-end">
+    <button class="btn sec" id="alarm-cancel">Annuleren</button>
+    <button class="btn" id="alarm-ok">OK</button>
+  </div>
+</dialog>
+
+<dialog id="import-dlg">
+  <h3 style="margin-top:0">Objecten importeren</h3>
+  <p class="muted" style="margin:0">Plak JSON met <code>templates</code>, <code>instances</code> en/of <code>devices</code> (zelfde formaat als <code>ferrum import</code>). Alles komt eerst bij de wijzigingen en wordt pas bij Opslaan vastgelegd.</p>
+  <label>JSON</label>
+  <textarea id="import-text" rows="16" spellcheck="false"></textarea>
+  <p class="err" id="import-err"></p>
+  <div style="display:flex; gap:8px; justify-content:flex-end">
+    <button class="btn sec" id="import-cancel">Annuleren</button>
+    <button class="btn" id="import-ok">Toevoegen aan wijzigingen</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const KINDS = { templates:'template', instances:'instance', devices:'device' };
+const LEVELS = ['enterprise','site','area','process_cell','unit','equipment_module','control_module'];
+const LEVEL_NL = { enterprise:'Onderneming', site:'Locatie', area:'Gebied', process_cell:'Procescel', unit:'Unit', equipment_module:'Equipment module', control_module:'Control module' };
+// value = JSON name (serde), label = STEP 7 name.
+const TYPES = [['BOOL','BOOL'],['BYTE','BYTE'],['WORD','WORD'],['D_WORD','DWORD'],['INT','INT'],['D_INT','DINT'],['REAL','REAL'],['CHAR','CHAR'],['STRING','STRING'],['S5_TIME','S5TIME'],['TIME','TIME'],['DATE','DATE'],['TIME_OF_DAY','TIME_OF_DAY'],['DATE_TIME','DATE_AND_TIME']];
+const ROLES = ['','analog','flow','counter','digital','state','identity'];
+const BATCH_FIELDS = [['batch_id','Batch-id *'],['step','Stapnummer *'],['work_id','Work-id'],['product','Product'],['recipe','Recept'],['recipe_version','Receptversie'],['held','Held (BOOL)']];
+
+const S = {
+  info: null, node: null, model: { templates:[], instances:[], devices:[] }, deployed: null,
+  pending: { templates:new Map(), instances:new Map(), devices:new Map() },
+  deleted: { templates:new Set(), instances:new Set(), devices:new Set() },
+  tab: 'instances', sel: null, draft: null, isNew: false, preview: null, previewErr: null,
+};
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  let body; try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!r.ok) { const e = new Error(body?.errors ? body.errors.join('\n') : (typeof body === 'string' ? body : r.status)); e.errors = body?.errors; throw e; }
+  return body;
+}
+const post = (path, data) => api(path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
+
+// ---------- working model: saved model plus local changes ----------
+function list(kind) {
+  const out = S.model[kind].filter(o => !S.deleted[kind].has(o.name) && !S.pending[kind].has(o.name));
+  for (const o of S.pending[kind].values()) out.push(o);
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+const find = (kind, name) => list(kind).find(o => o.name === name);
+const saved = (kind, name) => S.model[kind].find(o => o.name === name);
+function status(kind, name) {
+  if (S.deleted[kind].has(name)) return 'del';
+  if (S.pending[kind].has(name)) return saved(kind, name) ? 'chg' : 'new';
+  return '';
+}
+function pendingCount() { let n = 0; for (const k in KINDS) n += S.pending[k].size + S.deleted[k].size; return n; }
+function changes() {
+  return {
+    templates: [...S.pending.templates.values()], instances: [...S.pending.instances.values()], devices: [...S.pending.devices.values()],
+    delete_templates: [...S.deleted.templates], delete_instances: [...S.deleted.instances], delete_devices: [...S.deleted.devices],
+  };
+}
+
+// Template inheritance (working model).
+function chain(tname) {
+  const out = []; const seen = new Set();
+  for (let t = find('templates', tname); t && !seen.has(t.name); t = t.parent ? find('templates', t.parent) : null) { seen.add(t.name); out.unshift(t); }
+  return out;
+}
+function effAttrs(tname) {
+  const m = new Map();
+  for (const t of chain(tname)) for (const a of t.attributes || []) m.set(a.name, { ...a, from: t.name });
+  return [...m.values()];
+}
+function effParams(tname) {
+  const s = new Set(); for (const t of chain(tname)) for (const p of t.parameters || []) s.add(p); return [...s];
+}
+
+// ---------- side list ----------
+function renderList() {
+  const q = $('#search').value.trim().toLowerCase();
+  const el = $('#list');
+  $('#new').hidden = $('#import').hidden = S.tab === 'deploy';
+  if (S.tab === 'deploy') { el.innerHTML = '<div class="pad muted">Vergelijk wat is opgeslagen met wat op deze node draait, en deploy.</div>'; return; }
+  const items = list(S.tab).concat(S.model[S.tab].filter(o => S.deleted[S.tab].has(o.name)));
+  const match = o => !q || o.name.toLowerCase().includes(q) || (o.description || '').toLowerCase().includes(q) || (o.template || '').toLowerCase().includes(q);
+  const badge = o => { const s = status(S.tab, o.name); return s ? `<span class="pill ${s}">${{new:'nieuw',chg:'gewijzigd',del:'verwijderd'}[s]}</span>` : ''; };
+  const sub = o => S.tab === 'instances' ? esc(o.template) : S.tab === 'templates' ? `<span class="lvl">${esc(LEVEL_NL[o.level] || o.level)}</span>` : esc(o.address || '');
+  const row = o => `<div data-name="${esc(o.name)}" class="${S.sel === o.name ? 'sel' : ''}"><span>${esc(o.name)}</span><span class="sub">${sub(o)}</span>${badge(o)}</div>`;
+  if (q || S.tab === 'devices') {
+    const hits = items.filter(match);
+    el.innerHTML = hits.length ? `<ul>${hits.map(o => `<li>${row(o)}</li>`).join('')}</ul>` : '<div class="pad muted">Niets gevonden.</div>';
+  } else {
+    // Instances by equipment hierarchy, templates by inheritance.
+    const key = 'parent';
+    const names = new Set(items.map(o => o.name));
+    const kids = new Map();
+    for (const o of items) { const p = o[key] && names.has(o[key]) ? o[key] : ''; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(o); }
+    const tree = p => { const k = kids.get(p) || []; return k.length ? `<ul>${k.map(o => `<li>${row(o)}${tree(o.name)}</li>`).join('')}</ul>` : ''; };
+    el.innerHTML = tree('') || `<div class="pad muted">Nog geen ${S.tab === 'instances' ? 'objecten' : 'templates'}.</div>`;
+  }
+  el.querySelectorAll('[data-name]').forEach(d => d.onclick = () => select(d.dataset.name));
+}
+
+function select(name) {
+  S.sel = name; S.isNew = false;
+  const o = find(S.tab, name) || saved(S.tab, name);
+  S.draft = o ? clone(o) : null;
+  renderList(); renderEditor();
+}
+
+// ---------- editors ----------
+const field = (label, html, hint) => `<label>${label}</label><div>${html}</div>${hint ? `<div class="hint">${hint}</div>` : ''}`;
+const opt = (v, cur, label) => `<option value="${esc(v)}" ${String(v) === String(cur ?? '') ? 'selected' : ''}>${esc(label ?? v)}</option>`;
+
+function renderEditor() {
+  const ed = $('#editor');
+  if (S.tab === 'deploy') return renderDeploy();
+  if (!S.draft) { ed.innerHTML = '<div class="pad muted">Kies links een object, of maak een nieuw object.</div>'; return; }
+  const kind = S.tab, d = S.draft, st = status(kind, d.name);
+  const ver = saved(kind, d.name)?.version;
+  const depl = S.deployed?.[kind]?.[d.name];
+  ed.innerHTML = `
+    <div class="ed-head">
+      <h3>${S.isNew ? 'Nieuw: ' : ''}${esc(d.name || '…')}</h3>
+      ${ver ? `<span class="pill">opgeslagen v${esc(ver)}</span>` : ''}
+      ${kind !== 'devices' && depl ? `<span class="pill">draait v${esc(depl)}</span>` : ''}
+      ${kind !== 'devices' && ver && !depl ? '<span class="pill">niet gedeployed</span>' : ''}
+      ${st ? `<span class="pill ${st}">${{new:'nieuw, niet opgeslagen',chg:'gewijzigd, niet opgeslagen',del:'wordt verwijderd'}[st]}</span>` : ''}
+      <span style="flex:1"></span>
+      <button class="btn small sec" id="raw">JSON</button>
+    </div>
+    <div class="ed-body" id="ed-body"></div>
+    <div class="ed-foot">
+      <button class="btn" id="apply">${S.isNew ? 'Toevoegen' : 'Wijziging toepassen'}</button>
+      ${kind === 'instances' && !S.isNew ? '<button class="btn sec" id="copy">Kopiëren…</button>' : ''}
+      <span style="flex:1"></span>
+      <span class="err" id="ed-err"></span>
+      ${st ? '<button class="btn sec" id="undo">Lokale wijziging terugdraaien</button>' : ''}
+      ${!S.isNew && st !== 'del' ? '<button class="btn danger" id="del">Verwijderen</button>' : ''}
+    </div>`;
+  const body = $('#ed-body');
+  if (kind === 'templates') body.innerHTML = templateForm(d);
+  if (kind === 'instances') body.innerHTML = instanceForm(d);
+  if (kind === 'devices') body.innerHTML = deviceForm(d);
+  wireEditor(kind);
+  if (!S.isNew) loadHistory(kind, d.name);
+  if (kind === 'instances' && !S.isNew && !st) loadTags(d.name);
+}
+
+function templateForm(t) {
+  const others = list('templates').filter(x => x.name !== t.name);
+  const attrNames = effAttrs(t.parent || '').map(a => a.name).concat((t.attributes || []).map(a => a.name));
+  const attrRow = (a, i) => {
+    const isStr = a.data_type && typeof a.data_type === 'object';
+    const tv = isStr ? 'STRING' : a.data_type;
+    return `<tr data-i="${i}">
+      <td><input data-f="name" value="${esc(a.name)}" style="min-width:110px"></td>
+      <td><select data-f="type">${TYPES.map(([v, l]) => opt(v, tv, l)).join('')}</select>
+          <input data-f="strlen" class="num" type="number" min="1" max="254" value="${isStr ? a.data_type.STRING : 20}" ${isStr ? '' : 'hidden'} title="STRING-lengte"></td>
+      <td><input data-f="io" value="${esc(a.io || '')}" placeholder="bv. DB{db}.DBD{base+4}" style="min-width:170px"></td>
+      <td><select data-f="access">${opt('read', a.access, 'lezen')}${opt('read_write', a.access, 'lezen/schrijven')}</select></td>
+      <td><input data-f="unit" value="${esc(a.unit || '')}" class="num"></td>
+      <td style="text-align:center"><input data-f="historize" type="checkbox" ${a.historize ? 'checked' : ''}></td>
+      <td><input data-f="log_deadband" class="num" type="number" step="any" min="0" value="${a.log_deadband ?? ''}"></td>
+      <td><input data-f="scan_group" value="${esc(a.scan_group || '')}" class="num" placeholder="default"></td>
+      <td><select data-f="role">${ROLES.map(r => opt(r, a.role || '', r || '–')).join('')}</select></td>
+      <td><input data-f="description" value="${esc(a.description || '')}" style="min-width:140px"></td>
+      <td><button class="btn small sec" data-alarms="${i}">Alarmen (${(a.alarms || []).length})</button></td>
+      <td><button class="btn small danger" data-rm="${i}" title="Attribuut verwijderen">✕</button></td></tr>`;
+  };
+  const inherited = effAttrs(t.parent || '');
+  const scripts = (t.scripts || []).map((s, i) => `
+    <div class="script" data-s="${i}">
+      <div class="row">
+        <input data-f="name" value="${esc(s.name)}" placeholder="naam" style="width:160px">
+        <select data-f="on">${opt('interval', s.trigger?.on, 'elke … ms')}${opt('change', s.trigger?.on, 'bij wijziging van')}</select>
+        <input data-f="ms" type="number" min="100" value="${s.trigger?.ms ?? 1000}" class="num" ${s.trigger?.on === 'change' ? 'hidden' : ''}>
+        <select data-f="attribute" ${s.trigger?.on === 'change' ? '' : 'hidden'}>${attrNames.map(n => opt(n, s.trigger?.attribute)).join('')}</select>
+        <label class="muted" style="font-size:12px">timeout ms</label><input data-f="timeout_ms" type="number" min="10" value="${s.timeout_ms ?? 1000}" class="num">
+        <span style="flex:1"></span><button class="btn small danger" data-rms="${i}">Script verwijderen</button>
+      </div>
+      <textarea data-f="code" spellcheck="false" placeholder="# me.PV lezen, me.SP = 10 schrijven, tag('X.Y'), write('X.Y', v), state, log(...)">${esc(s.code)}</textarea>
+    </div>`).join('');
+  const b = t.batch || {};
+  return `<div class="form">
+      ${field('Naam', `<input id="f-name" value="${esc(t.name)}" ${S.isNew ? '' : 'disabled'}>`, S.isNew ? 'Begint met een letter; letters, cijfers, _ en -.' : '')}
+      ${field('Omschrijving', `<input id="f-description" value="${esc(t.description || '')}" style="width:100%">`)}
+      ${field('Niveau (ISA-88/95)', `<select id="f-level">${LEVELS.map(l => opt(l, t.level, LEVEL_NL[l])).join('')}</select>`)}
+      ${field('Afgeleid van', `<select id="f-parent">${opt('', t.parent, '— geen —')}${others.map(o => opt(o.name, t.parent)).join('')}</select>`, 'Attributen, parameters en scripts van de oudertemplate worden geërfd.')}
+      ${field('Parameters', `<input id="f-parameters" value="${esc((t.parameters || []).join(', '))}" style="width:100%" placeholder="bv. db, base">`, 'Elke instantie moet deze invullen; gebruik ze in adressen als {db} of {base+4}.')}
+    </div>
+    ${inherited.length ? `<h3>Geërfde attributen <span class="pill">${inherited.length}</span></h3><p class="muted" style="margin:0">${inherited.map(a => `${esc(a.name)} <span class="sub">(${esc(a.from)})</span>`).join(', ')}</p>` : ''}
+    <h3>Attributen <button class="btn small sec" id="add-attr">+ Attribuut</button></h3>
+    <div class="wide"><table id="attrs">
+      <thead><tr><th>Naam</th><th>Type</th><th>PLC-adres (patroon)</th><th>Toegang</th><th>Eenheid</th><th>Log</th><th>Deadband</th><th>Scangroep</th><th>Rol</th><th>Omschrijving</th><th></th><th></th></tr></thead>
+      <tbody>${(t.attributes || []).map(attrRow).join('') || '<tr><td colspan="12" class="muted">Nog geen eigen attributen.</td></tr>'}</tbody>
+    </table></div>
+    <h3>Scripts (Python) <button class="btn small sec" id="add-script">+ Script</button></h3>
+    <div id="scripts">${scripts || '<p class="muted" style="margin:0">Geen scripts.</p>'}</div>
+    <h3>Batchkoppeling (ISA-88)</h3>
+    <p class="muted" style="margin:0 0 6px">Alleen voor units: welke attributen vertellen welke batch er loopt. Laat leeg als dit geen unit is.</p>
+    <div class="form" id="batch">${BATCH_FIELDS.map(([k, l]) => field(l, `<select data-b="${k}">${opt('', b[k], '—')}${attrNames.map(n => opt(n, b[k])).join('')}</select>`)).join('')}</div>`;
+}
+
+function instanceForm(i) {
+  const tpls = list('templates');
+  const params = i.template ? effParams(i.template) : [];
+  const attrs = i.template ? effAttrs(i.template) : [];
+  const tl = find('templates', i.template)?.level;
+  const parents = list('instances').filter(o => o.name !== i.name);
+  const ov = i.overrides || {};
+  const ovRow = a => { const o = ov[a.name] || {}; const h = o.historize === true ? 'ja' : o.historize === false ? 'nee' : '';
+    return `<tr data-a="${esc(a.name)}"><td>${esc(a.name)}</td><td class="muted">${esc(a.io || '–')}</td>
+      <td><input data-f="io" value="${esc(o.io || '')}" placeholder="${a.io ? 'zoals template' : 'niet gekoppeld'}"></td>
+      <td><select data-f="historize">${opt('', h, `template (${a.historize ? 'ja' : 'nee'})`)}${opt('ja', h)}${opt('nee', h)}</select></td>
+      <td><input data-f="log_deadband" type="number" step="any" min="0" class="num" value="${o.log_deadband ?? ''}" placeholder="${a.log_deadband ?? ''}"></td>
+      <td><input data-f="scan_group" class="num" value="${esc(o.scan_group || '')}" placeholder="${esc(a.scan_group || 'default')}"></td>
+      <td><input data-f="unit" class="num" value="${esc(o.unit || '')}" placeholder="${esc(a.unit || '')}"></td>
+      <td><input data-f="description" value="${esc(o.description || '')}" placeholder="${esc(a.description || '')}"></td></tr>`; };
+  return `<div class="form">
+      ${field('Naam', `<input id="f-name" value="${esc(i.name)}" ${S.isNew ? '' : 'disabled'}>`, S.isNew ? 'Wordt het voorvoegsel van de tags, bv. P101 → P101.Running.' : '')}
+      ${field('Template', `<select id="f-template">${opt('', i.template, '— kies —')}${tpls.map(t => opt(t.name, i.template, `${t.name} (${LEVEL_NL[t.level] || t.level})`)).join('')}</select>`)}
+      ${field('Omschrijving', `<input id="f-description" value="${esc(i.description || '')}" style="width:100%">`)}
+      ${field('Onderdeel van', `<select id="f-parent">${opt('', i.parent, '— top —')}${parents.map(p => { const pl = find('templates', p.template)?.level; const ok = !tl || !pl || LEVELS.indexOf(pl) < LEVELS.indexOf(tl); return ok ? opt(p.name, i.parent, `${p.name} (${LEVEL_NL[pl] || '?'})`) : ''; }).join('')}</select>`, 'ISA-95-boom: alleen objecten van een hoger niveau worden getoond.')}
+      ${field('PLC', `<select id="f-device">${opt('', i.device, '— geen —')}${list('devices').map(d => opt(d.name, i.device, `${d.name} (${d.address})`)).join('')}</select>`)}
+      ${params.map(p => field(`Parameter <code>${esc(p)}</code>`, `<input data-p="${esc(p)}" value="${esc((i.parameters || {})[p] ?? '')}">`)).join('')}
+    </div>
+    ${attrs.length ? `<h3>Attributen en afwijkingen per object</h3>
+    <p class="muted" style="margin:0 0 6px">Leeg = zoals in de template.</p>
+    <div class="wide"><table id="ovs"><thead><tr><th>Attribuut</th><th>Template-adres</th><th>Adres</th><th>Loggen</th><th>Deadband</th><th>Scangroep</th><th>Eenheid</th><th>Omschrijving</th></tr></thead>
+      <tbody>${attrs.map(ovRow).join('')}</tbody></table></div>` : ''}
+    <h3>Tags zoals opgeslagen</h3><div id="tags" class="muted">${S.isNew || status('instances', i.name) ? 'Sla eerst op om de berekende PLC-adressen te zien.' : 'Laden…'}</div>
+    <h3>Versies</h3><div id="history" class="muted">${S.isNew ? '–' : 'Laden…'}</div>`;
+}
+
+function deviceForm(d) {
+  const groups = Object.entries(d.scan_groups || { default: 1000 });
+  return `<div class="form">
+      ${field('Naam', `<input id="f-name" value="${esc(d.name)}" ${S.isNew ? '' : 'disabled'}>`, S.isNew ? 'Deze naam gebruik je in objecten en adressen, bv. PLC01.' : '')}
+      ${field('IP-adres', `<input id="f-address" value="${esc(d.address || '')}" placeholder="192.168.0.10">`, 'Adres van de CP (of CPU met PN-poort).')}
+      ${field('Rack / slot', `<input id="f-rack" type="number" min="0" class="num" value="${d.rack ?? 0}"> / <input id="f-slot" type="number" min="0" class="num" value="${d.slot ?? 2}">`, 'S7-300: meestal 0/2. S7-400: kijk in HW Config welke slot de CPU heeft.')}
+      ${field('PDU-grootte', `<input id="f-pdu" type="number" min="240" max="960" class="num" value="${d.pdu_size ?? ''}" placeholder="auto">`)}
+      ${field('Actief', `<input id="f-enabled" type="checkbox" ${d.enabled !== false ? 'checked' : ''}>`, 'Uit = de runtime maakt geen verbinding.')}
+    </div>
+    <h3>Scangroepen <button class="btn small sec" id="add-group">+ Groep</button></h3>
+    <table id="groups" style="max-width:420px"><thead><tr><th>Naam</th><th>Interval (ms)</th><th></th></tr></thead>
+      <tbody>${groups.map(([n, ms]) => `<tr><td><input data-f="name" value="${esc(n)}"></td><td><input data-f="ms" type="number" min="50" value="${ms}"></td><td><button class="btn small danger" data-rmg>✕</button></td></tr>`).join('')}</tbody></table>
+    <p class="muted">Tags met een onbekende scangroep vallen in <code>default</code>.</p>
+    <h3>Versies</h3><div id="history" class="muted">${S.isNew ? '–' : 'Laden…'}</div>`;
+}
+
+// Read the form back into S.draft (without validating).
+function readForm(kind) {
+  const d = S.draft;
+  const v = id => $(id)?.value ?? '';
+  if (S.isNew) d.name = v('#f-name').trim();
+  if (kind === 'templates') {
+    d.description = v('#f-description'); d.level = v('#f-level'); d.parent = v('#f-parent') || null;
+    d.parameters = v('#f-parameters').split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
+    d.attributes = [...document.querySelectorAll('#attrs tbody tr[data-i]')].map(tr => {
+      const old = (d.attributes || [])[+tr.dataset.i] || {};
+      const g = f => tr.querySelector(`[data-f="${f}"]`);
+      const type = g('type').value;
+      const a = { ...old, name: g('name').value.trim(), data_type: type === 'STRING' ? { STRING: +g('strlen').value || 20 } : type,
+        io: g('io').value.trim() || null, access: g('access').value, unit: g('unit').value.trim() || null, historize: g('historize').checked,
+        scan_group: g('scan_group').value.trim() || null, description: g('description').value, alarms: old.alarms || [] };
+      const db = g('log_deadband').value; if (db === '') delete a.log_deadband; else a.log_deadband = +db;
+      const role = g('role').value; if (role) a.role = role; else delete a.role;
+      return a;
+    });
+    d.scripts = [...document.querySelectorAll('#scripts [data-s]')].map(el => {
+      const g = f => el.querySelector(`[data-f="${f}"]`).value;
+      const on = g('on');
+      return { name: g('name').trim(), trigger: on === 'change' ? { on, attribute: g('attribute') } : { on, ms: +g('ms') || 1000 }, code: g('code'), timeout_ms: +g('timeout_ms') || 1000 };
+    });
+    const b = {}; document.querySelectorAll('#batch [data-b]').forEach(s => { if (s.value) b[s.dataset.b] = s.value; });
+    if (Object.keys(b).length) d.batch = b; else delete d.batch;
+  }
+  if (kind === 'instances') {
+    d.template = v('#f-template'); d.description = v('#f-description'); d.parent = v('#f-parent') || null; d.device = v('#f-device') || null;
+    const p = { ...(d.parameters || {}) };
+    document.querySelectorAll('[data-p]').forEach(i => { if (i.value.trim() === '') delete p[i.dataset.p]; else p[i.dataset.p] = i.value.trim(); });
+    d.parameters = p;
+    const ov = {};
+    document.querySelectorAll('#ovs tbody tr').forEach(tr => {
+      const g = f => tr.querySelector(`[data-f="${f}"]`).value.trim();
+      const o = {};
+      if (g('io')) o.io = g('io');
+      if (g('historize')) o.historize = g('historize') === 'ja';
+      if (g('log_deadband') !== '') o.log_deadband = +g('log_deadband');
+      if (g('scan_group')) o.scan_group = g('scan_group');
+      if (g('unit')) o.unit = g('unit');
+      if (g('description')) o.description = g('description');
+      if (Object.keys(o).length) ov[tr.dataset.a] = o;
+    });
+    d.overrides = ov;
+  }
+  if (kind === 'devices') {
+    d.kind = 's7'; d.address = v('#f-address').trim(); d.rack = +v('#f-rack') || 0; d.slot = +v('#f-slot');
+    const pdu = v('#f-pdu'); d.pdu_size = pdu ? +pdu : null; d.enabled = $('#f-enabled').checked;
+    const g = {}; document.querySelectorAll('#groups tbody tr').forEach(tr => { const n = tr.querySelector('[data-f=name]').value.trim(); if (n) g[n] = +tr.querySelector('[data-f=ms]').value || 1000; });
+    d.scan_groups = g;
+  }
+}
+
+function wireEditor(kind) {
+  const rerender = () => { readForm(kind); renderEditor(); };
+  $('#raw').onclick = () => { readForm(kind); rawEditor(kind); };
+  $('#apply').onclick = () => apply(kind);
+  if ($('#undo')) $('#undo').onclick = () => { const n = S.draft.name; S.pending[kind].delete(n); S.deleted[kind].delete(n); afterChange(); if (saved(kind, n)) select(n); else { S.sel = null; S.draft = null; renderList(); renderEditor(); } };
+  if ($('#del')) $('#del').onclick = () => {
+    const n = S.draft.name;
+    if (!saved(kind, n)) { S.pending[kind].delete(n); S.sel = null; S.draft = null; }
+    else { S.pending[kind].delete(n); S.deleted[kind].add(n); }
+    afterChange(); renderList(); renderEditor();
+  };
+  if ($('#copy')) $('#copy').onclick = () => {
+    const name = prompt('Naam van de kopie:', S.draft.name + '_2'); if (!name) return;
+    readForm(kind); const c = clone(S.draft); c.name = name.trim(); delete c.version;
+    S.draft = c; S.isNew = true; S.sel = null; renderList(); renderEditor();
+  };
+  if (kind === 'templates') {
+    $('#add-attr').onclick = () => { readForm(kind); S.draft.attributes.push({ name: '', data_type: 'REAL', access: 'read', historize: false, io: null, alarms: [] }); renderEditor(); };
+    $('#add-script').onclick = () => { readForm(kind); S.draft.scripts.push({ name: 'script' + (S.draft.scripts.length + 1), trigger: { on: 'interval', ms: 1000 }, code: '', timeout_ms: 1000 }); renderEditor(); };
+    $('#f-parent').onchange = rerender;
+    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { readForm(kind); S.draft.attributes.splice(+b.dataset.rm, 1); renderEditor(); });
+    document.querySelectorAll('[data-rms]').forEach(b => b.onclick = () => { readForm(kind); S.draft.scripts.splice(+b.dataset.rms, 1); renderEditor(); });
+    document.querySelectorAll('[data-alarms]').forEach(b => b.onclick = () => { readForm(kind); editAlarms(+b.dataset.alarms); });
+    document.querySelectorAll('#attrs [data-f=type]').forEach(s => s.onchange = () => { s.parentElement.querySelector('[data-f=strlen]').hidden = s.value !== 'STRING'; });
+    document.querySelectorAll('#scripts [data-f=on]').forEach(s => s.onchange = () => { const r = s.parentElement; r.querySelector('[data-f=ms]').hidden = s.value === 'change'; r.querySelector('[data-f=attribute]').hidden = s.value !== 'change'; });
+  }
+  if (kind === 'instances') { $('#f-template').onchange = rerender; }
+  if (kind === 'devices') {
+    $('#add-group').onclick = () => { readForm(kind); let n = 'groep', k = 1; while (S.draft.scan_groups[n + k]) k++; S.draft.scan_groups[n + k] = 5000; renderEditor(); };
+    document.querySelectorAll('[data-rmg]').forEach(b => b.onclick = () => { b.closest('tr').remove(); });
+  }
+}
+
+function apply(kind) {
+  readForm(kind);
+  const d = S.draft, err = $('#ed-err');
+  if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(d.name || '')) { err.textContent = 'Ongeldige naam.'; return; }
+  if (S.isNew && find(kind, d.name)) { err.textContent = `${d.name} bestaat al.`; return; }
+  if (kind === 'instances' && !d.template) { err.textContent = 'Kies een template.'; return; }
+  if (kind === 'templates' && d.attributes.some(a => !a.name)) { err.textContent = 'Elk attribuut heeft een naam nodig.'; return; }
+  if (kind === 'templates' && d.batch && !(d.batch.batch_id && d.batch.step)) { err.textContent = 'Batchkoppeling: batch-id en stapnummer zijn verplicht.'; return; }
+  if (kind === 'devices' && !d.address) { err.textContent = 'Vul het IP-adres in.'; return; }
+  const orig = saved(kind, d.name);
+  if (orig && JSON.stringify(orig) === JSON.stringify({ ...d, version: orig.version })) S.pending[kind].delete(d.name);
+  else S.pending[kind].set(d.name, clone(d));
+  S.deleted[kind].delete(d.name);
+  S.isNew = false; S.sel = d.name;
+  afterChange(); renderList(); renderEditor();
+}
+
+function rawEditor(kind) {
+  const body = $('#ed-body');
+  body.innerHTML = `<p class="muted" style="margin-top:0">Ruwe definitie. Versienummers worden bij opslaan berekend.</p><textarea id="raw-text" rows="28" style="width:100%" spellcheck="false">${esc(JSON.stringify(S.draft, null, 2))}</textarea>`;
+  $('#raw').textContent = 'Formulier';
+  $('#raw').onclick = () => { try { S.draft = JSON.parse($('#raw-text').value); renderEditor(); } catch (e) { $('#ed-err').textContent = 'JSON: ' + e.message; } };
+  $('#apply').onclick = () => { try { S.draft = JSON.parse($('#raw-text').value); } catch (e) { $('#ed-err').textContent = 'JSON: ' + e.message; return; } renderEditor(); apply(kind); };
+}
+
+// Alarm dialog for attribute i of the template draft.
+function editAlarms(i) {
+  const a = S.draft.attributes[i]; let rows = clone(a.alarms || []);
+  $('#alarm-attr').textContent = a.name || '(nieuw attribuut)';
+  const draw = () => {
+    $('#alarm-rows').innerHTML = rows.map((r, k) => { const op = r.condition?.op || 'above'; const lim = op === 'equals' ? '' : (r.condition?.limit ?? '');
+      return `<tr data-k="${k}"><td><input data-f="name" value="${esc(r.name)}" style="width:90px"></td>
+      <td><select data-f="op">${opt('above', op, 'boven')}${opt('below', op, 'onder')}${opt('equals', op, 'gelijk aan')}</select></td>
+      <td><input data-f="limit" type="number" step="any" class="num" value="${lim}" ${op === 'equals' ? 'hidden' : ''}><select data-f="value" ${op === 'equals' ? '' : 'hidden'}>${opt('true', String(r.condition?.value ?? true), 'waar')}${opt('false', String(r.condition?.value ?? true), 'onwaar')}</select></td>
+      <td><select data-f="priority">${[1,2,3,4].map(p => opt(p, r.priority ?? 3)).join('')}</select></td>
+      <td><input data-f="deadband" type="number" step="any" min="0" class="num" value="${r.deadband ?? 0}"></td>
+      <td><input data-f="message" value="${esc(r.message || '')}" style="min-width:220px"></td>
+      <td><button class="btn small danger" data-rma="${k}">✕</button></td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">Geen alarmen.</td></tr>';
+    document.querySelectorAll('#alarm-rows [data-f=op]').forEach(s => s.onchange = () => { read(); draw(); });
+    document.querySelectorAll('[data-rma]').forEach(b => b.onclick = () => { read(); rows.splice(+b.dataset.rma, 1); draw(); });
+  };
+  const read = () => { rows = [...document.querySelectorAll('#alarm-rows tr[data-k]')].map(tr => { const g = f => tr.querySelector(`[data-f="${f}"]`).value; const op = g('op');
+    return { name: g('name').trim(), condition: op === 'equals' ? { op, value: g('value') === 'true' } : { op, limit: +g('limit') || 0 }, priority: +g('priority'), deadband: +g('deadband') || 0, message: g('message') }; }); };
+  $('#alarm-add').onclick = () => { read(); rows.push({ name: rows.length ? 'ALM' + (rows.length + 1) : 'HI', condition: { op: 'above', limit: 0 }, priority: 3, deadband: 0, message: '' }); draw(); };
+  $('#alarm-cancel').onclick = () => $('#alarm-dlg').close();
+  $('#alarm-ok').onclick = () => { read(); if (rows.some(r => !r.name)) return alert('Elk alarm heeft een naam nodig.'); a.alarms = rows; $('#alarm-dlg').close(); renderEditor(); };
+  draw(); $('#alarm-dlg').showModal();
+}
+
+async function loadHistory(kind, name) {
+  const el = $('#history'); if (!el) return;
+  try {
+    const h = await api(`/api/eng/history?kind=${KINDS[kind]}&name=${encodeURIComponent(name)}`);
+    el.classList.remove('muted');
+    el.innerHTML = h.length ? `<table><thead><tr><th>Versie</th><th>Wanneer</th><th>Door</th><th>Wat</th><th>Opmerking</th></tr></thead><tbody>${h.map(v => `<tr><td>${esc(v.version)}${v.deleted ? ' <span class="pill del">verwijderd</span>' : ''}</td><td>${new Date(v.created_at).toLocaleString('nl-NL')}</td><td>${esc(v.created_by)}</td><td style="white-space:normal">${esc((v.details || []).join('; '))}</td><td style="white-space:normal">${esc(v.comment || '')}</td></tr>`).join('')}</tbody></table>` : '<span class="muted">Nog niet opgeslagen.</span>';
+  } catch (e) { el.textContent = e.message; }
+}
+async function loadTags(name) {
+  const el = $('#tags'); if (!el) return;
+  try {
+    const t = await api(`/api/eng/tags?instance=${encodeURIComponent(name)}`);
+    el.classList.remove('muted');
+    el.innerHTML = `<p class="muted" style="margin:0 0 6px">Pad: ${esc(t.path)}</p><div class="wide"><table><thead><tr><th>Tag</th><th>Type</th><th>PLC</th><th>Adres</th><th>Toegang</th><th>Log</th><th>Deadband</th><th>Scangroep</th><th>Alarmen</th></tr></thead><tbody>${t.tags.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.data_type)}</td><td>${esc(x.device || '–')}</td><td><code>${esc(x.address || '–')}</code></td><td>${x.access === 'read_write' ? 'L/S' : 'L'}</td><td>${x.historize ? 'ja' : ''}</td><td>${x.log_deadband ?? ''}</td><td>${esc(x.scan_group)}</td><td>${x.alarms || ''}</td></tr>`).join('')}</tbody></table></div>`;
+  } catch (e) { el.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+
+// ---------- pending changes bar with live preview ----------
+let previewTimer = null;
+function afterChange() {
+  clearTimeout(previewTimer);
+  renderPending();
+  if (pendingCount()) previewTimer = setTimeout(runPreview, 250);
+}
+async function runPreview() {
+  try { const r = await post('/api/eng/preview', { changes: changes() }); S.preview = r.saved; S.previewErr = null; }
+  catch (e) { S.preview = null; S.previewErr = e.errors || [e.message]; }
+  renderPending();
+}
+function renderPending() {
+  const n = pendingCount(), bar = $('#pending');
+  bar.hidden = n === 0; document.body.classList.toggle('has-pending', n > 0); if (!n) return;
+  $('#pending-title').textContent = `${n} wijziging${n === 1 ? '' : 'en'}, nog niet opgeslagen`;
+  let html = '';
+  if (S.previewErr) html = `<ul class="err">${S.previewErr.slice(0, 12).map(e => `<li>${esc(e)}</li>`).join('')}${S.previewErr.length > 12 ? `<li>… en ${S.previewErr.length - 12} meer</li>` : ''}</ul>`;
+  else if (S.preview) html = `<ul>${S.preview.slice(0, 12).map(s => `<li>${esc(s.kind)} <b>${esc(s.name)}</b>: ${s.from ? esc(s.from) + ' → ' : ''}${esc(s.to)}${s.deleted ? ' (verwijderd)' : ''} <span class="muted">${esc((s.details || []).join('; '))}</span></li>`).join('')}${S.preview.length > 12 ? `<li>… en ${S.preview.length - 12} meer</li>` : ''}</ul>`;
+  $('#pending-list').innerHTML = html;
+  $('#save').disabled = !!S.previewErr;
+}
+$('#discard').onclick = () => {
+  if (!confirm('Alle niet-opgeslagen wijzigingen weggooien?')) return;
+  for (const k in KINDS) { S.pending[k].clear(); S.deleted[k].clear(); }
+  S.draft = S.sel ? clone(saved(S.tab, S.sel) || {}) : null; if (S.draft && !S.draft.name) S.draft = null;
+  afterChange(); renderList(); renderEditor();
+};
+$('#save').onclick = async () => {
+  $('#save').disabled = true;
+  try {
+    const r = await post('/api/eng/save', { changes: changes(), comment: $('#comment').value });
+    for (const k in KINDS) { S.pending[k].clear(); S.deleted[k].clear(); }
+    $('#comment').value = '';
+    await load();
+    toast(`${r.saved.length} object(en) opgeslagen. Deploy om ze in de runtime te laden.`);
+  } catch (e) { S.previewErr = e.errors || [e.message]; renderPending(); }
+};
+
+// ---------- deploy ----------
+async function renderDeploy() {
+  const ed = $('#editor');
+  ed.innerHTML = `<div class="ed-head"><h3>Deploy naar node <span id="dep-node">${esc(S.node)}</span></h3></div><div class="ed-body" id="dep-body">Laden…</div>`;
+  const body = $('#dep-body');
+  let plan, deps;
+  try { [plan, deps] = await Promise.all([api(`/api/eng/plan?node=${encodeURIComponent(S.node)}`), api(`/api/eng/deployments?node=${encodeURIComponent(S.node)}`)]); }
+  catch (e) { body.innerHTML = `<p class="err" style="white-space:pre-wrap">${esc(e.message)}</p>`; return; }
+  const p = plan.plan;
+  const step = s => ({
+    add: `<td><span class="pill new">nieuw</span></td><td>${esc(s.instance)}</td><td>v${esc(s.version)}</td><td>${s.tags} tags</td>`,
+    change: `<td><span class="pill chg">wijzigen</span></td><td>${esc(s.instance)}</td><td>v${esc(s.from)} → v${esc(s.to)}</td><td>${esc((s.details || []).join('; '))}</td>`,
+    remove: `<td><span class="pill del">verwijderen</span></td><td>${esc(s.instance)}</td><td>v${esc(s.version)}</td><td></td>`,
+    template: `<td><span class="pill">template</span></td><td>${esc(s.template)}</td><td>${s.from ? 'v' + esc(s.from) + ' → ' : ''}v${esc(s.to)}</td><td>${s.from ? '' : 'nieuw'}</td>`,
+  }[s.op] || `<td colspan="4">${esc(JSON.stringify(s))}</td>`);
+  const pend = pendingCount();
+  body.innerHTML = `
+    ${pend ? `<p class="err">Er ${pend === 1 ? 'is 1 wijziging' : `zijn ${pend} wijzigingen`} nog niet opgeslagen; die gaan niet mee met deze deploy.</p>` : ''}
+    <h3 style="margin-top:0">Plan <span class="pill">${p.steps.length} stap${p.steps.length === 1 ? '' : 'pen'}</span></h3>
+    ${p.steps.length ? `<table class="plan"><thead><tr><th></th><th>Object</th><th>Versie</th><th>Details</th></tr></thead><tbody>${p.steps.map(s => `<tr>${step(s)}</tr>`).join('')}</tbody></table>` : '<p class="muted">Wat opgeslagen is, draait al op deze node (PLC-instellingen worden ook vergeleken).</p>'}
+    <div style="display:flex; gap:8px; margin:12px 0; align-items:center">
+      <input id="dep-comment" placeholder="Opmerking bij deze deploy" style="flex:1; max-width:420px">
+      <button class="btn" id="dep-go">Deployen</button>
+      <span id="dep-msg"></span>
+    </div>
+    <p class="muted" style="margin:0">De runtime laadt een nieuwe deploy binnen de ingestelde poll-tijd. Bij redundantie laden beide nodes hem; alleen de actieve node praat met de PLC's.</p>
+    <h3>Laatste deploys</h3>
+    ${deps.length ? `<table><thead><tr><th>#</th><th>Wanneer</th><th>Door</th><th>Stappen</th></tr></thead><tbody>${deps.map(d => `<tr><td>${d.id}</td><td>${new Date(d.deployed_at).toLocaleString('nl-NL')}</td><td>${esc(d.deployed_by)}</td><td>${d.plan.steps.length}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nog nooit gedeployed naar deze node.</p>'}`;
+  $('#dep-go').onclick = async () => {
+    if (!confirm(`Deploy naar ${S.node}? Objecten en tags in de runtime worden aangepast.`)) return;
+    $('#dep-go').disabled = true;
+    try { const r = await post('/api/eng/deploy', { node: S.node, comment: $('#dep-comment').value }); toast(r.deployment ? `Deploy #${r.deployment} vastgelegd.` : 'Niets te deployen.'); await load(); }
+    catch (e) { $('#dep-msg').innerHTML = `<span class="err">${esc(e.message)}</span>`; $('#dep-go').disabled = false; }
+  };
+}
+
+// ---------- new / import ----------
+$('#new').onclick = () => {
+  const blank = {
+    templates: { name: '', description: '', level: 'control_module', parent: null, attributes: [], parameters: [], scripts: [] },
+    instances: { name: '', template: '', description: '', parent: S.tab === 'instances' && S.sel ? S.sel : null, device: list('devices')[0]?.name || null, parameters: {}, overrides: {} },
+    devices: { name: '', kind: 's7', address: '', rack: 0, slot: 2, pdu_size: null, scan_groups: { default: 1000 }, enabled: true },
+  }[S.tab];
+  S.draft = blank; S.isNew = true; S.sel = null; renderList(); renderEditor(); $('#f-name')?.focus();
+};
+$('#import').onclick = () => { $('#import-err').textContent = ''; $('#import-dlg').showModal(); };
+$('#import-cancel').onclick = () => $('#import-dlg').close();
+$('#import-ok').onclick = () => {
+  let j; try { j = JSON.parse($('#import-text').value); } catch (e) { $('#import-err').textContent = 'JSON: ' + e.message; return; }
+  if (Array.isArray(j)) j = { instances: j };
+  let n = 0;
+  for (const k in KINDS) for (const o of j[k] || []) { if (!o?.name) { $('#import-err').textContent = `Een ${KINDS[k]} zonder naam.`; return; } }
+  for (const k in KINDS) for (const o of j[k] || []) { S.pending[k].set(o.name, o); S.deleted[k].delete(o.name); n++; }
+  if (!n) { $('#import-err').textContent = 'Geen templates, instances of devices gevonden.'; return; }
+  $('#import-dlg').close(); $('#import-text').value = ''; afterChange(); renderList(); toast(`${n} object(en) toegevoegd aan de wijzigingen.`);
+};
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg; t.style.cssText = 'position:fixed;right:16px;top:60px;background:var(--panel);border:1px solid var(--good);color:var(--text);padding:10px 14px;border-radius:8px;z-index:9;box-shadow:0 4px 16px rgba(0,0,0,.15)';
+  document.body.appendChild(t); setTimeout(() => t.remove(), 4000);
+}
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  if (S.draft && S.isNew && S.tab !== b.dataset.tab && !confirm('Het nieuwe object is nog niet toegevoegd. Toch wisselen?')) return;
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  S.tab = b.dataset.tab; S.sel = null; S.draft = null; S.isNew = false; $('#search').value = '';
+  renderList(); renderEditor();
+});
+$('#search').oninput = renderList;
+window.addEventListener('beforeunload', e => { if (pendingCount()) { e.preventDefault(); e.returnValue = ''; } });
+
+async function load() {
+  const m = await api('/api/eng/model' + (S.node ? `?node=${encodeURIComponent(S.node)}` : ''));
+  S.node = m.node; S.model = m.model; S.deployed = m.deployed;
+  $('#meta').textContent = `node ${m.node} · ${m.model.templates.length} templates · ${m.model.instances.length} objecten · ${m.model.devices.length} PLC's`;
+  if (S.sel) { const o = find(S.tab, S.sel); S.draft = o ? clone(o) : null; if (!o) S.sel = null; }
+  renderList(); renderEditor(); renderPending();
+}
+
+(async () => {
+  try {
+    S.info = await api('/api/info');
+    $('#who').textContent = S.info.user;
+    await load();
+  } catch (e) { $('#editor').innerHTML = `<div class="pad err" style="white-space:pre-wrap">${esc(e.message)}</div>`; }
+})();
+</script>
+</body>
+</html>
