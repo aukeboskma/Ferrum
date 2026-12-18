@@ -23,7 +23,10 @@ pub struct Attribute {
     #[serde(default)]
     pub description: String,
     /// `description` in other languages, keyed by language tag.
-    #[serde(default, skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "ferrum_core::i18n::Translations::is_empty"
+    )]
     pub description_i18n: ferrum_core::i18n::Translations,
     #[serde(default)]
     pub unit: Option<String>,
@@ -140,7 +143,10 @@ pub struct Template {
     #[serde(default)]
     pub description: String,
     /// `description` in other languages, keyed by language tag.
-    #[serde(default, skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "ferrum_core::i18n::Translations::is_empty"
+    )]
     pub description_i18n: ferrum_core::i18n::Translations,
     /// ISA-88/95 level of instances of this template.
     pub level: EquipmentLevel,
@@ -316,7 +322,10 @@ pub struct AttributeOverride {
     #[serde(default)]
     pub description: Option<String>,
     /// Per-instance translations of the description; merged over the template's.
-    #[serde(default, skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "ferrum_core::i18n::Translations::is_empty"
+    )]
     pub description_i18n: ferrum_core::i18n::Translations,
     #[serde(default)]
     pub unit: Option<String>,
@@ -339,7 +348,10 @@ pub struct Instance {
     #[serde(default)]
     pub description: String,
     /// `description` in other languages, keyed by language tag.
-    #[serde(default, skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "ferrum_core::i18n::Translations::is_empty"
+    )]
     pub description_i18n: ferrum_core::i18n::Translations,
     /// Containing object in the equipment hierarchy (`None` for the top).
     #[serde(default)]

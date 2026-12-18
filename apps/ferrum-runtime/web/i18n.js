@@ -4,7 +4,7 @@
 // draws anything. Texts come from /api/i18n/<lang>: English is the base, a language
 // file only needs the keys it translates.
 //
-//   t('live.points', { count: 42 })      -> "42 points"     (plural via Intl.PluralRules)
+//   T('trend.points', { count: 42 })     -> "42 points"     (plural via Intl.PluralRules)
 //   <span data-i18n="common.cancel">      -> textContent
 //   <input data-i18n-ph="live.filter">    -> placeholder
 //   <button data-i18n-title="trend.live_tip"> -> title
@@ -134,5 +134,5 @@
     init, t, has, apply, text, picker, setLanguage, num, time, hm, dayMonth, dateTime, compare, decimalSep, csvSep,
     get lang() { return state.lang; }, get locale() { return state.format; }, get languages() { return state.languages; },
   };
-  window.t = t;
+  window.T = t;
 })();

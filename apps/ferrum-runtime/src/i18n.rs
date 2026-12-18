@@ -91,8 +91,9 @@ impl Catalogs {
         }
         let default_language = match &cfg.default_language {
             Some(l) => {
-                let n = normalize_lang(l)
-                    .ok_or_else(|| anyhow::anyhow!("[i18n] default_language {l:?} is not a language tag"))?;
+                let n = normalize_lang(l).ok_or_else(|| {
+                    anyhow::anyhow!("[i18n] default_language {l:?} is not a language tag")
+                })?;
                 if !lang_chain(&n).iter().any(|c| langs.contains_key(c)) {
                     anyhow::bail!("[i18n] default_language {n}: no catalogue for it");
                 }
@@ -128,7 +129,11 @@ impl Catalogs {
     pub fn resolve(&self, lang: &str) -> Option<(String, Value)> {
         let chain = lang_chain(lang);
         let found = chain.iter().find(|c| self.langs.contains_key(*c))?.clone();
-        let mut out = self.langs.get("en").cloned().unwrap_or(Value::Object(Map::new()));
+        let mut out = self
+            .langs
+            .get("en")
+            .cloned()
+            .unwrap_or(Value::Object(Map::new()));
         for c in lang_chain(&found).iter().rev() {
             if c != "en" {
                 if let Some(v) = self.langs.get(c) {
@@ -171,8 +176,12 @@ fn merge(base: &mut Value, over: Value) {
 fn is_plural(v: &Value) -> bool {
     v.as_object().is_some_and(|m| {
         !m.is_empty()
-            && m.keys()
-                .all(|k| matches!(k.as_str(), "zero" | "one" | "two" | "few" | "many" | "other"))
+            && m.keys().all(|k| {
+                matches!(
+                    k.as_str(),
+                    "zero" | "one" | "two" | "few" | "many" | "other"
+                )
+            })
     })
 }
 
@@ -283,7 +292,10 @@ mod tests {
     fn catalogues_parse_and_dutch_is_complete() {
         let en = builtin("en");
         let nl = builtin("nl");
-        assert!(en.is_object() && nl.is_object(), "catalogues must be valid JSON");
+        assert!(
+            en.is_object() && nl.is_object(),
+            "catalogues must be valid JSON"
+        );
         let (mut ke, mut kn) = (BTreeSet::new(), BTreeSet::new());
         keys(&en, "", &mut ke);
         keys(&nl, "", &mut kn);
@@ -303,12 +315,16 @@ mod tests {
             ("index.html", include_str!("../web/index.html")),
             ("eng.html", include_str!("../web/eng.html")),
             ("trend.html", include_str!("../web/trend.html")),
+            ("hmi.html", include_str!("../web/hmi.html")),
+            ("hmi-edit.html", include_str!("../web/hmi-edit.html")),
+            ("hmi-render.js", include_str!("../web/hmi-render.js")),
             ("i18n.js", JS),
         ];
         let mut unknown = Vec::new();
         for (name, src) in pages {
             for pat in [
-                "t('",
+                "T('",
+                "I18n.t('",
                 "data-i18n=\"",
                 "data-i18n-ph=\"",
                 "data-i18n-title=\"",
@@ -318,15 +334,11 @@ mod tests {
                 while let Some(i) = rest.find(pat) {
                     let before = &rest[..i];
                     rest = &rest[i + pat.len()..];
-                    if pat == "t('" {
-                        // A call of t itself, not split(' or prompt(' ...
+                    if pat == "T('" {
+                        // The global T itself, not e.g. getT('.
                         let prev = before.chars().next_back().unwrap_or(' ');
-                        let ok = if prev == '.' {
-                            before.ends_with("I18n.")
-                        } else {
-                            !(prev.is_ascii_alphanumeric() || prev == '_' || prev == '$')
-                        };
-                        if !ok {
+                        if prev.is_ascii_alphanumeric() || prev == '_' || prev == '$' || prev == '.'
+                        {
                             continue;
                         }
                     }

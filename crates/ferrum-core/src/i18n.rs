@@ -109,9 +109,16 @@ mod tests {
         t.insert("de".into(), String::new());
         assert_eq!(pick("Feed pump", &t, "nl"), "Voedingspomp");
         assert_eq!(pick("Feed pump", &t, "nl-BE"), "Voedingspomp");
-        assert_eq!(pick("Feed pump", &t, "de"), "Feed pump", "empty = untranslated");
+        assert_eq!(
+            pick("Feed pump", &t, "de"),
+            "Feed pump",
+            "empty = untranslated"
+        );
         assert_eq!(pick("Feed pump", &t, "en"), "Feed pump");
-        assert_eq!(lang_chain("zh-hant-TW"), vec!["zh-hant-TW", "zh-hant", "zh"]);
+        assert_eq!(
+            lang_chain("zh-hant-TW"),
+            vec!["zh-hant-TW", "zh-hant", "zh"]
+        );
     }
 
     #[test]

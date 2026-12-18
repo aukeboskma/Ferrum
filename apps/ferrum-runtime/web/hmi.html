@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ferrum · Procesbeelden</title>
+<title>Ferrum · Process displays</title>
 <style>
   :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --accent:#2457c5; }
   @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --accent:#6c9cff; } }
@@ -81,35 +81,36 @@
 <body>
 <header>
   <h1>Ferrum</h1>
-  <span class="meta" id="meta">laden…</span>
+  <span class="meta" id="meta" data-i18n="common.loading">Loading…</span>
   <span class="spacer"></span>
-  <nav><a href="/">Bedienen</a><a href="/hmi" class="on">Procesbeelden</a><a href="/trend">Trend</a><a href="/hmi/edit" id="nav-edit" hidden>Beelden bewerken</a><a href="/eng" id="nav-eng" hidden>Engineering</a></nav>
-  <span class="meta" id="who"></span>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" class="on" data-i18n="nav.displays">Process displays</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/hmi/edit" id="nav-edit" hidden data-i18n="hmi.edit_displays">Edit displays</a><a href="/eng" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <span class="meta" id="who"></span><span id="lang"></span>
 </header>
 <div class="banner" id="banner" hidden></div>
 <div class="wrap">
   <aside>
-    <h2>Procesbeelden</h2>
+    <h2 data-i18n="hmi.displays">Process displays</h2>
     <div id="displays"></div>
-    <h2 id="layers-h" hidden>Lagen</h2>
+    <h2 id="layers-h" hidden data-i18n="hmi.layers">Layers</h2>
     <div id="layers"></div>
   </aside>
   <div class="canvas" id="canvas">
     <svg id="svg"></svg>
-    <div class="empty" id="empty">Nog geen procesbeelden vrijgegeven.</div>
-    <div class="zoom"><button id="z-out" title="Uitzoomen">−</button><button id="z-fit" title="Passend">Passend</button><button id="z-in" title="Inzoomen">+</button></div>
+    <div class="empty" id="empty" data-i18n="hmi.none_released">No process displays released yet.</div>
+    <div class="zoom"><button id="z-out" data-i18n-title="hmi.zoom_out">−</button><button id="z-fit" data-i18n-title="hmi.fit" data-i18n="hmi.fit">Fit</button><button id="z-in" data-i18n-title="hmi.zoom_in">+</button></div>
   </div>
 </div>
 <dialog id="dlg">
   <form method="dialog" id="dlg-form">
     <strong id="dlg-title"></strong>
     <div id="dlg-sub" style="color:var(--muted);margin:4px 0 8px"></div>
-    <label style="color:var(--muted);font-size:12px">Opmerking (komt in de audit trail)</label>
+    <label style="color:var(--muted);font-size:12px" data-i18n="live.comment_audit">Comment (goes into the audit trail)</label>
     <textarea id="dlg-comment" rows="2"></textarea>
     <div class="err" id="dlg-err"></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>Annuleren</button><button class="btn pri" value="ok">Uitvoeren</button></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button><button class="btn pri" value="ok" data-i18n="hmi.execute">Execute</button></div>
   </form>
 </dialog>
+<script src="/i18n.js"></script>
 <script src="/hmi/render.js"></script>
 <script>
 'use strict';
@@ -148,12 +149,12 @@ function renderList() {
   $('#empty').hidden = !!docName;
   for (const d of list) {
     const a = document.createElement('a'); a.className = 'disp' + (d.name === docName ? ' on' : ''); a.href = '/hmi?d=' + encodeURIComponent(d.name);
-    const t = document.createElement('span'); t.className = 't'; t.textContent = d.title || d.name; a.appendChild(t);
-    const v = document.createElement('span'); v.className = 'v'; v.textContent = 'v' + (d.released || d.latest) + (d.released ? '' : ' (concept)'); a.appendChild(v);
+    const t = document.createElement('span'); t.className = 't'; t.textContent = H.L(d, 'title') || d.name; a.appendChild(t);
+    const v = document.createElement('span'); v.className = 'v'; v.textContent = 'v' + (d.released || d.latest) + (d.released ? '' : ' ' + T('hmi.draft')); a.appendChild(v);
     a.onclick = ev => { ev.preventDefault(); open(d.name); };
     box.appendChild(a);
   }
-  if (!list.length) { const p = document.createElement('div'); p.className = 'fp-muted'; p.style.padding = '4px 12px'; p.textContent = 'Geen beelden.'; box.appendChild(p); }
+  if (!list.length) { const p = document.createElement('div'); p.className = 'fp-muted'; p.style.padding = '4px 12px'; p.textContent = T('hmi.no_displays'); box.appendChild(p); }
 }
 async function open(name, version) {
   try {
@@ -161,11 +162,11 @@ async function open(name, version) {
     doc = r.doc; docName = name;
     history.replaceState(null, '', '/hmi?d=' + encodeURIComponent(name) + (version ? '&version=' + encodeURIComponent(version) : ''));
     $('#banner').hidden = !version;
-    if (version) $('#banner').textContent = `Voorbeeld van versie ${r.version} (vrijgegeven: ${r.released ?? 'geen'}). Operators zien alleen de vrijgegeven versie.`;
-    document.title = 'Ferrum · ' + (doc.title || name);
+    if (version) $('#banner').textContent = T('hmi.preview_banner', { version: r.version, released: r.released ?? T('hmi.none') });
+    document.title = 'Ferrum · ' + (H.L(doc, 'title') || name);
     layerOn.clear();
     renderLayers(); draw(); fit(); renderList();
-  } catch (e) { toast('Beeld laden: ' + e.message); }
+  } catch (e) { toast(T('hmi.load_failed', { msg: e.message })); }
 }
 function renderLayers() {
   const box = $('#layers'); box.textContent = '';
@@ -175,7 +176,7 @@ function renderLayers() {
     const lab = document.createElement('label'); lab.className = 'layer';
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = ctx.layerVisible(l);
     cb.onchange = () => { layerOn.set(l.id, cb.checked); view?.setLayerVisible(l.id, cb.checked); };
-    lab.appendChild(cb); lab.appendChild(document.createTextNode(l.name)); box.appendChild(lab);
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(H.L(l, 'name'))); box.appendChild(lab);
   }
 }
 function draw() {
@@ -222,7 +223,7 @@ function runAction(e, ev) {
   const a = e.action || {};
   if (a.type === 'display' && a.target) open(a.target);
   else if (a.type === 'faceplate' && a.object) openFaceplate(a.object, a.faceplate, ev);
-  else if (a.type === 'write' && a.tag) write(a.tag, a.value, { text: e.text || 'Knop', confirm: a.confirm !== false });
+  else if (a.type === 'write' && a.tag) write(a.tag, a.value, { text: H.L(e, 'text') || T('hmi.button'), confirm: a.confirm !== false });
   else if (a.type === 'url' && /^\/[a-z]/.test(a.target || '')) location.href = a.target;
 }
 
@@ -234,18 +235,18 @@ function showMenu(e, x, y) {
   const [, fp] = H.faceplateFor(e.object, lib, objects, e.faceplate);
   const m = document.createElement('div'); m.className = 'menu'; m.style.left = x + 'px'; m.style.top = y + 'px';
   const item = (text, fn, dis, cls) => { const d = document.createElement('div'); d.textContent = text; if (dis) d.className = 'dis'; if (cls) d.className = cls; if (fn) d.onclick = ev => { ev.stopPropagation(); closeMenu(); fn(); }; m.appendChild(d); return d; };
-  item(e.object + (objects.get(e.object)?.description ? ' · ' + objects.get(e.object).description : ''), null, false, 'ttl');
+  item(e.object + (objects.get(e.object)?.description ? ' · ' + H.L(objects.get(e.object), 'description') : ''), null, false, 'ttl');
   m.appendChild(document.createElement('hr'));
-  item('Faceplate openen', () => openFaceplate(e.object, e.faceplate, { clientX: x, clientY: y }));
+  item(T('hmi.open_faceplate'), () => openFaceplate(e.object, e.faceplate, { clientX: x, clientY: y }));
   const menu = (fp?.menu || []).concat(e.menu || []);
   if (menu.length) m.appendChild(document.createElement('hr'));
   for (const it of menu) {
     const ok = info.can_write && H.test(it.enabledWhen, e.object, ctx);
-    item(it.text, () => write(H.tagOf(e.object, it.attr), it.value, { text: it.text, confirm: !!it.confirm, obj: e.object }), !ok);
+    item(H.L(it, 'text'), () => write(H.tagOf(e.object, it.attr), it.value, { text: H.L(it, 'text'), confirm: !!it.confirm, obj: e.object }), !ok);
   }
   m.appendChild(document.createElement('hr'));
   const tr = [...tags.keys()].filter(t => t.startsWith(e.object + '.'));
-  item('Trend van dit object', () => { location.href = '/trend?tag=' + encodeURIComponent(tr.slice(0, 8).join(',')); }, !tr.length);
+  item(T('hmi.object_trend'), () => { location.href = '/trend?tag=' + encodeURIComponent(tr.slice(0, 8).join(',')); }, !tr.length);
   document.body.appendChild(m);
   const r = m.getBoundingClientRect(); if (r.bottom > innerHeight) m.style.top = (y - r.height) + 'px'; if (r.right > innerWidth) m.style.left = (x - r.width) + 'px';
 }
@@ -261,10 +262,10 @@ function openFaceplate(obj, explicit, ev) {
   const x = Math.min(cr.width - 340, Math.max(10, (ev?.clientX ?? cr.left + 40) - cr.left + 16)), y = Math.max(10, Math.min(cr.height - 300, (ev?.clientY ?? cr.top + 40) - cr.top - 20));
   node.style.left = x + 'px'; node.style.top = y + 'px';
   const head = document.createElement('div'); head.className = 'fp-head';
-  const b = document.createElement('b'); b.textContent = H.fill(fp.title || '{object}', { object: obj, description: objects.get(obj)?.description || '' });
-  const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = [objects.get(obj)?.description, objects.get(obj)?.template && ('template ' + objects.get(obj).template), fpName ? 'faceplate ' + fpName + (fp.version ? ' v' + fp.version : '') : 'standaard faceplate'].filter(Boolean).join(' · ');
+  const b = document.createElement('b'); b.textContent = H.fill(H.L(fp, 'title') || '{object}', { object: obj, description: H.L(objects.get(obj), 'description') });
+  const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = [H.L(objects.get(obj), 'description'), objects.get(obj)?.template && ('template ' + objects.get(obj).template), fpName ? 'faceplate ' + fpName + (fp.version ? ' v' + fp.version : '') : T('hmi.standard_faceplate')].filter(Boolean).join(' · ');
   b.appendChild(sub); head.appendChild(b);
-  const x0 = document.createElement('button'); x0.textContent = '✕'; x0.title = 'Sluiten'; head.appendChild(x0);
+  const x0 = document.createElement('button'); x0.textContent = '✕'; x0.title = T('common.close'); head.appendChild(x0);
   const content = document.createElement('div'); content.className = 'fp-content';
   node.append(head, content); c.appendChild(node);
   const fview = H.renderFaceplate(content, fp, obj, Object.assign({}, ctx, {
@@ -284,19 +285,19 @@ function generic(obj) {
   const own = [...tags.values()].filter(t => t.name.startsWith(obj + '.'));
   const controls = own.map((t, i) => {
     const attr = t.name.slice(obj.length + 1);
-    if (t.writable && t.data_type === 'BOOL') return { id: 'g' + i, type: 'buttons', label: attr, buttons: [{ text: 'Aan', attr, value: true, activeWhen: [{ attr, op: '==', value: true }] }, { text: 'Uit', attr, value: false, activeWhen: [{ attr, op: '!=', value: true }] }] };
+    if (t.writable && t.data_type === 'BOOL') return { id: 'g' + i, type: 'buttons', label: attr, buttons: [{ text: T('common.on'), attr, value: true, activeWhen: [{ attr, op: '==', value: true }] }, { text: T('common.off'), attr, value: false, activeWhen: [{ attr, op: '!=', value: true }] }] };
     if (t.writable) return { id: 'g' + i, type: 'setpoint', label: attr, attr };
     return { id: 'g' + i, type: 'value', label: attr, attr };
   });
-  return { title: '{object}', sections: [{ title: 'Waarden', controls }, { title: 'Alarmen', controls: [{ id: 'ga', type: 'alarms' }] }] };
+  return { title: '{object}', sections: [{ title: T('hmi.values'), controls }, { title: T('hmi.alarms'), controls: [{ id: 'ga', type: 'alarms' }] }] };
 }
 
 // ---- writes: always through /api/write, which checks the role and audits ----
 function write(tag, value, o) {
   const go = async comment => {
-    const via = [o.fp ? 'faceplate ' + o.fp : 'procesbeeld', docName ? 'beeld ' + docName : ''].filter(Boolean).join(' · ');
+    const via = [o.fp ? 'faceplate ' + o.fp : 'process display', docName ? 'display ' + docName : ''].filter(Boolean).join(' · ');
     await api('/api/write', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tag, value, comment, via: `${via} · ${o.text}` }) });
-    toast(`${o.text}: verstuurd`);
+    toast(T('hmi.sent', { what: o.text }));
   };
   if (!o.confirm) { go('').catch(e => toast(`${o.text}: ${e.message}`)); return; }
   $('#dlg-title').textContent = o.text; $('#dlg-sub').textContent = `${tag} ← ${value}`;
@@ -327,13 +328,13 @@ function connect() {
     if (m.updates) { m.updates.forEach(s => { values.set(s.tag, s); pending.add(s.tag); }); if (!timer) timer = setTimeout(flush, 100); }
     if (m.alarms) setAlarms(m.alarms);
   };
-  ws.onclose = () => { $('#meta').textContent = 'verbinding weg, opnieuw…'; setTimeout(() => { connect(); }, 2000); };
+  ws.onclose = () => { $('#meta').textContent = T('live.reconnecting'); setTimeout(() => { connect(); }, 2000); };
 }
 
 async function start() {
   try {
     info = await api('/api/info');
-    $('#meta').textContent = `node ${info.node}${info.role && info.role !== 'single' ? ` (${info.role === 'active' ? 'actief' : 'stand-by'})` : ''} · v${info.version}`;
+    $('#meta').textContent = `node ${info.node}${info.role && info.role !== 'single' ? ` (${T(info.role === 'active' ? 'node.active' : 'node.standby')})` : ''} · v${info.version}`;
     $('#who').textContent = info.user; $('#nav-eng').hidden = !info.can_engineer; $('#nav-edit').hidden = !info.can_engineer;
     const [tl, ol, lst, lb] = await Promise.all([api('/api/tags'), api('/api/objects').catch(() => []), api('/api/hmi/list'), api('/api/hmi/library' + (preview ? '?drafts=1' : ''))]);
     tl.forEach(t => tags.set(t.name, t)); ol.forEach(o => objects.set(o.name, o));
@@ -342,10 +343,10 @@ async function start() {
     const want = q.get('d') || docs.find(d => d.kind === 'display' && d.released)?.name;
     if (want) await open(want, preview || undefined);
     connect();
-  } catch (e) { $('#meta').textContent = 'fout: ' + e.message; $('#empty').textContent = e.message; }
+  } catch (e) { $('#meta').textContent = T('common.error', { msg: e.message }); $('#empty').textContent = e.message; }
 }
 addEventListener('resize', () => { if (vb) $('#svg').setAttribute('viewBox', vb.join(' ')); });
-start();
+I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
 </body>
 </html>
