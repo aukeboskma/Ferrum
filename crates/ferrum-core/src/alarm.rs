@@ -27,6 +27,9 @@ pub struct AlarmDef {
     /// Text for the operator. `{value}` is replaced by the current value.
     #[serde(default)]
     pub message: String,
+    /// `message` in other languages (`{value}` works the same).
+    #[serde(default, skip_serializing_if = "crate::i18n::Translations::is_empty")]
+    pub message_i18n: crate::i18n::Translations,
     /// Hysteresis for analog alarms: return to normal only `deadband` beyond the limit.
     #[serde(default)]
     pub deadband: f64,
@@ -68,15 +71,30 @@ impl AlarmDef {
     }
 
     pub fn render(&self, value: &Value) -> String {
-        let text = match value {
+        self.message.replace("{value}", &Self::value_text(value))
+    }
+
+    /// The translated messages with `{value}` filled in, keyed by language.
+    pub fn render_i18n(&self, value: &Value) -> crate::i18n::Translations {
+        if self.message_i18n.is_empty() {
+            return Default::default();
+        }
+        let v = Self::value_text(value);
+        self.message_i18n
+            .iter()
+            .map(|(l, m)| (l.clone(), m.replace("{value}", &v)))
+            .collect()
+    }
+
+    fn value_text(value: &Value) -> String {
+        match value {
             // Floats: at most 2 decimals, without trailing zeros (71.65093 -> 71.65).
             Value::Real(f) => {
                 let t = format!("{f:.2}");
                 t.trim_end_matches('0').trim_end_matches('.').to_string()
             }
             other => other.to_string(),
-        };
-        self.message.replace("{value}", &text)
+        }
     }
 }
 
@@ -91,6 +109,7 @@ mod tests {
             condition: Condition::Above { limit: 80.0 },
             priority: 2,
             message: "Te hoog: {value}".into(),
+            message_i18n: Default::default(),
             deadband: 2.0,
         };
         assert_eq!(a.evaluate(&Value::Real(80.5), false), Some(true));
@@ -111,6 +130,7 @@ mod tests {
             condition: Condition::Equals { value: true },
             priority: 1,
             message: String::new(),
+            message_i18n: Default::default(),
             deadband: 0.0,
         };
         assert_eq!(a.evaluate(&Value::Bool(true), false), Some(true));
@@ -124,6 +144,7 @@ mod tests {
             condition: Condition::Above { limit: 1.0 },
             priority: 2,
             message: "hoog: {value}".into(),
+            message_i18n: Default::default(),
             deadband: 0.0,
         };
         assert_eq!(a.render(&Value::Real(71.65093)), "hoog: 71.65");

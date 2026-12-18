@@ -50,6 +50,9 @@ pub struct TagInfo {
     pub historize: bool,
     pub unit: Option<String>,
     pub description: String,
+    /// `description` in other languages.
+    #[serde(skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub description_i18n: ferrum_core::i18n::Translations,
     pub alarms: Vec<AlarmDef>,
     /// Kind of signal from the template (drives how the trend tool draws it).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -82,6 +85,8 @@ pub struct ObjectInfo {
     pub parent: Option<String>,
     pub level: String,
     pub description: String,
+    #[serde(skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub description_i18n: ferrum_core::i18n::Translations,
 }
 
 /// Why a write was refused.
@@ -247,6 +252,8 @@ pub struct ApiState {
     /// Connection string of the configuration database (step texts, phase views).
     pub config_conn: Option<String>,
     pub node: String,
+    /// Message catalogues of the screens.
+    pub i18n: Arc<crate::i18n::Catalogs>,
 }
 
 type St = Arc<ApiState>;
@@ -268,6 +275,7 @@ pub fn router(state: St) -> Router {
         .route("/api/alarms/journal", get(journal))
         .merge(crate::eng::routes())
         .merge(crate::trend::routes())
+        .merge(crate::i18n::routes())
         .with_state(state)
 }
 

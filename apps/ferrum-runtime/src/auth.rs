@@ -32,6 +32,10 @@ pub struct User {
     /// Argon2 PHC string.
     pub password_hash: String,
     pub role: Role,
+    /// Language of the screens for this user (`en`, `nl`, ...). The user can still
+    /// pick another one in the browser.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 pub struct Authenticator {
@@ -82,6 +86,17 @@ impl Authenticator {
     }
 }
 
+impl Authenticator {
+    /// Configured language of a user, normalised.
+    pub fn language(&self, name: &str) -> Option<String> {
+        self.users
+            .iter()
+            .find(|u| u.name == name)
+            .and_then(|u| u.language.as_deref())
+            .and_then(ferrum_core::i18n::normalize_lang)
+    }
+}
+
 pub fn hash_password(password: &str) -> Result<String, String> {
     let salt = SaltString::generate(&mut OsRng);
     Argon2::default()
@@ -101,6 +116,7 @@ mod tests {
             name: "auke".into(),
             password_hash: hash,
             role: Role::Operator,
+            language: Some("NL".into()),
         }]);
         let ok = format!(
             "Basic {}",
@@ -119,5 +135,7 @@ mod tests {
         assert_eq!(a.check(Some(&bad)), None);
         assert_eq!(a.check(None), None);
         assert!(Role::Engineer > Role::Operator);
+        assert_eq!(a.language("auke").as_deref(), Some("nl"));
+        assert_eq!(a.language("nobody"), None);
     }
 }

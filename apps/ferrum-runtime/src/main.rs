@@ -21,6 +21,7 @@ mod api;
 mod auth;
 mod config;
 mod eng;
+mod i18n;
 mod logfilter;
 mod scripts;
 mod steptext;
@@ -91,6 +92,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
                 parent: i.parent.clone(),
                 level: t.map(|t| t.level.to_string()).unwrap_or_default(),
                 description: i.description.clone(),
+                description_i18n: i.description_i18n.clone(),
             }
         })
         .collect();
@@ -124,6 +126,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
                 historize: t.historize,
                 unit: t.unit.clone(),
                 description: t.description.clone(),
+                description_i18n: t.description_i18n.clone(),
                 alarms: t.alarms.clone(),
                 role: t.role,
             })
@@ -198,6 +201,7 @@ async fn main() -> Result<()> {
                     historize: true,
                     unit: None,
                     description: String::new(),
+                    description_i18n: Default::default(),
                     alarms: Vec::new(),
                     role: None,
                 })
@@ -305,6 +309,7 @@ async fn main() -> Result<()> {
             node: store
                 .as_ref()
                 .map_or_else(|| "local".to_string(), |s| s.1.clone()),
+            i18n: Arc::new(i18n::Catalogs::load(&cfg.i18n)?),
         });
         let listener = tokio::net::TcpListener::bind(&a.bind).await?;
         info!(bind = %a.bind, "operator API listening");

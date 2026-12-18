@@ -22,6 +22,9 @@ pub struct Attribute {
     pub data_type: DataType,
     #[serde(default)]
     pub description: String,
+    /// `description` in other languages, keyed by language tag.
+    #[serde(default, skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub description_i18n: ferrum_core::i18n::Translations,
     #[serde(default)]
     pub unit: Option<String>,
     #[serde(default)]
@@ -54,6 +57,7 @@ impl Attribute {
             name: name.into(),
             data_type,
             description: String::new(),
+            description_i18n: Default::default(),
             unit: None,
             access: Access::Read,
             historize: false,
@@ -118,6 +122,9 @@ pub struct Template {
     pub version: Version,
     #[serde(default)]
     pub description: String,
+    /// `description` in other languages, keyed by language tag.
+    #[serde(default, skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub description_i18n: ferrum_core::i18n::Translations,
     /// ISA-88/95 level of instances of this template.
     pub level: EquipmentLevel,
     /// Template this one derives from; its attributes are inherited.
@@ -242,6 +249,7 @@ impl Template {
             name: name.into(),
             version: Version::new(1, 0, 0),
             description: String::new(),
+            description_i18n: Default::default(),
             level,
             parent: None,
             attributes: Vec::new(),
@@ -284,6 +292,9 @@ pub struct AttributeOverride {
     pub log_deadband: Option<f64>,
     #[serde(default)]
     pub description: Option<String>,
+    /// Per-instance translations of the description; merged over the template's.
+    #[serde(default, skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub description_i18n: ferrum_core::i18n::Translations,
     #[serde(default)]
     pub unit: Option<String>,
     #[serde(default)]
@@ -304,6 +315,9 @@ pub struct Instance {
     pub template: String,
     #[serde(default)]
     pub description: String,
+    /// `description` in other languages, keyed by language tag.
+    #[serde(default, skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub description_i18n: ferrum_core::i18n::Translations,
     /// Containing object in the equipment hierarchy (`None` for the top).
     #[serde(default)]
     pub parent: Option<String>,
@@ -323,6 +337,7 @@ impl Instance {
             version: Version::new(1, 0, 0),
             template: template.into(),
             description: String::new(),
+            description_i18n: Default::default(),
             parent: None,
             device: None,
             parameters: BTreeMap::new(),

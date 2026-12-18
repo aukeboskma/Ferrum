@@ -1,8 +1,9 @@
 //! Step texts, phases and phase views in the configuration database.
 //!
 //! A PLC step number means nothing to an operator; the catalogue gives it a text
-//! per language and, optionally, the phase it belongs to (verwarmen, koelen,
-//! circuleren, legen, ...). Consecutive steps of the same phase form one phase on
+//! per language and, optionally, the phase it belongs to (heating, cooling,
+//! circulating, emptying, ...). A text that is missing in the user's language falls
+//! back to the base language, then to any language. Consecutive steps of the same phase form one phase on
 //! the trend's phase timeline.
 //!
 //! `scope` is a unit (`FT01`), a template (`Fermenter`) or `*`; a lookup tries them
@@ -82,29 +83,53 @@ pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
 pub struct StepText {
     pub scope: String,
     pub step_no: i32,
-    #[serde(default = "default_lang")]
+    /// Language of `text` and `phase`. A request without it stores the text in the
+    /// runtime's base language.
+    #[serde(default)]
     pub lang: String,
     pub text: String,
     #[serde(default)]
     pub phase: Option<String>,
-}
-
-fn default_lang() -> String {
-    "nl".into()
+    /// Language-independent name of the phase: the phase in the base language (or,
+    /// without a base-language text, in the first language that has one). Steps are
+    /// grouped into phases, and phase views are looked up, by this key, so they
+    /// work the same in every language.
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub phase_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PhaseView {
     pub scope: String,
+    /// Phase key (see [`StepText::phase_key`]).
     pub phase: String,
     pub attributes: Vec<String>,
 }
 
-pub async fn list(client: &Client, lang: &str) -> Result<Vec<StepText>, tokio_postgres::Error> {
+/// One text per scope and step: in the first language of `langs` that has one
+/// (`langs` = the user's language, its parent language, the base language). With
+/// `any_language`, a step that has a text only in other languages still gets one,
+/// so an untranslated catalogue shows something rather than nothing. The last entry
+/// of `langs` is the base language, which fixes `phase_key`.
+pub async fn list(
+    client: &Client,
+    langs: &[String],
+    any_language: bool,
+) -> Result<Vec<StepText>, tokio_postgres::Error> {
+    let base = langs.last().cloned().unwrap_or_else(|| "en".into());
     let rows = client
         .query(
-            "SELECT scope, step_no, lang, text, phase FROM step_text WHERE lang = $1 ORDER BY scope, step_no",
-            &[&lang],
+            "SELECT DISTINCT ON (s.scope, s.step_no) s.scope, s.step_no, s.lang, s.text, s.phase,
+                    coalesce(
+                      (SELECT b.phase FROM step_text b
+                        WHERE b.scope = s.scope AND b.step_no = s.step_no AND b.lang = $2 AND b.phase IS NOT NULL),
+                      (SELECT o.phase FROM step_text o
+                        WHERE o.scope = s.scope AND o.step_no = s.step_no AND o.phase IS NOT NULL
+                        ORDER BY o.lang LIMIT 1)) AS phase_key
+               FROM step_text s
+              WHERE $3 OR s.lang = ANY($1)
+              ORDER BY s.scope, s.step_no, array_position($1, s.lang) NULLS LAST, (s.lang = $2) DESC, s.lang",
+            &[&langs, &base, &any_language],
         )
         .await?;
     Ok(rows
@@ -115,6 +140,7 @@ pub async fn list(client: &Client, lang: &str) -> Result<Vec<StepText>, tokio_po
             lang: r.get(2),
             text: r.get(3),
             phase: r.get(4),
+            phase_key: r.get(5),
         })
         .collect())
 }
@@ -137,6 +163,7 @@ pub async fn put(
             lang: r.get(2),
             text: r.get(3),
             phase: r.get(4),
+            phase_key: None,
         });
     let phase = t.phase.as_deref().map(str::trim).filter(|p| !p.is_empty());
     if t.text.trim().is_empty() {

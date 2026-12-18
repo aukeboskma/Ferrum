@@ -152,6 +152,8 @@ struct TrendTag {
     name: String,
     unit: Option<String>,
     description: Option<String>,
+    #[serde(skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    description_i18n: ferrum_core::i18n::Translations,
     kind: &'static str,
     /// `model` when the kind comes from the template, `guess` otherwise.
     kind_source: &'static str,
@@ -177,6 +179,7 @@ async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
                             name: t.name,
                             unit: t.unit,
                             description: t.description,
+                            description_i18n: Default::default(),
                             live: false,
                         },
                     );
@@ -197,6 +200,7 @@ async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
                 name: t.name.clone(),
                 unit: t.unit.clone(),
                 description: (!t.description.is_empty()).then(|| t.description.clone()),
+                description_i18n: t.description_i18n.clone(),
                 kind,
                 kind_source,
                 live: true,
