@@ -22,6 +22,10 @@ pub struct HistorianConfig {
     /// Samples kept in memory while the database is down. The oldest are
     /// dropped beyond this, and counted in [`HistorianStats::dropped`].
     pub buffer_limit: usize,
+    /// A sample whose timestamp is more than this far behind the clock when it
+    /// is written counts as late: its time range is recorded in
+    /// `backfill_range` so that consumers (the data warehouse) recompute it.
+    pub late_after: Duration,
 }
 
 impl HistorianConfig {
@@ -31,6 +35,7 @@ impl HistorianConfig {
             batch_size: 10_000,
             flush_interval: Duration::from_secs(1),
             buffer_limit: 2_000_000,
+            late_after: Duration::from_secs(300),
         }
     }
 }
@@ -43,6 +48,8 @@ pub struct HistorianStats {
     pub buffered: usize,
     pub dropped: u64,
     pub flushes: u64,
+    /// Samples written later than `late_after` (see [`HistorianConfig::late_after`]).
+    pub late: u64,
     pub last_error: Option<String>,
 }
 
@@ -264,6 +271,32 @@ impl State {
                 let name: String = row.get(1);
                 self.ids.insert(Arc::from(name.as_str()), row.get(0));
             }
+        }
+
+        // Record late samples first: recomputing a range twice is harmless,
+        // missing one is not.
+        let late_before = chrono::Duration::from_std(self.cfg.late_after)
+            .ok()
+            .and_then(|d| Utc::now().checked_sub_signed(d))
+            .unwrap_or(DateTime::<Utc>::MIN_UTC);
+        let mut late: Option<(DateTime<Utc>, DateTime<Utc>, i64)> = None;
+        for r in self.buf.iter().take(n) {
+            let ts = r.sample.timestamp;
+            if ts < late_before {
+                late = Some(match late {
+                    None => (ts, ts, 1),
+                    Some((lo, hi, c)) => (lo.min(ts), hi.max(ts), c + 1),
+                });
+            }
+        }
+        if let Some((lo, hi, count)) = late {
+            client
+                .execute(
+                    "INSERT INTO backfill_range (ts_from, ts_to, samples) VALUES ($1, $2, $3)",
+                    &[&lo, &hi, &count],
+                )
+                .await?;
+            self.stats.late += count as u64;
         }
 
         let sink = client

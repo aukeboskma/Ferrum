@@ -7,6 +7,17 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 ## [Unreleased]
 
 ### Toegevoegd
+- `ferrum-events`: tabel `batch_event` (ISA-88: batch en stap start/einde, hold, restart,
+  met workid en batchid) in de historian-database, en afleiding van events uit de
+  contexttags per unit.
+- `ferrum-dwh` en `ferrum-dwh`-CLI: datawarehouse in een aparte database met sterschema;
+  tijdgewogen uur- en minuutwaarden (correct bij deadband), soorten per tag (feit of
+  dimensie), batches, stappen en waarden per stap, rapportviews `rpt.*`, herladen bij
+  laat binnenkomende data, actief/stand-by via een advisory lock.
+- `ferrum-sim` en `ferrum-sim`-CLI: gesimuleerde zuivelinstallatie met werkorders,
+  batches, stappen, holds en deadband-logging, als historie of live.
+- Historian: tabel `backfill_range` registreert tijdvakken waarin samples te laat zijn
+  geschreven (`HistorianConfig::late_after`, standaard 5 minuten).
 - Rust-workspace met `ferrum-core` (waarden, kwaliteit, samples, SemVer-hulpfuncties).
 - `ferrum-s7`: S7Comm-driver voor S7-300/400 met STEP 7-adressen (Engels en Duits),
   leesoptimalisatie, echte bit-writes, per-item foutafhandeling, scan groups,

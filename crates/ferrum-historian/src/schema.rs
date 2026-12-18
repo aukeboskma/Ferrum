@@ -4,9 +4,10 @@ use tokio_postgres::Client;
 use tracing::{info, warn};
 
 /// Ordered migrations. Never edit one that has shipped; add a new one.
-const MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    r#"
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
+        1,
+        r#"
     CREATE TABLE tag (
         id          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
         name        text NOT NULL UNIQUE,
@@ -25,7 +26,22 @@ const MIGRATIONS: &[(i32, &str)] = &[(
     CREATE INDEX sample_tag_ts ON sample (tag_id, ts DESC);
     COMMENT ON COLUMN sample.quality IS 'ferrum_core::Quality::code(): 0 good, 1 uncertain, 2 initial, 10..14 bad';
     "#,
-)];
+    ),
+    (
+        2,
+        r#"
+    CREATE TABLE backfill_range (
+        id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        ts_from    timestamptz NOT NULL,
+        ts_to      timestamptz NOT NULL,
+        samples    bigint NOT NULL,
+        written_at timestamptz NOT NULL DEFAULT now()
+    );
+    COMMENT ON TABLE backfill_range IS
+        'Time ranges into which samples were written late (e.g. buffered during an outage). Consumers such as ferrum-dwh recompute these ranges.';
+    "#,
+    ),
+];
 
 /// Whether TimescaleDB is in use for the `sample` table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

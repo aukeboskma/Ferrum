@@ -1,0 +1,26 @@
+[package]
+name = "ferrum-sim-cli"
+description = "ferrum-sim: fill a history database with a simulated dairy plant"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "ferrum-sim"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+clap = { workspace = true, features = ["env"] }
+ferrum-events.workspace = true
+ferrum-historian.workspace = true
+ferrum-sim.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
