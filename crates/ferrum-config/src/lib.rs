@@ -121,9 +121,10 @@ pub struct RunningObject {
     pub since: DateTime<Utc>,
 }
 
-const MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    r#"
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
+        1,
+        r#"
     CREATE TABLE object_version (
         kind        text NOT NULL CHECK (kind IN ('template', 'instance', 'device')),
         name        text NOT NULL,
@@ -169,7 +170,19 @@ const MIGRATIONS: &[(i32, &str)] = &[(
         PRIMARY KEY (node, kind, name)
     );
     "#,
-)];
+    ),
+    (
+        2,
+        r#"
+    CREATE TABLE runtime_lease (
+        grp        text PRIMARY KEY,
+        holder     text NOT NULL,
+        acquired_at timestamptz NOT NULL DEFAULT now(),
+        expires_at timestamptz NOT NULL
+    );
+    "#,
+    ),
+];
 
 pub struct ConfigStore {
     client: Mutex<Client>,
@@ -505,6 +518,56 @@ impl ConfigStore {
         tx.commit().await?;
         info!(node, id, steps = p.steps.len(), "deployed");
         Ok(p)
+    }
+
+    /// Take or renew the lease for a redundancy group. Returns `true` when `holder`
+    /// holds the lease afterwards. Uses the database clock, so the nodes' clocks
+    /// do not matter. A lease that is not renewed within `ttl` can be taken over.
+    pub async fn lease(
+        &self,
+        group: &str,
+        holder: &str,
+        ttl: std::time::Duration,
+    ) -> Result<bool, ConfigError> {
+        let c = self.client.lock().await;
+        let secs = ttl.as_secs_f64();
+        let row = c
+            .query_opt(
+                "INSERT INTO runtime_lease (grp, holder, expires_at)
+                 VALUES ($1, $2, now() + make_interval(secs => $3))
+                 ON CONFLICT (grp) DO UPDATE
+                   SET holder = EXCLUDED.holder,
+                       expires_at = EXCLUDED.expires_at,
+                       acquired_at = CASE WHEN runtime_lease.holder = EXCLUDED.holder
+                                          THEN runtime_lease.acquired_at ELSE now() END
+                 WHERE runtime_lease.holder = EXCLUDED.holder OR runtime_lease.expires_at < now()
+                 RETURNING holder",
+                &[&group, &holder, &secs],
+            )
+            .await?;
+        Ok(row.is_some())
+    }
+
+    /// Give up the lease (clean shutdown), so the standby takes over at once.
+    pub async fn release(&self, group: &str, holder: &str) -> Result<(), ConfigError> {
+        let c = self.client.lock().await;
+        c.execute(
+            "DELETE FROM runtime_lease WHERE grp = $1 AND holder = $2",
+            &[&group, &holder],
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// Current lease holder of a group, if the lease is valid.
+    pub async fn lease_holder(&self, group: &str) -> Result<Option<String>, ConfigError> {
+        let c = self.client.lock().await;
+        Ok(c.query_opt(
+            "SELECT holder FROM runtime_lease WHERE grp = $1 AND expires_at >= now()",
+            &[&group],
+        )
+        .await?
+        .map(|r| r.get(0)))
     }
 
     /// Id of the latest deployment to `node`, if any. Runtimes poll this to pick up new deployments.

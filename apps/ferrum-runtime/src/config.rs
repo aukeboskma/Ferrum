@@ -21,6 +21,8 @@ pub struct Config {
     pub config_db: Option<ConfigDb>,
     /// Operator API and HTML5 screens.
     pub api: Option<ApiConfig>,
+    /// Active/standby with another runtime node (needs `[config_db]`).
+    pub redundancy: Option<Redundancy>,
     #[serde(default, rename = "plc")]
     pub plcs: Vec<PlcConfig>,
 }
@@ -31,6 +33,22 @@ pub struct DbConfig {
     /// libpq connection string. `${VAR}` is replaced by the environment variable VAR
     /// so passwords need not be in the file.
     pub conn: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Redundancy {
+    /// Nodes with the same group form an active/standby pair (or more).
+    pub group: String,
+    /// Unique name of this node; defaults to the host name.
+    pub node_id: Option<String>,
+    /// Lease time: the standby takes over this long after the active node stops renewing.
+    #[serde(default = "default_ttl")]
+    pub ttl_ms: u64,
+}
+
+fn default_ttl() -> u64 {
+    3000
 }
 
 #[derive(Debug, Deserialize)]

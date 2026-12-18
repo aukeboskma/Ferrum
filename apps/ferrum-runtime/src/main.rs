@@ -235,8 +235,25 @@ async fn main() -> Result<()> {
 
     let live = api::Live::new();
     spawn_alarm_journal(&live, historian_conn.clone());
-    let mut handles = start(&plan, &historian, &audit, &live);
+    // Redundancy: only the node holding the lease runs drivers.
+    let redundancy = match (&cfg.redundancy, &store) {
+        (Some(r), Some(_)) => Some((
+            r.group.clone(),
+            r.node_id.clone().unwrap_or_else(|| audit.station.clone()),
+            Duration::from_millis(r.ttl_ms.max(500)),
+        )),
+        (Some(_), None) => anyhow::bail!("[redundancy] needs [config_db]"),
+        _ => None,
+    };
+    let mut active = redundancy.is_none();
+    let mut last_renew = tokio::time::Instant::now();
+    let mut handles = if active {
+        start(&plan, &historian, &audit, &live)
+    } else {
+        Vec::new()
+    };
     live.install(plan.tags.clone(), &handles, plan.deployment);
+    set_role(&live, redundancy.is_some(), active);
     if let Some(a) = &cfg.api {
         if a.users.is_empty() {
             warn!("[api] has no users; nobody can log in");
@@ -271,6 +288,11 @@ async fn main() -> Result<()> {
         store.as_ref().map_or(3600, |s| s.2.max(1)),
     ));
     poll.tick().await;
+    let mut lease_tick = tokio::time::interval(
+        redundancy
+            .as_ref()
+            .map_or(Duration::from_secs(3600), |r| r.2 / 3),
+    );
     let stop = shutdown_signal();
     tokio::pin!(stop);
     loop {
@@ -284,6 +306,42 @@ async fn main() -> Result<()> {
                 let hs = historian.stats().borrow().clone();
                 info!(connected = hs.connected, written = hs.written, buffered = hs.buffered, dropped = hs.dropped, "historian status");
             }
+            _ = lease_tick.tick(), if redundancy.is_some() => {
+                let (Some((s, _, _)), Some((group, me, ttl))) = (&store, &redundancy) else { continue };
+                match s.lease(group, me, *ttl).await {
+                    Ok(true) => {
+                        last_renew = tokio::time::Instant::now();
+                        if !active {
+                            info!(group = %group, node = %me, "lease acquired: becoming ACTIVE");
+                            active = true;
+                            handles = start(&plan, &historian, &audit, &live);
+                            live.install(plan.tags.clone(), &handles, plan.deployment);
+                            set_role(&live, true, true);
+                            audit.record(AuditEvent::new(Category::System, "became_active", "ferrum-runtime").object(group.clone())).await;
+                        }
+                    }
+                    Ok(false) => {
+                        if active {
+                            warn!(group = %group, "another node holds the lease: becoming STANDBY");
+                            demote(&mut handles, &live, &plan).await;
+                            active = false;
+                            set_role(&live, true, false);
+                            audit.record(AuditEvent::new(Category::System, "became_standby", "ferrum-runtime").object(group.clone())).await;
+                        }
+                    }
+                    Err(e) => {
+                        // Self-fencing: without a renewed lease we must assume the standby takes over.
+                        if active && last_renew.elapsed() >= *ttl * 4 / 5 {
+                            error!(error = %e, "lease cannot be renewed: stopping drivers (fencing)");
+                            demote(&mut handles, &live, &plan).await;
+                            active = false;
+                            set_role(&live, true, false);
+                        } else {
+                            warn!(error = %e, "lease renewal failed");
+                        }
+                    }
+                }
+            }
             _ = poll.tick(), if store.is_some() => {
                 let Some((s, node, _)) = &store else { continue };
                 match s.latest_deployment(node).await {
@@ -294,7 +352,7 @@ async fn main() -> Result<()> {
                                 d.shutdown().await;
                             }
                             plan = p;
-                            handles = start(&plan, &historian, &audit, &live);
+                            handles = if active { start(&plan, &historian, &audit, &live) } else { Vec::new() };
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             if let Err(e) = s.report_running(node, &plan.running).await {
                                 warn!(error = %e, "could not report running objects");
@@ -315,6 +373,10 @@ async fn main() -> Result<()> {
     info!("stopping");
     for (_, d) in &handles {
         d.shutdown().await;
+    }
+    if let (Some((s, _, _)), Some((group, me, _)), true) = (&store, &redundancy, active) {
+        // Hand over at once instead of letting the lease expire.
+        let _ = s.release(group, me).await;
     }
     // Let the forwarders hand over the final (out of service) samples before the last flush.
     tokio::time::sleep(Duration::from_millis(200)).await;
@@ -457,4 +519,26 @@ fn spawn_alarm_journal(live: &Arc<api::Live>, conn: String) {
             }
         }
     });
+}
+
+fn set_role(live: &api::Live, redundant: bool, active: bool) {
+    if let Ok(mut r) = live.role.write() {
+        *r = match (redundant, active) {
+            (false, _) => "single",
+            (true, true) => "active",
+            (true, false) => "standby",
+        };
+    }
+}
+
+/// Stop all drivers and clear the live values (they are no longer updated).
+async fn demote(handles: &mut Vec<(String, S7Driver)>, live: &api::Live, plan: &Plan) {
+    for (_, d) in handles.iter() {
+        d.shutdown().await;
+    }
+    handles.clear();
+    if let Ok(mut v) = live.values.write() {
+        v.clear();
+    }
+    live.install(plan.tags.clone(), handles, plan.deployment);
 }

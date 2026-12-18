@@ -124,6 +124,28 @@ bevestigt. Elke overgang gaat naar het alarmjournaal, elke bevestiging naar de a
 
 Dit is een begin; de echte procesbeelden (SVG, editor) volgen in fase 3.
 
+### Redundantie (actief/stand-by)
+
+Zet op twee servers dezelfde runtime-configuratie met een `[redundancy]`-blok:
+
+```toml
+[redundancy]
+group = "hal1"        # zelfde groep = één paar
+node_id = "scada-a"   # uniek per server (standaard de hostnaam)
+ttl_ms = 3000         # overnametijd als de actieve node uitvalt
+```
+
+De nodes strijden om een lease in de configuratiedatabase; de tijd komt van de
+databaseklok, dus de servers hoeven niet exact gelijk te lopen. Alleen de actieve node
+verbindt met de PLC's en schrijft naar de historian. Verliest de actieve node de database,
+dan stopt hij zelf met pollen voordat de lease verloopt (fencing), zodat er nooit twee
+nodes tegelijk schrijven. Bij netjes stoppen geeft hij de lease direct vrij. In het
+bedienscherm staat achter de nodenaam of de node actief of stand-by is; schrijven kan
+alleen via de actieve node.
+
+Let op: de configuratiedatabase is nu het enige punt waar beide nodes van afhangen.
+Voor productie hoort daar PostgreSQL met replicatie bij (zie de open vragen in de PR).
+
 ## Objecten maken en deployen (fase 2, eerste versie)
 
 Zolang de engineering-GUI er nog niet is, gaat het via `ferrum` (en scripts):

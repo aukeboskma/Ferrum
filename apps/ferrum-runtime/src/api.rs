@@ -56,6 +56,8 @@ pub struct Live {
     pub tags: RwLock<HashMap<String, TagInfo>>,
     pub drivers: RwLock<HashMap<String, S7Driver>>,
     pub deployment: RwLock<Option<i64>>,
+    /// `active`, `standby` or `single`.
+    pub role: RwLock<&'static str>,
     pub tx: broadcast::Sender<Arc<Vec<TagUpdate>>>,
     pub alarms: std::sync::Mutex<AlarmEngine>,
     pub alarm_tx: broadcast::Sender<Arc<Vec<Transition>>>,
@@ -72,6 +74,7 @@ impl Live {
             tags: RwLock::new(HashMap::new()),
             drivers: RwLock::new(HashMap::new()),
             deployment: RwLock::new(None),
+            role: RwLock::new("single"),
             tx,
         })
     }
@@ -223,6 +226,7 @@ async fn info(State(st): State<St>, headers: HeaderMap) -> Response {
         )
         .map(|x| x.1);
     let deployment = st.live.deployment.read().ok().and_then(|d| *d);
+    let node_role = st.live.role.read().map(|r| *r).unwrap_or("single");
     let tags = st.live.tags.read().map(|t| t.len()).unwrap_or(0);
     let devices: Vec<serde_json::Value> = st
         .live
@@ -235,9 +239,9 @@ async fn info(State(st): State<St>, headers: HeaderMap) -> Response {
         })
         .unwrap_or_default();
     Json(json!({
-        "node": st.node, "version": env!("CARGO_PKG_VERSION"), "deployment": deployment,
+        "node": st.node, "role": node_role, "version": env!("CARGO_PKG_VERSION"), "deployment": deployment,
         "tags": tags, "devices": devices, "user": user,
-        "can_write": role.is_some_and(|r| r >= Role::Operator),
+        "can_write": node_role != "standby" && role.is_some_and(|r| r >= Role::Operator),
         "can_audit": role.is_some_and(|r| r >= Role::Engineer),
     }))
     .into_response()
@@ -342,6 +346,13 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
         Ok(u) => u,
         Err(r) => return r,
     };
+    if st.live.role.read().is_ok_and(|r| *r == "standby") {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "this node is standby; write via the active node",
+        )
+            .into_response();
+    }
     let info = st
         .live
         .tags

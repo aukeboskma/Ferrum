@@ -34,4 +34,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 - `ferrum-alarms`: alarmen op attributen (boven/onder met deadband, discreet), prioriteit,
   ISA-18.2-toestanden, alarmjournaal; in de runtime: alarmlijst, bevestigen (geaudit) en
   alarmpaneel in het bedienscherm.
+- Redundantie: twee of meer runtimes met dezelfde `[redundancy] group` vormen een
+  actief/stand-by-paar via een lease in de configuratiedatabase. Alleen de actieve node
+  pollt PLC's; de stand-by neemt over na `ttl_ms` (standaard 3 s), bij netjes stoppen direct.
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).
