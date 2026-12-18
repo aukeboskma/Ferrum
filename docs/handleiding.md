@@ -165,6 +165,47 @@ per pen wijzigen.
 Over lange periodes stuurt de server per schermkolom eerste, laatste, minimum en maximum
 in plaats van gemiddelden, zodat een piek van een seconde in een maand zichtbaar blijft.
 
+### Procesbeelden, symbolen en faceplates
+
+`/hmi` (rol `viewer`) toont de grafische procesbeelden, `/hmi/edit` (rol `engineer`) is
+de editor. Alles staat in de configuratiedatabase (`[config_db]` nodig) met een eigen
+SemVer-historie per beeld, symbool en faceplate (iets verwijderd = MAJOR, iets
+toegevoegd = MINOR, verplaatst of anders ingesteld = PATCH). Operators zien alleen de
+**vrijgegeven** versie; een engineer kan doorwerken, een concept bekijken met
+*Voorbeeld* en een oudere versie opnieuw vrijgeven. Opslaan en vrijgeven komen in de
+audit trail.
+
+- **Lagen.** Een beeld begint met de lagen *P&ID*, *Tanks, lijnen en machines*,
+  *Waarden* en *Tagnamen*; toevoegen, hernoemen, verschuiven en verwijderen kan. Per laag:
+  standaard zichtbaar, vergrendeld in de editor, en of de operator hem aan/uit mag zetten.
+  Een P&ID-tekening (PNG, JPEG of SVG) kan als ondergrond op de P&ID-laag.
+- **Elementen** zet je vrij neer: leidingen (met stromingsanimatie op een tag), vlakken,
+  teksten, symbolen, waarden, balken, knoppen (naar ander beeld, faceplate of waarde
+  schrijven) en afbeeldingen. Waarden hebben een eigen opmaak (`T {value} {unit}`),
+  decimalen, eenheid en een lijst waarde → tekst (bv. faseteksten).
+- **Objecten koppelen.** Sleep een gedeployd object op het beeld: het krijgt het
+  symbool en de faceplate van zijn template. Sleep een attribuut voor een waarde
+  (temperatuur, niveau, …).
+- **Tagnamen** staan standaard onder het symbool; kies boven/links/rechts of sleep ze naar
+  een vrije plek. Ze kunnen op een eigen laag, zodat de operator ze aan/uit zet.
+- **Symbolen** (klep, regelklep, pomp, motor, roerwerk, tank, silo, warmtewisselaar,
+  instrument, filter, schakelaar) zijn ingebouwd en aan te passen in de symbooleditor:
+  vormen tekenen en toestanden met voorwaarden (`IsOpen == true && IsDicht == true`),
+  kleur en knipperen. Wie een ingebouwd symbool opslaat, vervangt het overal.
+- **Faceplates** per template: waarden, toestandteksten, knoppen (bv. Auto/Hand,
+  open/dicht, alleen als `Hand == true`), setpoints met grenzen, ISA-88-fasebediening
+  (start, pauze, hervat, hold, stop, abort, reset; nummers en toegestane toestanden
+  instelbaar), alarmen en trend. Het menu onder de rechtermuisknop op een symbool komt
+  ook uit de faceplate. De editor toont een voorbeeld met live waarden.
+- Bediening gaat altijd via `/api/write`: rol `operator`, niet op de stand-by node, en
+  elke actie in de audit trail met waar hij vandaan kwam (beeld en faceplate).
+  Interlocks blijven in de PLC.
+
+Uitproberen zonder PLC: `deploy/examples/hmi-demo.json` importeren en deployen, en
+`cargo run -p ferrum-runtime --example hmi_demo_plc` start een gesimuleerde S7 met twee
+tanks, pompen, kleppen en een fase per tank. Zie [procesbeelden.md](procesbeelden.md)
+voor het documentformaat.
+
 ### Redundantie (actief/stand-by)
 
 Zet op twee servers dezelfde runtime-configuratie met een `[redundancy]`-blok:

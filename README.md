@@ -67,8 +67,9 @@ modules instead of loose tag lists.
 - **Trend tool** with step-line rendering, steps shown as background, batch and phase
   bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
   pixel column keeps short peaks visible over long periods.
-- **Process displays** with layers, SVG symbols and faceplates *(in review, not yet on
-  `main`)*.
+- **Process displays** with layers, SVG symbols and faceplates: an editor for displays,
+  symbols and faceplates (per template, with ISA-88 phase commands), each versioned with
+  SemVer and released to operators; see [docs/procesbeelden.md](docs/procesbeelden.md).
 
 ### Availability
 - **Active/standby redundancy:** two runtime nodes compete for a lease in the

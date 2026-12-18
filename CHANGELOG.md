@@ -11,6 +11,16 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
+- Grafische procesbeelden (`/hmi`) en editor (`/hmi/edit`): lagen (P&ID, tanks/lijnen/
+  machines, waarden, tagnamen; operator mag lagen aan/uit zetten), vrij te plaatsen
+  leidingen met stromingsanimatie, symbolen, waarden met eigen opmaak, balken, knoppen en
+  afbeeldingen; tagnamen verschuifbaar of op een eigen laag. Symbooleditor met
+  toestanden op voorwaarden, faceplate-editor per template (waarden, Auto/Hand-knoppen,
+  setpoints, ISA-88-fasebediening, alarmen, trend) met rechtermuisknopmenu. Beelden,
+  symbolen en faceplates hebben eigen SemVer-versies (`hmi_doc`) en een vrijgegeven
+  versie voor operators (`hmi_release`); opslaan en vrijgeven geaudit.
+- `/api/write` neemt een optioneel veld `via` mee in de audit trail.
+- `deploy/examples/hmi-demo.json` en voorbeeld `hmi_demo_plc` (gesimuleerde S7).
 - MQTT-publisher (`ferrum-mqtt`, `[mqtt]` in de runtime): waarden en alarmen naar een
   broker in een unified namespace met topics volgens de ISA-95-hiërarchie. Per attribuut
   `publish` en `publish_deadband` op de template, per instantie te overschrijven, in het
