@@ -77,6 +77,10 @@ pub struct ResolvedTag {
     pub historize: bool,
     /// Historian deadband (absolute, engineering units); `None` = store every change.
     pub log_deadband: Option<f64>,
+    /// Publish via MQTT.
+    pub publish: bool,
+    /// MQTT deadband (absolute, engineering units); `None` = publish every change.
+    pub publish_deadband: Option<f64>,
     pub role: Option<TagRole>,
     pub access: Access,
     pub scan_group: String,
@@ -470,21 +474,19 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             }
             _ => None,
         };
-        let deadband = ov
-            .and_then(|o| o.log_deadband)
-            .or(a.log_deadband)
-            .filter(|d| *d > 0.0);
-        if ov
-            .and_then(|o| o.log_deadband)
-            .or(a.log_deadband)
-            .is_some_and(|d| d < 0.0 || !d.is_finite())
-        {
-            return Err(ModelError::Io {
+        let check_deadband = |d: Option<f64>, what: &str| match d {
+            Some(d) if d < 0.0 || !d.is_finite() => Err(ModelError::Io {
                 instance: inst.name.clone(),
                 attribute: a.name.clone(),
-                msg: "log deadband must be zero or positive".into(),
-            });
-        }
+                msg: format!("{what} deadband must be zero or positive"),
+            }),
+            d => Ok(d.filter(|d| *d > 0.0)),
+        };
+        let deadband = check_deadband(ov.and_then(|o| o.log_deadband).or(a.log_deadband), "log")?;
+        let publish_deadband = check_deadband(
+            ov.and_then(|o| o.publish_deadband).or(a.publish_deadband),
+            "publish",
+        )?;
         out.push(ResolvedTag {
             name: format!("{}.{}", inst.name, a.name),
             instance: inst.name.clone(),
@@ -494,6 +496,8 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             address,
             historize: ov.and_then(|o| o.historize).unwrap_or(a.historize),
             log_deadband: deadband,
+            publish: ov.and_then(|o| o.publish).unwrap_or(a.publish),
+            publish_deadband,
             role: a.role,
             access: a.access,
             scan_group: ov
@@ -823,5 +827,48 @@ pub(crate) mod tests {
         let t3 = vec![bad];
         let r = Resolver::new(&t3, &i2).unwrap_or_else(|e| panic!("{e}"));
         assert!(r.validate().is_err());
+    }
+
+    #[test]
+    fn publish_from_template_and_override() {
+        let mut t = library();
+        if let Some(tank) = t.iter_mut().find(|t| t.name == "Tank") {
+            tank.attributes[0] = tank.attributes[0].clone().publish(Some(0.5));
+        }
+        let mut i = plant();
+        if let Some(p) = i.iter_mut().find(|i| i.name == "P102") {
+            p.overrides.insert(
+                "Flow".into(),
+                AttributeOverride {
+                    publish: Some(true),
+                    publish_deadband: Some(0.2),
+                    ..Default::default()
+                },
+            );
+        }
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        let tags = r.all_tags().unwrap_or_else(|e| panic!("{e}"));
+        let get = |n: &str| tags.iter().find(|t| t.name == n).cloned();
+        let level = get("Tank1.Level").unwrap_or_else(|| panic!("no Tank1.Level"));
+        assert!(level.publish);
+        assert_eq!(level.publish_deadband, Some(0.5));
+        assert_eq!(level.log_deadband, None);
+        let flow2 = get("P102.Flow").unwrap_or_else(|| panic!("no P102.Flow"));
+        assert!(flow2.publish);
+        assert_eq!(flow2.publish_deadband, Some(0.2));
+        assert!(!get("P101.Flow").is_some_and(|t| t.publish));
+
+        // A negative deadband is refused.
+        if let Some(p) = i.iter_mut().find(|i| i.name == "P101") {
+            p.overrides.insert(
+                "Flow".into(),
+                AttributeOverride {
+                    publish_deadband: Some(-1.0),
+                    ..Default::default()
+                },
+            );
+        }
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        assert!(r.all_tags().is_err());
     }
 }

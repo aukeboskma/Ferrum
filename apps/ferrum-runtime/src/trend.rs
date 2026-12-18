@@ -571,7 +571,7 @@ async fn config_client(st: &ApiState) -> Result<tokio_postgres::Client, Response
     let Some(conn) = &st.config_conn else {
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
-            "geen configuratiedatabase ([config_db]) ingesteld",
+            "no configuration database ([config_db]) configured",
         )
             .into_response());
     };
@@ -582,6 +582,19 @@ async fn config_client(st: &ApiState) -> Result<tokio_postgres::Client, Response
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response())?;
     Ok(c)
+}
+
+/// Languages to try for step texts: the requested one, its parent language, then the
+/// runtime's base language (always last: it fixes the phase keys).
+fn lang_order(st: &ApiState, requested: Option<&str>) -> Vec<String> {
+    let base = st.i18n.base_language().to_string();
+    let mut out: Vec<String> = requested
+        .and_then(ferrum_core::i18n::normalize_lang)
+        .map(|l| ferrum_core::i18n::lang_chain(&l))
+        .unwrap_or_default();
+    out.retain(|l| *l != base);
+    out.push(base);
+    out
 }
 
 #[derive(Deserialize)]
@@ -607,10 +620,11 @@ async fn context(State(st): State<St>, headers: HeaderMap, Query(q): Query<LangQ
                 .collect()
         })
         .unwrap_or_default();
-    let lang = q.lang.unwrap_or_else(|| "nl".into());
+    let langs = lang_order(&st, q.lang.as_deref());
+    let lang = langs.first().cloned().unwrap_or_default();
     let (texts, views, note) = match config_client(&st).await {
         Ok(c) => match (
-            crate::steptext::list(&c, &lang).await,
+            crate::steptext::list(&c, &langs, true).await,
             crate::steptext::views(&c).await,
         ) {
             (Ok(t), Ok(v)) => (t, v, None),
@@ -619,11 +633,12 @@ async fn context(State(st): State<St>, headers: HeaderMap, Query(q): Query<LangQ
         Err(_) => (
             Vec::new(),
             Vec::new(),
-            Some("geen configuratiedatabase".to_string()),
+            Some("no configuration database".to_string()),
         ),
     };
     Json(json!({
         "user": user, "can_edit": can_edit && st.config_conn.is_some(), "lang": lang,
+        "base_lang": st.i18n.base_language(),
         "templates": templates, "step_texts": texts, "phase_views": views, "note": note,
     }))
     .into_response()
@@ -632,16 +647,25 @@ async fn context(State(st): State<St>, headers: HeaderMap, Query(q): Query<LangQ
 async fn put_steptext(
     State(st): State<St>,
     headers: HeaderMap,
-    Json(t): Json<crate::steptext::StepText>,
+    Json(mut t): Json<crate::steptext::StepText>,
 ) -> Response {
     let user = match require(&st, &headers, Role::Engineer) {
         Ok(u) => u,
         Err(r) => return r,
     };
-    if t.scope.trim().is_empty() || t.text.len() > 200 || t.lang.len() > 8 {
+    let lang = if t.lang.trim().is_empty() {
+        Some(st.i18n.base_language().to_string())
+    } else {
+        ferrum_core::i18n::normalize_lang(&t.lang)
+    };
+    let Some(lang) = lang else {
+        return (StatusCode::BAD_REQUEST, "lang is not a language tag").into_response();
+    };
+    t.lang = lang;
+    if t.scope.trim().is_empty() || t.text.chars().count() > 200 {
         return (
             StatusCode::BAD_REQUEST,
-            "scope, text (max. 200) en taal controleren",
+            "scope is required and the text has at most 200 characters",
         )
             .into_response();
     }
@@ -740,7 +764,7 @@ async fn missing(State(st): State<St>, headers: HeaderMap, Query(q): Query<Missi
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     };
     let texts = match config_client(&st).await {
-        Ok(c) => crate::steptext::list(&c, q.lang.as_deref().unwrap_or("nl"))
+        Ok(c) => crate::steptext::list(&c, &lang_order(&st, q.lang.as_deref()), false)
             .await
             .unwrap_or_default(),
         Err(_) => Vec::new(),

@@ -181,6 +181,8 @@ pub fn instance_change(
                 }
                 if a.historize != b.historize
                     || a.log_deadband != b.log_deadband
+                    || a.publish != b.publish
+                    || a.publish_deadband != b.publish_deadband
                     || a.role != b.role
                     || a.unit != b.unit
                     || a.scan_group != b.scan_group

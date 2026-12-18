@@ -39,6 +39,14 @@ pub struct Attribute {
     /// not stored (the runtime's maximum interval still stores it eventually).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub log_deadband: Option<f64>,
+    /// Publish changes (and the attribute's alarms) via MQTT, for cameras, dashboards
+    /// and other systems that read the plant's unified namespace.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub publish: bool,
+    /// MQTT deadband in engineering units: a numeric change smaller than this is not
+    /// published. Independent of the historian deadband.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish_deadband: Option<f64>,
     /// PLC address pattern, e.g. `DB{db}.DBD{base+4}`. Placeholders are
     /// instance parameters; `{name+N}` adds N. The data type is appended
     /// automatically. `None` for attributes not connected to the PLC.
@@ -62,6 +70,8 @@ impl Attribute {
             access: Access::Read,
             historize: false,
             log_deadband: None,
+            publish: false,
+            publish_deadband: None,
             role: None,
             io: None,
             scan_group: None,
@@ -76,6 +86,13 @@ impl Attribute {
 
     pub fn historize(mut self) -> Self {
         self.historize = true;
+        self
+    }
+
+    /// Publish via MQTT, optionally with a deadband (see [`Attribute::publish_deadband`]).
+    pub fn publish(mut self, deadband: Option<f64>) -> Self {
+        self.publish = true;
+        self.publish_deadband = deadband;
         self
     }
 
@@ -290,6 +307,12 @@ pub struct AttributeOverride {
     /// Per-instance historian deadband; `0` turns the template's deadband off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub log_deadband: Option<f64>,
+    /// Per-instance MQTT publishing (`None` = as on the template).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish: Option<bool>,
+    /// Per-instance MQTT deadband; `0` turns the template's deadband off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish_deadband: Option<f64>,
     #[serde(default)]
     pub description: Option<String>,
     /// Per-instance translations of the description; merged over the template's.
