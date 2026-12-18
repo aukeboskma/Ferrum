@@ -64,6 +64,17 @@ fn tokenize(src: &str) -> Vec<Token> {
             if let Some(last) = out.last_mut().filter(|t| t.line == line) {
                 last.comment = Some(text.trim().to_string());
             }
+        } else if c == '(' && chars.get(i + 1) == Some(&'*') {
+            // Block comment, e.g. the `(*$PDIAG <?xml ...> *)` ProDiag data at the end
+            // of a generated source.
+            i += 2;
+            while i < chars.len() && !(chars[i] == '*' && chars.get(i + 1) == Some(&')')) {
+                if chars[i] == '\n' {
+                    line += 1;
+                }
+                i += 1;
+            }
+            i += 2;
         } else if c == '{' {
             // Attributes such as { S7_m_c := 'true' }.
             while i < chars.len() && chars[i] != '}' {
@@ -80,7 +91,11 @@ fn tokenize(src: &str) -> Vec<Token> {
                 i += 1;
             }
             let text: String = chars[start..i.min(chars.len())].iter().collect();
-            i += 1;
+            // Skip the closing quote, but leave a newline of an unterminated quote
+            // (e.g. an apostrophe in a TITLE) so that the line count stays right.
+            if chars.get(i) == Some(&c) {
+                i += 1;
+            }
             out.push(Token {
                 tok: if c == '"' {
                     Tok::Quoted(text)
