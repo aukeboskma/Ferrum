@@ -971,7 +971,7 @@ mod tests {
         let f = json!({ "tabs": true, "sections": [{ "title": "Fasen", "controls": [
             { "id": "c1", "type": "phaselist", "phases": [] },
             { "id": "c2", "type": "interlocks", "items": [] },
-            { "id": "c3", "type": "routes", "pattern": "XU_*_{object}" }
+            { "id": "c3", "type": "routes", "pattern": "*_{object}_Xfer" }
         ]}]});
         assert_eq!(validate(DocKind::Faceplate, &f), Ok(()));
     }

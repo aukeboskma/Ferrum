@@ -19,7 +19,7 @@
 //! in byte 0, `Actief`/`Storing`/`Vrij` in byte 1, `Volgorde` (order of selection) in
 //! the word at byte 2. An xfer is active when it is requested and its line runs the
 //! production phase; production only starts when all interlocks of the line are met.
-//! L203 has `KleppenOk` false to show a blocked start, XU_T102_L203 is not free.
+//! L203 has `KleppenOk` false to show a blocked start, T102_L203_Xfer is not free.
 //!
 //! Every writable bit sits alone in its byte (bit 0): the snap7-server simulator
 //! writes a bit as a whole byte, a real S7 CPU does not.
@@ -66,7 +66,7 @@ const XFER_DB: u16 = 60;
 /// Byte offset of the xfer between tank `t` and line `l` in DB60, if it exists.
 fn xfer(t: usize, l: usize) -> Option<u32> {
     if (t, l) == (2, 2) {
-        return None; // XU_T103_L203 does not exist
+        return None; // T103_L203_Xfer does not exist
     }
     u32::try_from((t * 3 + l) * 4).ok()
 }

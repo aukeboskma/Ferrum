@@ -76,13 +76,13 @@
     {"name": "L201", "template": "Lijn", "parent": "Ontvangst", "description": "Ontvangst", "device": "PLC_DEMO", "parameters": {"db": "50"}},
     {"name": "L202", "template": "Lijn", "parent": "Ontvangst", "description": "Thermiseur 1235", "device": "PLC_DEMO", "parameters": {"db": "51"}},
     {"name": "L203", "template": "Lijn", "parent": "Ontvangst", "description": "Thermiseur 1255", "device": "PLC_DEMO", "parameters": {"db": "52"}},
-    {"name": "XI_T101_L201", "template": "Xfer", "parent": "T101", "description": "Xfer L201 naar T101", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "0"}},
-    {"name": "XU_T101_L202", "template": "Xfer", "parent": "T101", "description": "Xfer T101 naar L202", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "4"}},
-    {"name": "XU_T101_L203", "template": "Xfer", "parent": "T101", "description": "Xfer T101 naar L203", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "8"}},
-    {"name": "XI_T102_L201", "template": "Xfer", "parent": "T102", "description": "Xfer L201 naar T102", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "12"}},
-    {"name": "XU_T102_L202", "template": "Xfer", "parent": "T102", "description": "Xfer T102 naar L202", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "16"}},
-    {"name": "XU_T102_L203", "template": "Xfer", "parent": "T102", "description": "Xfer T102 naar L203", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "20"}},
-    {"name": "XI_T103_L201", "template": "Xfer", "parent": "T103", "description": "Xfer L201 naar T103", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "24"}},
-    {"name": "XU_T103_L202", "template": "Xfer", "parent": "T103", "description": "Xfer T103 naar L202", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "28"}}
+    {"name": "L201_T101_Xfer", "template": "Xfer", "parent": "T101", "description": "Xfer L201 naar T101", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "0"}},
+    {"name": "T101_L202_Xfer", "template": "Xfer", "parent": "T101", "description": "Xfer T101 naar L202", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "4"}},
+    {"name": "T101_L203_Xfer", "template": "Xfer", "parent": "T101", "description": "Xfer T101 naar L203", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "8"}},
+    {"name": "L201_T102_Xfer", "template": "Xfer", "parent": "T102", "description": "Xfer L201 naar T102", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "12"}},
+    {"name": "T102_L202_Xfer", "template": "Xfer", "parent": "T102", "description": "Xfer T102 naar L202", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "16"}},
+    {"name": "T102_L203_Xfer", "template": "Xfer", "parent": "T102", "description": "Xfer T102 naar L203", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "20"}},
+    {"name": "L201_T103_Xfer", "template": "Xfer", "parent": "T103", "description": "Xfer L201 naar T103", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "24"}},
+    {"name": "T103_L202_Xfer", "template": "Xfer", "parent": "T103", "description": "Xfer T103 naar L202", "device": "PLC_DEMO", "parameters": {"db": "60", "byte": "28"}}
   ]
 }

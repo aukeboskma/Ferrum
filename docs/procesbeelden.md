@@ -74,12 +74,16 @@ Een xfer is de koppeling tussen een tank en een lijn. De ingebouwde symbolen
 `Storing` en `Volgorde` (het nummertje rechtsonder) en openen de faceplate *Xfer*
 (aanvragen/vrijgeven op `Gevraagd`). Kleuren: actief groen, gevraagd lichtgroen
 knipperend, storing oranje knipperend, anders grijs. Andere attribuutnamen gaan via
-`attrMap`.
+`attrMap`. Die vijf namen zijn een voorstel; in het Tetra Pak-standaardblok
+`_STD_PhaseXfer` horen ze vermoedelijk bij `SL_StatChar` = Q (gevraagd), `PL_StatChar` =
+R (actief), `RF` (storing), geen `IL` en `AllocationStatus` = 0 (vrij) en `QueIndex`
+(volgorde). Dat is nog niet bevestigd met een echte instance-DB.
 
 In de editor tekent **Tank/lijn-matrix…** (tab *Toevoegen*) zo'n overzicht in één keer:
 tanks als kolommen met een kaart, per lijn een horizontale leiding met een xfer op elk
 kruispunt, rechts een lijnkaart en de omschrijving. De xfer-namen volgen een patroon,
-standaard `XI_{tank}_{line}` (naar de tank) en `XU_{tank}_{line}` (uit de tank); met
+zoals in de PLC `<van>_<naar>_Xfer`: standaard `{line}_{tank}_Xfer` (naar de tank) en
+`{tank}_{line}_Xfer` (uit de tank); met
 *alleen waar het xfer-object bestaat* blijft een kruispunt zonder object leeg. Alles is
 daarna gewoon los te verschuiven en aan te passen; *Opmaak toepassen op gelijke kaarten*
 kopieert de opmaak van één kaart naar alle kaarten van hetzelfde template.
@@ -125,8 +129,8 @@ Productie / Fasen / Alarmen), `menu` (rechtermuisknop: `text`, `attr`, `value`,
   Een commando met `interlocked: true` (standaard Start) is uitgeschakeld zolang een
   voorwaarde niet klopt. De PLC blijft de echte interlock.
 - `routes` is een bron- of bestemmingslijst: alle objecten waarvan de naam past op
-  `pattern` (`*` = willekeurige tekst, `{object}` = dit object, bv. `XU_*_{object}` =
-  alle xfers uit een tank naar deze lijn) plus vaste `items`. Aanvinken schrijft
+  `pattern` (`*` = willekeurige tekst, `{object}` = dit object, bv. `*_{object}_Xfer` =
+  alle xfers naar deze lijn, uit tanks, warmtewisselaars of losplaatsen) plus vaste `items`. Aanvinken schrijft
   `selectValue` (standaard `true`) naar `select` (standaard `Gevraagd`) van dat object;
   `prio` toont de volgorde, `active` kleurt de regel groen en `available` (voorwaarden
   op het xfer-object) toont ⛔ als hij niet beschikbaar is.

@@ -221,8 +221,8 @@
   <label data-i18n="hmie.mx.lines_in">Lines into the tanks (▽), one row each</label><input id="mx-in" placeholder="L201">
   <label data-i18n="hmie.mx.lines_out">Lines out of the tanks (△), one row each</label><input id="mx-out" placeholder="L202, L203">
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
-    <div><label data-i18n="hmie.mx.pattern_in">Xfer name into the tank</label><input id="mx-pin" value="XI_{tank}_{line}"></div>
-    <div><label data-i18n="hmie.mx.pattern_out">Xfer name out of the tank</label><input id="mx-pout" value="XU_{tank}_{line}"></div>
+    <div><label data-i18n="hmie.mx.pattern_in">Xfer name into the tank</label><input id="mx-pin" value="{line}_{tank}_Xfer"></div>
+    <div><label data-i18n="hmie.mx.pattern_out">Xfer name out of the tank</label><input id="mx-pout" value="{tank}_{line}_Xfer"></div>
     <div><label data-i18n="hmie.mx.col">Column width</label><input id="mx-col" type="number" value="130"></div>
     <div><label data-i18n="hmie.mx.row">Row height</label><input id="mx-row" type="number" value="40"></div>
   </div>
@@ -1082,7 +1082,7 @@ function newControl(type) {
     case 'phase': return { id, type, label: T('hmi.fp.phase'), stateAttr: 'FaseStatus', commandAttr: 'FaseCommando', states: clone(H.ISA88_STATES), commands: clone(H.ISA88_COMMANDS) };
     case 'setpoint': return { id, type, label: T('hmie.setpoint'), attr: 'SP', confirm: true };
     case 'interlocks': return { id, type, label: T('hmie.ct.interlocks'), items: [{ text: T('hmie.il.estop'), when: [{ attr: 'NoodstopOk', op: '==', value: true }] }] };
-    case 'routes': return { id, type, label: T('hmie.rt.source'), pattern: 'XU_*_{object}', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] };
+    case 'routes': return { id, type, label: T('hmie.rt.source'), pattern: '*_{object}_Xfer', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] };
     case 'phaselist': return { id, type, phases: [{ label: T('hmie.rt.production'), stateAttr: 'FaseStatus', commandAttr: 'FaseCommando', interlocks: [] }], states: clone(H.ISA88_STATES), commands: clone(H.ISA88_COMMANDS) };
     case 'trend': return { id, type, label: T('nav.trend'), attrs: [] };
     case 'text': return { id, type, text: '' };
@@ -1126,7 +1126,7 @@ function controlEditor(sec, c, ci, re) {
       break;
     case 'interlocks': grid.append(h('label', {}, T('hmie.il.items')), ilEditor(c, 'items')); break;
     case 'routes':
-      grid.append(...g(c, ['pattern', T('hmie.rt.pattern'), 'text', { placeholder: 'XU_*_{object}' }], T('hmie.rt.pattern_help')),
+      grid.append(...g(c, ['pattern', T('hmie.rt.pattern'), 'text', { placeholder: '*_{object}_Xfer' }], T('hmie.rt.pattern_help')),
         ...g(c, ['select', T('hmie.rt.select'), 'text', { placeholder: 'Gevraagd' }]), ...g(c, ['prio', T('hmie.rt.prio'), 'text', { placeholder: 'Volgorde' }]),
         ...g(c, ['active', T('hmie.rt.active'), 'text', { placeholder: 'Actief' }]), ...g(c, ['available', T('hmie.rt.available'), 'conds', 'Vrij == true']),
         ...g(c, ['confirm', T('hmie.confirm'), 'check']));

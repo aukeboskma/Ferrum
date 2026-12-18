@@ -613,7 +613,7 @@
       "source": "Source",
       "production": "Production",
       "pattern": "Object pattern",
-      "pattern_help": "Names of the xfer objects, * is any text, {object} is this object. E.g. XU_*_{object}.",
+      "pattern_help": "Names of the xfer objects, * is any text, {object} is this object. E.g. *_{object}_Xfer (everything flowing into this line).",
       "select": "Select attribute",
       "prio": "Priority attribute",
       "active": "Active attribute",

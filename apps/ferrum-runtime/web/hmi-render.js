@@ -282,7 +282,7 @@ window.FerrumHMI = (() => {
       ],
     },
     // A line (route) in the style of the tank/line matrix: sources and destinations are
-    // the transfers named XU_<tank>_<line> (out of a tank) and XI_<tank>_<line> (into a tank).
+    // the transfers named <from>_<to>_Xfer as in the PLC: sources *_<line>_Xfer, destinations <line>_*_Xfer.
     'Lijn': {
       title: '{object}', appliesTo: ['Lijn'], builtin: true, tabs: true, width: 560,
       sections: [
@@ -291,8 +291,8 @@ window.FerrumHMI = (() => {
           { id: 'c2', type: 'value', label: 'Product', attr: 'Product' },
           { id: 'c3', type: 'value', label: 'Flow', label_i18n: { nl: 'Debiet' }, attr: 'Debiet', decimals: 0 },
           { id: 'c4', type: 'value', label: 'Total', label_i18n: { nl: 'Totaal' }, attr: 'Totaal', decimals: 0 },
-          { id: 'c5', type: 'routes', label: 'Source', label_i18n: { nl: 'Bron' }, pattern: 'XU_*_{object}', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] },
-          { id: 'c6', type: 'routes', label: 'Destination', label_i18n: { nl: 'Bestemming' }, pattern: 'XI_*_{object}', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] },
+          { id: 'c5', type: 'routes', label: 'Source', label_i18n: { nl: 'Bron' }, pattern: '*_{object}_Xfer', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] },
+          { id: 'c6', type: 'routes', label: 'Destination', label_i18n: { nl: 'Bestemming' }, pattern: '{object}_*_Xfer', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] },
         ] },
         { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
           { id: 'c7', type: 'phaselist', phases: [

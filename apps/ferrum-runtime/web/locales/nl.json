@@ -613,7 +613,7 @@
       "source": "Bron",
       "production": "Productie",
       "pattern": "Objectpatroon",
-      "pattern_help": "Namen van de xfer-objecten, * is willekeurige tekst, {object} is dit object. Bijv. XU_*_{object}.",
+      "pattern_help": "Namen van de xfer-objecten, * is willekeurige tekst, {object} is dit object. Bijv. *_{object}_Xfer (alles wat naar deze lijn stroomt).",
       "select": "Selectie-attribuut",
       "prio": "Prioriteitsattribuut",
       "active": "Actief-attribuut",
