@@ -156,17 +156,16 @@ impl Audit {
             }
         }
         if forwarded > 0 {
-            info!(forwarded, "spooled audit events written to the audit database");
+            info!(
+                forwarded,
+                "spooled audit events written to the audit database"
+            );
         }
     }
 }
 
 /// Store alarm transitions in the journal (historian database), with store-and-forward.
-pub fn spawn_alarm_journal(
-    live: &Arc<api::Live>,
-    conn: String,
-    spool: Option<Arc<Mutex<Spool>>>,
-) {
+pub fn spawn_alarm_journal(live: &Arc<api::Live>, conn: String, spool: Option<Arc<Mutex<Spool>>>) {
     let mut rx = live.alarm_tx.subscribe();
     tokio::spawn(async move {
         let mut client: Option<tokio_postgres::Client> = None;
@@ -268,7 +267,10 @@ async fn drain_journal(c: &mut tokio_postgres::Client, sp: &Arc<Mutex<Spool>>) {
         }
     }
     if forwarded > 0 {
-        info!(forwarded, "spooled alarm transitions written to the journal");
+        info!(
+            forwarded,
+            "spooled alarm transitions written to the journal"
+        );
     }
 }
 
@@ -282,7 +284,11 @@ pub async fn restore_alarms(live: &api::Live, conn: &str) {
     };
     match ferrum_alarms::journal::open_alarms(&c).await {
         Ok(states) => {
-            let n = live.alarms.lock().map(|mut e| e.restore(states)).unwrap_or(0);
+            let n = live
+                .alarms
+                .lock()
+                .map(|mut e| e.restore(states))
+                .unwrap_or(0);
             info!(alarms = n, "alarm list restored from the journal");
         }
         Err(e) => warn!(error = %e, "alarm list not restored"),

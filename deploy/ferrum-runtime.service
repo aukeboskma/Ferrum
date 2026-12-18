@@ -17,6 +17,8 @@ Restart=always
 RestartSec=2
 NoNewPrivileges=true
 ProtectSystem=strict
+# /var/lib/ferrum stays writable: store-and-forward spool ([storage] spool_dir).
+StateDirectory=ferrum
 ProtectHome=true
 PrivateTmp=true
 

@@ -240,10 +240,7 @@ impl Spool {
             // End of an old segment (or a torn tail): continue with the next one.
             if damaged || pos.offset < size {
                 self.stats.corrupt += 1;
-                warn!(
-                    segment = pos.seq,
-                    "damaged tail of spool segment skipped"
-                );
+                warn!(segment = pos.seq, "damaged tail of spool segment skipped");
             }
             match self.segments.iter().find(|&&s| s > pos.seq) {
                 Some(&next) => {
@@ -260,8 +257,7 @@ impl Spool {
 
     /// Remove everything before `pos` (from a [`peek`](Self::peek)).
     pub fn commit(&mut self, pos: Position) -> io::Result<()> {
-        if pos.seq < self.read.seq || (pos.seq == self.read.seq && pos.offset <= self.read.offset)
-        {
+        if pos.seq < self.read.seq || (pos.seq == self.read.seq && pos.offset <= self.read.offset) {
             return Ok(());
         }
         self.read = pos;

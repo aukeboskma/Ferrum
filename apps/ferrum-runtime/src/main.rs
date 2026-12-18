@@ -29,6 +29,7 @@ mod scripts;
 mod steptext;
 mod storage;
 mod trend;
+mod users;
 
 use anyhow::Result;
 use clap::Parser;
@@ -314,8 +315,8 @@ async fn main() -> Result<()> {
     let mut host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
     let mut publisher = if active { mqtt.start(&plan.mqtt) } else { None };
     if let Some(a) = &cfg.api {
-        if a.users.is_empty() {
-            warn!("[api] has no users; nobody can log in");
+        if a.users.is_empty() && cfg.config_db.is_none() {
+            warn!("[api] has no users and there is no [config_db]; nobody can log in");
         }
         let state = Arc::new(api::ApiState {
             live: live.clone(),
@@ -334,6 +335,7 @@ async fn main() -> Result<()> {
             i18n: Arc::new(i18n::Catalogs::load(&cfg.i18n)?),
             mqtt_prefix: cfg.mqtt.as_ref().map(|m| m.prefix.clone()),
         });
+        users::spawn_refresh(state.clone());
         let listener = tokio::net::TcpListener::bind(&a.bind).await?;
         info!(bind = %a.bind, "operator API listening");
         tokio::spawn(async move {

@@ -1,8 +1,8 @@
 use crate::schema;
 use chrono::{DateTime, Utc};
 use ferrum_core::{Sample, Value};
-use futures_util::pin_mut;
 use ferrum_spool::{Spool, SpoolConfig};
+use futures_util::pin_mut;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -351,6 +351,7 @@ impl State {
 
     /// Forward spooled samples, oldest first, a limited number of batches per call.
     async fn drain_spool(&mut self) {
+        let mut moved = 0usize;
         for _ in 0..self.cfg.drain_batches_per_flush.max(1) {
             let Some(sp) = self.spool.as_mut() else {
                 return;
@@ -389,11 +390,14 @@ impl State {
                 warn!(error = %e, "could not update historian spool cursor");
                 return;
             }
+            moved += n;
             if n > 0 {
                 debug!(rows = n, "spooled samples forwarded");
             }
             if sp.is_empty() {
-                info!(forwarded = self.stats.forwarded, "historian spool drained");
+                if moved > 0 {
+                    info!(forwarded = self.stats.forwarded, "historian spool drained");
+                }
                 return;
             }
         }
