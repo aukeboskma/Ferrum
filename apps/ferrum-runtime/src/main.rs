@@ -27,6 +27,7 @@ mod logfilter;
 mod mqtt;
 mod scripts;
 mod steptext;
+mod storage;
 mod trend;
 
 use anyhow::Result;
@@ -39,6 +40,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tracing::{error, info, warn};
+
+pub use storage::Audit;
 
 #[derive(Parser)]
 #[command(
@@ -150,34 +153,6 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
     })
 }
 
-pub struct Audit {
-    log: Option<Arc<AuditLog>>,
-    station: String,
-}
-
-impl Audit {
-    pub async fn record(&self, e: AuditEvent) {
-        if let Some(a) = &self.log {
-            if let Err(err) = a.record(&e.station(self.station.clone())).await {
-                warn!(error = %err, "could not write audit event");
-            }
-        }
-    }
-
-    /// Many events in one transaction (bulk saves).
-    pub async fn record_many(&self, events: Vec<AuditEvent>) {
-        if let Some(a) = &self.log {
-            let events: Vec<AuditEvent> = events
-                .into_iter()
-                .map(|e| e.station(self.station.clone()))
-                .collect();
-            if let Err(err) = a.record_many(&events).await {
-                warn!(error = %err, count = events.len(), "could not write audit events");
-            }
-        }
-    }
-}
-
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
@@ -266,22 +241,36 @@ async fn main() -> Result<()> {
     }
 
     let historian_conn = config::expand_env(&cfg.historian.conn)?;
-    let historian = Historian::start(HistorianConfig::new(historian_conn.clone()));
+    let spool_dir = cfg.storage.spool_dir.as_deref();
+    if spool_dir.is_none() {
+        warn!("no [storage] spool_dir: process data, alarms and audit events are only buffered in memory while a database is down");
+    }
+    let mut hcfg = HistorianConfig::new(historian_conn.clone());
+    if let Some(dir) = spool_dir {
+        hcfg.spool_dir = Some(dir.join("historian"));
+        hcfg.spool.max_bytes = cfg.storage.historian_spool_max_mb.max(1) * 1024 * 1024;
+    }
+    let historian = Historian::start(hcfg);
     let max_interval = Duration::from_secs(cfg.historian.max_interval_s.max(1));
     let audit_log = match &cfg.audit {
-        Some(a) => match AuditLog::connect(&config::expand_env(&a.conn)?).await {
-            Ok(l) => Some(Arc::new(l)),
-            Err(e) => {
-                error!(error = %e, "audit database unavailable; service events are only logged locally");
-                None
+        Some(a) => {
+            let conn = config::expand_env(&a.conn)?;
+            match AuditLog::connect(&conn).await {
+                Ok(l) => Some(Arc::new(l)),
+                Err(e) => {
+                    // Keep going: the log reconnects by itself, and events wait in the spool.
+                    error!(error = %e, "audit database unavailable at start; will keep retrying");
+                    Some(Arc::new(AuditLog::lazy(&conn)))
+                }
             }
-        },
+        }
         None => None,
     };
-    let audit = Arc::new(Audit {
-        log: audit_log.clone(),
-        station: std::env::var("HOSTNAME").unwrap_or_else(|_| "ferrum".into()),
-    });
+    let audit = Audit::new(
+        audit_log.clone(),
+        storage::open_spool(spool_dir, "audit", cfg.storage.audit_spool_max_mb),
+        std::env::var("HOSTNAME").unwrap_or_else(|_| "ferrum".into()),
+    );
     audit
         .record(
             AuditEvent::new(Category::System, "service_start", "ferrum-runtime")
@@ -291,7 +280,11 @@ async fn main() -> Result<()> {
     info!(plcs = plan.drivers.len(), tags = tag_count, deployment = ?plan.deployment, "ferrum-runtime starting");
 
     let live = api::Live::new();
-    spawn_alarm_journal(&live, historian_conn.clone());
+    storage::spawn_alarm_journal(
+        &live,
+        historian_conn.clone(),
+        storage::open_spool(spool_dir, "alarms", cfg.storage.alarm_spool_max_mb),
+    );
     // Redundancy: only the node holding the lease runs drivers.
     let redundancy = match (&cfg.redundancy, &store) {
         (Some(r), Some(_)) => Some((
@@ -309,6 +302,7 @@ async fn main() -> Result<()> {
     let mut active = redundancy.is_none();
     let mut last_renew = tokio::time::Instant::now();
     let mut handles = if active {
+        storage::restore_alarms(&live, &historian_conn).await;
         start(max_interval, &plan, &historian, &audit, &live)
     } else {
         Vec::new()
@@ -376,7 +370,7 @@ async fn main() -> Result<()> {
                     info!(device = %name, state = ?s.state, cycles = s.cycles, overruns = s.overruns, item_errors = s.item_errors, "driver status");
                 }
                 let hs = historian.stats().borrow().clone();
-                info!(connected = hs.connected, written = hs.written, buffered = hs.buffered, dropped = hs.dropped, "historian status");
+                info!(connected = hs.connected, written = hs.written, buffered = hs.buffered, dropped = hs.dropped, spool_bytes = hs.spool_bytes, forwarded = hs.forwarded, "historian status");
                 if let Some(p) = &publisher {
                     let m = p.status().borrow().clone();
                     info!(connected = m.connected, topics = m.topics, published = m.published, suppressed = m.suppressed, coalesced = m.coalesced, error = ?m.last_error, "mqtt status");
@@ -390,6 +384,7 @@ async fn main() -> Result<()> {
                         if !active {
                             info!(group = %group, node = %me, "lease acquired: becoming ACTIVE");
                             active = true;
+                            storage::restore_alarms(&live, &historian_conn).await;
                             handles = start(max_interval, &plan, &historian, &audit, &live);
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             set_role(&live, true, true);
@@ -577,47 +572,6 @@ async fn shutdown_signal() {
     }
 }
 
-/// Store alarm transitions in the historian database.
-fn spawn_alarm_journal(live: &Arc<api::Live>, conn: String) {
-    let mut rx = live.alarm_tx.subscribe();
-    tokio::spawn(async move {
-        let mut client: Option<tokio_postgres::Client> = None;
-        loop {
-            let batch = match rx.recv().await {
-                Ok(b) => b,
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
-                    warn!(missed = n, "alarm journal lagged; transitions not stored");
-                    continue;
-                }
-                Err(_) => return,
-            };
-            for t in batch.iter() {
-                info!(tag = %t.tag, alarm = %t.alarm, event = t.event.as_str(), priority = t.priority, "alarm");
-            }
-            if client.as_ref().is_none_or(|c| c.is_closed()) {
-                client = match ferrum_historian::connect(&conn).await {
-                    Ok(mut c) => match ferrum_alarms::journal::migrate(&mut c).await {
-                        Ok(()) => Some(c),
-                        Err(e) => {
-                            warn!(error = %e, "alarm journal migration failed");
-                            None
-                        }
-                    },
-                    Err(e) => {
-                        warn!(error = %e, "alarm journal database unavailable");
-                        None
-                    }
-                };
-            }
-            if let Some(c) = &client {
-                if let Err(e) = ferrum_alarms::journal::write(c, &batch).await {
-                    warn!(error = %e, "could not store alarm transitions");
-                }
-            }
-        }
-    });
-}
-
 fn set_role(live: &api::Live, redundant: bool, active: bool) {
     if let Ok(mut r) = live.role.write() {
         *r = match (redundant, active) {
@@ -637,6 +591,7 @@ async fn demote(handles: &mut Vec<(String, S7Driver)>, live: &api::Live, plan: &
     if let Ok(mut v) = live.values.write() {
         v.clear();
     }
+    storage::clear_alarms(live);
     live.install(plan.tags.clone(), handles, plan.deployment);
 }
 

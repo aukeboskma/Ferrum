@@ -686,6 +686,7 @@ dependencies = [
  "ferrum-model",
  "ferrum-mqtt",
  "ferrum-s7",
+ "ferrum-spool",
  "futures-util",
  "semver",
  "serde",
