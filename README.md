@@ -176,6 +176,22 @@ ferrum running --node node1                       # welke versie draait er echt
 - `ferrum-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
   pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
 
+### Rol per attribuut en batchkoppeling
+
+Een attribuut kan een `role` hebben: `analog`, `flow`, `counter`, `digital`, `state` of
+`identity`. Rapportages en het datawarehouse gebruiken dat om te weten hoe ze een tag
+moeten samenvatten (gemiddelde, totaal, schakelmomenten, ...).
+
+Een unit-template kan aangeven welke attributen de batchcontext bevatten (ISA-88):
+
+```json
+"batch": { "batch_id": "BatchId", "work_id": "WorkId", "step": "Stap",
+           "product": "Product", "recipe": "Recept", "held": "Hold" }
+```
+
+`batch_id` en `step` zijn verplicht. Een afgeleide template erft de koppeling. Ferrum
+controleert bij opslaan dat de attributen bestaan (en dat `held` een BOOL is).
+
 ### Deadband-logging
 
 Per attribuut stel je in de template een deadband in (in de eenheid van de tag); per

@@ -24,6 +24,22 @@ pub fn scripts(model: &Model) -> Result<Vec<ResolvedScript>, ModelError> {
     Resolver::new(&model.templates, &model.instances)?.all_scripts()
 }
 
+/// A unit with a batch binding: instance name and (field, tag) pairs.
+pub type BatchUnit = (String, Vec<(&'static str, String)>);
+
+/// Units with a batch binding, e.g. for feeding a batch tracker.
+pub fn batch_units(model: &Model) -> Result<Vec<BatchUnit>, ModelError> {
+    let r = Resolver::new(&model.templates, &model.instances)?;
+    let mut out = Vec::new();
+    for i in &model.instances {
+        if let Some(b) = r.batch_tags(i)? {
+            out.push((i.name.clone(), b));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(out)
+}
+
 /// Driver configs for every enabled device, plus all resolved tags.
 pub fn driver_configs(
     model: &Model,
