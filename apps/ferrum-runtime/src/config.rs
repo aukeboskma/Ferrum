@@ -25,6 +25,8 @@ pub struct Config {
     pub redundancy: Option<Redundancy>,
     #[serde(default)]
     pub scripts: ScriptsConfig,
+    /// Publish values and alarms to an MQTT broker (unified namespace).
+    pub mqtt: Option<ferrum_mqtt::MqttConfig>,
     #[serde(default, rename = "plc")]
     pub plcs: Vec<PlcConfig>,
 }

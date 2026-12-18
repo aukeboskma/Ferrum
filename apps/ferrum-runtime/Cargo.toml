@@ -23,6 +23,7 @@ ferrum-model.workspace = true
 semver.workspace = true
 ferrum-core.workspace = true
 ferrum-historian.workspace = true
+ferrum-mqtt.workspace = true
 ferrum-s7.workspace = true
 serde.workspace = true
 serde_json.workspace = true

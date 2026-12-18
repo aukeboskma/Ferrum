@@ -208,18 +208,25 @@ async fn tags(State(st): State<St>, headers: HeaderMap, Query(q): Query<InstQ>) 
     };
     match resolve_instance(&r, inst) {
         Ok(tags) => {
+            let path = r.path(&inst.name);
             let tags: Vec<_> = tags
                 .iter()
                 .map(|t| {
+                    // The topic this tag gets on a node with [mqtt] (prefix from this node).
+                    let mqtt_topic = t.publish.then(|| {
+                        let prefix = st.mqtt_prefix.as_deref().unwrap_or("ferrum");
+                        ferrum_mqtt::payload::topic(prefix, [path.as_str(), t.attribute.as_str()])
+                    });
                     json!({
                         "name": t.name, "attribute": t.attribute, "data_type": t.data_type.to_string(),
                         "device": t.device, "address": t.address.as_ref().map(|a| a.to_string()),
                         "access": t.access, "historize": t.historize, "log_deadband": t.log_deadband,
+                        "publish": t.publish, "publish_deadband": t.publish_deadband, "mqtt_topic": mqtt_topic,
                         "scan_group": t.scan_group, "unit": t.unit, "alarms": t.alarms.len(),
                     })
                 })
                 .collect();
-            Json(json!({ "path": r.path(&inst.name), "tags": tags })).into_response()
+            Json(json!({ "path": path, "tags": tags })).into_response()
         }
         Err(e) => fail(ConfigError::Invalid(vec![e])),
     }

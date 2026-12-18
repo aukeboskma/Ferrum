@@ -31,6 +31,23 @@ conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_
 # python = "python3"   # of een pad naar een virtualenv: /opt/ferrum/venv/bin/python
 # enabled = true
 
+# Waarden en alarmen publiceren via MQTT (camerasysteem, dashboards, unified namespace).
+# Welke attributen gaan, stel je per attribuut in de template in (kolom MQTT in het
+# engineeringscherm), per instantie te overschrijven. Alleen de actieve node publiceert.
+# Zie docs/mqtt.md.
+# [mqtt]
+# host = "mqtt.fabriek.local"
+# port = 8883                      # standaard 8883 met TLS, 1883 zonder
+# username = "ferrum"
+# password = "${FERRUM_MQTT_PASSWORD}"
+# tls = true
+# ca_file = "/etc/ferrum/mqtt-ca.crt"
+# prefix = "zuivelfabriek"         # eerste topicniveau
+# qos = 0                          # waarden; alarmen gaan altijd met QoS 1
+# alarms = "all"                   # all | published | none
+# flush_ms = 200                   # wijzigingen bundelen; per tag alleen de laatste waarde
+# publish_all_tags = false         # alleen voor optie B hieronder: alle tags publiceren
+
 # Optie B: PLC's en tags direct in dit bestand (alles wordt gelogd).
 [[plc]]
 name = "PLC_ONTVANGST"

@@ -48,6 +48,9 @@ pub struct TagInfo {
     pub data_type: DataType,
     pub writable: bool,
     pub historize: bool,
+    /// Published via MQTT.
+    #[serde(default)]
+    pub publish: bool,
     pub unit: Option<String>,
     pub description: String,
     pub alarms: Vec<AlarmDef>,
@@ -70,6 +73,8 @@ pub struct Live {
     pub scripts: RwLock<std::collections::BTreeMap<String, crate::scripts::ScriptStatus>>,
     /// Deployed objects (instances) for the object view.
     pub objects: RwLock<Vec<ObjectInfo>>,
+    /// MQTT publisher status while it runs (active node with `[mqtt]`).
+    pub mqtt: RwLock<Option<tokio::sync::watch::Receiver<ferrum_mqtt::MqttStatus>>>,
 }
 
 /// One deployed instance, for the object tree and faceplates.
@@ -134,6 +139,7 @@ impl Live {
             role: RwLock::new("single"),
             scripts: RwLock::new(Default::default()),
             objects: RwLock::new(Vec::new()),
+            mqtt: RwLock::new(None),
             tx,
         })
     }
@@ -247,6 +253,8 @@ pub struct ApiState {
     /// Connection string of the configuration database (step texts, phase views).
     pub config_conn: Option<String>,
     pub node: String,
+    /// MQTT topic prefix of this node (to show topics in the engineering screen).
+    pub mqtt_prefix: Option<String>,
 }
 
 type St = Arc<ApiState>;
@@ -344,9 +352,15 @@ async fn info(State(st): State<St>, headers: HeaderMap) -> Response {
                 .collect()
         })
         .unwrap_or_default();
+    let mqtt = st
+        .live
+        .mqtt
+        .read()
+        .ok()
+        .and_then(|m| m.as_ref().map(|r| r.borrow().clone()));
     Json(json!({
         "node": st.node, "role": node_role, "version": env!("CARGO_PKG_VERSION"), "deployment": deployment,
-        "tags": tags, "devices": devices, "user": user,
+        "tags": tags, "devices": devices, "user": user, "mqtt": mqtt,
         "can_write": node_role != "standby" && role.is_some_and(|r| r >= Role::Operator),
         "can_audit": role.is_some_and(|r| r >= Role::Engineer),
         "can_engineer": st.config.is_some() && role.is_some_and(|r| r >= Role::Engineer),
