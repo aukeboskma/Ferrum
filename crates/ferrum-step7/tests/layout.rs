@@ -83,3 +83,25 @@ fn syntax_error_has_line() {
         "{e:?}"
     );
 }
+
+#[test]
+fn unterminated_quote_keeps_line_count() {
+    // An apostrophe in a TITLE must not eat the newline: the error is on line 7.
+    let src = "FUNCTION FC 1 : VOID\nTITLE =Don't stop\nBEGIN\nEND_FUNCTION\n\
+               TYPE \"X\"\nSTRUCT\n a : FOO ;\nEND_STRUCT;\nEND_TYPE\n";
+    let e = Source::parse(src).expect_err("should fail");
+    assert!(e.to_string().starts_with("line 7:"), "{e}");
+}
+
+#[test]
+fn block_comments_are_skipped() {
+    // Generated sources end with ProDiag XML in a (* ... *) comment that mentions Type=.
+    let src = "TYPE \"X\"\nSTRUCT\n a : INT ;\nEND_STRUCT;\nEND_TYPE\n\
+               (*$PDIAG <?xml version='1.0'?>\n<Unit Block=\"FB1\" Type=\"14\" Num=\"1\">\n\
+               TYPE DATA_BLOCK FUNCTION_BLOCK *)\n\
+               DATA_BLOCK DB 5\nSTRUCT\n b : \"X\" ;\nEND_STRUCT;\nBEGIN\nEND_DATA_BLOCK\n";
+    let s = Source::parse(src).unwrap_or_else(|e| panic!("{e}"));
+    let (dbs, _) = ferrum_step7::layouts(&s, &[]);
+    let db = dbs.iter().find(|d| d.number == Some(5)).expect("DB 5");
+    assert_eq!(db.members[0].path, "b.a");
+}
