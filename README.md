@@ -1,509 +1,143 @@
 # Ferrum
 
-Ferrum is een SCADA-platform voor Siemens-PLC's, geschreven in Rust, bedoeld om op
-Linux (Ubuntu) te draaien. Het ontwerp staat in het projectdocument; deze repository
-bevat de code.
+**Ferrum is an open SCADA platform for Siemens PLCs, written in Rust and built to run on Linux.**
 
-> Status: fase 1 in opbouw. Nog niet geschikt voor productie.
+It reads and writes S7-300/400/1500 PLCs, logs process data to a time-series historian,
+keeps a tamper-evident audit trail of every operator and engineering action, and gives
+operators and engineers a browser-based HTML5 interface. The object model follows
+ISA-88 and ISA-95, so a plant is configured as areas, process cells, units and control
+modules instead of loose tag lists.
 
-## Wat er nu is
+> **Status:** early development (v0.1.x). Ferrum is being built and tested against real
+> S7-300 hardware, but it is not yet ready for production use.
 
-| Crate / app            | Inhoud                                                                 |
-|------------------------|------------------------------------------------------------------------|
-| `crates/ferrum-core`   | Gedeelde typen: `Value`, `DataType`, `Quality`, `Sample`, SemVer-hulp  |
-| `crates/ferrum-s7`     | S7Comm-driver voor S7-300/400 (en S7-1200/1500 met PUT/GET)            |
-| `crates/ferrum-historian` | Procesdata naar PostgreSQL/TimescaleDB, bulk-writes, queries        |
-| `crates/ferrum-audit`  | Audit trail in een aparte database, append-only met hashketen          |
-| `crates/ferrum-model`  | Objectmodel: templates, instanties, ISA-88/95-hiërarchie, SemVer per object, deployplan, bulk-import |
-| `crates/ferrum-alarms` | Alarmengine met ISA-18.2-toestanden en alarmjournaal                    |
-| `crates/ferrum-dexpi`  | DEXPI 2.0-import: apparatuur, instrumenten en kleppen uit P&ID's als voorstel voor objecten |
-| `crates/ferrum-step7`  | STEP 7 Classic-import: symbooltabel (.SDF/.ASC/.SEQ) en AWL-bronnen met adresberekening van DB's |
-| `crates/ferrum-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
-| `crates/ferrum-events` | Batch-events (ISA-88) in de historian-database, afgeleid uit workid, batchid, product en stap per unit |
-| `crates/ferrum-dwh`    | Datawarehouse: tijdgewogen uur- en minuutwaarden, batches, stappen en KPI-basis in een apart sterschema |
-| `crates/ferrum-mqtt`   | MQTT-publisher: waarden en alarmen in een unified namespace met ISA-95-topics, TLS, alleen bij wijziging |
-| `crates/ferrum-sim`    | Gesimuleerde zuivelinstallatie (pasteur, twee fermentatietanks) met batches, stappen en deadband |
-| `apps/ferrum-cli`      | Engineering-CLI `ferrum`: importeren, series aanmaken, valideren, deployen, historie |
-| `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
-| `apps/ferrum-runtime`  | Runtime-node: PLC's → historian, bedien-API (REST/WebSocket) en HTML5-bedienscherm, audit |
-| `apps/ferrum-dwh-cli`  | Laadtool `ferrum-dwh`: vult het datawarehouse vanuit de historian (actief/stand-by) |
-| `apps/ferrum-sim-cli`  | `ferrum-sim`: vult een historian met gesimuleerde fabrieksdata, als historie of live |
+![Process display with layers, faceplates and context menu](docs/images/process-display.png)
 
-### De S7-driver
+## Why Ferrum
 
-- STEP 7-adressen zoals in SIMATIC Manager, Engels én Duits: `DB10.DBX4.0`,
-  `DB10.DBD8:REAL`, `DB1.DBB20:STRING[32]`, `E0.1`/`I0.1`, `AW4`/`QW4`, `MW10`, `PEW256`, `T5`, `Z3`.
-- Leesoptimalisatie: tags in hetzelfde gebied worden samengevoegd en de PDU's
-  zo vol mogelijk gepakt (max. 20 items per job). 1.000 WORD-tags in één DB
-  zijn zo een handvol jobs per cyclus.
-- Fouten per item: één fout adres (bijv. een DB die niet geladen is) maakt
-  alleen die tag *bad*; de driver isoleert zo'n tag automatisch.
-- Echte bit-writes (transport size BIT): een commando-bit schrijven raakt de
-  andere 7 bits in die byte niet.
-- Writes gaan voor polling, en na een write wordt de betreffende scan group
-  direct opnieuw gelezen.
-- Kwaliteit per tag (`good`, `bad (CommFailure)`, ...), laatste waarde blijft bewaard.
-- Automatisch herverbinden met exponentiële back-off.
-- Status: cycli, jobs, overruns, itemfouten en cyclustijd per scan group.
+- **Built for existing Siemens plants.** A native S7Comm driver talks to S7-300/400 over
+  their CP cards, with no OPC server in between. STEP 7 Classic symbol tables and AWL
+  sources can be imported directly.
+- **Efficient.** One Rust runtime handles tens of thousands of tag changes per second;
+  measured at 26,500 samples/s sustained (104,000/s stress) on a 4-core server with plain
+  PostgreSQL.
+- **Everything through a GUI.** Objects, templates, PLCs and deployments are created and
+  edited in the browser. Bulk creation from scripts, CSV and JSON is there for large plants.
+- **Traceable.** Every change is versioned with Semantic Versioning, and every operator
+  action, write and acknowledgement goes to a separate audit database.
 
-De verbinding (COTP en PDU-onderhandeling) komt uit de crate
-[`snap7-client`](https://crates.io/crates/snap7-client); de lees- en schrijfjobs
-codeert Ferrum zelf, omdat de high-level API van die crate geen per-item
-resultaten en geen bit-writes heeft.
+## Features
 
-## Testen tegen een S7-300
+### Connectivity
+- **S7Comm driver** for S7-300/400 (and S7-1200/1500 with PUT/GET): STEP 7 addresses in
+  English and German mnemonics, read optimisation that packs PDUs, per-item error
+  isolation, real bit writes.
+- **MQTT publishing** of values and alarms in a unified namespace that follows the object
+  hierarchy, with per-attribute selection, deadband, retained messages and TLS.
+  See [docs/mqtt.md](docs/mqtt.md).
 
-Benodigd: Rust 1.85+ (`curl https://sh.rustup.rs -sSf | sh`) op een Ubuntu-machine
-die de PLC kan bereiken (TCP-poort 102 open in de firewall/VLAN).
+### Data and logging
+- **Historian** on PostgreSQL/TimescaleDB with binary bulk writes, compression and
+  **deadband logging** per attribute (with a maximum interval).
+- **Audit trail** in a separate database: append-only and protected with a hash chain.
+  Old and new value, user and comment for every operator action.
+- **Data warehouse** with time-weighted hourly and minute values, batches, steps and a
+  KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC.
+- **Plant simulator** (a dairy plant with a pasteuriser and fermentation tanks) to fill a
+  historian with realistic data for testing and demos.
+
+### Object model and engineering
+- **ISA-88 / ISA-95 object model:** templates and instances, area → process cell → unit →
+  control module, with an attribute role (analog, flow, counter, digital, step, ID) and
+  batch binding per unit.
+- **Semantic Versioning per object**, a versioned configuration database, deployment plans
+  and "what runs where" tracking. See [docs/versioning.md](docs/versioning.md).
+- **Bulk creation** of objects from CSV, JSON or numbered series.
+- **Browser-based engineering screen** for objects, templates, PLCs and deployments.
+- **Python scripts** on templates (interval or on change), run in a supervised script host.
+- **Imports:** DEXPI 2.0 P&IDs (equipment, instruments and valves as proposed objects) and
+  STEP 7 Classic symbol tables and AWL sources (DB member addresses calculated).
+
+### Operation
+- **HTML5 operator screen** with live values over WebSocket, quality per tag, writes with
+  role-based access (viewer, operator, engineer) and an object view with an ISA-95 tree
+  and faceplates.
+- **Alarms according to ISA-18.2:** limit and discrete alarms with priorities, deadband,
+  acknowledgement and an alarm journal.
+- **Trend tool** with step-line rendering, steps shown as background, batch and phase
+  bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
+  pixel column keeps short peaks visible over long periods.
+- **Process displays** with layers, SVG symbols and faceplates *(in review, not yet on
+  `main`)*.
+
+### Availability
+- **Active/standby redundancy:** two runtime nodes compete for a lease in the
+  configuration database (database clock, self-fencing), so there is never more than one
+  node polling and writing.
+
+## Screenshots
+
+The user interface is currently in Dutch; English and other languages are on the roadmap.
+
+| Trend with batch phases and steps | Engineering: editing an object |
+|---|---|
+| ![Trend tool](docs/images/trend-phase.png) | ![Engineering screen](docs/images/engineering-object.png) |
+
+| Operator screen with ISA-18.2 alarms |
+|---|
+| ![Operator screen](docs/images/operator-alarms.png) |
+
+## Roadmap
+
+- **ISA-88 batch phases** with a full step-text catalogue and phase control from the HMI.
+- **System monitoring** of servers, databases, PLC connections and runtime nodes.
+- **OPC UA client** for the S7-1500.
+- **TIA Portal bridge** (Windows, TIA Openness) to import projects directly.
+- **Multilingual UI**, with English as the default language.
+- **MQTT batch context** for camera and vision systems.
+- **ISA-101** HMI guidelines and **IEC 62443** security hardening.
+
+## Architecture
+
+| Component | Purpose |
+|---|---|
+| `crates/ferrum-core` | Shared types: values, data types, quality, samples, SemVer helpers |
+| `crates/ferrum-s7` | S7Comm driver |
+| `crates/ferrum-historian` | Process data to PostgreSQL/TimescaleDB |
+| `crates/ferrum-audit` | Audit trail in a separate database with a hash chain |
+| `crates/ferrum-model` | ISA-88/95 object model, templates, deploy plans, bulk import |
+| `crates/ferrum-config` | Versioned configuration database and deployments |
+| `crates/ferrum-alarms` | ISA-18.2 alarm engine and journal |
+| `crates/ferrum-mqtt` | MQTT publisher (unified namespace) |
+| `crates/ferrum-dexpi` | DEXPI 2.0 import |
+| `crates/ferrum-step7` | STEP 7 Classic symbol table and AWL import |
+| `crates/ferrum-events` | ISA-88 batch events |
+| `crates/ferrum-dwh` | Data warehouse |
+| `crates/ferrum-sim` | Plant simulator |
+| `apps/ferrum-runtime` | Runtime node: drivers, historian, alarms, REST/WebSocket API and HTML5 UI |
+| `apps/ferrum-cli` | Engineering CLI `ferrum` |
+| `apps/ferrum-s7-cli` | `ferrum-s7`, a tool to test the driver against a PLC |
+| `apps/ferrum-dwh-cli` | `ferrum-dwh`, the data warehouse loader |
+| `apps/ferrum-sim-cli` | `ferrum-sim`, the simulator |
+
+## Getting started
 
 ```bash
 cargo build --release
-B=target/release/ferrum-s7
-
-# Verbinden en CPU-gegevens tonen (S7-300 via CP: rack 0, slot 2)
-$B --host 192.168.0.10 --rack 0 --slot 2 info
-
-# Eenmalig lezen
-$B --host 192.168.0.10 read DB10.DBD0:REAL DB10.DBX4.0 MW20
-
-# Schrijven (let op: dit schrijft echt in de PLC)
-$B --host 192.168.0.10 write DB99.DBW0:INT 42
-
-# Wijzigingen volgen
-$B --host 192.168.0.10 poll --interval 500 DB10.DBD0:REAL DB10.DBX4.0
-
-# Doorvoer meten: 1.000 WORDs uit DB10, 30 seconden
-$B --host 192.168.0.10 bench --db 10 --count 1000 --seconds 30
+target/release/ferrum-s7 --help
+target/release/ferrum-runtime --help
 ```
 
-Gebruik `RUST_LOG=debug` voor details over verbinding en leesplan.
-Slot: 2 voor S7-300, meestal 3 voor S7-400 (kijk in HW Config), 1 voor S7-1500.
-
-Zonder hardware kan het met de simulator:
-
-```bash
-cargo run -p ferrum-s7 --example simulator -- 127.0.0.1:10102
-cargo run -p ferrum-s7-cli -- --host 127.0.0.1:10102 poll DB1.DBD0:REAL DB1.DBX4.0
-```
-
-## Runtime: datalogger en bedienscherm
-
-De eerste bruikbare toepassing: alle wijzigingen van de geconfigureerde tags
-gaan naar de historian, en systeemgebeurtenissen (start/stop, PLC verbonden of
-weg) naar de aparte auditdatabase.
-
-```bash
-sudo -u postgres createuser -P ferrum
-sudo -u postgres createdb -O ferrum ferrum_history
-sudo -u postgres createdb -O ferrum ferrum_audit
-cp deploy/runtime.example.toml runtime.toml       # aanpassen
-FERRUM_DB_PASSWORD=... target/release/ferrum-runtime -c runtime.toml --check
-FERRUM_DB_PASSWORD=... target/release/ferrum-runtime -c runtime.toml
-```
-
-Is TimescaleDB geïnstalleerd, dan maakt de historian er automatisch een
-gecomprimeerde hypertable van; anders werkt het op gewone PostgreSQL.
-Zie `deploy/ferrum-runtime.service` voor draaien als systemd-service.
-
-De TOML-configuratie is tijdelijk: in fase 2 komt de configuratie in de database
-en bewerk je die in de engineering-GUI.
-
-### Bedienscherm en API
-
-Met een `[api]`-sectie in `runtime.toml` start de runtime ook een webserver:
-
-```toml
-[api]
-bind = "0.0.0.0:8080"          # zet er een TLS-proxy (nginx/Caddy) voor
-[[api.user]]
-name = "auke"
-password_hash = "..."           # ferrum-runtime --hash-password 'wachtwoord'
-role = "engineer"               # viewer | operator | engineer
-```
-
-Op `http://<server>:8080/` staat een eerste HTML5-bedienscherm: live waarden via
-WebSocket, kwaliteit per tag, trend uit de historian en schrijven naar schrijfbare
-attributen (rol *operator*). Elke bediening, ook een geweigerde, komt met oude en nieuwe
-waarde, gebruiker en opmerking in de audit trail. Engineers zien de audit trail in het scherm.
-Alarmen definieer je op attributen in de template (zie `deploy/examples/library.json`):
-grens boven/onder met deadband, of een discreet alarm op een bit, met prioriteit 1–4.
-Ze volgen ISA-18.2: een alarm dat vanzelf herstelt blijft in de lijst tot iemand het
-bevestigt. Elke overgang gaat naar het alarmjournaal, elke bevestiging naar de audit trail.
-
-Dit is een begin; de echte procesbeelden (SVG, editor) volgen in fase 3.
-
-### Trendtool
-
-`/trend` (rol `viewer`) tekent historie uit de historian. Hoe een pen getekend wordt
-volgt uit de rol van het attribuut (feit: analoog, debiet, teller, digitaal; dimensie:
-stap/toestand, identificatie); zonder rol schat Ferrum het uit de tagnaam en kun je het
-per pen wijzigen.
-
-- **Trapjeslijn standaard.** Met deadband-logging geldt een waarde tot de volgende; elke
-  pen begint met de laatste waarde van vóór het venster. Per pen kan ook `lijn`.
-- **Stap als achtergrond.** Een stap-pen kleurt de achtergrond per stap met nummer en
-  tekst, zodat je bij elk feit ziet in welke stap het was. Andere dimensies en digitale
-  signalen krijgen een eigen baan.
-- **Batches en fasen.** Boven de grafiek per unit de batches (batch-id, product,
-  work-id, holds) en de fasen (opeenvolgende stappen met dezelfde fase in de
-  staptekstcatalogus, of fase-events uit `batch_event`). Klik op een batch om erop in te
-  zoomen, klik op een fase om een nieuwe trend te openen met de feiten van die unit. Een
-  engineer bewaart de pennen daar als *faseweergave* voor die unit of dat type.
-- **Alarmen** uit het alarmjournaal als baan, met de start als stippellijn.
-- **Batches vergelijken**: tot 8 batches over elkaar vanaf hun start, met de stappen van
-  de referentiebatch als achtergrond en Δ ten opzichte van die referentie.
-- **Stapteksten** (knop *Stapteksten*, of *Teksten…* bij een stap-pen): tekst en fase per
-  stapnummer, voor één unit, een template of alle units. Staat in de configuratiedatabase
-  (`[config_db]` nodig) en elke wijziging komt in de audit trail. De werklijst toont
-  stappen die de afgelopen 30 dagen liepen zonder tekst.
-- Slepen = inzoomen, Shift+slepen = schuiven, scrollwiel = zoomen, klik = referentie-
-  cursor, dubbelklik = vorige zoom. Opslaan bewaart een trend in de browser; *Link*
-  kopieert een link naar precies deze trend.
-
-Over lange periodes stuurt de server per schermkolom eerste, laatste, minimum en maximum
-in plaats van gemiddelden, zodat een piek van een seconde in een maand zichtbaar blijft.
-
-### Redundantie (actief/stand-by)
-
-Zet op twee servers dezelfde runtime-configuratie met een `[redundancy]`-blok:
-
-```toml
-[redundancy]
-group = "hal1"        # zelfde groep = één paar
-node_id = "scada-a"   # uniek per server (standaard de hostnaam)
-ttl_ms = 3000         # overnametijd als de actieve node uitvalt
-```
-
-De nodes strijden om een lease in de configuratiedatabase; de tijd komt van de
-databaseklok, dus de servers hoeven niet exact gelijk te lopen. Alleen de actieve node
-verbindt met de PLC's en schrijft naar de historian. Verliest de actieve node de database,
-dan stopt hij zelf met pollen voordat de lease verloopt (fencing), zodat er nooit twee
-nodes tegelijk schrijven. Bij netjes stoppen geeft hij de lease direct vrij. In het
-bedienscherm staat achter de nodenaam of de node actief of stand-by is; schrijven kan
-alleen via de actieve node.
-
-Let op: de configuratiedatabase is nu het enige punt waar beide nodes van afhangen.
-Voor productie hoort daar PostgreSQL met replicatie bij (zie de open vragen in de PR).
-
-## Objecten maken en deployen (fase 2, eerste versie)
-
-Zolang de engineering-GUI er nog niet is, gaat het via `ferrum` (en scripts):
-
-```bash
-export FERRUM_CONFIG_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_config"
-export FERRUM_AUDIT_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_audit"
-
-ferrum import deploy/examples/library.json          # PLC, templates (Tank, Motor, Pomp) en instanties
-ferrum series --name 'P{n}' --template Pomp --from 102 --to 120 \
-       --device PLC_ONTVANGST --parent Tank1 --param db=10 --param base=10+10
-ferrum import pompen.csv                            # of uit Excel: name;template;parent;device;db;base
-ferrum validate
-ferrum deploy --node node1 --dry-run              # wat verandert er, met versies
-ferrum deploy --node node1 --comment "pompen ontvangst"
-ferrum history instance P101                        # alle versies, wie, wanneer, wat
-ferrum running --node node1                       # welke versie draait er echt
-```
-
-- Een template beschrijft attributen met een adrespatroon, bv. `DB{db}.DBD{base+2}`;
-  een instantie geeft de parameters (`db=10`, `base=20`). Templates kunnen van elkaar erven.
-- Elke opslag maakt per gewijzigd object een nieuwe SemVer-versie (zie
-  [docs/versioning.md](docs/versioning.md)); een templatewijziging hoogt ook de versie op van
-  alle instanties waarvan de tags daardoor veranderen.
-- Elke opslag en deploy komt in de auditdatabase.
-- `ferrum-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
-  pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
-
-### Engineeringscherm in de browser
-
-Met `[config_db]` en een gebruiker met rol `engineer` staat op `http://<node>:8080/eng`
-(of via **Engineering** in het bedienscherm) het engineeringscherm. Alles wat de CLI kan
-voor objecten kan hier ook, zonder bestanden:
-
-- **Objecten**: ISA-95-boom, zoeken, nieuw object of kopie, template, onderdeel van
-  (alleen hogere niveaus), PLC, parameters en per attribuut afwijkingen (adres,
-  loggen, deadband, scangroep, eenheid, omschrijving). Na opslaan zie je de berekende
-  PLC-adressen en de versiehistorie.
-- **Templates**: niveau, overerving, parameters, attributen (type, adrespatroon,
-  toegang, loggen, deadband, scangroep, rol), alarmen per attribuut, Python-scripts en
-  de batchkoppeling (ISA-88).
-- **PLC's**: IP-adres, rack/slot, PDU, aan/uit en scangroepen met hun interval.
-- **Deploy**: het plan (wat erbij komt, wijzigt of verdwijnt), deployen met opmerking
-  en de laatste deploys.
-
-Wijzigingen worden eerst lokaal verzameld. Onderin staat dan direct welke versies ze
-krijgen (bv. `Pomp 1.0.0 → 1.1.0`, en elk object dat daardoor verandert) of waarom het
-model ongeldig is; pas **Opslaan** legt ze vast. Zo kan een nieuwe template met zijn
-objecten in één keer worden opgeslagen. **Import** neemt JSON in het formaat van
-`ferrum import` over, voor veel objecten tegelijk. Opslaan en deployen komen in de
-audit trail, met gebruiker en opmerking, net als bij de CLI.
-
-API (rol `engineer`): `GET /api/eng/model`, `POST /api/eng/preview`,
-`POST /api/eng/save`, `GET /api/eng/tags?instance=`, `GET /api/eng/plan`,
-`POST /api/eng/deploy`, `GET /api/eng/history?kind=&name=`, `GET /api/eng/deployments`.
-
-### Rol per attribuut en batchkoppeling
-
-Een attribuut kan een `role` hebben: `analog`, `flow`, `counter`, `digital`, `state` of
-`identity`. Rapportages en het datawarehouse gebruiken dat om te weten hoe ze een tag
-moeten samenvatten (gemiddelde, totaal, schakelmomenten, ...).
-
-Een unit-template kan aangeven welke attributen de batchcontext bevatten (ISA-88):
-
-```json
-"batch": { "batch_id": "BatchId", "work_id": "WorkId", "step": "Stap",
-           "product": "Product", "recipe": "Recept", "held": "Hold" }
-```
-
-`batch_id` en `step` zijn verplicht. Een afgeleide template erft de koppeling. Ferrum
-controleert bij opslaan dat de attributen bestaan (en dat `held` een BOOL is).
-
-### Deadband-logging
-
-Per attribuut stel je in de template een deadband in (in de eenheid van de tag); per
-instantie kun je die overschrijven (`0` = elke wijziging opslaan):
-
-```json
-{ "name": "Temp", "data_type": "REAL", "unit": "°C", "historize": true, "log_deadband": 0.2 }
-"overrides": { "Temp": { "log_deadband": 0.5 } }
-```
-
-Een wijziging kleiner dan de deadband (ten opzichte van de laatst opgeslagen waarde) gaat
-niet naar de historian. Een kwaliteitswijziging gaat altijd mee, en een kleine wijziging
-wordt alsnog opgeslagen als de laatst opgeslagen waarde ouder is dan
-`[historian] max_interval_s` (standaard 900 s). De bedienschermen en alarmen zien wel
-elke wijziging; de deadband geldt alleen voor de opslag. Elke 5 minuten logt de runtime
-per PLC hoeveel samples zijn opgeslagen en hoeveel de deadband heeft tegengehouden.
-
-### Capaciteit van de historian
-
-`cargo run --release -p ferrum-historian --example load -- "<conn>" --fast 25000 --slow 10000 --slow-every 15`
-belast een (lege) database zoals de fabriek dat zou doen. Op een kleine testmachine
-(4 cores, gewone PostgreSQL, geen tuning) haalde de historian 26.500 samples/s zonder
-achterstand en 104.000 samples/s als stresstest. Zonder compressie kost een sample
-ongeveer 100 bytes; met TimescaleDB-compressie en deadband is dat een fractie daarvan.
-
-### MQTT (camerasysteem, dashboards)
-
-Met een `[mqtt]`-sectie publiceert de actieve runtime-node waarden en alarmen naar een
-MQTT-broker, in topics volgens de objecthiërarchie, bijvoorbeeld
-`zuivelfabriek/Ontvangst/Tank1/Temp` → `{"v":72.1,"q":"good","t":"…","u":"°C"}`.
-Welke attributen meegaan stel je per attribuut in de template in (kolommen **MQTT** en
-**MQTT-db** in het engineeringscherm), per instantie te overschrijven. Alleen bij
-wijziging (met een eigen deadband), retained, TLS en een login per afnemer. Gemeten: 25.000
-tags die elke seconde veranderen, allemaal gepubliceerd, kosten de runtime 9 % van één
-core en Mosquitto 21 %; met 10 % van de tags of met een deadband ongeveer 2 %. Alles over
-topics, payloads, brokerinstellingen en metingen staat in [docs/mqtt.md](docs/mqtt.md).
-
-### Objectweergave
-
-Draait de runtime met `[config_db]`, dan heeft het bedienscherm een tab **Objecten**: links
-de ISA-95-boom van alle gedeployde objecten (gebied, proceslijn, unit, ...), rechts een
-faceplate van het gekozen object met zijn waarden als tegels, schrijfknoppen, actieve
-alarmen, de status van zijn scripts, template- en objectversie en de onderdelen eronder.
-Objecten met een actief alarm staan rood in de boom. `GET /api/objects` levert de lijst.
-
-## STEP 7 Classic-projecten
-
-Uit de SIMATIC Manager heb je twee exports nodig:
-
-1. **Symbooltabel**: Symbol Editor > Table > Export, als `.SDF` (of `.ASC`/`.SEQ`).
-2. **Bronnen van de DB's, UDT's en FB's**: in de blokkenmap alles selecteren >
-   *Generate Source* (`.AWL`). FB's zijn nodig voor instance-DB's, UDT's voor DB's die ze
-   gebruiken.
-
-```sh
-ferrum step7 --symbols symbolen.sdf --csv hal1.csv bronnen/*.awl
-ferrum step7 --symbols symbolen.sdf --db DB_Motoren --db "DB 20" bronnen/*.awl  # alleen deze DB's
-ferrum step7 --symbols symbolen.sdf --operands --csv io.csv                     # ook I/Q/M uit de symbooltabel
-```
-
-Ferrum rekent voor elk DB-element het absolute adres uit
-(`DB_Motoren.M[3].Speed` → `DB10.DBD50:REAL`) met de S7-300/400-regels: BOOL's worden
-bit voor bit gepakt, BYTE/CHAR nemen de volgende byte, al het andere begint op een even
-byte, STRUCT/ARRAY/UDT beginnen op een even byte en zijn een even aantal bytes groot,
-`STRING[n]` is n+2 bytes. Instance-DB's volgen de FB-interface (IN, OUT, IN_OUT, STAT,
-multi-instances); IN_OUT-parameters van een samengesteld type zijn een pointer van 6
-bytes en worden overgeslagen.
-
-De uitvoer is het CSV-formaat van de runtime (`name;address;group;comment`), dus je kunt
-het direct in `tags_csv` van een `[[plc]]` zetten om te loggen. Commentaar uit de bron gaat
-mee. Bestanden in Windows-1252 (zoals STEP 7 ze schrijft) worden gewoon gelezen.
-
-Let op: de adresberekening is getest met eigen voorbeelden, nog niet met jullie projecten.
-Vergelijk de eerste keer een paar adressen met de DB-weergave in STEP 7.
-
-## Scripts (Python)
-
-Scripts horen bij een template, net als in System Platform: elke instantie draait ze.
-Een script start op een interval of als een attribuut van de eigen instantie verandert.
-
-```json
-{ "name": "Pomp", "level": "control_module", "...": "...",
-  "scripts": [
-    { "name": "DroogloopBeveiliging",
-      "trigger": { "on": "change", "attribute": "Debiet" },
-      "code": "if me.Draait and me.Debiet < 0.5:\n    state['n'] = state.get('n', 0) + 1\n    if state['n'] >= 5:\n        me.Start = False\n        log('droogloop, pomp gestopt')\nelse:\n    state['n'] = 0" },
-    { "name": "Teller", "trigger": { "on": "interval", "ms": 1000 }, "timeout_ms": 500,
-      "code": "write('Lijn_1101.Teller', tag('Lijn_1101.Teller', 0) + 1)" }
-  ] }
-```
-
-- `me.Attr` leest, `me.Attr = waarde` schrijft een attribuut van de eigen instantie;
-  `tag("X.Y")` en `write("X.Y", waarde)` werken op elke tag. `state` is een dict dat
-  tussen runs bewaard blijft, `log(...)` schrijft naar het runtime-log. `math` en `time`
-  zijn al geïmporteerd.
-- De scripts draaien in een apart Python-proces (de *script host*) dat de runtime beheert.
-  Een script dat crasht of vastloopt kan de runtime dus niet meenemen. Overschrijdt een
-  run zijn `timeout_ms` (standaard 1000), dan wordt het proces herstart en dat script
-  uitgezet tot de volgende deploy. De andere scripts lopen door.
-- Schrijven gaat via dezelfde weg als het bedienscherm. Mislukte writes, scriptfouten
-  en herstarts komen in de audit trail (categorie `script`). Een fout die bij elke run
-  terugkomt wordt één keer gelogd, niet elke seconde.
-- Alleen de actieve node draait scripts; bij overname start de stand-by ze. `state` begint
-  dan leeg.
-- `GET /api/scripts` toont per script de trigger, het aantal runs en fouten, de laatste
-  looptijd en de laatste fout.
-- Een nieuw, gewijzigd of verwijderd script verhoogt de versie van de template (minor,
-  patch of minor) en verschijnt in het deployplan.
-
-## Objecten uit P&ID's (DEXPI 2.0)
-
-De DEXPI-export van de P&ID's (uit het AutoCAD-naar-DEXPI-project) levert de lijst
-apparatuur, instrumenten en kleppen. Ferrum maakt daar een voorstel voor objecten van:
-
-```sh
-ferrum import deploy/examples/dexpi-templates.json   # Proceslijn, Meting, Schakelaar, Klep
-ferrum dexpi zuivelfabriek.xml --map deploy/examples/dexpi-mapping.toml --csv voorstel.csv
-# voorstel.csv in Excel: device en parameters (db, base, ...) invullen
-ferrum import voorstel.csv
-```
-
-- De mapping zegt welke template een DEXPI-klasse (`Tank`, `CentrifugalPump`,
-  `OperatedValve`) of ISA-lettercode (`TT`, `LSHH`) wordt. Wat niet in de mapping staat
-  wordt overgeslagen en geteld in het rapport.
-- Gebied en proceslijn (ISA-95) volgen uit het tagnummer met een regex: `PU-110310`
-  wordt gebied `Gebied_11`, lijn `Lijn_1103`.
-- Een instrument dat op een nozzle van een tank meet, komt onder die tank te hangen
-  (als de templateniveaus dat toelaten), anders onder de proceslijn.
-- Namen die geen tag zijn (`vlinderklep`, `PT (untagged)`) worden niet overgenomen.
-- Bestaande instanties worden nooit overschreven; je kunt de import dus herhalen
-  als er P&ID's bijkomen. Het DEXPI-id staat als parameter `dexpi_id` op elke instantie.
-- Een P&ID kent geen PLC-adressen. Die vul je zelf in; zolang ze ontbreken weigert de
-  configuratiedatabase de objecten.
-
-Op het voorbeeldbestand (44 P&ID's, 25 MB): inlezen in 0,2 s, 3.005 voorgestelde objecten.
-
-## Testmachine inrichten
-
-Op een kale Ubuntu 24.04 (minimaal 4 cores, 8 GB RAM, 50 GB SSD):
-
-```bash
-sudo apt install -y git
-git clone https://github.com/aukeboskma/Ferrum.git && cd Ferrum
-sudo deploy/install-test-ubuntu.sh --demo \
-     --plc-nic enp2s0 --plc-ip 192.168.0.100/24 \
-     --with-claude
-```
-
-Het script installeert PostgreSQL 16 met TimescaleDB en maakt de databases
-(`ferrum_history`, `ferrum_audit`, `ferrum_config`, `ferrum_dwh`, `ferrum_test`) met een
-eigen wachtwoord in `/etc/ferrum/ferrum.env`. Daarna installeert het Rust, bouwt Ferrum
-en zet de binaries in `/usr/local/bin` en de systemd-units klaar. Met `--plc-nic`/`--plc-ip`
-krijgt een tweede netwerkkaart een vast adres zonder gateway voor het PLC-testnetwerk.
-`--with-claude` installeert Claude Code, zodat je met `claude remote-control` in de
-repository Claude live laat meetesten. `--demo` vult de historian en het datawarehouse
-met 72 uur gesimuleerde zuivelfabriek. Opnieuw draaien kan altijd; het wachtwoord blijft.
-
-## Datawarehouse
-
-Het datawarehouse is een aparte PostgreSQL-database (bij voorkeur met TimescaleDB) met
-een sterschema. Het bevat geen ruwe samples, alleen aggregaten en context, zodat het
-klein blijft en zware rapportquery's de historian nooit vertragen. `ferrum-dwh` vult
-het vanuit de historian.
-
-```bash
-sudo -u postgres createdb -O ferrum ferrum_dwh
-export FERRUM_HISTORY_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_history"
-export FERRUM_DWH_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_dwh"
-ferrum-dwh run              # blijft laden; een tweede exemplaar wacht als stand-by
-ferrum-dwh once             # één keer bijwerken
-ferrum-dwh status           # tot waar is geladen, aantallen rijen
-```
-
-**Feiten en dimensies.** Elke tag heeft een soort (`dim_tag.kind`):
-
-| Soort | Rol | Wat het datawarehouse ermee doet |
-|-------|-----|----------------------------------|
-| `analog` | feit | tijdgewogen gemiddelde, min, max, eerste, laatste |
-| `flow` | feit | idem, plus volume (`tw_sum / 3600`, bij een debiet per uur) |
-| `counter` | feit | toename per periode, ook over een reset heen |
-| `digital` | feit | tijd aan en aantal schakelingen |
-| `state` | dimensie | nooit gemiddeld (stapnummer, toestand) |
-| `identity` | dimensie | nooit gemiddeld (workid, batchid, product) |
-
-Nieuwe tags krijgen `analog`; tekst-tags worden vanzelf overgeslagen. Tot de
-engineering-GUI er is, zet je de soort met `ferrum-dwh kind '<LIKE-patroon>' <soort>
-[--minute]` of met een lijst `naam<TAB>soort` via `ferrum-dwh kinds <bestand>`. Met
-`--minute` bewaart het datawarehouse voor die tags ook minuutwaarden.
-
-**Tijdgewogen.** Met deadband-logging is een gewoon gemiddelde over samples fout. Elke
-waarde telt mee voor de tijd dat ze gold, vanaf haar eigen tijdstempel tot het volgende
-sample, maar hoogstens `--max-hold-s` (standaard 3.600 s, moet langer zijn dan
-`max_interval_s` van de runtime). Een langere stilte is ontbrekende data en telt niet als
-goed (`good_pct`).
-
-**Laat binnenkomende data.** Schrijft de historian samples die meer dan 5 minuten oud
-zijn (bijvoorbeeld na een storing uit de buffer), dan noteert hij dat tijdvak in
-`backfill_range`. `ferrum-dwh` laadt die uren en de stappen erin opnieuw. Een uur laden
-vervangt het altijd in zijn geheel, dus twee keer laden geeft hetzelfde resultaat.
-
-**Batches.** De tabel `batch_event` in de historian-database (crate `ferrum-events`)
-bevat per unit de ISA-88-events: batch en stap start/einde, hold, restart. Ze worden
-afgeleid uit de contexttags die de PLC per unit bijhoudt: workid (werkorder, ISA-95),
-batchid (ISA-88), product en stapnummer. Het datawarehouse maakt daar `dim_batch` en
-`fact_step` van, en berekent per afgeronde stap de tijdgewogen waarden van de
-feit-tags van die unit (`fact_step_tag`). Tags horen bij een unit via hun naam
-(`FT01.TT.PV` hoort bij unit `FT01`).
-
-**Rapporten.** De views in schema `rpt` zijn het vaste contract voor Power BI, Excel en
-de schermen (versie in `COMMENT ON SCHEMA rpt`): `rpt.tag_hour`, `rpt.tag_minute`,
-`rpt.batch`, `rpt.batch_step`, `rpt.batch_step_tag`, `rpt.batch_tag` en `rpt.work_order`.
-
-```sql
--- Gemiddelde fermentatietemperatuur per product
-SELECT product, avg(avg) FROM rpt.batch_step_tag
- WHERE step_no = 30 AND attribute = 'TT.PV' GROUP BY product;
--- Volume per werkorder
-SELECT work_id, sum(volume) FROM rpt.batch_tag WHERE attribute = 'FT.PV' GROUP BY work_id;
-```
-
-## Simulator
-
-Zonder PLC's kun je testen met een gesimuleerde zuivelinstallatie: een pasteur (`PA01`)
-en twee fermentatietanks (`FT01`, `FT02`) die yoghurt en kwark maken. Werkorders bevatten
-twee tot vier batches; elke batch doorloopt zijn stappen (vullen, opwarmen, fermenteren,
-koelen, legen), gevolgd door een CIP. Soms komt er een hold of een zelden gebruikte
-wachtstap (45) voorbij. Waarden gaan met deadband en `max_interval_s` naar de historian,
-net als bij de runtime, en batch-events komen uit dezelfde afleiding als voor echte PLC's.
-
-```bash
-ferrum-sim --history "$FERRUM_HISTORY_DB" --from 2026-11-02T00:00:00Z --hours 72 --extra-tags 2000
-ferrum-sim --history "$FERRUM_HISTORY_DB" --realtime        # live, één tick per seconde
-ferrum-sim --history x --list-tags | ferrum-dwh kinds -     # soorten in het datawarehouse zetten
-```
-
-Op een kleine testmachine: 72 uur met 2.035 tags (4,7 miljoen samples) simuleren duurt
-14 s; het datawarehouse laden duurt daarna minder dan een minuut.
-
-## Ontwikkelen
+Installation, configuration and every tool are described step by step in the detailed
+manual: **[docs/handleiding.md](docs/handleiding.md)** (Dutch for now; an English version
+will follow).
+
+## Development
 
 ```bash
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-# met database-tests:
-FERRUM_TEST_PG="host=127.0.0.1 user=ferrum password=ferrum dbname=ferrum_test" cargo test --workspace
 ```
 
-Versiebeheer volgt Semantic Versioning, zie [docs/versioning.md](docs/versioning.md)
-en [CHANGELOG.md](CHANGELOG.md).
+Requires Rust 1.85 or newer. Changes are listed in [CHANGELOG.md](CHANGELOG.md).

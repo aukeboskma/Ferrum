@@ -6,6 +6,10 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Unreleased]
 
+### Gewijzigd
+- README is nu een Engelstalig overzicht met features, screenshots en roadmap; de
+  uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
+
 ### Toegevoegd
 - MQTT-publisher (`ferrum-mqtt`, `[mqtt]` in de runtime): waarden en alarmen naar een
   broker in een unified namespace met topics volgens de ISA-95-hiërarchie. Per attribuut
