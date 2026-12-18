@@ -163,6 +163,7 @@ async fn publishes_values_alarms_and_status() {
             condition: Condition::Above { limit: 90.0 },
             priority: 1,
             message: "Tank vol: {value}".into(),
+            message_i18n: Default::default(),
             deadband: 0.0,
         }],
     )]);

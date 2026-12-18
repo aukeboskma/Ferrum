@@ -5,6 +5,10 @@
 // Elements bind to objects and attributes by name; tag = "<object>.<attribute>".
 // Nothing from a document is ever inserted as HTML: all text goes through textContent
 // or setAttribute, and images must be embedded data: URLs (checked by the server too).
+//
+// Texts a person reads (titles, labels, button and menu texts, layer names) can carry
+// translations in `<field>_i18n`, e.g. { text: 'Open', text_i18n: { nl: 'Openen' } };
+// `L(obj, 'text')` picks the user's language and falls back to the base text.
 'use strict';
 window.FerrumHMI = (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -16,12 +20,17 @@ window.FerrumHMI = (() => {
     bad: '#c040c0', manual: '#2f6fb5', select: '#2a7de1',
   };
 
+  // Translated text of a document field (see the header), base text without I18n.
+  const L = (o, f) => !o ? '' : window.I18n ? I18n.text(o, f) : (o[f] ?? '');
+  const lbl = L; // for functions where L is the label settings
+  const T = (k, p) => window.I18n ? I18n.t(k, p) : k;
+
   // ---- Built-in symbols (an engineer can copy one and change it in the editor) ----
   // Shapes use the symbol's own w×h box. fill/stroke "state" = colour of the current state.
   // States: first rule whose conditions all hold wins; `default` when none holds.
   const BUILTIN_SYMBOLS = {
     'Klep': {
-      title: 'Klep (aan/uit)', w: 40, h: 26, faceplate: 'Klep', builtin: true,
+      title: 'Valve (on/off)', title_i18n: { nl: 'Klep (aan/uit)' }, w: 40, h: 26, faceplate: 'Klep', builtin: true,
       shapes: [
         { id: 's1', type: 'line', points: [[0, 0], [20, 13], [0, 26]], closed: true, fill: 'state', stroke: C.line, sw: 1.5 },
         { id: 's2', type: 'line', points: [[40, 0], [20, 13], [40, 26]], closed: true, fill: 'state', stroke: C.line, sw: 1.5 },
@@ -34,7 +43,7 @@ window.FerrumHMI = (() => {
       ],
     },
     'Regelklep': {
-      title: 'Regelklep', w: 40, h: 44, faceplate: 'Meting', builtin: true,
+      title: 'Control valve', title_i18n: { nl: 'Regelklep' }, w: 40, h: 44, faceplate: 'Meting', builtin: true,
       shapes: [
         { id: 's1', type: 'line', points: [[0, 18], [20, 31], [0, 44]], closed: true, fill: 'state', stroke: C.line, sw: 1.5 },
         { id: 's2', type: 'line', points: [[40, 18], [20, 31], [40, 44]], closed: true, fill: 'state', stroke: C.line, sw: 1.5 },
@@ -44,7 +53,7 @@ window.FerrumHMI = (() => {
       states: [{ name: 'normaal', when: [], fill: C.fill }],
     },
     'Pomp': {
-      title: 'Pomp', w: 40, h: 40, faceplate: 'Motor', builtin: true,
+      title: 'Pump', title_i18n: { nl: 'Pomp' }, w: 40, h: 40, faceplate: 'Motor', builtin: true,
       shapes: [
         { id: 's1', type: 'ellipse', x: 0, y: 0, w: 40, h: 40, fill: 'state', stroke: C.line, sw: 1.5 },
         { id: 's2', type: 'line', points: [[20, 2], [39, 20], [20, 38]], stroke: 'state-inv', sw: 1.5 },
@@ -56,7 +65,7 @@ window.FerrumHMI = (() => {
       ],
     },
     'Motor': {
-      title: 'Motor', w: 36, h: 36, faceplate: 'Motor', builtin: true,
+      title: 'Motor', title_i18n: { nl: 'Motor' }, w: 36, h: 36, faceplate: 'Motor', builtin: true,
       shapes: [
         { id: 's1', type: 'ellipse', x: 0, y: 0, w: 36, h: 36, fill: 'state', stroke: C.line, sw: 1.5 },
         { id: 's2', type: 'text', x: 18, y: 23, text: 'M', size: 15, color: 'state-inv', anchor: 'middle', bold: true },
@@ -68,7 +77,7 @@ window.FerrumHMI = (() => {
       ],
     },
     'Roerwerk': {
-      title: 'Roerwerk', w: 40, h: 60, faceplate: 'Motor', builtin: true,
+      title: 'Agitator', title_i18n: { nl: 'Roerwerk' }, w: 40, h: 60, faceplate: 'Motor', builtin: true,
       shapes: [
         { id: 's1', type: 'line', points: [[20, 14], [20, 52]], stroke: C.line, sw: 2 },
         { id: 's2', type: 'line', points: [[6, 52], [34, 52]], stroke: C.line, sw: 3 },
@@ -81,7 +90,7 @@ window.FerrumHMI = (() => {
       ],
     },
     'Tank': {
-      title: 'Tank (staand)', w: 100, h: 180, faceplate: 'Tank', builtin: true,
+      title: 'Tank (vertical)', title_i18n: { nl: 'Tank (staand)' }, w: 100, h: 180, faceplate: 'Tank', builtin: true,
       shapes: [
         { id: 's1', type: 'rect', x: 0, y: 0, w: 100, h: 180, rx: 22, fill: C.fill, stroke: C.line, sw: 2 },
       ],
@@ -89,7 +98,7 @@ window.FerrumHMI = (() => {
       states: [{ name: 'normaal', when: [], fill: C.fill }],
     },
     'Silo': {
-      title: 'Silo / kegeltank', w: 100, h: 200, faceplate: 'Tank', builtin: true,
+      title: 'Silo / cone tank', title_i18n: { nl: 'Silo / kegeltank' }, w: 100, h: 200, faceplate: 'Tank', builtin: true,
       shapes: [
         { id: 's1', type: 'line', points: [[0, 10], [10, 0], [90, 0], [100, 10], [100, 150], [56, 200], [44, 200], [0, 150]], closed: true, fill: C.fill, stroke: C.line, sw: 2 },
       ],
@@ -97,7 +106,7 @@ window.FerrumHMI = (() => {
       states: [{ name: 'normaal', when: [], fill: C.fill }],
     },
     'Warmtewisselaar': {
-      title: 'Warmtewisselaar', w: 80, h: 40, builtin: true,
+      title: 'Heat exchanger', title_i18n: { nl: 'Warmtewisselaar' }, w: 80, h: 40, builtin: true,
       shapes: [
         { id: 's1', type: 'rect', x: 0, y: 0, w: 80, h: 40, rx: 4, fill: C.fill, stroke: C.line, sw: 1.5 },
         { id: 's2', type: 'line', points: [[0, 40], [20, 6], [40, 34], [60, 6], [80, 40]], stroke: C.line, sw: 1.2 },
@@ -105,7 +114,7 @@ window.FerrumHMI = (() => {
       states: [{ name: 'normaal', when: [], fill: C.fill }],
     },
     'Instrument': {
-      title: 'Instrument (bol)', w: 44, h: 44, faceplate: 'Meting', builtin: true,
+      title: 'Instrument (bubble)', title_i18n: { nl: 'Instrument (bol)' }, w: 44, h: 44, faceplate: 'Meting', builtin: true,
       shapes: [
         { id: 's1', type: 'ellipse', x: 0, y: 0, w: 44, h: 44, fill: 'state', stroke: C.line, sw: 1.5 },
         { id: 's2', type: 'line', points: [[0, 22], [44, 22]], stroke: C.line, sw: 1 },
@@ -124,7 +133,7 @@ window.FerrumHMI = (() => {
       states: [{ name: 'normaal', when: [], fill: C.fill }],
     },
     'Schakelaar': {
-      title: 'Schakelaar / melding', w: 24, h: 24, builtin: true,
+      title: 'Switch / indication', title_i18n: { nl: 'Schakelaar / melding' }, w: 24, h: 24, builtin: true,
       shapes: [{ id: 's1', type: 'rect', x: 0, y: 0, w: 24, h: 24, rx: 3, fill: 'state', stroke: C.line, sw: 1.5 }],
       states: [
         { name: 'aan', when: [{ attr: 'Signaal', op: '==', value: true }], fill: C.on },
@@ -142,8 +151,8 @@ window.FerrumHMI = (() => {
   ];
   const ISA88_COMMANDS = [
     { text: 'Start', value: 1, allowedIn: [0], confirm: true },
-    { text: 'Pauze', value: 3, allowedIn: [1] },
-    { text: 'Hervat', value: 4, allowedIn: [4] },
+    { text: 'Pause', text_i18n: { nl: 'Pauze' }, value: 3, allowedIn: [1] },
+    { text: 'Resume', text_i18n: { nl: 'Hervat' }, value: 4, allowedIn: [4] },
     { text: 'Hold', value: 5, allowedIn: [1, 4] },
     { text: 'Restart', value: 6, allowedIn: [6] },
     { text: 'Stop', value: 2, allowedIn: [1, 4, 6], confirm: true },
@@ -156,24 +165,24 @@ window.FerrumHMI = (() => {
     'Klep': {
       title: '{object}', appliesTo: ['Klep'], builtin: true,
       menu: [
-        { text: 'Open sturen', attr: 'Open', value: true, confirm: false },
-        { text: 'Dicht sturen', attr: 'Open', value: false, confirm: false },
+        { text: 'Command open', text_i18n: { nl: 'Open sturen' }, attr: 'Open', value: true, confirm: false },
+        { text: 'Command closed', text_i18n: { nl: 'Dicht sturen' }, attr: 'Open', value: false, confirm: false },
       ],
       sections: [
         { title: 'Status', controls: [
-          { id: 'c1', type: 'state', label: 'Stand', attrs: ['IsOpen', 'IsDicht'], map: [
-            { when: [{ attr: 'IsOpen', op: '==', value: true }, { attr: 'IsDicht', op: '==', value: true }], text: 'Storing: beide eindstanden', color: C.alarm2 },
+          { id: 'c1', type: 'state', label: 'Position', label_i18n: { nl: 'Stand' }, attrs: ['IsOpen', 'IsDicht'], map: [
+            { when: [{ attr: 'IsOpen', op: '==', value: true }, { attr: 'IsDicht', op: '==', value: true }], text: 'Fault: both end positions', text_i18n: { nl: 'Storing: beide eindstanden' }, color: C.alarm2 },
             { when: [{ attr: 'IsOpen', op: '==', value: true }], text: 'Open' },
-            { when: [{ attr: 'IsDicht', op: '==', value: true }], text: 'Dicht' },
-            { when: [], text: 'Loopt / onbekend' }] },
-          { id: 'c2', type: 'state', label: 'Stuursignaal', attrs: ['Open'], map: [{ when: [{ attr: 'Open', op: '==', value: true }], text: 'Open' }, { when: [], text: 'Dicht' }] },
+            { when: [{ attr: 'IsDicht', op: '==', value: true }], text: 'Closed', text_i18n: { nl: 'Dicht' } },
+            { when: [], text: 'Travelling / unknown', text_i18n: { nl: 'Loopt / onbekend' } }] },
+          { id: 'c2', type: 'state', label: 'Command', label_i18n: { nl: 'Stuursignaal' }, attrs: ['Open'], map: [{ when: [{ attr: 'Open', op: '==', value: true }], text: 'Open' }, { when: [], text: 'Closed', text_i18n: { nl: 'Dicht' } }] },
         ] },
-        { title: 'Bediening', controls: [
-          { id: 'c3', type: 'buttons', label: 'Sturen', buttons: [
+        { title: 'Control', title_i18n: { nl: 'Bediening' }, controls: [
+          { id: 'c3', type: 'buttons', label: 'Command', label_i18n: { nl: 'Sturen' }, buttons: [
             { text: 'Open', attr: 'Open', value: true, activeWhen: [{ attr: 'Open', op: '==', value: true }] },
-            { text: 'Dicht', attr: 'Open', value: false, activeWhen: [{ attr: 'Open', op: '!=', value: true }] }] },
+            { text: 'Close', text_i18n: { nl: 'Dicht' }, attr: 'Open', value: false, activeWhen: [{ attr: 'Open', op: '!=', value: true }] }] },
         ] },
-        { title: 'Alarmen', controls: [{ id: 'c4', type: 'alarms' }] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c4', type: 'alarms' }] },
       ],
     },
     'Motor': {
@@ -181,39 +190,39 @@ window.FerrumHMI = (() => {
       menu: [{ text: 'Start', attr: 'Start', value: true, confirm: true }, { text: 'Stop', attr: 'Start', value: false, confirm: true }],
       sections: [
         { title: 'Status', controls: [
-          { id: 'c1', type: 'state', label: 'Toestand', attrs: ['Draait', 'Storing'], map: [
-            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Storing', color: C.alarm1 },
-            { when: [{ attr: 'Draait', op: '==', value: true }], text: 'Draait' }, { when: [], text: 'Stil' }] },
-          { id: 'c2', type: 'value', label: 'Toerental', attr: 'Toerental', decimals: 0 },
-          { id: 'c3', type: 'value', label: 'Debiet', attr: 'Debiet', decimals: 1 },
+          { id: 'c1', type: 'state', label: 'State', label_i18n: { nl: 'Toestand' }, attrs: ['Draait', 'Storing'], map: [
+            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Fault', text_i18n: { nl: 'Storing' }, color: C.alarm1 },
+            { when: [{ attr: 'Draait', op: '==', value: true }], text: 'Running', text_i18n: { nl: 'Draait' } }, { when: [], text: 'Stopped', text_i18n: { nl: 'Stil' } }] },
+          { id: 'c2', type: 'value', label: 'Speed', label_i18n: { nl: 'Toerental' }, attr: 'Toerental', decimals: 0 },
+          { id: 'c3', type: 'value', label: 'Flow', label_i18n: { nl: 'Debiet' }, attr: 'Debiet', decimals: 1 },
         ] },
-        { title: 'Bediening', controls: [
+        { title: 'Control', title_i18n: { nl: 'Bediening' }, controls: [
           { id: 'c4', type: 'buttons', label: 'Motor', buttons: [
             { text: 'Start', attr: 'Start', value: true, confirm: true, activeWhen: [{ attr: 'Start', op: '==', value: true }] },
             { text: 'Stop', attr: 'Start', value: false, confirm: true, activeWhen: [{ attr: 'Start', op: '!=', value: true }] }] },
         ] },
-        { title: 'Alarmen', controls: [{ id: 'c5', type: 'alarms' }, { id: 'c6', type: 'trend', attrs: ['Toerental', 'Debiet'] }] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c5', type: 'alarms' }, { id: 'c6', type: 'trend', attrs: ['Toerental', 'Debiet'] }] },
       ],
     },
     'Tank': {
       title: '{object}', appliesTo: ['Tank'], builtin: true,
       sections: [
-        { title: 'Waarden', controls: [
-          { id: 'c1', type: 'value', label: 'Niveau', attr: 'Niveau', decimals: 1 },
-          { id: 'c2', type: 'value', label: 'Temperatuur', attr: 'Temp', decimals: 1 },
+        { title: 'Values', title_i18n: { nl: 'Waarden' }, controls: [
+          { id: 'c1', type: 'value', label: 'Level', label_i18n: { nl: 'Niveau' }, attr: 'Niveau', decimals: 1 },
+          { id: 'c2', type: 'value', label: 'Temperature', label_i18n: { nl: 'Temperatuur' }, attr: 'Temp', decimals: 1 },
           { id: 'c3', type: 'value', label: 'Product', attr: 'Product' },
         ] },
-        { title: 'Fasen (ISA-88)', controls: [
-          { id: 'c4', type: 'phase', label: 'Fase', stateAttr: 'FaseStatus', commandAttr: 'FaseCommando' },
+        { title: 'Phases (ISA-88)', title_i18n: { nl: 'Fasen (ISA-88)' }, controls: [
+          { id: 'c4', type: 'phase', label: 'Phase', label_i18n: { nl: 'Fase' }, stateAttr: 'FaseStatus', commandAttr: 'FaseCommando' },
         ] },
-        { title: 'Alarmen', controls: [{ id: 'c5', type: 'alarms' }, { id: 'c6', type: 'trend', attrs: ['Niveau', 'Temp'] }] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c5', type: 'alarms' }, { id: 'c6', type: 'trend', attrs: ['Niveau', 'Temp'] }] },
       ],
     },
     'Meting': {
       title: '{object}', appliesTo: ['Meting'], builtin: true,
       sections: [
-        { title: 'Waarde', controls: [{ id: 'c1', type: 'value', label: 'Meetwaarde', attr: 'PV', decimals: 2, big: true }] },
-        { title: 'Alarmen', controls: [{ id: 'c2', type: 'alarms' }, { id: 'c3', type: 'trend', attrs: ['PV'] }] },
+        { title: 'Value', title_i18n: { nl: 'Waarde' }, controls: [{ id: 'c1', type: 'value', label: 'Measured value', label_i18n: { nl: 'Meetwaarde' }, attr: 'PV', decimals: 2, big: true }] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c2', type: 'alarms' }, { id: 'c3', type: 'trend', attrs: ['PV'] }] },
       ],
     },
   };
@@ -252,8 +261,8 @@ window.FerrumHMI = (() => {
   }
   function fmtValue(v, e) {
     if (v === null || v === undefined) return '–';
-    if (typeof v === 'boolean') return v ? (e.onText ?? 'aan') : (e.offText ?? 'uit');
-    if (typeof v === 'number') { const d = e.decimals ?? (Number.isInteger(v) ? 0 : 1); return v.toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+    if (typeof v === 'boolean') return v ? (e.onText ? L(e, 'onText') : T('common.on')) : (e.offText ? L(e, 'offText') : T('common.off'));
+    if (typeof v === 'number') { const d = e.decimals ?? (Number.isInteger(v) ? 0 : 1); return v.toLocaleString(window.I18n ? I18n.locale : undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); }
     return String(v);
   }
   function fill(template, vars) { return String(template ?? '').replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m); }
@@ -354,7 +363,7 @@ window.FerrumHMI = (() => {
   function drawLabel(e, g, ctx, w, h) {
     const L = e.label || {};
     if (L.show === false) return;
-    const text = fill(L.text || '{object}', { object: e.object || '', description: ctx.objects?.get?.(e.object)?.description || '' });
+    const text = fill(lbl(L, 'text') || '{object}', { object: e.object || '', description: lbl(ctx.objects?.get?.(e.object), 'description') });
     if (!text.trim()) return;
     const p = labelPos(e, w, h);
     const t = el('text', { x: p.x, y: p.y, 'font-size': L.size || 12, fill: L.color || C.text, 'text-anchor': p.anchor, 'font-family': 'system-ui, sans-serif', 'font-weight': L.bold ? 700 : 400, class: 'hmi-label', 'data-label': e.id }, g);
@@ -390,7 +399,7 @@ window.FerrumHMI = (() => {
         shape(Object.assign({}, e, { x: 0, y: 0 }), g, { fill: e.fill, inv: C.line }); break;
       case 'text': {
         const t = shape(e, g, { fill: e.color, inv: C.line });
-        if (e.object && t) t.textContent = fill(e.text, { object: e.object, description: ctx.objects?.get?.(e.object)?.description || '' });
+        if (e.object && t) t.textContent = fill(L(e, 'text'), { object: e.object, description: L(ctx.objects?.get?.(e.object), 'description') });
         break;
       }
       case 'line': {
@@ -422,7 +431,7 @@ window.FerrumHMI = (() => {
         const mapped = smp && smp.v !== null && smp.v !== undefined ? (e.map || []).find(m => same(m.value, smp.v)) : null;
         const vtext = ctx.editor ? (e.sample ?? '12,3') : (mapped ? mapped.text : smp ? fmtValue(smp.v, e) : '–');
         const unit = e.unit ?? info?.unit ?? '';
-        const txt = fill(e.format || '{value} {unit}', { value: vtext, unit, label: e.text || '', tag, object: obj }).trim();
+        const txt = fill(e.format || '{value} {unit}', { value: vtext, unit, label: L(e, 'text'), tag, object: obj }).trim();
         const anchor = e.align || 'end';
         const tx = anchor === 'end' ? w - 5 : anchor === 'middle' ? w / 2 : 5;
         const t = el('text', { x: tx, y: h / 2 + s * 0.36, 'font-size': s, 'text-anchor': anchor, fill: smp && !smp.good ? C.bad : (mapped?.color || e.color || C.text), 'font-family': 'system-ui, sans-serif', 'font-variant-numeric': 'tabular-nums', 'font-weight': e.bold ? 700 : 400 }, g);
@@ -444,7 +453,7 @@ window.FerrumHMI = (() => {
         const w = e.w || 100, h = e.h || 30;
         el('rect', { x: 0, y: 0, width: w, height: h, rx: 4, fill: e.fill || '#eceef0', stroke: e.stroke || '#7d868f' }, g);
         const t = el('text', { x: w / 2, y: h / 2 + (e.size || 13) * 0.36, 'font-size': e.size || 13, 'text-anchor': 'middle', fill: e.color || C.text, 'font-family': 'system-ui, sans-serif' }, g);
-        t.textContent = e.text || 'Knop';
+        t.textContent = L(e, 'text') || T('hmi.button');
         break;
       }
     }
@@ -536,30 +545,31 @@ window.FerrumHMI = (() => {
     const updaters = [];
     for (const sec of fp.sections || []) {
       const s = h('div', 'fp-section', undefined, root);
-      if (sec.title) h('div', 'fp-section-title', sec.title, s);
+      if (sec.title) h('div', 'fp-section-title', L(sec, 'title'), s);
       for (const c of sec.controls || []) {
         const row = h('div', 'fp-row fp-ctl-' + c.type, undefined, s);
-        if (c.label && c.type !== 'text') h('div', 'fp-label', c.label, row);
+        const label = L(c, 'label');
+        if (c.label && c.type !== 'text') h('div', 'fp-label', label, row);
         const body = h('div', 'fp-body', undefined, row);
         const enabled = () => ctx.canWrite && test(c.enabledWhen, obj, ctx);
         switch (c.type) {
-          case 'text': h('div', 'fp-note', c.text || '', body); break;
+          case 'text': h('div', 'fp-note', L(c, 'text'), body); break;
           case 'value': {
             const tag = tagOf(obj, c.attr); const unit = c.unit ?? ctx.tags?.get?.(tag)?.unit ?? '';
             const v = h('span', 'fp-value' + (c.big ? ' big' : ''), '–', body); const u = h('span', 'fp-unit', unit, body);
             updaters.push(() => { const smp = ctx.value(tag); v.textContent = smp ? fmtValue(smp.v, c) : '–'; v.classList.toggle('bad', !!smp && !smp.good); u.textContent = unit; });
-            if (!ctx.tags?.has?.(tag)) { v.title = 'onbekende tag ' + tag; v.classList.add('missing'); }
+            if (!ctx.tags?.has?.(tag)) { v.title = T('hmi.fp.unknown_tag', { tag }); v.classList.add('missing'); }
             break;
           }
           case 'state': {
             const v = h('span', 'fp-state', '–', body);
-            updaters.push(() => { const m = (c.map || []).find(x => test(x.when, obj, ctx)); v.textContent = m ? m.text : '–'; v.style.background = m?.color || ''; v.style.color = m?.color ? '#fff' : ''; });
+            updaters.push(() => { const m = (c.map || []).find(x => test(x.when, obj, ctx)); v.textContent = m ? L(m, 'text') : '–'; v.style.background = m?.color || ''; v.style.color = m?.color ? '#fff' : ''; });
             break;
           }
           case 'buttons': {
             const btns = (c.buttons || []).map(b => {
-              const bt = h('button', 'fp-btn' + (b.danger ? ' danger' : ''), b.text, body);
-              bt.onclick = () => ctx.write(tagOf(obj, b.attr), b.value, { text: `${c.label ? c.label + ': ' : ''}${b.text}`, confirm: !!b.confirm });
+              const bt = h('button', 'fp-btn' + (b.danger ? ' danger' : ''), L(b, 'text'), body);
+              bt.onclick = () => ctx.write(tagOf(obj, b.attr), b.value, { text: `${label ? label + ': ' : ''}${L(b, 'text')}`, confirm: !!b.confirm });
               return [bt, b];
             });
             updaters.push(() => { const en = enabled(); for (const [bt, b] of btns) { bt.disabled = !en || !test(b.enabledWhen, obj, ctx); bt.classList.toggle('on', !!b.activeWhen && test(b.activeWhen, obj, ctx)); } });
@@ -569,13 +579,13 @@ window.FerrumHMI = (() => {
             const tag = tagOf(obj, c.attr);
             const cur = h('span', 'fp-value', '–', body); h('span', 'fp-unit', c.unit ?? ctx.tags?.get?.(tag)?.unit ?? '', body);
             const inp = h('input', 'fp-input', undefined, body); inp.type = 'number'; inp.step = 'any'; if (c.min !== undefined) inp.min = c.min; if (c.max !== undefined) inp.max = c.max;
-            const bt = h('button', 'fp-btn', 'Zet', body);
+            const bt = h('button', 'fp-btn', T('hmi.fp.set'), body);
             bt.onclick = () => {
               const n = Number(inp.value);
               if (inp.value === '' || !Number.isFinite(n)) return;
-              if ((c.min !== undefined && n < c.min) || (c.max !== undefined && n > c.max)) { inp.setCustomValidity(`tussen ${c.min ?? '…'} en ${c.max ?? '…'}`); inp.reportValidity(); return; }
+              if ((c.min !== undefined && n < c.min) || (c.max !== undefined && n > c.max)) { inp.setCustomValidity(T('hmi.fp.between', { min: c.min ?? '…', max: c.max ?? '…' })); inp.reportValidity(); return; }
               inp.setCustomValidity('');
-              ctx.write(tag, n, { text: `${c.label || c.attr} → ${n}`, confirm: c.confirm !== false });
+              ctx.write(tag, n, { text: `${label || c.attr} → ${n}`, confirm: c.confirm !== false });
             };
             updaters.push(() => { const smp = ctx.value(tag); cur.textContent = smp ? fmtValue(smp.v, c) : '–'; inp.disabled = bt.disabled = !enabled(); });
             break;
@@ -585,12 +595,12 @@ window.FerrumHMI = (() => {
             const stTag = tagOf(obj, c.stateAttr), cmdTag = tagOf(obj, c.commandAttr);
             const st = h('span', 'fp-state', '–', body);
             const bar = h('div', 'fp-phase-cmds', undefined, body);
-            const btns = cmds.map(cm => { const b = h('button', 'fp-btn' + (cm.danger ? ' danger' : ''), cm.text, bar); b.onclick = () => ctx.write(cmdTag, cm.value, { text: `${c.label || 'Fase'}: ${cm.text}`, confirm: !!cm.confirm }); return [b, cm]; });
+            const btns = cmds.map(cm => { const b = h('button', 'fp-btn' + (cm.danger ? ' danger' : ''), L(cm, 'text'), bar); b.onclick = () => ctx.write(cmdTag, cm.value, { text: `${label || T('hmi.fp.phase')}: ${L(cm, 'text')}`, confirm: !!cm.confirm }); return [b, cm]; });
             const missing = !ctx.tags?.has?.(stTag) || !ctx.tags?.has?.(cmdTag);
-            if (missing && !ctx.preview) h('div', 'fp-note', `Tags ${c.stateAttr} / ${c.commandAttr} niet gevonden bij ${obj}.`, body);
+            if (missing && !ctx.preview) h('div', 'fp-note', T('hmi.fp.tags_missing', { state: c.stateAttr, command: c.commandAttr, object: obj }), body);
             updaters.push(() => {
               const smp = ctx.value(stTag); const cur = smp ? num(smp.v) : NaN;
-              const s = states.find(x => num(x.value) === cur); st.textContent = s ? s.text : (smp ? String(smp.v) : '–');
+              const s = states.find(x => num(x.value) === cur); st.textContent = s ? L(s, 'text') : (smp ? String(smp.v) : '–');
               for (const [b, cm] of btns) b.disabled = !enabled() || !(cm.allowedIn || []).some(v => num(v) === cur);
             });
             break;
@@ -600,13 +610,13 @@ window.FerrumHMI = (() => {
             updaters.push(() => {
               list.textContent = '';
               const as = ctx.alarms ? ctx.alarms(obj) : [];
-              if (!as.length) h('span', 'fp-muted', 'Geen actieve alarmen', list);
-              for (const a of as) { const r = h('div', 'fp-alarm', undefined, list); h('span', 'prio p' + Math.min(4, a.priority || 4), String(a.priority || ''), r); h('span', '', ' ' + (a.message || a.alarm), r); }
+              if (!as.length) h('span', 'fp-muted', T('hmi.fp.no_alarms'), list);
+              for (const a of as) { const r = h('div', 'fp-alarm', undefined, list); h('span', 'prio p' + Math.min(4, a.priority || 4), String(a.priority || ''), r); h('span', '', ' ' + (L(a, 'message') || a.alarm), r); }
             });
             break;
           }
           case 'trend': {
-            const bt = h('button', 'fp-btn sec', 'Trend openen', body);
+            const bt = h('button', 'fp-btn sec', T('hmi.fp.open_trend'), body);
             bt.onclick = () => ctx.trend((c.attrs || []).map(a => tagOf(obj, a)).filter(t => ctx.tags?.has?.(t)));
             break;
           }
@@ -618,5 +628,5 @@ window.FerrumHMI = (() => {
     return { update };
   }
 
-  return { drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
+  return { L, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
 })();

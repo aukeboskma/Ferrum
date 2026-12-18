@@ -26,6 +26,7 @@ async fn journal_roundtrip() {
             condition: Condition::Equals { value: true },
             priority: 1,
             message: "Pomp in storing".into(),
+            message_i18n: Default::default(),
             deadband: 0.0,
         }],
     )]);

@@ -125,6 +125,9 @@ pub fn template_change(old: &Template, new: &Template) -> Option<Change> {
     if old.description != new.description {
         acc.add(ChangeKind::Patch, "description changed".into());
     }
+    if old.description_i18n != new.description_i18n {
+        acc.add(ChangeKind::Patch, "description translations changed".into());
+    }
     acc.done()
 }
 
@@ -184,6 +187,7 @@ pub fn instance_change(
                     || a.unit != b.unit
                     || a.scan_group != b.scan_group
                     || a.description != b.description
+                    || a.description_i18n != b.description_i18n
                     || a.access != b.access
                 {
                     acc.add(
@@ -213,6 +217,9 @@ pub fn instance_change(
     }
     if old.description != new.description {
         acc.add(ChangeKind::Patch, "description changed".into());
+    }
+    if old.description_i18n != new.description_i18n {
+        acc.add(ChangeKind::Patch, "description translations changed".into());
     }
     if acc.kind.is_none() && (old.parameters != new.parameters || old.overrides != new.overrides) {
         // Parameters changed but resolved to the same tags (e.g. an unused parameter).

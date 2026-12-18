@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ferrum · Procesbeelden bewerken</title>
+<title>Ferrum · Edit process displays</title>
 <style>
   :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --warn:#a15c07; --accent:#2457c5; }
   @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --warn:#f0a33a; --accent:#6c9cff; } }
@@ -118,48 +118,48 @@
 <body>
 <header>
   <h1>Ferrum</h1>
-  <span class="meta">Procesbeelden bewerken</span>
+  <span class="meta" data-i18n="nav.edit_displays">Edit process displays</span>
   <span class="spacer"></span>
-  <nav><a href="/">Bedienen</a><a href="/hmi">Procesbeelden</a><a href="/trend">Trend</a><a href="/hmi/edit" class="on">Beelden bewerken</a><a href="/eng">Engineering</a></nav>
-  <span class="meta" id="who"></span>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/hmi/edit" class="on" data-i18n="hmi.edit_displays">Edit displays</a><a href="/eng" data-i18n="nav.engineering">Engineering</a></nav>
+  <span class="meta" id="who"></span><span id="lang"></span>
 </header>
 <div class="bar">
-  <div class="seg" id="kinds"><button data-k="display" class="on">Procesbeelden</button><button data-k="symbol">Symbolen</button><button data-k="faceplate">Faceplates</button></div>
+  <div class="seg" id="kinds"><button data-k="display" class="on" data-i18n="hmi.displays">Process displays</button><button data-k="symbol" data-i18n="hmie.symbols">Symbols</button><button data-k="faceplate" data-i18n="hmie.faceplates">Faceplates</button></div>
   <select id="doc-sel" style="min-width:200px"></select>
-  <button id="b-new">Nieuw…</button>
+  <button id="b-new" data-i18n="hmie.new">New…</button>
   <span class="sep"></span>
-  <button id="b-save" class="pri">Opslaan…</button>
-  <button id="b-release">Vrijgeven…</button>
-  <button id="b-versions">Versies</button>
-  <button id="b-preview" title="Open de laatste opgeslagen versie in de operatorweergave">Voorbeeld</button>
+  <button id="b-save" class="pri" data-i18n="hmie.save">Save…</button>
+  <button id="b-release" data-i18n="hmie.release">Release…</button>
+  <button id="b-versions" data-i18n="hmie.versions">Versions</button>
+  <button id="b-preview" data-i18n-title="hmie.preview_tip" data-i18n="hmie.preview">Preview</button>
   <span class="sep"></span>
-  <button id="b-undo" class="icon" title="Ongedaan maken (Ctrl+Z)">↶</button><button id="b-redo" class="icon" title="Opnieuw (Ctrl+Y)">↷</button>
+  <button id="b-undo" class="icon" data-i18n-title="hmie.undo">↶</button><button id="b-redo" class="icon" data-i18n-title="hmie.redo">↷</button>
   <span class="sep canvas-only"></span>
-  <label class="canvas-only meta"><input type="checkbox" id="snap" checked> raster</label>
-  <input id="grid" class="canvas-only" type="number" value="10" min="1" max="100" style="width:52px" title="Rastergrootte">
-  <button id="z-fit" class="canvas-only">Passend</button>
+  <label class="canvas-only meta"><input type="checkbox" id="snap" checked> <span data-i18n="hmie.grid">grid</span></label>
+  <input id="grid" class="canvas-only" type="number" value="10" min="1" max="100" style="width:52px" data-i18n-title="hmie.grid_size">
+  <button id="z-fit" class="canvas-only" data-i18n="hmi.fit">Fit</button>
   <span class="spacer" style="flex:1"></span>
   <span id="state" class="meta"></span>
 </div>
 <div class="wrap" id="wrap-canvas">
   <div class="left">
-    <div class="tabs" id="ltabs"><button data-t="layers" class="on">Lagen</button><button data-t="add">Toevoegen</button><button data-t="objects">Objecten</button></div>
+    <div class="tabs" id="ltabs"><button data-t="layers" class="on" data-i18n="hmi.layers">Layers</button><button data-t="add" data-i18n="hmie.add">Add</button><button data-t="objects" data-i18n="nav.objects">Objects</button></div>
     <div class="pane" id="p-layers">
-      <h3><span class="grow">Lagen</span><button id="l-add" class="icon" title="Laag toevoegen">＋</button></h3>
+      <h3><span class="grow" data-i18n="hmi.layers">Layers</span><button id="l-add" class="icon" data-i18n-title="hmie.add_layer">＋</button></h3>
       <div id="layers"></div>
-      <p class="hint">Bovenste laag ligt vooraan. Nieuwe elementen komen op de actieve laag (blauwe streep). 👁 = standaard zichtbaar, 🔒 = vergrendeld in de editor, 🎚 = operator mag de laag aan/uit zetten.</p>
+      <p class="hint" data-i18n="hmie.layers_hint"></p>
     </div>
     <div class="pane" id="p-add" hidden>
-      <h3>Tekenen</h3>
+      <h3 data-i18n="hmie.draw">Draw</h3>
       <div class="tools" id="tools"></div>
-      <h3>Symbolen</h3>
+      <h3 data-i18n="hmie.symbols">Symbols</h3>
       <div class="syms" id="syms"></div>
-      <p class="hint">Klik of sleep een symbool op het beeld. Symbolen pas je aan onder <b>Symbolen</b>.</p>
+      <p class="hint" data-i18n="hmie.symbols_hint"></p>
     </div>
     <div class="pane" id="p-objects" hidden>
-      <h3><input id="obj-filter" placeholder="Zoek object of attribuut" style="width:100%"></h3>
+      <h3><input id="obj-filter" data-i18n-ph="hmie.obj_filter" style="width:100%"></h3>
       <div class="objs" id="objs"></div>
-      <p class="hint">Sleep een object op het beeld voor een symbool met tagnaam en faceplate; sleep een attribuut (▸ openklappen) voor een waarde, bijvoorbeeld temperatuur of niveau.</p>
+      <p class="hint" data-i18n="hmie.objects_hint"></p>
     </div>
   </div>
   <div class="canvas" id="canvas">
@@ -171,33 +171,34 @@
 <div class="fpe" id="wrap-fp" hidden>
   <div class="fpe-form" id="fp-form"></div>
   <div class="fpe-prev">
-    <div class="grid" style="margin-bottom:10px"><label>Voorbeeld met</label><select id="fp-obj"></select></div>
+    <div class="grid" style="margin-bottom:10px"><label data-i18n="hmie.preview_with">Preview with</label><select id="fp-obj"></select></div>
     <div class="fp"><div class="fp-headp" id="fp-prev-title"></div><div id="fp-prev"></div></div>
-    <p class="fp-note">Het voorbeeld toont de live waarden van het gekozen object; knoppen schrijven hier niets.</p>
+    <p class="fp-note" data-i18n="hmie.preview_note"></p>
   </div>
 </div>
 
 <dialog id="d-new"><form method="dialog" id="f-new">
-  <strong id="new-title">Nieuw</strong>
-  <label>Naam (uniek, komt in links en de audit trail)</label><input id="new-name" required maxlength="80">
-  <label id="new-copy-l">Beginnen vanaf</label><select id="new-copy"></select>
+  <strong id="new-title"></strong>
+  <label data-i18n="hmie.new_name">Name (unique, used in links and the audit trail)</label><input id="new-name" required maxlength="80">
+  <label id="new-copy-l" data-i18n="hmie.start_from">Start from</label><select id="new-copy"></select>
   <div class="err" id="new-err"></div>
-  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button value="cancel" formnovalidate>Annuleren</button><button class="pri" value="ok">Maken</button></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button><button class="pri" value="ok" data-i18n="hmie.create">Create</button></div>
 </form></dialog>
 <dialog id="d-save"><form method="dialog" id="f-save">
-  <strong>Opslaan</strong>
+  <strong data-i18n="common.save">Save</strong>
   <div class="meta" id="save-sub"></div>
-  <label>Wat is er veranderd? (komt in de versiegeschiedenis en audit trail)</label><textarea id="save-comment" rows="3"></textarea>
-  <label style="display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" id="save-release"> meteen vrijgeven aan operators</label>
+  <label data-i18n="hmie.what_changed">What changed? (goes into the version history and audit trail)</label><textarea id="save-comment" rows="3"></textarea>
+  <label style="display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" id="save-release"> <span data-i18n="hmie.release_now">release to operators right away</span></label>
   <div class="err" id="save-err"></div>
-  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button value="cancel" formnovalidate>Annuleren</button><button class="pri" value="ok">Opslaan</button></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button><button class="pri" value="ok" data-i18n="common.save">Save</button></div>
 </form></dialog>
 <dialog id="d-versions"><form method="dialog">
-  <strong>Versies van <span id="ver-name"></span></strong>
-  <div style="max-height:60vh;overflow:auto;margin-top:8px"><table><thead><tr><th>Versie</th><th>Door</th><th>Wanneer</th><th>Opmerking</th><th></th></tr></thead><tbody id="ver-rows"></tbody></table></div>
-  <div style="display:flex;justify-content:flex-end;margin-top:8px"><button value="cancel">Sluiten</button></div>
+  <strong><span data-i18n="hmie.versions_of">Versions of</span> <span id="ver-name"></span></strong>
+  <div style="max-height:60vh;overflow:auto;margin-top:8px"><table><thead><tr><th data-i18n="eng.col.version">Version</th><th data-i18n="eng.col.by">By</th><th data-i18n="eng.col.when">When</th><th data-i18n="eng.col.comment">Comment</th><th></th></tr></thead><tbody id="ver-rows"></tbody></table></div>
+  <div style="display:flex;justify-content:flex-end;margin-top:8px"><button value="cancel" data-i18n="common.close">Close</button></div>
 </form></dialog>
 
+<script src="/i18n.js"></script>
 <script src="/hmi/render.js"></script>
 <script>
 'use strict';
@@ -235,7 +236,7 @@ function parseConds(text) {
   const out = [];
   for (const part of String(text || '').split('&&').map(s => s.trim()).filter(Boolean)) {
     const m = part.match(/^([\w.\-]+)\s*(==|!=|>=|<=|>|<)\s*(.+)$/);
-    if (!m) throw new Error(`voorwaarde '${part}' niet begrepen (voorbeeld: IsOpen == true)`);
+    if (!m) throw new Error(T('hmie.cond_error', { part }));
     out.push({ attr: m[1], op: m[2], value: parseVal(m[3]) });
   }
   return out;
@@ -244,23 +245,23 @@ const condText = cs => (cs || []).map(c => `${c.attr ?? c.tag} ${c.op || '=='} $
 
 // ---------------------------------------------------------------- documents
 function emptyDoc(k) {
-  if (k === 'display') return { title: 'Nieuw procesbeeld', width: 1920, height: 1080, background: H.C.bg, layers: [
+  if (k === 'display') return { title: T('hmie.new_display'), width: 1920, height: 1080, background: H.C.bg, layers: [
     { id: 'pid', name: 'P&ID', visible: true, operator: true },
-    { id: 'eq', name: 'Tanks, lijnen en machines', visible: true, operator: true },
-    { id: 'val', name: 'Waarden', visible: true, operator: true },
-    { id: 'tags', name: 'Tagnamen', visible: true, operator: true }], elements: [] };
-  if (k === 'symbol') return { title: 'Nieuw symbool', w: 40, h: 40, shapes: [{ id: 's1', type: 'rect', x: 0, y: 0, w: 40, h: 40, fill: 'state', stroke: H.C.line, sw: 1.5 }], states: [{ name: 'aan', when: [{ attr: 'Aan', op: '==', value: true }], fill: H.C.on }, { name: 'uit', when: [], fill: H.C.off }] };
-  return { title: '{object}', appliesTo: [], width: 330, menu: [], sections: [{ title: 'Status', controls: [] }, { title: 'Bediening', controls: [] }] };
+    { id: 'eq', name: T('hmie.layer_eq'), visible: true, operator: true },
+    { id: 'val', name: T('hmi.values'), visible: true, operator: true },
+    { id: 'tags', name: T('hmie.layer_tags'), visible: true, operator: true }], elements: [] };
+  if (k === 'symbol') return { title: T('hmie.new_symbol'), w: 40, h: 40, shapes: [{ id: 's1', type: 'rect', x: 0, y: 0, w: 40, h: 40, fill: 'state', stroke: H.C.line, sw: 1.5 }], states: [{ name: T('common.on'), when: [{ attr: 'On', op: '==', value: true }], fill: H.C.on }, { name: T('common.off'), when: [], fill: H.C.off }] };
+  return { title: '{object}', appliesTo: [], width: 330, menu: [], sections: [{ title: 'Status', controls: [] }, { title: T('hmie.sec_control'), controls: [] }] };
 }
 function dirty() { return doc && JSON.stringify(doc) !== savedJson; }
 function updateState() {
   const st = $('#state'); st.textContent = '';
-  if (!name) { st.textContent = 'Kies of maak een document'; return; }
+  if (!name) { st.textContent = T('hmie.pick_doc'); return; }
   const parts = [];
-  if (version) parts.push(`v${version}`); else parts.push('nog niet opgeslagen');
-  parts.push(released ? `vrijgegeven: v${released}` : 'niet vrijgegeven');
+  if (version) parts.push(`v${version}`); else parts.push(T('hmie.not_saved_yet'));
+  parts.push(released ? T('hmie.released_v', { version: released }) : T('hmie.not_released'));
   st.append(parts.join(' · '));
-  if (dirty()) st.append(' · ', h('span', { class: 'dirty' }, 'niet opgeslagen wijzigingen'));
+  if (dirty()) st.append(' · ', h('span', { class: 'dirty' }, T('hmie.unsaved')));
   $('#b-release').disabled = !version; $('#b-versions').disabled = !version; $('#b-preview').disabled = !version || kind !== 'display';
   $('#b-undo').disabled = !undo.length; $('#b-redo').disabled = !redo.length;
 }
@@ -269,15 +270,15 @@ function fillDocSel() {
   const list = docs.filter(d => d.kind === kind);
   if (kind !== 'display') {
     const builtins = kind === 'symbol' ? H.BUILTIN_SYMBOLS : H.BUILTIN_FACEPLATES;
-    const og = h('optgroup', { label: 'Ingebouwd (opslaan maakt een eigen versie)' });
+    const og = h('optgroup', { label: T('hmie.builtin_group') });
     for (const n of Object.keys(builtins)) if (!list.some(d => d.name === n)) og.append(h('option', { value: 'builtin:' + n }, n));
     if (og.children.length) s.append(og);
   }
-  const og = h('optgroup', { label: 'Opgeslagen' });
-  for (const d of list) og.append(h('option', { value: d.name }, `${d.name} (v${d.latest}${d.released ? '' : ', concept'}${d.released && d.released !== d.latest ? ', vrij v' + d.released : ''})`));
-  if (name && !list.some(d => d.name === name) && !(kind !== 'display' && !version)) og.append(h('option', { value: name }, name + ' (nieuw)'));
+  const og = h('optgroup', { label: T('hmie.saved_group') });
+  for (const d of list) og.append(h('option', { value: d.name }, `${d.name} (v${d.latest}${d.released ? '' : ', ' + T('hmie.draft')}${d.released && d.released !== d.latest ? ', ' + T('hmie.free_v', { version: d.released }) : ''})`));
+  if (name && !list.some(d => d.name === name) && !(kind !== 'display' && !version)) og.append(h('option', { value: name }, name + ' ' + T('hmie.new_suffix')));
   s.append(og);
-  if (!s.options.length) s.append(h('option', { value: '' }, '— nog niets —'));
+  if (!s.options.length) s.append(h('option', { value: '' }, T('hmie.nothing_yet')));
   const cur = version || kind === 'display' ? name : (list.some(d => d.name === name) ? name : 'builtin:' + name);
   s.value = cur ?? '';
 }
@@ -285,7 +286,7 @@ async function refreshList() { const r = await api('/api/hmi/list'); docs = r.do
 async function loadLib() { lib = await api('/api/hmi/library?drafts=1'); }
 
 async function openDoc(n) {
-  if (dirty() && !confirm('Niet opgeslagen wijzigingen weggooien?')) { fillDocSel(); return; }
+  if (dirty() && !confirm(T('hmie.discard_confirm'))) { fillDocSel(); return; }
   sel.clear(); undo = []; redo = [];
   if (n.startsWith('builtin:')) {
     name = n.slice(8); const b = (kind === 'symbol' ? H.BUILTIN_SYMBOLS : H.BUILTIN_FACEPLATES)[name];
@@ -323,7 +324,7 @@ function canvasDoc() {
   const st = doc.states?.[previewState] || doc.states?.[0];
   const fillC = st?.fill || H.C.fill, inv = (fillC === H.C.on || fillC === H.C.dark) ? '#ffffff' : H.C.line;
   const map = v => v === 'state' ? fillC : v === 'state-inv' ? inv : v;
-  return { width: doc.w, height: doc.h, background: '#ffffff', layers: [{ id: 's', name: 'Symbool' }], elements: doc.shapes.map(s => Object.assign({}, s, { layer: 's', fill: map(s.fill), stroke: map(s.stroke), color: map(s.color) })) };
+  return { width: doc.w, height: doc.h, background: '#ffffff', layers: [{ id: 's', name: T('hmie.layer_symbol') }], elements: doc.shapes.map(s => Object.assign({}, s, { layer: 's', fill: map(s.fill), stroke: map(s.stroke), color: map(s.color) })) };
 }
 let previewState = 0;
 const layerOf = e => kind === 'symbol' ? null : doc.layers.find(l => l.id === e.layer);
@@ -398,17 +399,17 @@ function renderLayers() {
     const count = doc.elements.filter(e => e.layer === l.id).length;
     const tg = (txt, title, on, fn) => h('button', { class: 't' + (on ? '' : ' off'), title, onclick: ev => { ev.stopPropagation(); checkpoint(); fn(); renderLayers(); draw(); updateState(); } }, txt);
     const row = h('div', { class: 'layer' + (l.id === activeLayer ? ' active' : ''), onclick: () => { activeLayer = l.id; renderLayers(); } },
-      tg('👁', 'Standaard zichtbaar (ook voor operators)', l.visible !== false, () => { l.visible = l.visible === false; }),
-      tg('🔒', 'Vergrendeld in de editor', !!l.locked, () => { l.locked = !l.locked; if (l.locked) sel = new Set([...sel].filter(id => doc.elements.find(e => e.id === id)?.layer !== l.id)); }),
-      tg('🎚', 'Operator mag deze laag aan/uit zetten', l.operator !== false, () => { l.operator = l.operator === false; }),
-      h('input', { class: 'nm', value: l.name, title: `${count} elementen`, onclick: ev => ev.stopPropagation(), onchange: ev => { checkpoint(); l.name = ev.target.value.trim() || l.name; updateState(); } }),
+      tg('👁', T('hmie.layer_visible'), l.visible !== false, () => { l.visible = l.visible === false; }),
+      tg('🔒', T('hmie.layer_locked'), !!l.locked, () => { l.locked = !l.locked; if (l.locked) sel = new Set([...sel].filter(id => doc.elements.find(e => e.id === id)?.layer !== l.id)); }),
+      tg('🎚', T('hmie.layer_operator'), l.operator !== false, () => { l.operator = l.operator === false; }),
+      h('input', { class: 'nm', value: l.name, title: T('hmie.n_elements', { count }), onclick: ev => ev.stopPropagation(), onchange: ev => { checkpoint(); l.name = ev.target.value.trim() || l.name; updateState(); } }),
       h('span', { class: 'meta' }, count),
-      tg('▲', 'Naar voren', true, () => { if (i < doc.layers.length - 1) [doc.layers[i], doc.layers[i + 1]] = [doc.layers[i + 1], doc.layers[i]]; }),
-      tg('▼', 'Naar achteren', true, () => { if (i > 0) [doc.layers[i], doc.layers[i - 1]] = [doc.layers[i - 1], doc.layers[i]]; }),
-      h('button', { class: 't', title: 'Laag verwijderen', onclick: ev => {
+      tg('▲', T('hmie.to_front'), true, () => { if (i < doc.layers.length - 1) [doc.layers[i], doc.layers[i + 1]] = [doc.layers[i + 1], doc.layers[i]]; }),
+      tg('▼', T('hmie.to_back'), true, () => { if (i > 0) [doc.layers[i], doc.layers[i - 1]] = [doc.layers[i - 1], doc.layers[i]]; }),
+      h('button', { class: 't', title: T('hmie.remove_layer'), onclick: ev => {
         ev.stopPropagation();
-        if (doc.layers.length === 1) return toast('Een beeld heeft minstens één laag.', true);
-        if (count && !confirm(`Laag '${l.name}' met ${count} elementen verwijderen?`)) return;
+        if (doc.layers.length === 1) return toast(T('hmie.one_layer'), true);
+        if (count && !confirm(T('hmie.remove_layer_confirm', { name: l.name, count }))) return;
         checkpoint(); doc.layers.splice(i, 1); doc.elements = doc.elements.filter(e => e.layer !== l.id);
         doc.elements.forEach(e => { if (e.label?.layer === l.id) delete e.label.layer; });
         if (activeLayer === l.id) activeLayer = doc.layers[0].id; renderLayers(); draw(); renderProps(); updateState();
@@ -416,11 +417,11 @@ function renderLayers() {
     box.append(row);
   });
 }
-$('#l-add').onclick = () => { checkpoint(); const id = uid('l'); doc.layers.push({ id, name: 'Nieuwe laag', visible: true, operator: true }); activeLayer = id; renderLayers(); draw(); updateState(); };
+$('#l-add').onclick = () => { checkpoint(); const id = uid('l'); doc.layers.push({ id, name: T('hmie.new_layer'), visible: true, operator: true }); activeLayer = id; renderLayers(); draw(); updateState(); };
 
 const TOOLS = kind => kind === 'symbol'
-  ? [['select', 'Selecteren'], ['line', 'Lijn'], ['polygon', 'Vlak (punten)'], ['rect', 'Rechthoek'], ['ellipse', 'Ellips'], ['text', 'Tekst']]
-  : [['select', 'Selecteren'], ['line', 'Leiding / lijn'], ['rect', 'Rechthoek'], ['ellipse', 'Ellips'], ['text', 'Tekst'], ['value', 'Waarde'], ['bar', 'Balk'], ['button', 'Knop'], ['image', 'Afbeelding']];
+  ? [['select', T('hmie.tool.select')], ['line', T('hmie.tool.line')], ['polygon', T('hmie.tool.polygon')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')]]
+  : [['select', T('hmie.tool.select')], ['line', T('hmie.tool.pipe')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')], ['value', T('hmie.t.value')], ['bar', T('hmie.t.bar')], ['button', T('hmi.button')], ['image', T('hmie.t.image')]];
 function renderTools() {
   const box = $('#tools'); box.textContent = '';
   for (const [t, label] of TOOLS(kind)) box.append(h('button', { class: t === tool ? 'on' : '', onclick: () => setTool(t) }, label));
@@ -430,7 +431,7 @@ function renderTools() {
   const all = Object.assign({}, H.BUILTIN_SYMBOLS, lib.symbols);
   for (const [n, s] of Object.entries(all)) {
     const svg = document.createElementNS(H.NS, 'svg'); H.renderSymbolPreview(svg, s);
-    const card = h('div', { class: 'sym', draggable: 'true', title: s.title || n }, svg, n);
+    const card = h('div', { class: 'sym', draggable: 'true', title: H.L(s, 'title') || n }, svg, n);
     card.ondragstart = ev => ev.dataTransfer.setData('text/x-ferrum', JSON.stringify({ symbol: n }));
     card.onclick = () => { const c = [vb[0] + vb[2] / 2, vb[1] + vb[3] / 2]; addSymbol(n, null, c[0], c[1]); };
     sb.append(card);
@@ -438,20 +439,20 @@ function renderTools() {
 }
 function setTool(t) {
   if (t === 'image') { pickImage(); return; }
-  tool = t; renderTools(); $('#canvas').classList.toggle('tool-draw', t !== 'select'); drawing = null; $('#status').textContent = t === 'line' || t === 'polygon' ? 'Klik punten; dubbelklik of Enter om af te ronden, Shift = haaks, Esc = stoppen' : '';
+  tool = t; renderTools(); $('#canvas').classList.toggle('tool-draw', t !== 'select'); drawing = null; $('#status').textContent = t === 'line' || t === 'polygon' ? T('hmie.line_status') : '';
 }
 function renderObjects() {
   const box = $('#objs'); box.textContent = '';
   const f = $('#obj-filter').value.trim().toLowerCase();
   const list = [...objects.values()].sort((a, b) => a.name.localeCompare(b.name, 'nl', { numeric: true }));
-  if (!list.length) box.append(h('p', { class: 'hint' }, 'Nog geen gedeployde objecten. Deploy eerst objecten via Engineering; tags kun je ook met de hand invullen.'));
+  if (!list.length) box.append(h('p', { class: 'hint' }, T('hmie.no_objects')));
   let n = 0;
   for (const o of list) {
     const attrs = [...tags.values()].filter(t => t.name.startsWith(o.name + '.'));
     const hit = !f || o.name.toLowerCase().includes(f) || (o.description || '').toLowerCase().includes(f) || attrs.some(t => t.name.toLowerCase().includes(f));
     if (!hit || n++ > 400) continue;
     const open = !!f && attrs.some(t => t.name.toLowerCase().includes(f));
-    const row = h('div', { class: 'obj', draggable: 'true', title: o.description || '' }, attrs.length ? h('span', { class: 'tw' }, open ? '▾ ' : '▸ ') : '  ', o.name, ' ', h('span', { class: 'tp' }, o.template));
+    const row = h('div', { class: 'obj', draggable: 'true', title: H.L(o, 'description') }, attrs.length ? h('span', { class: 'tw' }, open ? '▾ ' : '▸ ') : '  ', o.name, ' ', h('span', { class: 'tp' }, o.template));
     row.ondragstart = ev => ev.dataTransfer.setData('text/x-ferrum', JSON.stringify({ object: o.name }));
     const sub = h('div', { hidden: !open });
     row.onclick = () => { sub.hidden = !sub.hidden; row.firstChild.textContent = sub.hidden ? '▸ ' : '▾ '; };
@@ -509,11 +510,11 @@ function pickImage() {
   const inp = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/svg+xml' });
   inp.onchange = () => {
     const f = inp.files[0]; if (!f) return;
-    if (f.size > 6 * 1024 * 1024) return toast('Afbeelding is groter dan 6 MB.', true);
+    if (f.size > 6 * 1024 * 1024) return toast(T('hmie.image_big'), true);
     const r = new FileReader();
     r.onload = () => {
       let href = r.result;
-      if (f.type === 'image/svg+xml' && href.startsWith('data:image/svg+xml;') && !href.includes(';base64,')) return toast('SVG kon niet worden ingelezen.', true);
+      if (f.type === 'image/svg+xml' && href.startsWith('data:image/svg+xml;') && !href.includes(';base64,')) return toast(T('hmie.svg_bad'), true);
       const img = new Image(); img.onload = () => {
         const w = Math.min(doc.width, img.naturalWidth || 800), hh = w * ((img.naturalHeight || 600) / (img.naturalWidth || 800));
         const pl = doc.layers.find(l => /p&id|pid/i.test(l.name))?.id; const prev = activeLayer; if (pl) activeLayer = pl;
@@ -571,7 +572,7 @@ svgEl.addEventListener('pointermove', ev => {
   if (!doc) return;
   if (panning) { const r = svgEl.getBoundingClientRect(), s = Math.max(vb[2] / r.width, vb[3] / r.height); vb = [panning.vb[0] - (ev.clientX - panning.cx) * s, panning.vb[1] - (ev.clientY - panning.cy) * s, vb[2], vb[3]]; svgEl.setAttribute('viewBox', vb.join(' ')); return; }
   let [x, y] = toDoc(ev);
-  $('#status').textContent = drawing ? $('#status').textContent : `x ${Math.round(x)}  y ${Math.round(y)}` + (sel.size ? `  ·  ${sel.size} geselecteerd` : '');
+  $('#status').textContent = drawing ? $('#status').textContent : `x ${Math.round(x)}  y ${Math.round(y)}` + (sel.size ? '  ·  ' + T('hmie.n_selected', { count: sel.size }) : '');
   if (drawing) {
     const pts = drawing.points, last = pts[pts.length - 1], prev = pts[pts.length - 2];
     let nx = snapG(x), ny = snapG(y);
@@ -628,10 +629,10 @@ svgEl.addEventListener('pointerup', ev => {
     switch (tool) {
       case 'rect': e = { type: 'rect', x, y, w: small ? (S ? 20 : 120) : w, h: small ? (S ? 20 : 80) : hh, fill: S ? 'state' : H.C.fill, stroke: H.C.line, sw: S ? 1.5 : 2 }; break;
       case 'ellipse': e = { type: 'ellipse', x, y, w: small ? (S ? 20 : 80) : w, h: small ? (S ? 20 : 80) : hh, fill: S ? 'state' : H.C.fill, stroke: H.C.line, sw: S ? 1.5 : 2 }; break;
-      case 'text': e = { type: 'text', x: d.x0, y: d.y0, text: 'Tekst', size: S ? 10 : 16, color: H.C.text }; break;
+      case 'text': e = { type: 'text', x: d.x0, y: d.y0, text: T('hmie.t.text'), size: S ? 10 : 16, color: H.C.text }; break;
       case 'value': e = { type: 'value', tag: '', x, y, w: small ? 90 : w, h: small ? 24 : hh, size: 14, format: '{value} {unit}', align: 'end' }; break;
       case 'bar': e = { type: 'bar', tag: '', x, y, w: small ? 16 : w, h: small ? 100 : hh, min: 0, max: 100 }; break;
-      case 'button': e = { type: 'button', text: 'Knop', x, y, w: small ? 120 : w, h: small ? 32 : hh, action: { type: 'display', target: '' } }; break;
+      case 'button': e = { type: 'button', text: T('hmi.button'), x, y, w: small ? 120 : w, h: small ? 32 : hh, action: { type: 'display', target: '' } }; break;
     }
     if (e) addElement(e);
     setTool('select'); return;
@@ -680,7 +681,7 @@ addEventListener('keydown', ev => {
 addEventListener('keyup', ev => { if (ev.key === ' ') spaceDown = false; });
 function deleteSel() { checkpoint(); const k = kind === 'symbol' ? 'shapes' : 'elements'; doc[k] = doc[k].filter(e => !sel.has(e.id)); sel.clear(); draw(); renderProps(); renderLayers(); updateState(); }
 function paste() {
-  if (clipboard.kind !== kind) return toast('Kopiëren kan alleen tussen documenten van dezelfde soort.', true);
+  if (clipboard.kind !== kind) return toast(T('hmie.copy_kind'), true);
   checkpoint(); const off = grid() * 2; sel.clear();
   for (const src of clipboard.items) {
     const e = clone(src); e.id = uid(kind === 'symbol' ? 's' : 'e');
@@ -705,11 +706,11 @@ function field(target, [key, label, type, extra], onChange, help) {
   else if (type === 'num') { input = h('input', { type: 'number', step: 'any', value: cur ?? '' }); input.onchange = () => commit(input.value === '' ? undefined : Number(input.value)); }
   else if (type === 'color') {
     const c = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(cur || '') ? cur : '#000000' });
-    const t = h('input', { value: cur ?? '', placeholder: extra || 'standaard', style: 'flex:2' });
+    const t = h('input', { value: cur ?? '', placeholder: extra || T('hmie.default'), style: 'flex:2' });
     c.oninput = () => { t.value = c.value; }; c.onchange = () => commit(c.value); t.onchange = () => commit(t.value.trim() || undefined);
     input = h('div', { class: 'pair' }, c, t);
   }
-  else if (type === 'conds') { input = h('input', { value: condText(cur), placeholder: extra || 'bv. Mode == 1' }); input.onchange = () => { try { commit(input.value.trim() ? parseConds(input.value) : undefined); input.style.borderColor = ''; } catch (e) { input.style.borderColor = 'var(--bad)'; toast(e.message, true); } }; }
+  else if (type === 'conds') { input = h('input', { value: condText(cur), placeholder: extra || T('hmie.eg_cond') }); input.onchange = () => { try { commit(input.value.trim() ? parseConds(input.value) : undefined); input.style.borderColor = ''; } catch (e) { input.style.borderColor = 'var(--bad)'; toast(e.message, true); } }; }
   else if (type === 'value') { input = h('input', { value: cur === undefined ? '' : String(cur) }); input.onchange = () => commit(input.value === '' ? undefined : parseVal(input.value)); }
   else if (type === 'area') { input = h('textarea', { rows: 2 }, cur ?? ''); input.onchange = () => commit(input.value); }
   else { input = h('input', { value: cur ?? '', placeholder: extra?.placeholder || '', list: extra?.list }); input.onchange = () => commit(input.value.trim() === '' ? undefined : input.value); }
@@ -734,12 +735,12 @@ function renderProps() {
   const redraw = () => { draw(); };
   if (kind === 'symbol' && !sel.size) return symbolProps(box);
   if (!sel.size) {
-    box.append(h('h4', {}, 'Procesbeeld'));
-    for (const f of [['title', 'Titel', 'text'], ['width', 'Breedte', 'num'], ['height', 'Hoogte', 'num'], ['background', 'Achtergrond', 'color', H.C.bg]]) box.append(...field(doc, f, () => { draw(); fit(); }));
-    box.append(h('p', { class: 'hint', style: 'padding:0' }, 'Selecteer een element om het in te stellen. Sleep met Alt/middelste muisknop/spatie om te schuiven, scroll om te zoomen. Ctrl+D dupliceert, pijltjes verplaatsen (Shift = raster).'));
-    box.append(h('h4', {}, 'Statistiek'), h('div', { class: 'meta' }, `${doc.elements.length} elementen, ${doc.elements.filter(e => e.type === 'symbol').length} symbolen, ${new Set(doc.elements.map(e => e.object || (e.tag || '').split('.')[0]).filter(Boolean)).size} gekoppelde objecten`));
+    box.append(h('h4', {}, T('hmie.display')));
+    for (const f of [['title', T('hmie.title'), 'text'], ['width', 'Breedte', 'num'], ['height', 'Hoogte', 'num'], ['background', 'Achtergrond', 'color', H.C.bg]]) box.append(...field(doc, f, () => { draw(); fit(); }));
+    box.append(h('p', { class: 'hint', style: 'padding:0' }, T('hmie.select_hint')));
+    box.append(h('h4', {}, T('hmie.stats')), h('div', { class: 'meta' }, T('hmie.stats_text', { elements: doc.elements.length, symbols: doc.elements.filter(e => e.type === 'symbol').length, objects: new Set(doc.elements.map(e => e.object || (e.tag || '').split('.')[0]).filter(Boolean)).size })));
     const unknown = doc.elements.filter(e => (e.object && objects.size && !objects.has(e.object)) || (e.tag && tags.size && !tags.has(e.tag)));
-    if (unknown.length) box.append(h('div', { class: 'err', style: 'margin-top:6px' }, `${unknown.length} element(en) verwijzen naar objecten/tags die (nog) niet gedeployd zijn: ${unknown.slice(0, 5).map(e => e.object || e.tag).join(', ')}${unknown.length > 5 ? '…' : ''}`));
+    if (unknown.length) box.append(h('div', { class: 'err', style: 'margin-top:6px' }, T('hmie.unknown_refs', { count: unknown.length, list: unknown.slice(0, 5).map(e => e.object || e.tag).join(', ') + (unknown.length > 5 ? '…' : '') })));
     return;
   }
   const list = items().filter(e => sel.has(e.id));
@@ -750,265 +751,265 @@ function renderProps() {
     const minX = Math.min(...bbs.map(([, b]) => b.x)), maxX = Math.max(...bbs.map(([, b]) => b.x + b.w)), minY = Math.min(...bbs.map(([, b]) => b.y)), maxY = Math.max(...bbs.map(([, b]) => b.y + b.h));
     const mv = (e, b, nx, ny) => { const dx = nx - b.x, dy = ny - b.y; if (e.type === 'line') e.points = e.points.map(p => [p[0] + dx, p[1] + dy]); else { e.x += dx; e.y += dy; } };
     box.append(h('div', { style: 'display:flex;gap:4px;flex-wrap:wrap' },
-      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, minX, b.y))) }, '⇤ links'),
-      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, (minX + maxX) / 2 - b.w / 2, b.y))) }, '↔ midden'),
-      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, maxX - b.w, b.y))) }, 'rechts ⇥'),
-      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, b.x, minY))) }, '⤒ boven'),
-      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, b.x, (minY + maxY) / 2 - b.h / 2))) }, '↕ midden'),
-      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, b.x, maxY - b.h))) }, '⤓ onder')));
+      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, minX, b.y))) }, T('hmie.al.left')),
+      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, (minX + maxX) / 2 - b.w / 2, b.y))) }, T('hmie.al.hcenter')),
+      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, maxX - b.w, b.y))) }, T('hmie.al.right')),
+      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, b.x, minY))) }, T('hmie.al.top')),
+      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, b.x, (minY + maxY) / 2 - b.h / 2))) }, T('hmie.al.vcenter')),
+      h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, b.x, maxY - b.h))) }, T('hmie.al.bottom'))));
     if (kind === 'display') {
-      const s = h('select', {}, h('option', { value: '' }, 'Naar laag…'), doc.layers.map(l => h('option', { value: l.id }, l.name)));
+      const s = h('select', {}, h('option', { value: '' }, T('hmie.to_layer')), doc.layers.map(l => h('option', { value: l.id }, l.name)));
       s.onchange = () => { if (!s.value) return; checkpoint(); list.forEach(e => e.layer = s.value); draw(); renderLayers(); updateState(); };
-      box.append(h('div', { class: 'row', style: 'margin-top:8px' }, h('label', {}, 'Laag'), s));
+      box.append(h('div', { class: 'row', style: 'margin-top:8px' }, h('label', {}, T('hmie.layer')), s));
       const syms = list.filter(e => e.type === 'symbol');
       if (syms.length) {
-        box.append(h('h4', {}, `Tagnamen van ${syms.length} symbolen`));
-        const pos = h('select', {}, [['', '—'], ['below', 'onder'], ['above', 'boven'], ['left', 'links'], ['right', 'rechts'], ['hide', 'verbergen']].map(([v, t]) => h('option', { value: v }, t)));
+        box.append(h('h4', {}, T('hmie.tagnames_of', { count: syms.length })));
+        const pos = h('select', {}, [['', '—'], ['below', T('hmie.pos.below')], ['above', T('hmie.pos.above')], ['left', T('hmie.pos.left')], ['right', T('hmie.pos.right')], ['hide', 'verbergen']].map(([v, t]) => h('option', { value: v }, t)));
         pos.onchange = () => { if (!pos.value) return; checkpoint(); syms.forEach(e => { e.label = e.label || {}; if (pos.value === 'hide') e.label.show = false; else { e.label.show = true; e.label.pos = pos.value; } }); draw(); updateState(); };
-        box.append(h('div', { class: 'row' }, h('label', {}, 'Positie'), pos));
+        box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.position')), pos));
       }
     }
-    box.append(h('div', { style: 'margin-top:12px' }, h('button', { onclick: deleteSel }, 'Verwijderen')));
+    box.append(h('div', { style: 'margin-top:12px' }, h('button', { onclick: deleteSel }, T('eng.delete'))));
     return;
   }
   const e = list[0];
-  const typeName = { rect: 'Rechthoek', ellipse: 'Ellips', line: e.pipe ? 'Leiding' : 'Lijn', text: 'Tekst', image: 'Afbeelding', symbol: 'Symbool', value: 'Waarde', bar: 'Balk', button: 'Knop' }[e.type];
+  const typeName = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), button: T('hmi.button') }[e.type];
   box.append(h('h4', {}, typeName + (e.object ? ' · ' + e.object : '')));
   const add = (f, help) => box.append(...field(e, f, redraw, help));
   if (kind === 'display') {
     const s = h('select', {}, doc.layers.map(l => h('option', { value: l.id }, l.name))); s.value = e.layer;
     s.onchange = () => { checkpoint(); e.layer = s.value; draw(); renderLayers(); updateState(); };
-    box.append(h('div', { class: 'row' }, h('label', {}, 'Laag'), s));
+    box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.layer')), s));
   }
-  if (e.type !== 'line') { box.append(h('div', { class: 'row' }, h('label', {}, 'Positie x / y'), h('div', { class: 'pair' }, field(e, ['x', '', 'num'], redraw)[0].lastChild, field(e, ['y', '', 'num'], redraw)[0].lastChild))); }
-  if (!['line', 'text'].includes(e.type)) { box.append(h('div', { class: 'row' }, h('label', {}, 'Breedte / hoogte'), h('div', { class: 'pair' }, field(e, ['w', '', 'num'], redraw)[0].lastChild, field(e, ['h', '', 'num'], redraw)[0].lastChild))); }
+  if (e.type !== 'line') { box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.pos_xy')), h('div', { class: 'pair' }, field(e, ['x', '', 'num'], redraw)[0].lastChild, field(e, ['y', '', 'num'], redraw)[0].lastChild))); }
+  if (!['line', 'text'].includes(e.type)) { box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.size_wh')), h('div', { class: 'pair' }, field(e, ['w', '', 'num'], redraw)[0].lastChild, field(e, ['h', '', 'num'], redraw)[0].lastChild))); }
   const objNames = [['', '—']];
   switch (e.type) {
     case 'symbol': {
       const all = Object.assign({}, H.BUILTIN_SYMBOLS, lib.symbols);
-      add(['symbol', 'Symbool', 'select', Object.keys(all).map(n => [n, n])]);
-      add(['object', 'Object', 'text', { list: 'dl-obj', placeholder: 'bv. PU-1101-XV01' }], 'Instantie waarvan de attributen de toestand bepalen.');
-      add(['faceplate', 'Faceplate', 'select', [['', 'automatisch (op template)']].concat(Object.keys(Object.assign({}, H.BUILTIN_FACEPLATES, lib.faceplates)).map(n => [n, n]))]);
-      add(['rot', 'Draaien (°)', 'select', [['', '0'], ['90', '90'], ['180', '180'], ['270', '270']]]);
+      add(['symbol', T('hmie.t.symbol'), 'select', Object.keys(all).map(n => [n, n])]);
+      add(['object', T('eng.col.object'), 'text', { list: 'dl-obj', placeholder: T('hmie.eg_object') }], T('hmie.object_help'));
+      add(['faceplate', T('hmie.faceplate'), 'select', [['', T('hmie.fp_auto')]].concat(Object.keys(Object.assign({}, H.BUILTIN_FACEPLATES, lib.faceplates)).map(n => [n, n]))]);
+      add(['rot', T('hmie.rotate'), 'select', [['', '0'], ['90', '90'], ['180', '180'], ['270', '270']]]);
       add(['flip', 'Spiegelen', 'check']);
       box.append(h('h4', {}, 'Tagnaam'));
-      add(['label.show', 'Tonen', 'check', { defaultOn: true }]);
-      add(['label.text', 'Tekst', 'text', { placeholder: '{object}' }], '{object} = tagnaam, {description} = omschrijving. Sleep de tagnaam op het beeld naar de plek die je wilt.');
-      add(['label.pos', 'Positie', 'select', [['below', 'onder'], ['above', 'boven'], ['left', 'links'], ['right', 'rechts'], ['custom', 'vrij (gesleept)']]]);
-      add(['label.size', 'Lettergrootte', 'num']);
-      add(['label.color', 'Kleur', 'color', H.C.text]);
-      add(['label.bold', 'Vet', 'check']);
-      if (kind === 'display') add(['label.layer', 'Op laag', 'select', [['', 'zelfde als symbool']].concat(doc.layers.map(l => [l.id, l.name]))], 'Zet tagnamen op een eigen laag, dan kan de operator ze aan/uit zetten.');
+      add(['label.show', T('hmie.show'), 'check', { defaultOn: true }]);
+      add(['label.text', T('hmie.t.text'), 'text', { placeholder: '{object}' }], T('hmie.label_help'));
+      add(['label.pos', T('hmie.position'), 'select', [['below', T('hmie.pos.below')], ['above', T('hmie.pos.above')], ['left', T('hmie.pos.left')], ['right', T('hmie.pos.right')], ['custom', T('hmie.pos.custom')]]]);
+      add(['label.size', T('hmie.font_size'), 'num']);
+      add(['label.color', T('hmie.color'), 'color', H.C.text]);
+      add(['label.bold', T('hmie.bold'), 'check']);
+      if (kind === 'display') add(['label.layer', T('hmie.on_layer'), 'select', [['', T('hmie.same_as_symbol')]].concat(doc.layers.map(l => [l.id, l.name]))], T('hmie.label_layer_help'));
       box.append(h('h4', {}, 'Gedrag'));
-      add(['manualAttr', 'Hand-attribuut', 'text', { list: attrList(e.object), placeholder: 'bv. Hand' }], 'Toont een blauw H-blokje als dit attribuut waar is.');
+      add(['manualAttr', T('hmie.manual_attr'), 'text', { list: attrList(e.object), placeholder: T('hmie.eg_hand') }], T('hmie.manual_help'));
       {
         const sts = H.symbolOf(e.symbol, lib)?.states || [];
         const opts = sts.map((s, i) => [String(i), s.name]); opts.default = String(sts.length - 1); opts.numeric = true;
-        add(['previewState', 'Toestand in editor', 'select', opts], 'Alleen voor het tekenen; de operator ziet de echte toestand.');
+        add(['previewState', T('hmie.state_in_editor'), 'select', opts], T('hmie.state_in_editor_help'));
       }
       const am = h('textarea', { rows: 2, placeholder: 'IsOpen=FB_Open' }, Object.entries(e.attrMap || {}).map(([k, v]) => `${k}=${v}`).join('\n'));
       am.onchange = () => { checkpoint(); const m = {}; for (const line of am.value.split('\n')) { const [k, v] = line.split('=').map(s => s?.trim()); if (k && v) m[k] = v; } if (Object.keys(m).length) e.attrMap = m; else delete e.attrMap; draw(); updateState(); };
-      box.append(h('div', { class: 'row' }, h('label', {}, 'Attributen omzetten'), am), h('div', { class: 'help' }, 'Als dit object andere attribuutnamen heeft dan het symbool verwacht (één per regel).'));
+      box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.attr_map')), am), h('div', { class: 'help' }, T('hmie.attr_map_help')));
       break;
     }
     case 'value':
-      add(['tag', 'Tag', 'text', { list: 'dl-tag', placeholder: 'object.attribuut' }], 'Bijvoorbeeld Tank1.Temp of Tank1.Niveau.');
-      add(['format', 'Opmaak', 'text', { placeholder: '{value} {unit}' }], '{value}, {unit}, {label}, {object}, {tag}; bijvoorbeeld "T {value} °C".');
-      add(['text', 'Label ({label})', 'text']);
-      add(['decimals', 'Decimalen', 'num']);
-      add(['unit', 'Eenheid', 'text', { placeholder: 'uit de tag' }]);
-      add(['onText', 'Tekst bij waar', 'text', { placeholder: 'aan' }]);
-      add(['offText', 'Tekst bij onwaar', 'text', { placeholder: 'uit' }]);
+      add(['tag', T('eng.col.tag'), 'text', { list: 'dl-tag', placeholder: T('hmie.eg_tag') }], T('hmie.tag_help'));
+      add(['format', T('hmie.format'), 'text', { placeholder: '{value} {unit}' }], T('hmie.format_help'));
+      add(['text', T('hmie.label_label'), 'text']);
+      add(['decimals', T('hmie.decimals'), 'num']);
+      add(['unit', T('eng.col.unit'), 'text', { placeholder: T('hmie.from_tag') }]);
+      add(['onText', T('hmie.on_text'), 'text', { placeholder: T('common.on') }]);
+      add(['offText', T('hmie.off_text'), 'text', { placeholder: T('common.off') }]);
       {
-        const mt = h('textarea', { rows: 3, placeholder: '0=Idle\n1=Running\n9=Gestopt #d4202a' }, (e.map || []).map(m => `${m.value}=${m.text}${m.color ? ' ' + m.color : ''}`).join('\n'));
+        const mt = h('textarea', { rows: 3, placeholder: '0=Idle\n1=Running\n9=Stopped #d4202a' }, (e.map || []).map(m => `${m.value}=${m.text}${m.color ? ' ' + m.color : ''}`).join('\n'));
         mt.onchange = () => {
           checkpoint(); const m = [];
           for (const line of mt.value.split('\n')) { const i = line.indexOf('='); if (i < 1) continue; let text = line.slice(i + 1).trim(); let color; const c = text.match(/\s(#[0-9a-fA-F]{6})$/); if (c) { color = c[1]; text = text.slice(0, -c[0].length).trim(); } m.push(Object.assign({ value: parseVal(line.slice(0, i)), text }, color ? { color } : {})); }
           if (m.length) e.map = m; else delete e.map; draw(); updateState();
         };
-        box.append(h('div', { class: 'row' }, h('label', {}, 'Waarde → tekst'), mt), h('div', { class: 'help' }, 'Eén per regel, bv. 1=Running; optioneel een kleur erachter.'));
+        box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.value_text')), mt), h('div', { class: 'help' }, T('hmie.value_text_help')));
       }
-      add(['size', 'Lettergrootte', 'num']);
-      add(['align', 'Uitlijnen', 'select', [['end', 'rechts'], ['middle', 'midden'], ['start', 'links']]]);
-      add(['bold', 'Vet', 'check']);
+      add(['size', T('hmie.font_size'), 'num']);
+      add(['align', 'Uitlijnen', 'select', [['end', T('hmie.pos.right')], ['middle', 'midden'], ['start', T('hmie.pos.left')]]]);
+      add(['bold', T('hmie.bold'), 'check']);
       add(['color', 'Tekstkleur', 'color', H.C.text]);
       add(['box', 'Kader', 'check', { defaultOn: true }]);
       add(['bg', 'Achtergrond', 'color', '#f4f5f6']);
-      add(['sample', 'Voorbeeld in editor', 'text', { placeholder: '##,#' }]);
-      box.append(h('h4', {}, 'Tagnaam bij de waarde'));
-      add(['label.show', 'Tonen', 'check']);
-      add(['label.text', 'Tekst', 'text', { placeholder: 'tag' }]);
-      add(['label.pos', 'Positie', 'select', [['below', 'onder'], ['above', 'boven'], ['left', 'links'], ['right', 'rechts'], ['custom', 'vrij (gesleept)']]]);
-      add(['label.size', 'Lettergrootte', 'num']);
-      if (kind === 'display') add(['label.layer', 'Op laag', 'select', [['', 'zelfde als waarde']].concat(doc.layers.map(l => [l.id, l.name]))]);
+      add(['sample', T('hmie.sample'), 'text', { placeholder: '##,#' }]);
+      box.append(h('h4', {}, T('hmie.value_label')));
+      add(['label.show', T('hmie.show'), 'check']);
+      add(['label.text', T('hmie.t.text'), 'text', { placeholder: 'tag' }]);
+      add(['label.pos', T('hmie.position'), 'select', [['below', T('hmie.pos.below')], ['above', T('hmie.pos.above')], ['left', T('hmie.pos.left')], ['right', T('hmie.pos.right')], ['custom', T('hmie.pos.custom')]]]);
+      add(['label.size', T('hmie.font_size'), 'num']);
+      if (kind === 'display') add(['label.layer', T('hmie.on_layer'), 'select', [['', T('hmie.same_as_value')]].concat(doc.layers.map(l => [l.id, l.name]))]);
       break;
     case 'bar':
-      add(['tag', 'Tag', 'text', { list: 'dl-tag' }]); add(['min', 'Min', 'num']); add(['max', 'Max', 'num']);
+      add(['tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); add(['min', T('trend.col.min'), 'num']); add(['max', T('trend.col.max'), 'num']);
       add(['orient', 'Richting', 'select', [['vertical', 'staand'], ['horizontal', 'liggend']]]);
-      add(['fill', 'Kleur', 'color', '#7d868f']); add(['bg', 'Achtergrond', 'color', '#f4f5f6']);
+      add(['fill', T('hmie.color'), 'color', '#7d868f']); add(['bg', 'Achtergrond', 'color', '#f4f5f6']);
       break;
     case 'line':
-      add(['stroke', 'Kleur', 'color', H.C.line]); add(['sw', 'Dikte', 'num']); add(['dash', 'Streepjes', 'text', { placeholder: 'bv. 6 4' }]);
-      add(['closed', 'Gesloten vlak', 'check']); add(['fill', 'Vulling', 'color']);
+      add(['stroke', T('hmie.color'), 'color', H.C.line]); add(['sw', T('hmie.thickness'), 'num']); add(['dash', T('hmie.dash'), 'text', { placeholder: T('hmie.eg_dash') }]);
+      add(['closed', T('hmie.closed'), 'check']); add(['fill', T('hmie.fill'), 'color']);
       if (kind === 'display') {
-        add(['pipe', 'Leiding', 'check']);
+        add(['pipe', T('hmie.t.pipe'), 'check']);
         box.append(h('h4', {}, 'Stroming'));
-        add(['flowTag', 'Stroomt als tag', 'text', { list: 'dl-tag', placeholder: 'bv. P101.Draait' }], 'Laat de leiding bewegen als deze tag de waarde hieronder heeft.');
-        add(['flowValue', 'gelijk is aan', 'value']); add(['flowColor', 'Kleur bij stroming', 'color']);
+        add(['flowTag', T('hmie.flow_tag'), 'text', { list: 'dl-tag', placeholder: T('hmie.eg_flow') }], T('hmie.flow_help'));
+        add(['flowValue', T('hmie.flow_value'), 'value']); add(['flowColor', T('hmie.flow_color'), 'color']);
       }
-      box.append(h('div', { class: 'help', style: 'margin-left:0' }, 'Sleep de punten om de lijn te wijzigen (Shift = haaks).'));
+      box.append(h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.points_help')));
       break;
     case 'rect': case 'ellipse':
-      add(['fill', 'Vulling', 'color', kind === 'symbol' ? 'state = toestandskleur' : '']); add(['stroke', 'Lijnkleur', 'color']); add(['sw', 'Lijndikte', 'num']);
+      add(['fill', T('hmie.fill'), 'color', kind === 'symbol' ? T('hmie.state_color') : '']); add(['stroke', T('hmie.stroke'), 'color']); add(['sw', T('hmie.stroke_width'), 'num']);
       if (e.type === 'rect') add(['rx', 'Afronding', 'num']);
-      add(['dash', 'Streepjes', 'text', { placeholder: 'bv. 6 4' }]);
+      add(['dash', T('hmie.dash'), 'text', { placeholder: T('hmie.eg_dash') }]);
       break;
     case 'text':
-      add(['text', 'Tekst', 'area']); add(['size', 'Lettergrootte', 'num']); add(['color', 'Kleur', 'color', kind === 'symbol' ? 'state-inv kan ook' : '']);
-      add(['anchor', 'Uitlijnen', 'select', [['start', 'links'], ['middle', 'midden'], ['end', 'rechts']]]); add(['bold', 'Vet', 'check']);
-      box.append(h('div', { class: 'row' }, h('label', {}, 'Positie x / y'), h('div', { class: 'pair' }, field(e, ['x', '', 'num'], redraw)[0].lastChild, field(e, ['y', '', 'num'], redraw)[0].lastChild)));
-      if (kind === 'display') add(['object', 'Object', 'text', { list: 'dl-obj' }], 'Met een object kun je {object} en {description} in de tekst gebruiken.');
+      add(['text', T('hmie.t.text'), 'area']); add(['size', T('hmie.font_size'), 'num']); add(['color', T('hmie.color'), 'color', kind === 'symbol' ? T('hmie.state_inv') : '']);
+      add(['anchor', 'Uitlijnen', 'select', [['start', T('hmie.pos.left')], ['middle', 'midden'], ['end', T('hmie.pos.right')]]]); add(['bold', T('hmie.bold'), 'check']);
+      box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.pos_xy')), h('div', { class: 'pair' }, field(e, ['x', '', 'num'], redraw)[0].lastChild, field(e, ['y', '', 'num'], redraw)[0].lastChild)));
+      if (kind === 'display') add(['object', T('eng.col.object'), 'text', { list: 'dl-obj' }], T('hmie.text_object_help'));
       break;
     case 'button':
-      add(['text', 'Tekst', 'text']);
-      add(['action.type', 'Actie', 'select', [['display', 'ander procesbeeld openen'], ['faceplate', 'faceplate openen'], ['write', 'waarde schrijven']]]);
-      if ((e.action?.type || 'display') === 'display') add(['action.target', 'Procesbeeld', 'text', { list: 'dl-disp' }]);
-      if (e.action?.type === 'faceplate') { add(['action.object', 'Object', 'text', { list: 'dl-obj' }]); }
-      if (e.action?.type === 'write') { add(['action.tag', 'Tag', 'text', { list: 'dl-tag' }]); add(['action.value', 'Waarde', 'value']); add(['action.confirm', 'Bevestigen', 'check', { defaultOn: true }]); }
-      add(['size', 'Lettergrootte', 'num']); add(['fill', 'Kleur', 'color', '#eceef0']);
+      add(['text', T('hmie.t.text'), 'text']);
+      add(['action.type', T('hmie.action'), 'select', [['display', T('hmie.act.display')], ['faceplate', T('hmie.act.faceplate')], ['write', T('hmie.act.write')]]]);
+      if ((e.action?.type || 'display') === 'display') add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]);
+      if (e.action?.type === 'faceplate') { add(['action.object', T('eng.col.object'), 'text', { list: 'dl-obj' }]); }
+      if (e.action?.type === 'write') { add(['action.tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); add(['action.value', T('hmie.t.value'), 'value']); add(['action.confirm', T('hmie.confirm'), 'check', { defaultOn: true }]); }
+      add(['size', T('hmie.font_size'), 'num']); add(['fill', T('hmie.color'), 'color', '#eceef0']);
       break;
     case 'image':
-      add(['opacity', 'Doorzichtigheid', 'num'], '0 = onzichtbaar, 1 = vol. Handig om een P&ID-tekening als ondergrond te gebruiken.');
-      add(['keepAspect', 'Verhouding houden', 'check', { defaultOn: true }]);
+      add(['opacity', T('hmie.opacity'), 'num'], T('hmie.opacity_help'));
+      add(['keepAspect', T('hmie.keep_aspect'), 'check', { defaultOn: true }]);
       break;
   }
   if (kind === 'display') {
     box.append(h('h4', {}, 'Zichtbaarheid'));
-    add(['visibleWhen', 'Alleen tonen als', 'conds', 'bv. Tank1.Product != leeg'], 'Leeg = altijd. Bij een symbool met object mag je attribuutnamen gebruiken.');
+    add(['visibleWhen', T('hmie.visible_when'), 'conds', T('hmie.eg_visible')], T('hmie.visible_help'));
   }
   box.append(h('div', { style: 'margin-top:12px;display:flex;gap:6px;flex-wrap:wrap' },
-    h('button', { onclick: () => { clipboard = { kind, items: clone([e]) }; paste(); } }, 'Dupliceren'),
-    h('button', { onclick: () => { checkpoint(); const a = items(); const i = a.indexOf(e); a.splice(i, 1); a.push(e); draw(); updateState(); } }, 'Naar voren'),
-    h('button', { onclick: () => { checkpoint(); const a = items(); const i = a.indexOf(e); a.splice(i, 1); a.unshift(e); draw(); updateState(); } }, 'Naar achteren'),
-    h('button', { onclick: deleteSel }, 'Verwijderen')));
+    h('button', { onclick: () => { clipboard = { kind, items: clone([e]) }; paste(); } }, T('hmie.duplicate')),
+    h('button', { onclick: () => { checkpoint(); const a = items(); const i = a.indexOf(e); a.splice(i, 1); a.push(e); draw(); updateState(); } }, T('hmie.to_front')),
+    h('button', { onclick: () => { checkpoint(); const a = items(); const i = a.indexOf(e); a.splice(i, 1); a.unshift(e); draw(); updateState(); } }, T('hmie.to_back')),
+    h('button', { onclick: deleteSel }, T('eng.delete'))));
 }
 
 // Symbol settings and its state rules.
 function symbolProps(box) {
   const redraw = () => { draw(); fit(); };
-  box.append(h('h4', {}, 'Symbool ' + name));
+  box.append(h('h4', {}, T('hmie.symbol_name', { name })));
   for (const f of [['title', 'Omschrijving', 'text'], ['w', 'Breedte', 'num'], ['h', 'Hoogte', 'num']]) box.append(...field(doc, f, redraw));
-  box.append(...field(doc, ['faceplate', 'Faceplate', 'select', [['', 'automatisch (op template)']].concat(Object.keys(Object.assign({}, H.BUILTIN_FACEPLATES, lib.faceplates)).map(n => [n, n]))], redraw));
-  box.append(h('h4', {}, 'Niveau-vulling (tanks)'));
-  box.append(...field(doc, ['level.attr', 'Attribuut', 'text', { placeholder: 'bv. Niveau' }], redraw, 'Leeg = geen vulling.'));
-  box.append(h('div', { class: 'row' }, h('label', {}, 'Min / max'), h('div', { class: 'pair' }, field(doc, ['level.min', '', 'num'], redraw)[0].lastChild, field(doc, ['level.max', '', 'num'], redraw)[0].lastChild)));
-  box.append(...field(doc, ['level.inset', 'Rand', 'num'], redraw), ...field(doc, ['level.fill', 'Kleur', 'color', '#9aa3ad'], redraw));
+  box.append(...field(doc, ['faceplate', T('hmie.faceplate'), 'select', [['', T('hmie.fp_auto')]].concat(Object.keys(Object.assign({}, H.BUILTIN_FACEPLATES, lib.faceplates)).map(n => [n, n]))], redraw));
+  box.append(h('h4', {}, T('hmie.level_fill')));
+  box.append(...field(doc, ['level.attr', T('eng.col.attribute'), 'text', { placeholder: T('hmie.eg_level') }], redraw, T('hmie.level_help')));
+  box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.min_max')), h('div', { class: 'pair' }, field(doc, ['level.min', '', 'num'], redraw)[0].lastChild, field(doc, ['level.max', '', 'num'], redraw)[0].lastChild)));
+  box.append(...field(doc, ['level.inset', T('hmie.inset'), 'num'], redraw), ...field(doc, ['level.fill', T('hmie.color'), 'color', '#9aa3ad'], redraw));
   if (doc.level && !doc.level.attr) delete doc.level;
-  box.append(h('h4', {}, 'Toestanden'));
-  box.append(h('div', { class: 'help', style: 'margin-left:0' }, 'Van boven naar beneden: de eerste toestand waarvan alle voorwaarden kloppen wint. Vormen met vulling "state" krijgen de kleur van de toestand. Leeg = altijd (zet die onderaan).'));
+  box.append(h('h4', {}, T('hmie.states')));
+  box.append(h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.states_help')));
   (doc.states || []).forEach((s, i) => {
     const card = h('div', { class: 'ctl' + (i === previewState ? ' on' : ''), style: i === previewState ? 'border-color:var(--accent)' : '' });
     const nm = h('input', { value: s.name, style: 'flex:1' }); nm.onchange = () => { checkpoint(); s.name = nm.value.trim() || s.name; updateState(); };
     card.append(h('div', { class: 'hd' }, nm,
-      h('button', { class: 'icon', title: 'Tonen in de editor', onclick: () => { previewState = i; draw(); renderProps(); } }, '👁'),
-      h('button', { class: 'icon', title: 'Omhoog', onclick: () => { if (i) { checkpoint(); [doc.states[i - 1], doc.states[i]] = [doc.states[i], doc.states[i - 1]]; renderProps(); updateState(); } } }, '▲'),
-      h('button', { class: 'icon', title: 'Verwijderen', onclick: () => { checkpoint(); doc.states.splice(i, 1); previewState = 0; draw(); renderProps(); updateState(); } }, '✕')));
-    card.append(...field(s, ['when', 'Als', 'conds', 'leeg = altijd'], () => draw()), ...field(s, ['fill', 'Kleur', 'color'], () => draw()), ...field(s, ['blink', 'Knipperen', 'check'], () => draw()));
+      h('button', { class: 'icon', title: T('hmie.show_in_editor'), onclick: () => { previewState = i; draw(); renderProps(); } }, '👁'),
+      h('button', { class: 'icon', title: T('hmie.up'), onclick: () => { if (i) { checkpoint(); [doc.states[i - 1], doc.states[i]] = [doc.states[i], doc.states[i - 1]]; renderProps(); updateState(); } } }, '▲'),
+      h('button', { class: 'icon', title: T('eng.delete'), onclick: () => { checkpoint(); doc.states.splice(i, 1); previewState = 0; draw(); renderProps(); updateState(); } }, '✕')));
+    card.append(...field(s, ['when', T('hmie.when'), 'conds', T('hmie.empty_always')], () => draw()), ...field(s, ['fill', T('hmie.color'), 'color'], () => draw()), ...field(s, ['blink', T('hmie.blink'), 'check'], () => draw()));
     box.append(card);
   });
-  box.append(h('button', { onclick: () => { checkpoint(); doc.states = doc.states || []; doc.states.unshift({ name: 'nieuw', when: [], fill: H.C.on }); renderProps(); updateState(); } }, '＋ Toestand'));
+  box.append(h('button', { onclick: () => { checkpoint(); doc.states = doc.states || []; doc.states.unshift({ name: T('hmie.new_state'), when: [], fill: H.C.on }); renderProps(); updateState(); } }, T('hmie.add_state')));
 }
 
 // ---------------------------------------------------------------- faceplate editor
-const CONTROL_TYPES = [['value', 'Waarde'], ['state', 'Toestand (tekst)'], ['buttons', 'Knoppen'], ['setpoint', 'Setpoint'], ['phase', 'Fase (ISA-88)'], ['alarms', 'Alarmen'], ['trend', 'Trendknop'], ['text', 'Tekst']];
+const CONTROL_TYPES_FN = () => [['value', T('hmie.t.value')], ['state', T('hmie.ct.state')], ['buttons', T('hmie.ct.buttons')], ['setpoint', T('hmie.setpoint')], ['phase', T('hmie.ct.phase')], ['alarms', T('hmi.alarms')], ['trend', T('hmie.ct.trend')], ['text', T('hmie.t.text')]];
 function fpPreviewObj() { return $('#fp-obj').value; }
 function renderFpEditor() {
   const f = $('#fp-form'); f.textContent = '';
-  if (!doc) { f.append(h('p', { class: 'hint' }, 'Kies of maak een faceplate.')); return; }
+  if (!doc) { f.append(h('p', { class: 'hint' }, T('hmie.pick_fp'))); return; }
   const re = () => { renderFpEditor(); };
   const g = (target, spec, help) => { const [row, hp] = field(target, spec, () => { renderFpPreview(); }, help); const lab = row.firstChild, inp = row.lastChild; return hp ? [lab, h('div', {}, inp, hp)] : [lab, inp]; };
-  f.append(h('h3', {}, 'Faceplate ' + name));
-  const tplInput = h('input', { value: (doc.appliesTo || []).join(', '), placeholder: 'bv. Klep, Regelklep' });
+  f.append(h('h3', {}, T('hmie.faceplate_name', { name })));
+  const tplInput = h('input', { value: (doc.appliesTo || []).join(', '), placeholder: T('hmie.eg_templates') });
   tplInput.onchange = () => { checkpoint(); doc.appliesTo = tplInput.value.split(',').map(s => s.trim()).filter(Boolean); updateState(); fillFpObjects(); };
-  f.append(h('div', { class: 'grid' }, ...g(doc, ['title', 'Titel', 'text', { placeholder: '{object}' }]), h('label', {}, 'Voor templates'), tplInput, ...g(doc, ['width', 'Breedte (px)', 'num'])));
+  f.append(h('div', { class: 'grid' }, ...g(doc, ['title', T('hmie.title'), 'text', { placeholder: '{object}' }]), h('label', {}, T('hmie.for_templates')), tplInput, ...g(doc, ['width', T('hmie.width_px'), 'num'])));
   // Right-click menu
-  f.append(h('div', { class: 'card' }, h('div', { class: 'hd' }, h('b', { style: 'flex:1' }, 'Menu (rechtermuisknop op het symbool)'), h('button', { onclick: () => { checkpoint(); (doc.menu = doc.menu || []).push({ text: 'Nieuw', attr: '', value: true }); re(); updateState(); } }, '＋ Regel')),
-    h('div', { class: 'bd' }, (doc.menu || []).length ? menuTable(doc.menu, re) : h('div', { class: 'meta' }, 'Nog geen menuregels. Bijvoorbeeld "Open sturen" → attribuut Open = true. Faceplate openen en trend staan er altijd in.'))));
+  f.append(h('div', { class: 'card' }, h('div', { class: 'hd' }, h('b', { style: 'flex:1' }, T('hmie.menu')), h('button', { onclick: () => { checkpoint(); (doc.menu = doc.menu || []).push({ text: T('hmie.new_row'), attr: '', value: true }); re(); updateState(); } }, T('hmie.add_row'))),
+    h('div', { class: 'bd' }, (doc.menu || []).length ? menuTable(doc.menu, re) : h('div', { class: 'meta' }, T('hmie.no_menu')))));
   (doc.sections || []).forEach((sec, si) => {
     const title = h('input', { value: sec.title || '' }); title.onchange = () => { checkpoint(); sec.title = title.value; renderFpPreview(); updateState(); };
-    const addSel = h('select', {}, h('option', { value: '' }, '＋ Bediening…'), CONTROL_TYPES.map(([v, t]) => h('option', { value: v }, t)));
+    const addSel = h('select', {}, h('option', { value: '' }, T('hmie.add_control')), CONTROL_TYPES_FN().map(([v, t]) => h('option', { value: v }, t)));
     addSel.onchange = () => { if (!addSel.value) return; checkpoint(); sec.controls.push(newControl(addSel.value)); re(); updateState(); };
     const body = h('div', { class: 'bd' });
     sec.controls.forEach((c, ci) => body.append(controlEditor(sec, c, ci, re)));
-    if (!sec.controls.length) body.append(h('div', { class: 'meta' }, 'Leeg.'));
+    if (!sec.controls.length) body.append(h('div', { class: 'meta' }, T('hmie.empty')));
     f.append(h('div', { class: 'card' }, h('div', { class: 'hd' }, title, addSel,
-      h('button', { class: 'icon', title: 'Omhoog', onclick: () => { if (si) { checkpoint(); [doc.sections[si - 1], doc.sections[si]] = [doc.sections[si], doc.sections[si - 1]]; re(); updateState(); } } }, '▲'),
-      h('button', { class: 'icon', title: 'Sectie verwijderen', onclick: () => { if (sec.controls.length && !confirm('Sectie met bedieningen verwijderen?')) return; checkpoint(); doc.sections.splice(si, 1); re(); updateState(); } }, '✕')), body));
+      h('button', { class: 'icon', title: T('hmie.up'), onclick: () => { if (si) { checkpoint(); [doc.sections[si - 1], doc.sections[si]] = [doc.sections[si], doc.sections[si - 1]]; re(); updateState(); } } }, '▲'),
+      h('button', { class: 'icon', title: T('hmie.remove_section'), onclick: () => { if (sec.controls.length && !confirm(T('hmie.remove_section_confirm'))) return; checkpoint(); doc.sections.splice(si, 1); re(); updateState(); } }, '✕')), body));
   });
-  f.append(h('button', { onclick: () => { checkpoint(); doc.sections.push({ title: 'Nieuwe sectie', controls: [] }); re(); updateState(); } }, '＋ Sectie'));
+  f.append(h('button', { onclick: () => { checkpoint(); doc.sections.push({ title: T('hmie.new_section'), controls: [] }); re(); updateState(); } }, T('hmie.add_section')));
   fillFpObjects(); renderFpPreview();
 }
 function newControl(type) {
   const id = uid('c');
   switch (type) {
-    case 'buttons': return { id, type, label: 'Modus', buttons: [{ text: 'Auto', attr: 'Hand', value: false, activeWhen: [{ attr: 'Hand', op: '!=', value: true }] }, { text: 'Hand', attr: 'Hand', value: true, confirm: true, activeWhen: [{ attr: 'Hand', op: '==', value: true }] }] };
-    case 'state': return { id, type, label: 'Toestand', map: [{ when: [{ attr: 'Status', op: '==', value: 1 }], text: 'Aan' }, { when: [], text: 'Uit' }] };
-    case 'phase': return { id, type, label: 'Fase', stateAttr: 'FaseStatus', commandAttr: 'FaseCommando', states: clone(H.ISA88_STATES), commands: clone(H.ISA88_COMMANDS) };
-    case 'setpoint': return { id, type, label: 'Setpoint', attr: 'SP', confirm: true };
-    case 'trend': return { id, type, label: 'Trend', attrs: [] };
+    case 'buttons': return { id, type, label: T('hmie.mode'), buttons: [{ text: 'Auto', attr: 'Hand', value: false, activeWhen: [{ attr: 'Hand', op: '!=', value: true }] }, { text: 'Hand', attr: 'Hand', value: true, confirm: true, activeWhen: [{ attr: 'Hand', op: '==', value: true }] }] };
+    case 'state': return { id, type, label: T('hmie.state'), map: [{ when: [{ attr: 'Status', op: '==', value: 1 }], text: T('common.on') }, { when: [], text: T('common.off') }] };
+    case 'phase': return { id, type, label: T('hmi.fp.phase'), stateAttr: 'FaseStatus', commandAttr: 'FaseCommando', states: clone(H.ISA88_STATES), commands: clone(H.ISA88_COMMANDS) };
+    case 'setpoint': return { id, type, label: T('hmie.setpoint'), attr: 'SP', confirm: true };
+    case 'trend': return { id, type, label: T('nav.trend'), attrs: [] };
     case 'text': return { id, type, text: '' };
-    case 'alarms': return { id, type, label: 'Alarmen' };
-    default: return { id, type, label: 'Waarde', attr: '' };
+    case 'alarms': return { id, type, label: T('hmi.alarms') };
+    default: return { id, type, label: T('hmie.t.value'), attr: '' };
   }
 }
 function controlEditor(sec, c, ci, re) {
   const obj = fpPreviewObj(); const al = attrList(obj);
   const g = (target, spec, help) => { const [row, hp] = field(target, spec, () => renderFpPreview(), help); return hp ? [row.firstChild, h('div', {}, row.lastChild, hp)] : [row.firstChild, row.lastChild]; };
   const box = h('div', { class: 'ctl' });
-  box.append(h('div', { class: 'hd' }, h('span', { class: 'ty' }, CONTROL_TYPES.find(t => t[0] === c.type)?.[1] || c.type), h('span', { style: 'flex:1' }),
-    h('button', { class: 'icon', title: 'Omhoog', onclick: () => { if (ci) { checkpoint(); [sec.controls[ci - 1], sec.controls[ci]] = [sec.controls[ci], sec.controls[ci - 1]]; re(); updateState(); } } }, '▲'),
-    h('button', { class: 'icon', title: 'Omlaag', onclick: () => { if (ci < sec.controls.length - 1) { checkpoint(); [sec.controls[ci + 1], sec.controls[ci]] = [sec.controls[ci], sec.controls[ci + 1]]; re(); updateState(); } } }, '▼'),
-    h('button', { class: 'icon', title: 'Verwijderen', onclick: () => { checkpoint(); sec.controls.splice(ci, 1); re(); updateState(); } }, '✕')));
+  box.append(h('div', { class: 'hd' }, h('span', { class: 'ty' }, CONTROL_TYPES_FN().find(t => t[0] === c.type)?.[1] || c.type), h('span', { style: 'flex:1' }),
+    h('button', { class: 'icon', title: T('hmie.up'), onclick: () => { if (ci) { checkpoint(); [sec.controls[ci - 1], sec.controls[ci]] = [sec.controls[ci], sec.controls[ci - 1]]; re(); updateState(); } } }, '▲'),
+    h('button', { class: 'icon', title: T('hmie.down'), onclick: () => { if (ci < sec.controls.length - 1) { checkpoint(); [sec.controls[ci + 1], sec.controls[ci]] = [sec.controls[ci], sec.controls[ci + 1]]; re(); updateState(); } } }, '▼'),
+    h('button', { class: 'icon', title: T('eng.delete'), onclick: () => { checkpoint(); sec.controls.splice(ci, 1); re(); updateState(); } }, '✕')));
   const grid = h('div', { class: 'grid' });
-  if (c.type !== 'text') grid.append(...g(c, ['label', 'Label', 'text']));
+  if (c.type !== 'text') grid.append(...g(c, ['label', T('hmie.label'), 'text']));
   switch (c.type) {
-    case 'value': grid.append(...g(c, ['attr', 'Attribuut', 'text', { list: al }]), ...g(c, ['unit', 'Eenheid', 'text', { placeholder: 'uit de tag' }]), ...g(c, ['decimals', 'Decimalen', 'num']), ...g(c, ['onText', 'Tekst bij waar', 'text']), ...g(c, ['offText', 'Tekst bij onwaar', 'text']), ...g(c, ['big', 'Groot', 'check'])); break;
-    case 'setpoint': grid.append(...g(c, ['attr', 'Attribuut', 'text', { list: al }]), ...g(c, ['min', 'Min', 'num']), ...g(c, ['max', 'Max', 'num']), ...g(c, ['unit', 'Eenheid', 'text']), ...g(c, ['confirm', 'Bevestigen', 'check', { defaultOn: true }]), ...g(c, ['enabledWhen', 'Alleen als', 'conds', 'bv. Hand == true'])); break;
-    case 'text': grid.append(...g(c, ['text', 'Tekst', 'area'])); break;
+    case 'value': grid.append(...g(c, ['attr', T('eng.col.attribute'), 'text', { list: al }]), ...g(c, ['unit', T('eng.col.unit'), 'text', { placeholder: T('hmie.from_tag') }]), ...g(c, ['decimals', T('hmie.decimals'), 'num']), ...g(c, ['onText', T('hmie.on_text'), 'text']), ...g(c, ['offText', T('hmie.off_text'), 'text']), ...g(c, ['big', T('hmie.big'), 'check'])); break;
+    case 'setpoint': grid.append(...g(c, ['attr', T('eng.col.attribute'), 'text', { list: al }]), ...g(c, ['min', T('trend.col.min'), 'num']), ...g(c, ['max', T('trend.col.max'), 'num']), ...g(c, ['unit', T('eng.col.unit'), 'text']), ...g(c, ['confirm', T('hmie.confirm'), 'check', { defaultOn: true }]), ...g(c, ['enabledWhen', T('hmie.only_if'), 'conds', T('hmie.eg_only_if')])); break;
+    case 'text': grid.append(...g(c, ['text', T('hmie.t.text'), 'area'])); break;
     case 'trend': {
       const t = h('input', { value: (c.attrs || []).join(', '), list: al, placeholder: 'Temp, Niveau' });
       t.onchange = () => { checkpoint(); c.attrs = t.value.split(',').map(s => s.trim()).filter(Boolean); renderFpPreview(); updateState(); };
       grid.append(h('label', {}, 'Attributen'), t); break;
     }
     case 'state': {
-      grid.append(h('label', {}, 'Teksten'), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, 'Als'), h('th', {}, 'Tekst'), h('th', {}, 'Kleur'), h('th', {})),
-        (c.map || []).map((m, i) => h('tr', {}, h('td', {}, field(m, ['when', '', 'conds', 'leeg = anders'], () => renderFpPreview())[0].lastChild), h('td', {}, field(m, ['text', '', 'text'], () => renderFpPreview())[0].lastChild), h('td', {}, field(m, ['color', '', 'text', { placeholder: '—' }], () => renderFpPreview())[0].lastChild),
+      grid.append(h('label', {}, T('hmie.texts')), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, T('hmie.when')), h('th', {}, T('hmie.t.text')), h('th', {}, T('hmie.color')), h('th', {})),
+        (c.map || []).map((m, i) => h('tr', {}, h('td', {}, field(m, ['when', '', 'conds', T('hmie.empty_else')], () => renderFpPreview())[0].lastChild), h('td', {}, field(m, ['text', '', 'text'], () => renderFpPreview())[0].lastChild), h('td', {}, field(m, ['color', '', 'text', { placeholder: '—' }], () => renderFpPreview())[0].lastChild),
           h('td', {}, h('button', { class: 'icon', onclick: () => { checkpoint(); c.map.splice(i, 1); re(); updateState(); } }, '✕'))))),
-        h('button', { onclick: () => { checkpoint(); (c.map = c.map || []).splice(Math.max(0, (c.map || []).length - 1), 0, { when: [], text: '' }); re(); updateState(); } }, '＋ Regel')));
+        h('button', { onclick: () => { checkpoint(); (c.map = c.map || []).splice(Math.max(0, (c.map || []).length - 1), 0, { when: [], text: '' }); re(); updateState(); } }, T('hmie.add_row'))));
       break;
     }
     case 'buttons':
-      grid.append(...g(c, ['enabledWhen', 'Alleen als', 'conds', 'bv. Hand == true'], 'Bijvoorbeeld: open/dicht alleen in hand.'));
-      grid.append(h('label', {}, 'Knoppen'), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, 'Tekst'), h('th', {}, 'Attribuut'), h('th', {}, 'Waarde'), h('th', {}, 'Actief als'), h('th', { title: 'Bevestigen' }, '✓?'), h('th', {})),
+      grid.append(...g(c, ['enabledWhen', T('hmie.only_if'), 'conds', T('hmie.eg_only_if')], T('hmie.only_if_help')));
+      grid.append(h('label', {}, T('hmie.ct.buttons')), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, T('hmie.t.text')), h('th', {}, T('eng.col.attribute')), h('th', {}, T('hmie.t.value')), h('th', {}, T('hmie.active_when')), h('th', { title: T('hmie.confirm') }, '✓?'), h('th', {})),
         (c.buttons || []).map((b, i) => h('tr', {}, h('td', {}, field(b, ['text', '', 'text'], () => renderFpPreview())[0].lastChild), h('td', {}, field(b, ['attr', '', 'text', { list: al }], () => renderFpPreview())[0].lastChild), h('td', { style: 'width:60px' }, field(b, ['value', '', 'value'], () => renderFpPreview())[0].lastChild),
           h('td', {}, field(b, ['activeWhen', '', 'conds', ''], () => renderFpPreview())[0].lastChild), h('td', {}, field(b, ['confirm', '', 'check'], () => renderFpPreview())[0].lastChild),
           h('td', {}, h('button', { class: 'icon', onclick: () => { checkpoint(); c.buttons.splice(i, 1); re(); updateState(); } }, '✕'))))),
-        h('button', { onclick: () => { checkpoint(); (c.buttons = c.buttons || []).push({ text: 'Knop', attr: '', value: true }); re(); updateState(); } }, '＋ Knop')));
+        h('button', { onclick: () => { checkpoint(); (c.buttons = c.buttons || []).push({ text: T('hmi.button'), attr: '', value: true }); re(); updateState(); } }, T('hmie.add_button'))));
       break;
     case 'phase':
-      grid.append(...g(c, ['stateAttr', 'Toestand-attribuut', 'text', { list: al }]), ...g(c, ['commandAttr', 'Commando-attribuut', 'text', { list: al }]), ...g(c, ['enabledWhen', 'Alleen als', 'conds']));
+      grid.append(...g(c, ['stateAttr', T('hmie.state_attr'), 'text', { list: al }]), ...g(c, ['commandAttr', T('hmie.command_attr'), 'text', { list: al }]), ...g(c, ['enabledWhen', T('hmie.only_if'), 'conds']));
       if (!c.states?.length) c.states = clone(H.ISA88_STATES);
       if (!c.commands?.length) c.commands = clone(H.ISA88_COMMANDS);
-      grid.append(h('label', {}, 'Toestanden'), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, 'Waarde'), h('th', {}, 'Tekst'), h('th', {})),
+      grid.append(h('label', {}, T('hmie.states')), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, T('hmie.t.value')), h('th', {}, T('hmie.t.text')), h('th', {})),
         c.states.map((s, i) => h('tr', {}, h('td', { style: 'width:70px' }, field(s, ['value', '', 'value'], () => renderFpPreview())[0].lastChild), h('td', {}, field(s, ['text', '', 'text'], () => renderFpPreview())[0].lastChild), h('td', {}, h('button', { class: 'icon', onclick: () => { checkpoint(); c.states.splice(i, 1); re(); updateState(); } }, '✕'))))),
-        h('button', { onclick: () => { checkpoint(); c.states.push({ value: c.states.length, text: '' }); re(); updateState(); } }, '＋ Toestand')));
-      grid.append(h('label', {}, 'Commando\'s'), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, 'Knop'), h('th', {}, 'Waarde'), h('th', { title: 'Toegestaan in toestanden (waarden, komma-gescheiden)' }, 'Mag in'), h('th', { title: 'Bevestigen' }, '✓?'), h('th', {})),
+        h('button', { onclick: () => { checkpoint(); c.states.push({ value: c.states.length, text: '' }); re(); updateState(); } }, T('hmie.add_state'))));
+      grid.append(h('label', {}, 'Commando\'s'), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, T('hmi.button')), h('th', {}, T('hmie.t.value')), h('th', { title: T('hmie.allowed_tip') }, T('hmie.allowed')), h('th', { title: T('hmie.confirm') }, '✓?'), h('th', {})),
         c.commands.map((cm, i) => {
           const allowed = h('input', { value: (cm.allowedIn || []).join(', ') }); allowed.onchange = () => { checkpoint(); cm.allowedIn = allowed.value.split(',').map(s => s.trim()).filter(Boolean).map(parseVal); renderFpPreview(); updateState(); };
           return h('tr', {}, h('td', {}, field(cm, ['text', '', 'text'], () => renderFpPreview())[0].lastChild), h('td', { style: 'width:60px' }, field(cm, ['value', '', 'value'], () => renderFpPreview())[0].lastChild), h('td', {}, allowed), h('td', {}, field(cm, ['confirm', '', 'check'], () => renderFpPreview())[0].lastChild), h('td', {}, h('button', { class: 'icon', onclick: () => { checkpoint(); c.commands.splice(i, 1); re(); updateState(); } }, '✕')));
         })),
-        h('button', { onclick: () => { checkpoint(); c.commands.push({ text: 'Commando', value: 0, allowedIn: [] }); re(); updateState(); } }, '＋ Commando'),
-        h('div', { class: 'meta' }, 'De standaardnummers zijn een voorstel; zet ze gelijk aan de fase-interface in je PLC.')));
+        h('button', { onclick: () => { checkpoint(); c.commands.push({ text: T('hmie.command'), value: 0, allowedIn: [] }); re(); updateState(); } }, T('hmie.add_command')),
+        h('div', { class: 'meta' }, T('hmie.phase_help'))));
       break;
   }
   box.append(grid);
@@ -1016,7 +1017,7 @@ function controlEditor(sec, c, ci, re) {
 }
 function menuTable(menu, re) {
   const al = attrList(fpPreviewObj());
-  return h('table', { class: 'mini' }, h('tr', {}, h('th', {}, 'Tekst'), h('th', {}, 'Attribuut'), h('th', {}, 'Waarde'), h('th', {}, 'Alleen als'), h('th', { title: 'Bevestigen' }, '✓?'), h('th', {})),
+  return h('table', { class: 'mini' }, h('tr', {}, h('th', {}, T('hmie.t.text')), h('th', {}, T('eng.col.attribute')), h('th', {}, T('hmie.t.value')), h('th', {}, T('hmie.only_if')), h('th', { title: T('hmie.confirm') }, '✓?'), h('th', {})),
     menu.map((m, i) => h('tr', {}, h('td', {}, field(m, ['text', '', 'text'], () => { })[0].lastChild), h('td', {}, field(m, ['attr', '', 'text', { list: al }], () => { })[0].lastChild), h('td', { style: 'width:60px' }, field(m, ['value', '', 'value'], () => { })[0].lastChild),
       h('td', {}, field(m, ['enabledWhen', '', 'conds'], () => { })[0].lastChild), h('td', {}, field(m, ['confirm', '', 'check'], () => { })[0].lastChild),
       h('td', {}, h('button', { class: 'icon', onclick: () => { checkpoint(); menu.splice(i, 1); re(); updateState(); } }, '✕')))));
@@ -1025,21 +1026,21 @@ function fillFpObjects() {
   const s = $('#fp-obj'), cur = s.value;
   const tpls = new Set(doc?.appliesTo || []);
   const list = [...objects.values()].filter(o => !tpls.size || tpls.has(o.template));
-  s.replaceChildren(h('option', { value: '' }, list.length ? '— kies een object —' : '— geen object van deze templates —'), ...list.map(o => h('option', { value: o.name }, `${o.name} (${o.template})`)));
+  s.replaceChildren(h('option', { value: '' }, list.length ? T('hmie.pick_object') : T('hmie.no_object')), ...list.map(o => h('option', { value: o.name }, `${o.name} (${o.template})`)));
   s.value = list.some(o => o.name === cur) ? cur : (list[0]?.name || '');
 }
 let fpView = null;
 function renderFpPreview() {
   if (kind !== 'faceplate' || !doc) return;
   const obj = fpPreviewObj() || 'OBJECT';
-  $('#fp-prev-title').textContent = H.fill(doc.title || '{object}', { object: obj, description: objects.get(obj)?.description || '' });
-  fpView = H.renderFaceplate($('#fp-prev'), doc, obj, { value: t => values.get(t), tags, alarms: () => [], canWrite: true, preview: !fpPreviewObj(), write: (t, v, o) => toast(`Voorbeeld: ${o.text} → ${t} = ${JSON.stringify(v)} (niet geschreven)`), trend: l => toast('Voorbeeld: trend ' + l.join(', ')) });
+  $('#fp-prev-title').textContent = H.fill(H.L(doc, 'title') || '{object}', { object: obj, description: H.L(objects.get(obj), 'description') });
+  fpView = H.renderFaceplate($('#fp-prev'), doc, obj, { value: t => values.get(t), tags, alarms: () => [], canWrite: true, preview: !fpPreviewObj(), write: (t, v, o) => toast(T('hmie.preview_write', { text: o.text, tag: t, value: JSON.stringify(v) })), trend: l => toast(T('hmie.preview_trend', { tags: l.join(', ') })) });
 }
 $('#fp-obj').onchange = () => renderFpEditor();
 
 // ---------------------------------------------------------------- toolbar actions
 document.querySelectorAll('#kinds button').forEach(b => b.onclick = async () => {
-  if (dirty() && !confirm('Niet opgeslagen wijzigingen weggooien?')) return;
+  if (dirty() && !confirm(T('hmie.discard_confirm'))) return;
   savedJson = null; doc = null;
   kind = b.dataset.k; tool = 'select'; sel.clear(); previewState = 0;
   fillDocSel();
@@ -1051,21 +1052,21 @@ $('#doc-sel').onchange = () => openDoc($('#doc-sel').value);
 $('#b-undo').onclick = doUndo; $('#b-redo').onclick = doRedo; $('#z-fit').onclick = fit;
 $('#grid').onchange = () => draw();
 $('#b-new').onclick = () => {
-  $('#new-title').textContent = { display: 'Nieuw procesbeeld', symbol: 'Nieuw symbool', faceplate: 'Nieuwe faceplate' }[kind];
+  $('#new-title').textContent = { display: T('hmie.new_display'), symbol: T('hmie.new_symbol'), faceplate: T('hmie.new_faceplate') }[kind];
   const s = $('#new-copy'); s.textContent = '';
-  s.append(h('option', { value: '' }, kind === 'display' ? 'leeg beeld met standaardlagen' : 'leeg'));
+  s.append(h('option', { value: '' }, kind === 'display' ? T('hmie.empty_display') : T('hmie.blank')));
   const builtins = kind === 'symbol' ? H.BUILTIN_SYMBOLS : kind === 'faceplate' ? H.BUILTIN_FACEPLATES : {};
-  for (const n of Object.keys(builtins)) s.append(h('option', { value: 'builtin:' + n }, 'kopie van ingebouwd: ' + n));
-  for (const d of docs.filter(d => d.kind === kind)) s.append(h('option', { value: d.name }, 'kopie van ' + d.name));
+  for (const n of Object.keys(builtins)) s.append(h('option', { value: 'builtin:' + n }, T('hmie.copy_builtin', { name: n })));
+  for (const d of docs.filter(d => d.kind === kind)) s.append(h('option', { value: d.name }, T('hmie.copy_of', { name: d.name })));
   $('#new-name').value = ''; $('#new-err').textContent = ''; $('#d-new').showModal();
 };
 $('#f-new').onsubmit = async ev => {
   if (ev.submitter?.value !== 'ok') return;
   ev.preventDefault();
   const n = $('#new-name').value.trim();
-  if (!/^[\p{L}\p{N} _\-.+()&/]{1,80}$/u.test(n) || n !== $('#new-name').value.replace(/^\s+|\s+$/g, '')) { $('#new-err').textContent = 'Gebruik letters, cijfers, spatie en _-.+()&/ (max. 80).'; return; }
-  if (docs.some(d => d.kind === kind && d.name === n)) { $('#new-err').textContent = 'Die naam bestaat al.'; return; }
-  if (dirty() && !confirm('Niet opgeslagen wijzigingen weggooien?')) return;
+  if (!/^[\p{L}\p{N} _\-.+()&/]{1,80}$/u.test(n) || n !== $('#new-name').value.replace(/^\s+|\s+$/g, '')) { $('#new-err').textContent = T('hmie.name_rule'); return; }
+  if (docs.some(d => d.kind === kind && d.name === n)) { $('#new-err').textContent = T('hmie.name_exists'); return; }
+  if (dirty() && !confirm(T('hmie.discard_confirm'))) return;
   const from = $('#new-copy').value;
   let d;
   if (!from) d = emptyDoc(kind);
@@ -1079,7 +1080,7 @@ $('#f-new').onsubmit = async ev => {
 };
 function openSave() {
   if (!doc) return;
-  $('#save-sub').textContent = `${{ display: 'Procesbeeld', symbol: 'Symbool', faceplate: 'Faceplate' }[kind]} ${name}${version ? ' · nu v' + version : ' · eerste versie'}`;
+  $('#save-sub').textContent = `${{ display: T('hmie.display'), symbol: T('hmie.t.symbol'), faceplate: T('hmie.faceplate') }[kind]} ${name}${version ? T('hmie.now_v', { version }) : T('hmie.first_version')}`;
   $('#save-comment').value = ''; $('#save-err').textContent = ''; $('#save-release').checked = false; $('#d-save').showModal();
 }
 $('#b-save').onclick = openSave;
@@ -1089,29 +1090,29 @@ $('#f-save').onsubmit = async ev => {
   try {
     const r = await api('/api/hmi/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, name, doc, comment: $('#save-comment').value, release: $('#save-release').checked }) });
     version = r.version; if (r.released) released = r.version; savedJson = JSON.stringify(doc);
-    $('#d-save').close(); toast(`Opgeslagen als v${r.version}${r.released ? ' en vrijgegeven' : ''}`);
+    $('#d-save').close(); toast(T(r.released ? 'hmie.saved_released' : 'hmie.saved_as', { version: r.version }));
     await refreshList(); if (kind !== 'display') { await loadLib(); renderTools(); }
     updateState();
   } catch (e) { $('#save-err').textContent = e.message; }
 };
 async function release(v) {
-  const comment = prompt(`Versie ${v} van ${name} vrijgeven aan operators. Opmerking voor de audit trail:`, '');
+  const comment = prompt(T('hmie.release_prompt', { version: v, name }), '');
   if (comment === null) return;
-  try { await api('/api/hmi/release', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, name, version: v, comment }) }); released = v; toast(`v${v} vrijgegeven`); await refreshList(); if (kind !== 'display') await loadLib(); updateState(); }
+  try { await api('/api/hmi/release', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, name, version: v, comment }) }); released = v; toast(T('hmie.released_toast', { version: v })); await refreshList(); if (kind !== 'display') await loadLib(); updateState(); }
   catch (e) { toast(e.message, true); }
 }
-$('#b-release').onclick = () => { if (dirty()) return toast('Sla eerst op; vrijgeven kan alleen een opgeslagen versie.', true); release(version); };
+$('#b-release').onclick = () => { if (dirty()) return toast(T('hmie.save_first'), true); release(version); };
 $('#b-versions').onclick = async () => {
   try {
     const rows = await api(`/api/hmi/history?kind=${kind}&name=${encodeURIComponent(name)}`);
     $('#ver-name').textContent = name;
-    $('#ver-rows').replaceChildren(...rows.map(r => h('tr', {}, h('td', {}, 'v' + r.version, r.version === released ? h('span', { class: 'ok' }, ' ● vrijgegeven') : ''), h('td', {}, r.saved_by), h('td', {}, new Date(r.saved_at).toLocaleString('nl-NL')), h('td', {}, r.comment || ''),
-      h('td', {}, r.version !== released ? h('button', { onclick: () => { $('#d-versions').close(); release(r.version); } }, 'Vrijgeven') : '', ' ',
-        h('button', { onclick: async () => { if (dirty() && !confirm('Niet opgeslagen wijzigingen weggooien?')) return; const d = await api(`/api/hmi/doc?kind=${kind}&name=${encodeURIComponent(name)}&version=${r.version}`); $('#d-versions').close(); checkpoint(); doc = d.doc; afterRestore(); toast(`v${r.version} geladen; opslaan maakt er een nieuwe versie van`); } }, 'Openen')))));
+    $('#ver-rows').replaceChildren(...rows.map(r => h('tr', {}, h('td', {}, 'v' + r.version, r.version === released ? h('span', { class: 'ok' }, T('hmie.released_mark')) : ''), h('td', {}, r.saved_by), h('td', {}, I18n.dateTime(r.saved_at)), h('td', {}, r.comment || ''),
+      h('td', {}, r.version !== released ? h('button', { onclick: () => { $('#d-versions').close(); release(r.version); } }, T('hmie.release_btn')) : '', ' ',
+        h('button', { onclick: async () => { if (dirty() && !confirm(T('hmie.discard_confirm'))) return; const d = await api(`/api/hmi/doc?kind=${kind}&name=${encodeURIComponent(name)}&version=${r.version}`); $('#d-versions').close(); checkpoint(); doc = d.doc; afterRestore(); toast(T('hmie.loaded_v', { version: r.version })); } }, T('hmie.open'))))));
     $('#d-versions').showModal();
   } catch (e) { toast(e.message, true); }
 };
-$('#b-preview').onclick = () => { if (dirty()) toast('Let op: het voorbeeld toont de laatst opgeslagen versie.'); open('/hmi?d=' + encodeURIComponent(name) + '&version=latest', '_blank'); };
+$('#b-preview').onclick = () => { if (dirty()) toast(T('hmie.preview_saved')); open('/hmi?d=' + encodeURIComponent(name) + '&version=latest', '_blank'); };
 addEventListener('beforeunload', ev => { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
 
 // ---------------------------------------------------------------- start
@@ -1125,14 +1126,14 @@ async function start() {
     const last = localStorage.getItem('hmi-edit-display');
     const first = docs.find(d => d.kind === 'display')?.name;
     await openDoc(last && docs.some(d => d.kind === 'display' && d.name === last) ? last : (first || ''));
-    if (!first) toast('Nog geen procesbeelden: klik op Nieuw… om te beginnen.');
+    if (!first) toast(T('hmie.no_displays_yet'));
     // Live values for the faceplate preview.
     const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws');
     let t = null;
     ws.onmessage = ev => { const m = JSON.parse(ev.data); (m.snapshot || []).concat(m.updates || []).forEach(s => values.set(s.tag, s)); if (kind === 'faceplate' && fpView && !t) t = setTimeout(() => { t = null; fpView.update(); }, 300); };
-  } catch (e) { toast(e.message, true); $('#state').textContent = 'fout: ' + e.message; }
+  } catch (e) { toast(e.message, true); $('#state').textContent = T('common.error', { msg: e.message }); }
 }
-start();
+I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
 </body>
 </html>

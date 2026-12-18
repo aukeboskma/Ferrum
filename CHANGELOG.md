@@ -11,6 +11,13 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
+- Meertaligheid: Engels is de basistaal van alle schermen (operator, engineering, trend,
+  procesbeelden, faceplates), Nederlands wordt meegeleverd. Taal per gebruiker
+  (taalmenu, `language` per gebruiker, `[i18n] default_language`), extra talen als
+  catalogusbestand in `[i18n] dir`, datum- en getalnotatie per taal. Vertaalbare
+  omschrijvingen (`description_i18n`), alarmteksten (`message_i18n`), teksten in
+  procesbeelden (`<veld>_i18n`) en staptekstcatalogus per taal met terugval. Zie
+  `docs/i18n.md`.
 - Grafische procesbeelden (`/hmi`) en editor (`/hmi/edit`): lagen (P&ID, tanks/lijnen/
   machines, waarden, tagnamen; operator mag lagen aan/uit zetten), vrij te plaatsen
   leidingen met stromingsanimatie, symbolen, waarden met eigen opmaak, balken, knoppen en

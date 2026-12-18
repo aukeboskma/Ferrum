@@ -86,6 +86,9 @@ pub struct ResolvedTag {
     pub scan_group: String,
     pub unit: Option<String>,
     pub description: String,
+    /// `description` in other languages (template, merged with the instance override).
+    #[serde(skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub description_i18n: ferrum_core::i18n::Translations,
     pub alarms: Vec<ferrum_core::alarm::AlarmDef>,
 }
 
@@ -505,6 +508,17 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             description: ov
                 .and_then(|o| o.description.clone())
                 .unwrap_or(a.description.clone()),
+            description_i18n: match ov {
+                // An instance with its own base description does not inherit the
+                // template's translations: they translate a different text.
+                Some(o) if o.description.is_some() => o.description_i18n.clone(),
+                Some(o) => {
+                    let mut m = a.description_i18n.clone();
+                    m.extend(o.description_i18n.clone());
+                    m
+                }
+                None => a.description_i18n.clone(),
+            },
             alarms: a.alarms.clone(),
         });
     }

@@ -22,6 +22,7 @@ mod auth;
 mod config;
 mod eng;
 mod hmi;
+mod i18n;
 mod logfilter;
 mod mqtt;
 mod scripts;
@@ -95,6 +96,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
                 parent: i.parent.clone(),
                 level: t.map(|t| t.level.to_string()).unwrap_or_default(),
                 description: i.description.clone(),
+                description_i18n: i.description_i18n.clone(),
             }
         })
         .collect();
@@ -130,6 +132,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
                 publish: t.publish,
                 unit: t.unit.clone(),
                 description: t.description.clone(),
+                description_i18n: t.description_i18n.clone(),
                 alarms: t.alarms.clone(),
                 role: t.role,
             })
@@ -206,6 +209,7 @@ async fn main() -> Result<()> {
                     publish: cfg.mqtt.as_ref().is_some_and(|m| m.publish_all_tags),
                     unit: None,
                     description: String::new(),
+                    description_i18n: Default::default(),
                     alarms: Vec::new(),
                     role: None,
                 })
@@ -320,6 +324,7 @@ async fn main() -> Result<()> {
             node: store
                 .as_ref()
                 .map_or_else(|| "local".to_string(), |s| s.1.clone()),
+            i18n: Arc::new(i18n::Catalogs::load(&cfg.i18n)?),
             mqtt_prefix: cfg.mqtt.as_ref().map(|m| m.prefix.clone()),
         });
         let listener = tokio::net::TcpListener::bind(&a.bind).await?;

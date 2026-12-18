@@ -166,6 +166,7 @@ mod tests {
                         condition: Condition::Above { limit: 90.0 },
                         priority: 2,
                         message: String::new(),
+                        message_i18n: Default::default(),
                         deadband: 0.0,
                     }))
                     .attr(Attribute::new("Teller", DataType::Int)),
