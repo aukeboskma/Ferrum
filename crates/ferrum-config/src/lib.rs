@@ -255,6 +255,21 @@ impl ConfigStore {
         user: &str,
         comment: Option<&str>,
     ) -> Result<Vec<Saved>, ConfigError> {
+        self.save_inner(changes, user, comment, false).await
+    }
+
+    /// Validate `changes` and return what [`ConfigStore::save`] would save, without writing.
+    pub async fn preview(&self, changes: &Changes) -> Result<Vec<Saved>, ConfigError> {
+        self.save_inner(changes, "", None, true).await
+    }
+
+    async fn save_inner(
+        &self,
+        changes: &Changes,
+        user: &str,
+        comment: Option<&str>,
+        dry_run: bool,
+    ) -> Result<Vec<Saved>, ConfigError> {
         let old = self.configured().await?;
         let mut new = old.clone();
         upsert(&mut new.templates, &changes.templates, |t| &t.name);
@@ -430,6 +445,9 @@ impl ConfigStore {
             device_versions.get(n).cloned()
         }));
 
+        if dry_run {
+            return Ok(saved);
+        }
         // Write.
         let mut c = self.client.lock().await;
         let tx = c.transaction().await?;

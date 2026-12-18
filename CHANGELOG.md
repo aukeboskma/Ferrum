@@ -7,6 +7,11 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 ## [Unreleased]
 
 ### Toegevoegd
+- Engineeringscherm in de browser (`/eng`, rol `engineer`): objecten, templates
+  (attributen, alarmen, scripts, batchkoppeling) en PLC's bewerken, wijzigingen vooraf
+  controleren met de nieuwe versienummers, opslaan, deployen en historie bekijken;
+  alles geaudit. `ConfigStore::preview` controleert wijzigingen zonder op te slaan.
+- Het deployplan noemt ook oudertemplates van gebruikte templates.
 - Rust-workspace met `ferrum-core` (waarden, kwaliteit, samples, SemVer-hulpfuncties).
 - `ferrum-s7`: S7Comm-driver voor S7-300/400 met STEP 7-adressen (Engels en Duits),
   leesoptimalisatie, echte bit-writes, per-item foutafhandeling, scan groups,

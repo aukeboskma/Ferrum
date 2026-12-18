@@ -176,6 +176,34 @@ ferrum running --node node1                       # welke versie draait er echt
 - `ferrum-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
   pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
 
+### Engineeringscherm in de browser
+
+Met `[config_db]` en een gebruiker met rol `engineer` staat op `http://<node>:8080/eng`
+(of via **Engineering** in het bedienscherm) het engineeringscherm. Alles wat de CLI kan
+voor objecten kan hier ook, zonder bestanden:
+
+- **Objecten**: ISA-95-boom, zoeken, nieuw object of kopie, template, onderdeel van
+  (alleen hogere niveaus), PLC, parameters en per attribuut afwijkingen (adres,
+  loggen, deadband, scangroep, eenheid, omschrijving). Na opslaan zie je de berekende
+  PLC-adressen en de versiehistorie.
+- **Templates**: niveau, overerving, parameters, attributen (type, adrespatroon,
+  toegang, loggen, deadband, scangroep, rol), alarmen per attribuut, Python-scripts en
+  de batchkoppeling (ISA-88).
+- **PLC's**: IP-adres, rack/slot, PDU, aan/uit en scangroepen met hun interval.
+- **Deploy**: het plan (wat erbij komt, wijzigt of verdwijnt), deployen met opmerking
+  en de laatste deploys.
+
+Wijzigingen worden eerst lokaal verzameld. Onderin staat dan direct welke versies ze
+krijgen (bv. `Pomp 1.0.0 → 1.1.0`, en elk object dat daardoor verandert) of waarom het
+model ongeldig is; pas **Opslaan** legt ze vast. Zo kan een nieuwe template met zijn
+objecten in één keer worden opgeslagen. **Import** neemt JSON in het formaat van
+`ferrum import` over, voor veel objecten tegelijk. Opslaan en deployen komen in de
+audit trail, met gebruiker en opmerking, net als bij de CLI.
+
+API (rol `engineer`): `GET /api/eng/model`, `POST /api/eng/preview`,
+`POST /api/eng/save`, `GET /api/eng/tags?instance=`, `GET /api/eng/plan`,
+`POST /api/eng/deploy`, `GET /api/eng/history?kind=&name=`, `GET /api/eng/deployments`.
+
 ### Rol per attribuut en batchkoppeling
 
 Een attribuut kan een `role` hebben: `analog`, `flow`, `counter`, `digital`, `state` of
