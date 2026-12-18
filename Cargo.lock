@@ -510,12 +510,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferrum-aveva"
+version = "0.1.0"
+dependencies = [
+ "ferrum-core",
+ "ferrum-model",
+ "ferrum-s7",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "ferrum-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
  "ferrum-audit",
+ "ferrum-aveva",
  "ferrum-config",
  "ferrum-dexpi",
  "ferrum-model",
@@ -664,6 +678,7 @@ dependencies = [
  "clap",
  "ferrum-alarms",
  "ferrum-audit",
+ "ferrum-aveva",
  "ferrum-config",
  "ferrum-core",
  "ferrum-historian",

@@ -519,7 +519,9 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
                 }
                 None => a.description_i18n.clone(),
             },
-            alarms: a.alarms.clone(),
+            alarms: ov
+                .and_then(|o| o.alarms.clone())
+                .unwrap_or_else(|| a.alarms.clone()),
         });
     }
     Ok(out)
@@ -827,6 +829,39 @@ pub(crate) mod tests {
         let t3 = vec![bad];
         let r = Resolver::new(&t3, &i2).unwrap_or_else(|e| panic!("{e}"));
         assert!(r.validate().is_err());
+    }
+
+    #[test]
+    fn alarm_and_io_overrides() {
+        use ferrum_core::alarm::{AlarmDef, Condition};
+        let t = library();
+        let mut i = plant();
+        let hi = AlarmDef {
+            name: "HI".into(),
+            condition: Condition::Above { limit: 42.0 },
+            priority: 1,
+            message: String::new(),
+            message_i18n: Default::default(),
+            deadband: 0.0,
+        };
+        if let Some(p) = i.iter_mut().find(|i| i.name == "P102") {
+            p.overrides.insert(
+                "Flow".into(),
+                AttributeOverride {
+                    alarms: Some(vec![hi.clone()]),
+                    io: Some(String::new()),
+                    ..Default::default()
+                },
+            );
+        }
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        let tags = r.all_tags().unwrap_or_else(|e| panic!("{e}"));
+        let get = |n: &str| tags.iter().find(|t| t.name == n).cloned();
+        let f2 = get("P102.Flow").unwrap_or_else(|| panic!("no P102.Flow"));
+        assert_eq!(f2.alarms, vec![hi]);
+        assert_eq!(f2.address, None, "empty io override disconnects the tag");
+        let f1 = get("P101.Flow").unwrap_or_else(|| panic!("no P101.Flow"));
+        assert!(f1.address.is_some());
     }
 
     #[test]

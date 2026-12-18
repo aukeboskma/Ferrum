@@ -331,6 +331,10 @@ pub struct AttributeOverride {
     pub unit: Option<String>,
     #[serde(default)]
     pub scan_group: Option<String>,
+    /// Per-instance alarms that replace the template's alarms on this attribute
+    /// (e.g. other limits for this one tank). `None` = the template's alarms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alarms: Option<Vec<ferrum_core::alarm::AlarmDef>>,
 }
 
 fn initial_version() -> Version {

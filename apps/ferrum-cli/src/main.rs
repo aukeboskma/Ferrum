@@ -116,6 +116,22 @@ enum Cmd {
         #[arg(long)]
         csv: Option<PathBuf>,
     },
+    /// AVEVA System Platform import: a Galaxy dump (CSV) to Ferrum templates, objects and
+    /// PLCs. Writes a JSON file for `ferrum import` (or the Import button in /eng) and
+    /// prints what could not be mapped one to one. Needs no database.
+    Aveva {
+        /// Galaxy dump file (Galaxy > Export > Galaxy Dump in the AVEVA IDE).
+        file: PathBuf,
+        /// Options (JSON): DI object -> PLC mapping, template names, levels, ...
+        #[arg(long)]
+        options: Option<PathBuf>,
+        /// Where to write the result (`{"templates":..,"devices":..,"instances":..}`).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Also write the full report as JSON.
+        #[arg(long)]
+        report: Option<PathBuf>,
+    },
     /// STEP 7 Classic import: symbol table and AWL sources to tags with absolute addresses.
     /// Writes `name;address;group;comment`, the runtime's tag CSV format.
     Step7 {
@@ -169,6 +185,15 @@ async fn main() -> Result<()> {
             group,
             csv.as_deref(),
         );
+    }
+    if let Cmd::Aveva {
+        file,
+        options,
+        out,
+        report,
+    } = &cli.cmd
+    {
+        return aveva(file, options.as_deref(), out.as_deref(), report.as_deref());
     }
     let Some(config_db) = &cli.config_db else {
         bail!("set --config-db or FERRUM_CONFIG_DB");
@@ -283,7 +308,7 @@ async fn main() -> Result<()> {
                 );
             }
         }
-        Cmd::Step7 { .. } => unreachable!("handled above"),
+        Cmd::Step7 { .. } | Cmd::Aveva { .. } => unreachable!("handled above"),
         Cmd::Series {
             name,
             template,
@@ -502,6 +527,7 @@ async fn report(saved: &[Saved], audit: Option<&AuditLog>, user: &str, comment: 
         println!("no changes");
         return;
     }
+    let mut events = Vec::new();
     for s in saved {
         let from = s
             .from
@@ -516,7 +542,7 @@ async fn report(saved: &[Saved], audit: Option<&AuditLog>, user: &str, comment: 
             s.to,
             if s.deleted { " (deleted)" } else { "" }
         );
-        if let Some(a) = audit {
+        if audit.is_some() {
             let mut e = AuditEvent::new(
                 Category::Engineering,
                 if s.deleted { "delete" } else { "save" },
@@ -532,9 +558,12 @@ async fn report(saved: &[Saved], audit: Option<&AuditLog>, user: &str, comment: 
             if let Some(c) = comment {
                 e = e.comment(c);
             }
-            if let Err(err) = a.record(&e).await {
-                eprintln!("warning: audit write failed: {err}");
-            }
+            events.push(e);
+        }
+    }
+    if let Some(a) = audit {
+        if let Err(err) = a.record_many(&events).await {
+            eprintln!("warning: audit write failed: {err}");
         }
     }
     println!("{} object(s) saved", saved.len());
@@ -620,6 +649,88 @@ fn step7(
             eprintln!("{count} tags written to {}", p.display());
         }
         None => print!("{out}"),
+    }
+    Ok(())
+}
+
+fn aveva(
+    file: &std::path::Path,
+    options: Option<&std::path::Path>,
+    out: Option<&std::path::Path>,
+    report: Option<&std::path::Path>,
+) -> Result<()> {
+    let bytes = std::fs::read(file).with_context(|| format!("read {}", file.display()))?;
+    let dump = ferrum_aveva::parse(&bytes)?;
+    let opts: ferrum_aveva::Options = match options {
+        Some(p) => serde_json::from_str(
+            &std::fs::read_to_string(p).with_context(|| format!("read {}", p.display()))?,
+        )
+        .context("options JSON")?,
+        None => Default::default(),
+    };
+    let conv = ferrum_aveva::convert(&dump, &opts);
+    let r = &conv.report;
+    println!(
+        "{} templates, {} objects, {} PLCs",
+        conv.templates.len(),
+        conv.instances.len(),
+        conv.devices.len()
+    );
+    for t in &r.templates {
+        println!(
+            "  {} -> {} ({}): {} objects, {} attributes ({} I/O{}), {} overrides, {} with alarms, {} scripts not converted",
+            t.aveva,
+            t.ferrum,
+            t.level.map(|l| l.as_str()).unwrap_or("?"),
+            t.instances,
+            t.attributes,
+            t.io_attributes,
+            if t.io_pattern { ", address pattern db/base" } else { "" },
+            t.overrides,
+            t.alarms,
+            t.scripts.len()
+        );
+        if !t.unmapped_columns.is_empty() {
+            println!("    not imported: {}", t.unmapped_columns.join(", "));
+        }
+        for s in &t.skipped_attributes {
+            println!("    skipped: {s}");
+        }
+    }
+    for d in &r.di_objects {
+        println!(
+            "  DI object {} -> PLC {} ({} objects, scan groups: {})",
+            d.name,
+            d.device,
+            d.instances,
+            d.scan_groups.join(", ")
+        );
+    }
+    println!(
+        "  names: {} follow the plant convention, {} do not",
+        r.tag_convention_ok, r.tag_convention_other_count
+    );
+    for w in &r.warnings {
+        println!("  ! {w}");
+    }
+    let changes = serde_json::json!({
+        "templates": conv.templates, "devices": conv.devices, "instances": conv.instances,
+    });
+    let text = serde_json::to_string_pretty(&changes)?;
+    match out {
+        Some(p) => {
+            std::fs::write(p, text).with_context(|| format!("write {}", p.display()))?;
+            println!(
+                "written to {}: check, then `ferrum import {}`",
+                p.display(),
+                p.display()
+            );
+        }
+        None => println!("(use --out to write the result)"),
+    }
+    if let Some(p) = report {
+        std::fs::write(p, serde_json::to_string_pretty(r)?)
+            .with_context(|| format!("write {}", p.display()))?;
     }
     Ok(())
 }

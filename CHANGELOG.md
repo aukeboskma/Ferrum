@@ -19,6 +19,20 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   geblokkeerd zolang een voorwaarde niet klopt). Ingebouwde faceplate *Lijn*. Waarden en
   kaartrijen kunnen een stapnummer als staptekst tonen. Demo uitgebreid met drie lijnen en
   xfers.
+- Import uit AVEVA System Platform (Wonderware): een Galaxy dump (CSV, ook UTF-16) wordt
+  omgezet naar Ferrum-templates, objecten en PLC's. Templates worden opgebouwd uit hun
+  instances (UDA's, extensions, I/O, alarmen, historisering, deadband, eenheden); S7-
+  adressen (`PLC01.Fast.DB110,REAL4`, `DB10.DBD4`, `MX10.3`, ...) worden een adrespatroon
+  met `db`/`base` per object, afwijkingen worden overrides. Tagnamen naar de conventie
+  (`YV_110311` → `YV110311`), ontbrekende areas, ISA-88/95-niveaus uit de containment.
+  In `/eng` onder Importeren met preview, PLC-mapping, versies na opslaan en fouten;
+  ook `ferrum aveva`. Zie `docs/aveva-import.md`.
+- Engineering: Ferrum-bestanden (JSON of CSV) importeren via bestandskeuze, objecten
+  exporteren als Ferrum-bestand (templatebibliotheek), alarmen per object
+  (`overrides.<attr>.alarms`) en I/O per object loskoppelen (`-`).
+- Bulk opslaan is veel sneller: configuratie indexeert op naam en gebruikt voorbereide
+  statements, de audit trail schrijft een batch in één transactie (`record_many`);
+  12.000 objecten in ±7 s in plaats van ±33 s (debug-build).
 - Meertaligheid: Engels is de basistaal van alle schermen (operator, engineering, trend,
   procesbeelden, faceplates), Nederlands wordt meegeleverd. Taal per gebruiker
   (taalmenu, `language` per gebruiker, `[i18n] default_language`), extra talen als

@@ -75,6 +75,20 @@
   .plan td { white-space:normal; }
   code { font-size:12.5px; }
   .tr-btn { padding:2px 6px; font-size:12px; white-space:nowrap; }
+  #import-dlg.wide-dlg { width:min(1400px, 96vw); }
+  #import-tabs button { background:none; border:0; padding:6px 10px; color:var(--muted); cursor:pointer; font:inherit; border-radius:6px; }
+  #import-tabs button.on { color:var(--text); background:var(--bg); }
+  .imp-opts { display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  .imp-opts label { display:flex; gap:6px; align-items:center; margin:0; color:var(--text); font-size:13px; }
+  .imp-opts input[type=checkbox] { width:auto; }
+  #aveva-result td input, #aveva-result td select { width:auto; min-width:90px; }
+  #aveva-result td input[type=checkbox] { min-width:0; }
+  #aveva-result td input.num { min-width:0; width:56px; }
+  #aveva-result details { margin:6px 0; }
+  #aveva-result summary { cursor:pointer; }
+  #aveva-result pre { max-height:200px; overflow:auto; background:var(--bg); padding:6px; border-radius:6px; font-size:12px; }
+  .imp-sum { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .imp-sum .pill { font-size:12px; padding:2px 8px; }
   .tr-row { display:grid; grid-template-columns:160px 1fr; gap:8px; align-items:center; margin:6px 0; }
 </style>
 </head>
@@ -100,6 +114,7 @@
       <input id="search" data-i18n-ph="eng.search" placeholder="Search…" autocomplete="off">
       <button class="btn small" id="new" data-i18n="eng.new">+ New</button>
       <button class="btn small sec" id="import" data-i18n-title="eng.import_tip" data-i18n="eng.import">Import</button>
+      <button class="btn small sec" id="export" data-i18n-title="eng.export_tip" data-i18n="eng.export">Export</button>
     </div>
     <div class="scroll tree" id="list"></div>
   </section>
@@ -124,17 +139,39 @@
   </table></div>
   <p><button class="btn small sec" id="alarm-add" data-i18n="eng.alarm.add">+ Alarm</button></p>
   <div style="display:flex; gap:8px; justify-content:flex-end">
+    <button class="btn sec" id="alarm-reset" data-i18n="eng.ov_alarms_reset" hidden>Use the template's alarms</button>
+    <span style="flex:1"></span>
     <button class="btn sec" id="alarm-cancel" data-i18n="common.cancel">Cancel</button>
     <button class="btn" id="alarm-ok">OK</button>
   </div>
 </dialog>
 
 <dialog id="import-dlg">
-  <h3 style="margin-top:0" data-i18n="eng.import_title">Import objects</h3>
-  <p class="muted" style="margin:0" data-i18n="eng.import_help"></p>
-  <label>JSON</label>
-  <textarea id="import-text" rows="16" spellcheck="false"></textarea>
-  <p class="err" id="import-err"></p>
+  <div style="display:flex; gap:12px; align-items:center">
+    <h3 style="margin:0" data-i18n="eng.import_title">Import objects</h3>
+    <div id="import-tabs">
+      <button data-itab="ferrum" class="on" data-i18n="eng.imp.tab_ferrum">Ferrum file</button>
+      <button data-itab="aveva" data-i18n="eng.imp.tab_aveva">AVEVA Galaxy dump</button>
+    </div>
+  </div>
+  <div id="imp-ferrum">
+    <p class="muted" style="margin:8px 0 0" data-i18n="eng.import_help"></p>
+    <label data-i18n="eng.imp.file">File (.json or .csv)</label>
+    <input type="file" id="import-file" accept=".json,.csv,.txt">
+    <label>JSON</label>
+    <textarea id="import-text" rows="16" spellcheck="false"></textarea>
+  </div>
+  <div id="imp-aveva" hidden>
+    <p class="muted" style="margin:8px 0 0" data-i18n="eng.imp.aveva_help"></p>
+    <div class="imp-opts">
+      <input type="file" id="aveva-file" accept=".csv,.txt">
+      <label><input type="checkbox" id="aveva-normalize" checked> <span data-i18n="eng.imp.normalize">Plant tag names (YV_110311 → YV110311)</span></label>
+      <label><input type="checkbox" id="aveva-areas" checked> <span data-i18n="eng.imp.create_areas">Create missing areas</span></label>
+      <label><input type="checkbox" id="aveva-skip"> <span data-i18n="eng.imp.skip_existing">Leave existing objects alone</span></label>
+    </div>
+    <div id="aveva-result"></div>
+  </div>
+  <p class="err" id="import-err" style="white-space:pre-line"></p>
   <div style="display:flex; gap:8px; justify-content:flex-end">
     <button class="btn sec" id="import-cancel" data-i18n="common.cancel">Cancel</button>
     <button class="btn" id="import-ok" data-i18n="eng.import_ok">Add to changes</button>
@@ -224,7 +261,7 @@ function effParams(tname) {
 function renderList() {
   const q = $('#search').value.trim().toLowerCase();
   const el = $('#list');
-  $('#new').hidden = $('#import').hidden = S.tab === 'deploy';
+  $('#new').hidden = $('#import').hidden = $('#export').hidden = S.tab === 'deploy';
   if (S.tab === 'deploy') { el.innerHTML = `<div class="pad muted">${T('eng.deploy_side')}</div>`; return; }
   const items = list(S.tab).concat(S.model[S.tab].filter(o => S.deleted[S.tab].has(o.name)));
   const match = o => !q || o.name.toLowerCase().includes(q) || I18n.text(o, 'description').toLowerCase().includes(q) || (o.template || '').toLowerCase().includes(q);
@@ -360,14 +397,15 @@ function instanceForm(i) {
   const ovRow = a => { const o = ov[a.name] || {}; const h = o.historize === true ? 'yes' : o.historize === false ? 'no' : '';
     const pu = o.publish === true ? 'yes' : o.publish === false ? 'no' : '';
     return `<tr data-a="${esc(a.name)}"><td>${esc(a.name)}</td><td class="muted">${esc(a.io || '–')}</td>
-      <td><input data-f="io" value="${esc(o.io || '')}" placeholder="${esc(T(a.io ? 'eng.as_template' : 'eng.not_connected'))}"></td>
+      <td><input data-f="io" value="${esc(o.io === '' ? '-' : (o.io || ''))}" placeholder="${esc(T(a.io ? 'eng.as_template' : 'eng.not_connected'))}" title="${esc(T('eng.io_off_tip'))}"></td>
       <td><select data-f="historize">${opt('', h, T('eng.template_default', { value: yn(a.historize) }))}${opt('yes', h, yn(true))}${opt('no', h, yn(false))}</select></td>
       <td><input data-f="log_deadband" type="number" step="any" min="0" class="num" value="${o.log_deadband ?? ''}" placeholder="${a.log_deadband ?? ''}"></td>
       <td><select data-f="publish">${opt('', pu, T('eng.template_default', { value: yn(a.publish) }))}${opt('yes', pu, yn(true))}${opt('no', pu, yn(false))}</select></td>
       <td><input data-f="publish_deadband" type="number" step="any" min="0" class="num" value="${o.publish_deadband ?? ''}" placeholder="${a.publish_deadband ?? ''}"></td>
       <td><input data-f="scan_group" class="num" value="${esc(o.scan_group || '')}" placeholder="${esc(a.scan_group || 'default')}"></td>
       <td><input data-f="unit" class="num" value="${esc(o.unit || '')}" placeholder="${esc(a.unit || '')}"></td>
-      <td><input data-f="description" value="${esc(o.description || '')}" placeholder="${esc(a.description || '')}"></td></tr>`; };
+      <td><input data-f="description" value="${esc(o.description || '')}" placeholder="${esc(a.description || '')}"></td>
+      <td><button class="btn small ${o.alarms ? '' : 'sec'}" data-ova="${esc(a.name)}" title="${esc(T('eng.ov_alarms_tip'))}">${o.alarms ? T('eng.ov_alarms_own', { count: o.alarms.length }) : T('eng.ov_alarms_tpl', { count: (a.alarms || []).length })}</button></td></tr>`; };
   return `<div class="form">
       ${field(T('eng.f.name'), `<input id="f-name" value="${esc(i.name)}" ${S.isNew ? '' : 'disabled'}>`, S.isNew ? T('eng.hint.inst_name') : '')}
       ${field(T('eng.f.template'), `<select id="f-template">${opt('', i.template, T('eng.choose_opt'))}${tpls.map(t => opt(t.name, i.template, `${t.name} (${levelName(t.level)})`)).join('')}</select>`)}
@@ -378,7 +416,7 @@ function instanceForm(i) {
     </div>
     ${attrs.length ? `<h3>${T('eng.overrides')}</h3>
     <p class="muted" style="margin:0 0 6px">${T('eng.overrides_help')}</p>
-    <div class="wide"><table id="ovs"><thead><tr><th>${T('eng.col.attribute')}</th><th>${T('eng.col.tpl_address')}</th><th>${T('eng.col.address')}</th><th>${T('eng.col.logging')}</th><th>${T('eng.col.deadband')}</th><th>${T('eng.col.mqtt')}</th><th>${T('eng.col.mqtt_db')}</th><th>${T('eng.col.scan_group')}</th><th>${T('eng.col.unit')}</th><th>${T('eng.col.description')}</th></tr></thead>
+    <div class="wide"><table id="ovs"><thead><tr><th>${T('eng.col.attribute')}</th><th>${T('eng.col.tpl_address')}</th><th>${T('eng.col.address')}</th><th>${T('eng.col.logging')}</th><th>${T('eng.col.deadband')}</th><th>${T('eng.col.mqtt')}</th><th>${T('eng.col.mqtt_db')}</th><th>${T('eng.col.scan_group')}</th><th>${T('eng.col.unit')}</th><th>${T('eng.col.description')}</th><th>${T('eng.col.alarms')}</th></tr></thead>
       <tbody>${attrs.map(ovRow).join('')}</tbody></table></div>` : ''}
     <h3>${T('eng.tags_saved')}</h3><div id="tags" class="muted">${S.isNew || status('instances', i.name) ? T('eng.save_first') : T('common.loading')}</div>
     <h3>${T('eng.versions')}</h3><div id="history" class="muted">${S.isNew ? '–' : T('common.loading')}</div>`;
@@ -434,11 +472,14 @@ function readForm(kind) {
     const p = { ...(d.parameters || {}) };
     document.querySelectorAll('[data-p]').forEach(i => { if (i.value.trim() === '') delete p[i.dataset.p]; else p[i.dataset.p] = i.value.trim(); });
     d.parameters = p;
-    const ov = {};
+    const ov = {}, before = d.overrides || {};
     document.querySelectorAll('#ovs tbody tr').forEach(tr => {
       const g = f => tr.querySelector(`[data-f="${f}"]`).value.trim();
-      const o = {};
-      if (g('io')) o.io = g('io');
+      const o = {}, b = before[tr.dataset.a] || {};
+      // Not edited in this table: keep them.
+      if (b.alarms) o.alarms = b.alarms;
+      if (b.description_i18n && Object.keys(b.description_i18n).length) o.description_i18n = b.description_i18n;
+      if (g('io') === '-') o.io = ''; else if (g('io')) o.io = g('io');
       if (g('historize')) o.historize = g('historize') === 'yes';
       if (g('log_deadband') !== '') o.log_deadband = +g('log_deadband');
       if (g('publish')) o.publish = g('publish') === 'yes';
@@ -484,7 +525,21 @@ function wireEditor(kind) {
     document.querySelectorAll('#attrs [data-f=type]').forEach(s => s.onchange = () => { s.parentElement.querySelector('[data-f=strlen]').hidden = s.value !== 'STRING'; });
     document.querySelectorAll('#scripts [data-f=on]').forEach(s => s.onchange = () => { const r = s.parentElement; r.querySelector('[data-f=ms]').hidden = s.value === 'change'; r.querySelector('[data-f=attribute]').hidden = s.value !== 'change'; });
   }
-  if (kind === 'instances') { $('#f-template').onchange = rerender; }
+  if (kind === 'instances') {
+    $('#f-template').onchange = rerender;
+    document.querySelectorAll('[data-ova]').forEach(b => b.onclick = () => {
+      readForm(kind);
+      const name = b.dataset.ova, attr = effAttrs(S.draft.template).find(a => a.name === name) || {};
+      const own = S.draft.overrides?.[name]?.alarms;
+      alarmDialog(`${S.draft.name}.${name}`, own || attr.alarms || [], rows => {
+        S.draft.overrides = S.draft.overrides || {};
+        const o = S.draft.overrides[name] = S.draft.overrides[name] || {};
+        if (rows === null) delete o.alarms; else o.alarms = rows;
+        if (!Object.keys(o).length) delete S.draft.overrides[name];
+        renderEditor();
+      }, true);
+    });
+  }
   if (kind === 'devices') {
     $('#add-group').onclick = () => { readForm(kind); let n = T('eng.group_prefix'), k = 1; while (S.draft.scan_groups[n + k]) k++; S.draft.scan_groups[n + k] = 5000; renderEditor(); };
     document.querySelectorAll('[data-rmg]').forEach(b => b.onclick = () => { b.closest('tr').remove(); });
@@ -518,8 +573,16 @@ function rawEditor(kind) {
 
 // Alarm dialog for attribute i of the template draft.
 function editAlarms(i) {
-  const a = S.draft.attributes[i]; let rows = clone(a.alarms || []);
-  $('#alarm-attr').textContent = a.name || T('eng.alarm.new_attr');
+  const a = S.draft.attributes[i];
+  alarmDialog(a.name || T('eng.alarm.new_attr'), a.alarms || [], rows => { a.alarms = rows; renderEditor(); });
+}
+// Edit a list of alarms; `onOk(rows)`, or `onOk(null)` for "back to the template's
+// alarms" when `canReset` (per-instance alarms).
+function alarmDialog(label, alarms, onOk, canReset) {
+  let rows = clone(alarms || []);
+  $('#alarm-attr').textContent = label;
+  $('#alarm-reset').hidden = !canReset;
+  $('#alarm-reset').onclick = () => { $('#alarm-dlg').close(); onOk(null); };
   const draw = () => {
     $('#alarm-rows').innerHTML = rows.map((r, k) => { const op = r.condition?.op || 'above'; const lim = op === 'equals' ? '' : (r.condition?.limit ?? '');
       return `<tr data-k="${k}"><td><input data-f="name" value="${esc(r.name)}" style="width:90px"></td>
@@ -540,7 +603,7 @@ function editAlarms(i) {
     return { ...(prev.message_i18n && Object.keys(prev.message_i18n).length ? { message_i18n: prev.message_i18n } : {}), name: g('name').trim(), condition: op === 'equals' ? { op, value: g('value') === 'true' } : { op, limit: +g('limit') || 0 }, priority: +g('priority'), deadband: +g('deadband') || 0, message: g('message') }; }); };
   $('#alarm-add').onclick = () => { read(); rows.push({ name: rows.length ? 'ALM' + (rows.length + 1) : 'HI', condition: { op: 'above', limit: 0 }, priority: 3, deadband: 0, message: '' }); draw(); };
   $('#alarm-cancel').onclick = () => $('#alarm-dlg').close();
-  $('#alarm-ok').onclick = () => { read(); if (rows.some(r => !r.name)) return alert(T('eng.alarm.name_required')); a.alarms = rows; $('#alarm-dlg').close(); renderEditor(); };
+  $('#alarm-ok').onclick = () => { read(); if (rows.some(r => !r.name)) return alert(T('eng.alarm.name_required')); $('#alarm-dlg').close(); onOk(rows); };
   draw(); $('#alarm-dlg').showModal();
 }
 
@@ -645,17 +708,156 @@ $('#new').onclick = () => {
   }[S.tab];
   S.draft = blank; S.isNew = true; S.sel = null; renderList(); renderEditor(); $('#f-name')?.focus();
 };
-$('#import').onclick = () => { $('#import-err').textContent = ''; $('#import-dlg').showModal(); };
+$('#import').onclick = () => { $('#import-err').textContent = ''; importTab(IMP.tab); $('#import-dlg').showModal(); };
 $('#import-cancel').onclick = () => $('#import-dlg').close();
-$('#import-ok').onclick = () => {
-  let j; try { j = JSON.parse($('#import-text').value); } catch (e) { $('#import-err').textContent = 'JSON: ' + e.message; return; }
-  if (Array.isArray(j)) j = { instances: j };
+document.querySelectorAll('#import-tabs button').forEach(b => b.onclick = () => importTab(b.dataset.itab));
+function importTab(t) {
+  IMP.tab = t;
+  document.querySelectorAll('#import-tabs button').forEach(b => b.classList.toggle('on', b.dataset.itab === t));
+  $('#imp-ferrum').hidden = t !== 'ferrum'; $('#imp-aveva').hidden = t !== 'aveva';
+  $('#import-dlg').classList.toggle('wide-dlg', t === 'aveva');
+  $('#import-err').textContent = '';
+  $('#import-ok').disabled = t === 'aveva' && !(IMP.result && !IMP.result.errors.length);
+}
+// Add objects to the pending changes; returns how many.
+function stage(j) {
   let n = 0;
-  for (const k in KINDS) for (const o of j[k] || []) { if (!o?.name) { $('#import-err').textContent = T('eng.import_no_name', { kind: KINDS[k] }); return; } }
   for (const k in KINDS) for (const o of j[k] || []) { S.pending[k].set(o.name, o); S.deleted[k].delete(o.name); n++; }
+  return n;
+}
+$('#import-ok').onclick = () => {
+  let j;
+  if (IMP.tab === 'aveva') {
+    if (!IMP.result) return;
+    j = IMP.result.changes;
+  } else {
+    try { j = JSON.parse($('#import-text').value); } catch (e) { $('#import-err').textContent = 'JSON: ' + e.message; return; }
+    if (Array.isArray(j)) j = { instances: j };
+    for (const k in KINDS) for (const o of j[k] || []) { if (!o?.name) { $('#import-err').textContent = T('eng.import_no_name', { kind: KINDS[k] }); return; } }
+  }
+  const n = stage(j);
   if (!n) { $('#import-err').textContent = T('eng.import_empty'); return; }
-  $('#import-dlg').close(); $('#import-text').value = ''; afterChange(); renderList(); toast(T('eng.import_done', { count: n }));
+  $('#import-dlg').close(); $('#import-text').value = ''; IMP.result = null; IMP.data = null; $('#aveva-file').value = ''; $('#aveva-result').innerHTML = '';
+  afterChange(); renderList(); toast(T('eng.import_done', { count: n }));
 };
+// Ferrum file: JSON as is, CSV (one instance per row) through the server's parser.
+$('#import-file').onchange = async () => {
+  const f = $('#import-file').files[0]; if (!f) return;
+  const text = await f.text();
+  $('#import-err').textContent = '';
+  if (/\.json$/i.test(f.name) || text.trim().startsWith('{') || text.trim().startsWith('[')) { $('#import-text').value = text; return; }
+  try { const r = await post('/api/eng/import/csv', { text }); $('#import-text').value = JSON.stringify({ instances: r.instances }, null, 2); }
+  catch (e) { $('#import-err').textContent = e.message; }
+};
+// Export: the objects of the current tab (or all templates) as a Ferrum file, to keep
+// as a library or to load into another Ferrum system.
+$('#export').onclick = () => {
+  const items = list(S.tab).map(o => { const c = clone(o); delete c.version; return c; });
+  const blob = new Blob([JSON.stringify({ [S.tab]: items }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `ferrum-${S.tab}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// ---------- AVEVA Galaxy dump ----------
+// The file stays in the browser; every change of a choice sends it again and the server
+// returns the converted objects, a report and the versions a save would give.
+const IMP = { tab: 'ferrum', data: null, result: null, opts: { devices: {}, template_names: {}, levels: {}, skip: [] }, busy: false };
+$('#aveva-file').onchange = () => {
+  const f = $('#aveva-file').files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { IMP.data = String(rd.result).split(',')[1] || ''; IMP.opts = { devices: {}, template_names: {}, levels: {}, skip: [] }; analyse(); };
+  rd.readAsDataURL(f);
+};
+['#aveva-normalize', '#aveva-areas', '#aveva-skip'].forEach(id => $(id).onchange = () => IMP.data && analyse());
+async function analyse() {
+  if (IMP.busy) { IMP.again = true; return; }
+  IMP.busy = true; $('#import-ok').disabled = true; $('#import-err').textContent = '';
+  $('#aveva-result').innerHTML = `<p class="muted">${T('eng.imp.analysing')}</p>`;
+  const options = { ...IMP.opts, normalize_names: $('#aveva-normalize').checked, create_missing_areas: $('#aveva-areas').checked };
+  try { IMP.result = await post('/api/eng/import/aveva', { data: IMP.data, options, skip_existing: $('#aveva-skip').checked }); renderAveva(); }
+  catch (e) { IMP.result = null; $('#aveva-result').innerHTML = ''; $('#import-err').textContent = e.message; }
+  IMP.busy = false; importTab('aveva');
+  if (IMP.again) { IMP.again = false; analyse(); }
+}
+function renderAveva() {
+  const r = IMP.result, rep = r.report, sm = r.summary, el = $('#aveva-result');
+  const tplV = {}; for (const v of r.versions) if (v.kind === 'template') tplV[v.name] = v;
+  const usedBy = name => S.model.instances.filter(i => i.template === name && !r.changes.instances.some(c => c.name === i.name)).length;
+  const pill = (cls, text) => `<span class="pill ${cls}">${esc(text)}</span>`;
+  const status = name => {
+    const v = tplV[name], cur = find('templates', name);
+    if (v && !v.from) return pill('new', T('eng.imp.tpl_new'));
+    if (v) return pill('chg', `${v.from} → ${v.to}`) + ` <span class="muted">${esc((v.details || []).slice(0, 3).join('; '))}</span>`;
+    return cur ? pill('', T('eng.imp.tpl_same', { version: cur.version })) : '';
+  };
+  const skip = new Set(IMP.opts.skip);
+  const tplRows = rep.templates.map(t => {
+    const fname = t.ferrum.split(',')[0], n = usedBy(fname), skipped = skip.has(t.aveva);
+    return `<tr data-aveva="${esc(t.aveva)}">
+      <td><input type="checkbox" data-f="use" ${skipped ? '' : 'checked'} title="${esc(T('eng.imp.use_tip'))}"></td>
+      <td><code>${esc(t.aveva)}</code></td>
+      <td><input data-f="name" value="${esc(IMP.opts.template_names[t.aveva] || fname)}" style="width:150px">${t.ferrum.includes(',') ? `<div class="muted" style="font-size:11px">${esc(t.ferrum)}</div>` : ''}</td>
+      <td><select data-f="level">${LEVELS.map(l => opt(l, IMP.opts.levels[fname] || t.level, levelName(l))).join('')}</select></td>
+      <td>${t.instances}</td><td>${t.attributes}</td>
+      <td>${t.io_attributes}${t.io_pattern ? ` <span class="pill" title="${esc(T('eng.imp.pattern_tip'))}">db/base</span>` : ''}</td>
+      <td>${t.overrides}</td><td>${t.alarms}</td><td>${t.historized}</td>
+      <td>${skipped || r.errors.length ? '' : status(fname)}${!skipped && n && (r.errors.length || tplV[fname]?.from) ? `<div class="err" style="font-size:12px;white-space:normal;min-width:260px">${esc(T('eng.imp.used_by', { count: n }))}</div>` : ''}</td></tr>`;
+  }).join('');
+  const devs = list('devices');
+  const devRows = rep.di_objects.map(d => {
+    const m = IMP.opts.devices[d.name] || {}, name = m.name || d.device, exists = devs.some(x => x.name === name);
+    return `<tr data-di="${esc(d.name)}"><td><code>${esc(d.name)}</code></td><td>${d.instances}</td><td>${d.tags}</td><td>${esc(d.scan_groups.join(', '))}</td>
+      <td><input data-f="name" list="aveva-devs" value="${esc(name)}" style="width:150px"></td>
+      <td>${exists ? `<span class="muted">${esc(T('eng.imp.dev_exists'))}</span>` : `<input data-f="address" value="${esc(m.address || '')}" placeholder="192.168.0.10" style="width:130px"> <input data-f="slot" type="number" min="0" class="num" value="${m.slot ?? 2}" title="${esc(T('eng.f.rack_slot'))}">`}</td></tr>`;
+  }).join('');
+  const missing = Object.entries(r.missing_devices || {});
+  const warn = [];
+  if (missing.length) warn.push(T('eng.imp.missing_devices', { list: missing.map(([d, n]) => `${d} (${n})`).join(', ') }));
+  warn.push(...rep.warnings);
+  const notImported = rep.templates.filter(t => t.unmapped_columns.length || t.skipped_attributes.length || t.separate_feedback.length || t.references);
+  const scripts = rep.templates.flatMap(t => t.scripts.map(sc => ({ ...sc, template: t.aveva })));
+  el.innerHTML = `
+    <div class="imp-sum">
+      ${pill('', T('eng.imp.sum_found', { templates: rep.templates.length, objects: r.changes.instances.length }))}
+      ${pill('new', T('eng.imp.sum_new', { templates: sm.templates_new, objects: sm.instances_new, devices: sm.devices_new }))}
+      ${pill('chg', T('eng.imp.sum_changed', { templates: sm.templates_changed, objects: sm.instances_changed }))}
+      ${sm.skipped_instances ? pill('', T('eng.imp.sum_skipped', { count: sm.skipped_instances })) : ''}
+      ${pill(rep.tag_convention_other_count ? 'chg' : 'new', T('eng.imp.sum_names', { ok: rep.tag_convention_ok, other: rep.tag_convention_other_count }))}
+      ${r.errors.length ? pill('del', T('eng.imp.sum_errors', { count: r.errors.length })) : ''}
+    </div>
+    ${r.errors.length ? `<h3 class="err">${T('eng.imp.errors')}</h3><ul class="err">${r.errors.slice(0, 30).map(e => `<li>${esc(e)}</li>`).join('')}${r.errors.length > 30 ? `<li>${T('eng.and_more', { count: r.errors.length - 30 })}</li>` : ''}</ul><p class="muted">${T('eng.imp.errors_help')}</p>` : ''}
+    <h3>${T('eng.imp.templates')}</h3>
+    <div class="wide"><table id="aveva-tpls"><thead><tr><th></th><th>AVEVA</th><th>${T('eng.imp.col.ferrum')}</th><th>${T('eng.f.level')}</th><th>${T('eng.imp.col.objects')}</th><th>${T('eng.attributes')}</th><th>${T('eng.imp.col.io')}</th><th title="${esc(T('eng.imp.col.overrides_tip'))}">${T('eng.imp.col.overrides')}</th><th>${T('eng.col.alarms')}</th><th>${T('eng.imp.col.historized')}</th><th>${T('eng.imp.col.version')}</th></tr></thead><tbody>${tplRows}</tbody></table></div>
+    ${devRows ? `<h3>${T('eng.imp.plcs')}</h3><p class="muted" style="margin:0 0 6px">${T('eng.imp.plcs_help')}</p>
+    <div class="wide"><table id="aveva-devs-t"><thead><tr><th>${T('eng.imp.col.di')}</th><th>${T('eng.imp.col.objects')}</th><th>${T('eng.imp.col.tags')}</th><th>${T('eng.scan_groups')}</th><th>${T('eng.imp.col.plc')}</th><th>${T('eng.imp.col.new_plc')}</th></tr></thead><tbody>${devRows}</tbody></table></div>
+    <datalist id="aveva-devs">${devs.map(d => `<option value="${esc(d.name)}">`).join('')}</datalist>` : ''}
+    ${warn.length ? `<h3>${T('eng.imp.warnings')} <span class="pill">${warn.length}</span></h3><ul>${warn.slice(0, 40).map(w => `<li>${esc(w)}</li>`).join('')}${warn.length > 40 ? `<li>${T('eng.and_more', { count: warn.length - 40 })}</li>` : ''}</ul>` : ''}
+    ${notImported.length ? `<details><summary>${T('eng.imp.not_imported')}</summary><ul>${notImported.map(t => `<li><code>${esc(t.aveva)}</code>:
+      ${t.unmapped_columns.length ? `${T('eng.imp.unmapped')} ${esc(t.unmapped_columns.join(', '))}. ` : ''}
+      ${t.skipped_attributes.length ? `${T('eng.imp.skipped')} ${esc(t.skipped_attributes.join('; '))}. ` : ''}
+      ${t.separate_feedback.length ? `${T('eng.imp.feedback')} ${esc(t.separate_feedback.join(', '))}. ` : ''}
+      ${t.references ? T('eng.imp.references', { count: t.references }) : ''}</li>`).join('')}</ul></details>` : ''}
+    ${scripts.length ? `<details><summary>${T('eng.imp.scripts', { count: scripts.length })}</summary><p class="muted">${T('eng.imp.scripts_help')}</p>${scripts.map(sc => `<p style="margin:6px 0 2px"><code>${esc(sc.template)}</code> <b>${esc(sc.name)}</b> <span class="muted">${esc(sc.trigger)}</span></p><pre>${esc(sc.text)}</pre>`).join('')}</details>` : ''}
+    ${rep.tag_convention_other_count ? `<details><summary>${T('eng.imp.other_names', { count: rep.tag_convention_other_count })}</summary><p>${esc(rep.tag_convention_other.join(', '))}${rep.tag_convention_other_count > rep.tag_convention_other.length ? ' …' : ''}</p></details>` : ''}
+    ${rep.renamed.length ? `<details><summary>${T('eng.imp.renamed', { count: rep.renamed.length })}</summary><p>${esc(rep.renamed.slice(0, 200).map(x => `${x.from} → ${x.to}`).join(', '))}${rep.renamed.length > 200 ? ' …' : ''}</p></details>` : ''}
+    ${r.versions.some(v => v.kind !== 'template') ? `<details><summary>${T('eng.imp.changed_objects')}</summary><ul>${r.versions.filter(v => v.kind !== 'template').slice(0, 100).map(v => `<li>${esc(v.kind)} <b>${esc(v.name)}</b>: ${esc(v.from)} → ${esc(v.to)} <span class="muted">${esc((v.details || []).join('; '))}</span></li>`).join('')}</ul></details>` : ''}`;
+  // Choices: read them back into the options and analyse again.
+  el.querySelectorAll('#aveva-tpls tr[data-aveva]').forEach(tr => {
+    const av = tr.dataset.aveva, t = rep.templates.find(x => x.aveva === av), orig = t.ferrum.split(',')[0];
+    tr.querySelector('[data-f=use]').onchange = e => { const sk = new Set(IMP.opts.skip); if (e.target.checked) sk.delete(av); else sk.add(av); IMP.opts.skip = [...sk]; analyse(); };
+    tr.querySelector('[data-f=name]').onchange = e => { const v = e.target.value.trim(); if (v && v !== orig) IMP.opts.template_names[av] = v; else delete IMP.opts.template_names[av]; analyse(); };
+    tr.querySelector('[data-f=level]').onchange = e => { const name = IMP.opts.template_names[av] || orig; IMP.opts.levels[name] = e.target.value; analyse(); };
+  });
+  el.querySelectorAll('#aveva-devs-t tr[data-di]').forEach(tr => {
+    const di = tr.dataset.di;
+    tr.querySelectorAll('input').forEach(i => i.onchange = () => {
+      const g = f => tr.querySelector(`[data-f="${f}"]`)?.value.trim() || '';
+      const m = { name: g('name') || di }; if (g('address')) m.address = g('address'); if (g('slot') !== '') m.slot = +g('slot'); m.rack = 0;
+      IMP.opts.devices[di] = m; analyse();
+    });
+  });
+}
 
 function toast(msg) {
   const t = document.createElement('div');
