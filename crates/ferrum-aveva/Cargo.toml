@@ -1,0 +1,20 @@
+[package]
+name = "ferrum-aveva"
+description = "Ferrum import from AVEVA System Platform (Wonderware): Galaxy dump CSV to Ferrum templates, objects and PLCs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ferrum-core.workspace = true
+ferrum-model.workspace = true
+ferrum-s7.workspace = true
+roxmltree.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

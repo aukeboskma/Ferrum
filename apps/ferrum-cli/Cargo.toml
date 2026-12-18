@@ -15,6 +15,7 @@ path = "src/main.rs"
 anyhow.workspace = true
 clap = { workspace = true, features = ["env"] }
 ferrum-audit.workspace = true
+ferrum-aveva.workspace = true
 ferrum-config.workspace = true
 ferrum-dexpi.workspace = true
 ferrum-model.workspace = true
