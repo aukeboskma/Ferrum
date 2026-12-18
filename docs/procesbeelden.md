@@ -77,7 +77,8 @@ knipperend, storing oranje knipperend, anders grijs. Andere attribuutnamen gaan 
 `attrMap`. Die vijf namen zijn een voorstel; in het Tetra Pak-standaardblok
 `_STD_PhaseXfer` horen ze vermoedelijk bij `SL_StatChar` = Q (gevraagd), `PL_StatChar` =
 R (actief), `RF` (storing), geen `IL` en `AllocationStatus` = 0 (vrij) en `QueIndex`
-(volgorde). Dat is nog niet bevestigd met een echte instance-DB.
+(volgorde). Voor de echte PLC's maakt `ferrum step7 --plantmaster` objecten van template
+`TP_Xfer` die deze namen gebruiken, met de faceplate *TP Xfer*; zie `docs/plantmaster.md`.
 
 In de editor tekent **Tank/lijn-matrix…** (tab *Toevoegen*) zo'n overzicht in één keer:
 tanks als kolommen met een kaart, per lijn een horizontale leiding met een xfer op elk

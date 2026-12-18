@@ -1,0 +1,68 @@
+# Tetra Pak PlantMaster programs
+
+Most process cells in the plant run on S7-400 programs built from the Tetra Pak
+PlantMaster (TPM6) standard blocks. `ferrum step7 --plantmaster` turns such a program
+into Ferrum templates and objects for **tanks**, **lines** and **transfers (xfers)**, with
+the PLC addresses calculated from the AWL source.
+
+```text
+ferrum step7 --symbols PLC1100.ASC --plantmaster plc1100.json \
+       --device PLC1100 --area PLC1100 [--address 10.1.1.10 --slot 3] PLC1100.AWL
+ferrum import plc1100.json
+```
+
+Export the symbol table (Symbol Editor > Export, `.ASC`/`.SDF`) and the AWL source of the
+whole block folder (Generate Source, including the unit DBs) from the SIMATIC Manager.
+
+## Where the data lives in the PLC
+
+| What | Where |
+|---|---|
+| Tank unit data | Global DB named after the tank, e.g. `"TA111100"` = DB 1201 |
+| Phase of a tank | In that DB: `<phase>_C` (command), `<phase>_PL` (`_STD_PLI_Stat`), `<phase>_HMI` (`_STD_PhaseHMIStatus`), `<phase>_Seq` (`_STD_SeqType`, `StepNo`) |
+| Transfer status | In the **tank** DB, a struct of UDT `"_USR_Xfer"` per connected line: `<line>_XferIn` (tank → line) or `<line>_XferOut` (line → tank) |
+| Transfer logic | FB `<from>_<to>_Xfer` (e.g. `PL110100_TA111100_Xfer`, FB/DB 3030); Ferrum uses the same name for the object |
+| WorkID, BatchID, MaterialID | Unit DB: `WorkID`, `BatchID` (= allocation by the batch engine, > 10), `MaterialID` |
+
+A `_USR_Xfer` struct without its FB is a spare and is skipped.
+
+## Templates
+
+| Template | Level | Parameters | Attributes |
+|---|---|---|---|
+| `TP_Tank` | unit | `db`, `fill`, `empt`, `agit` (byte of `<phase>_C`) | `Level`, `Temp`, `Weight`, `Volume`, `MaterialID`, `WorkID`, `BatchID`, `Allocated`, level switches, `SumFault`; per phase `Fill_/Empt_/Agit_` `State`, `StepNo`, `C`, `IL`, `RF` |
+| `TP_Lijn` | unit | `db` | `Prod_State`, `Prod_StepNo`, `Prod_C`, `Prod_IL`, `Prod_RF`, `MaterialID`, `WorkID`, `BatchID` |
+| `TP_Xfer` | equipment module | `db` (tank DB), `byte` (start of the struct) | `Status`, `Actief`, `Held`, `Gevraagd` (queued), `Geselecteerd`, `Interlock`, `RF`, `Volgorde` (QueIndex), `Storing` (SumFault), `Hoeveelheid`, `Doel`, `Gealloceerd`, `Acquired`, `Commando` |
+
+The template addresses follow the most common DB layout; a DB that differs gets I/O
+overrides, and a member a DB does not have is disconnected (override with an empty
+address). Attribute names follow the PLC; the xfer names follow the built-in xfer symbols.
+
+**Lines:** the line DBs (`PL…`, `WW…`) were not in the first AWL export, so `TP_Lijn`
+objects are created without addresses. Generate the source again including those DBs
+and rerun; the addresses then come in as overrides.
+
+## Phase state and commands
+
+`<phase>_State` reads `_STD_PLI_Stat` as one WORD. Only one state bit is set at a time
+(plus `Oper` while Running or Held), so the word is an enumeration:
+
+| Idle | Running | Complete | Held | Aborted | Stopped |
+|---|---|---|---|---|---|
+| 512 | 1152 | 2048 | 4224 | 8192 | 16384 |
+
+The command DINT (`<phase>_C`, `Commando`) is `CtrlID << 16 | operator id`
+(`_STD_CMD_Phase`): Start 65536, Reset 131072, Hold 262144, Restart 524288, Abort
+1048576, Finalize 2097152, Stop 4194304, GoStep 536870912, Acquire (toggle) 1073741824.
+Requesting or releasing a transfer is the Acquire toggle on its `Commando`.
+
+All attributes are **read-only** as generated. To operate from Ferrum, make the command
+attributes `read_write` in the template once the reading has been checked against the
+running PLC.
+
+## Screens
+
+The built-in faceplates *TP Tank*, *TP Lijn* and *TP Xfer* apply to these templates
+(phase list with the states and commands above, sources/destinations from the xfers).
+The editor's *Tank/line matrix* finds `TP_Tank` and `TP_Lijn` objects and uses the
+same xfer names; tank cards of `TP_` objects get the status colours of the table above.
