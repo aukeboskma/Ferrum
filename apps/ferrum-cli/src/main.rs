@@ -14,6 +14,7 @@
 //! ferrum running --node logger1
 //! ferrum export --csv > instanties.csv
 //! ferrum dexpi plant.xml --map dexpi-mapping.toml --csv voorstel.csv
+//! ferrum step7 --symbols symbolen.sdf --csv tags.csv bron1.awl bron2.awl
 //! ```
 //!
 //! Every save and deploy is written to the audit database.
@@ -32,8 +33,9 @@ use std::path::PathBuf;
 #[derive(Parser)]
 #[command(name = "ferrum", version, about = "Ferrum engineering command line")]
 struct Cli {
+    /// Configuration database (not needed for `step7`).
     #[arg(long, env = "FERRUM_CONFIG_DB")]
-    config_db: String,
+    config_db: Option<String>,
     #[arg(long, env = "FERRUM_AUDIT_DB")]
     audit_db: Option<String>,
     /// Who makes the change (recorded in versions and audit).
@@ -114,6 +116,27 @@ enum Cmd {
         #[arg(long)]
         csv: Option<PathBuf>,
     },
+    /// STEP 7 Classic import: symbol table and AWL sources to tags with absolute addresses.
+    /// Writes `name;address;group;comment`, the runtime's tag CSV format.
+    Step7 {
+        /// AWL sources with UDTs, DBs and FBs (SIMATIC Manager: Generate Source).
+        sources: Vec<PathBuf>,
+        /// Symbol table export (.SDF, .ASC or .SEQ).
+        #[arg(long)]
+        symbols: Option<PathBuf>,
+        /// Only these DBs (symbolic name or `DB 10`); repeat for more.
+        #[arg(long = "db")]
+        dbs: Vec<String>,
+        /// Also list I/Q/M/T/C operands from the symbol table.
+        #[arg(long)]
+        operands: bool,
+        /// Scan group to put in the CSV.
+        #[arg(long, default_value = "default")]
+        group: String,
+        /// Output file (default: standard output).
+        #[arg(long)]
+        csv: Option<PathBuf>,
+    },
     /// Which object versions a node reports as running.
     Running {
         #[arg(long)]
@@ -129,7 +152,28 @@ async fn main() -> Result<()> {
         )
         .init();
     let cli = Cli::parse();
-    let store = ConfigStore::connect(&cli.config_db)
+    if let Cmd::Step7 {
+        sources,
+        symbols,
+        dbs,
+        operands,
+        group,
+        csv,
+    } = &cli.cmd
+    {
+        return step7(
+            sources,
+            symbols.as_deref(),
+            dbs,
+            *operands,
+            group,
+            csv.as_deref(),
+        );
+    }
+    let Some(config_db) = &cli.config_db else {
+        bail!("set --config-db or FERRUM_CONFIG_DB");
+    };
+    let store = ConfigStore::connect(config_db)
         .await
         .context("configuration database")?;
     let audit = match &cli.audit_db {
@@ -239,6 +283,7 @@ async fn main() -> Result<()> {
                 );
             }
         }
+        Cmd::Step7 { .. } => unreachable!("handled above"),
         Cmd::Series {
             name,
             template,
@@ -493,4 +538,88 @@ async fn report(saved: &[Saved], audit: Option<&AuditLog>, user: &str, comment: 
         }
     }
     println!("{} object(s) saved", saved.len());
+}
+
+/// Read a file that may be in Windows-1252 (as STEP 7 writes them) or UTF-8.
+fn read_text(path: &std::path::Path) -> Result<String> {
+    let bytes = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    Ok(match String::from_utf8(bytes) {
+        Ok(s) => s,
+        // Latin-1 is close enough to Windows-1252 for names and comments.
+        Err(e) => e.into_bytes().iter().map(|&b| b as char).collect(),
+    })
+}
+
+fn step7(
+    sources: &[PathBuf],
+    symbols: Option<&std::path::Path>,
+    only: &[String],
+    operands: bool,
+    group: &str,
+    csv: Option<&std::path::Path>,
+) -> Result<()> {
+    use ferrum_step7::{symbols as sym, Source, Target};
+    let symbols = match symbols {
+        Some(p) => sym::parse(&read_text(p)?),
+        None => Vec::new(),
+    };
+    let mut src = Source::default();
+    for p in sources {
+        src.add(&read_text(p)?)
+            .with_context(|| format!("{}", p.display()))?;
+    }
+    let (dbs, problems) = ferrum_step7::layouts(&src, &symbols);
+    for p in &problems {
+        eprintln!("warning: {p}");
+    }
+    let clean = |s: &str| s.replace([';', '\n', '\r'], " ");
+    let mut out = String::from("name;address;group;comment\n");
+    let mut count = 0usize;
+    for db in &dbs {
+        let norm = |x: &str| x.replace(' ', "").to_ascii_uppercase();
+        let key = db.number.map(|n| format!("DB{n}"));
+        if !only.is_empty()
+            && !only
+                .iter()
+                .any(|o| norm(o) == norm(&db.name) || Some(norm(o)) == key)
+        {
+            continue;
+        }
+        if db.number.is_none() {
+            continue;
+        }
+        eprintln!(
+            "{} (DB {}): {} members, {} bytes",
+            db.name,
+            db.number.unwrap_or(0),
+            db.members.len(),
+            db.size
+        );
+        for m in &db.members {
+            out.push_str(&format!(
+                "{}.{};{};{group};{}\n",
+                db.name,
+                m.path,
+                m.address,
+                clean(&m.comment)
+            ));
+            count += 1;
+        }
+    }
+    if operands {
+        for s in &symbols {
+            if let Target::Operand(a) = s.target() {
+                out.push_str(&format!("{};{a};{group};{}\n", s.name, clean(&s.comment)));
+                count += 1;
+            }
+        }
+    }
+    match csv {
+        Some(p) => {
+            std::fs::write(p, out).with_context(|| format!("write {}", p.display()))?;
+            eprintln!("{count} tags written to {}", p.display());
+        }
+        None => print!("{out}"),
+    }
+    Ok(())
 }

@@ -509,6 +509,7 @@ dependencies = [
  "ferrum-config",
  "ferrum-dexpi",
  "ferrum-model",
+ "ferrum-step7",
  "serde_json",
  "tokio",
  "toml",
@@ -637,6 +638,16 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "ferrum-step7"
+version = "0.1.0"
+dependencies = [
+ "ferrum-core",
+ "ferrum-s7",
+ "serde",
+ "thiserror",
 ]
 
 [[package]]

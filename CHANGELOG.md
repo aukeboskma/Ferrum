@@ -44,4 +44,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   script host die de runtime bewaakt: timeouts, herstart, vastlopende scripts uitgezet tot
   de volgende deploy, fouten en mislukte writes in de audit trail, `GET /api/scripts`.
 - Deployplan toont nu ook gewijzigde templates (bijv. een aangepast script).
+- `ferrum-step7` en `ferrum step7`: symbooltabel (.SDF/.ASC/.SEQ) en AWL-bronnen
+  (UDT's, DB's, FB-interfaces) inlezen en per DB-element het absolute adres berekenen;
+  uitvoer in het tag-CSV-formaat van de runtime.
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

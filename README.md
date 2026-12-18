@@ -17,6 +17,7 @@ bevat de code.
 | `crates/ferrum-model`  | Objectmodel: templates, instanties, ISA-88/95-hiërarchie, SemVer per object, deployplan, bulk-import |
 | `crates/ferrum-alarms` | Alarmengine met ISA-18.2-toestanden en alarmjournaal                    |
 | `crates/ferrum-dexpi`  | DEXPI 2.0-import: apparatuur, instrumenten en kleppen uit P&ID's als voorstel voor objecten |
+| `crates/ferrum-step7`  | STEP 7 Classic-import: symbooltabel (.SDF/.ASC/.SEQ) en AWL-bronnen met adresberekening van DB's |
 | `crates/ferrum-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
 | `apps/ferrum-cli`      | Engineering-CLI `ferrum`: importeren, series aanmaken, valideren, deployen, historie |
 | `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
@@ -174,6 +175,36 @@ ferrum running --node node1                       # welke versie draait er echt
 - Elke opslag en deploy komt in de auditdatabase.
 - `ferrum-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
   pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
+
+## STEP 7 Classic-projecten
+
+Uit de SIMATIC Manager heb je twee exports nodig:
+
+1. **Symbooltabel**: Symbol Editor > Table > Export, als `.SDF` (of `.ASC`/`.SEQ`).
+2. **Bronnen van de DB's, UDT's en FB's**: in de blokkenmap alles selecteren >
+   *Generate Source* (`.AWL`). FB's zijn nodig voor instance-DB's, UDT's voor DB's die ze
+   gebruiken.
+
+```sh
+ferrum step7 --symbols symbolen.sdf --csv hal1.csv bronnen/*.awl
+ferrum step7 --symbols symbolen.sdf --db DB_Motoren --db "DB 20" bronnen/*.awl  # alleen deze DB's
+ferrum step7 --symbols symbolen.sdf --operands --csv io.csv                     # ook I/Q/M uit de symbooltabel
+```
+
+Ferrum rekent voor elk DB-element het absolute adres uit
+(`DB_Motoren.M[3].Speed` → `DB10.DBD50:REAL`) met de S7-300/400-regels: BOOL's worden
+bit voor bit gepakt, BYTE/CHAR nemen de volgende byte, al het andere begint op een even
+byte, STRUCT/ARRAY/UDT beginnen op een even byte en zijn een even aantal bytes groot,
+`STRING[n]` is n+2 bytes. Instance-DB's volgen de FB-interface (IN, OUT, IN_OUT, STAT,
+multi-instances); IN_OUT-parameters van een samengesteld type zijn een pointer van 6
+bytes en worden overgeslagen.
+
+De uitvoer is het CSV-formaat van de runtime (`name;address;group;comment`), dus je kunt
+het direct in `tags_csv` van een `[[plc]]` zetten om te loggen. Commentaar uit de bron gaat
+mee. Bestanden in Windows-1252 (zoals STEP 7 ze schrijft) worden gewoon gelezen.
+
+Let op: de adresberekening is getest met eigen voorbeelden, nog niet met jullie projecten.
+Vergelijk de eerste keer een paar adressen met de DB-weergave in STEP 7.
 
 ## Scripts (Python)
 

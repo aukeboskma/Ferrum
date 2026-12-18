@@ -19,6 +19,7 @@ ferrum-model = { path = "crates/ferrum-model", version = "0.1.0" }
 ferrum-alarms = { path = "crates/ferrum-alarms", version = "0.1.0" }
 ferrum-config = { path = "crates/ferrum-config", version = "0.1.0" }
 ferrum-dexpi = { path = "crates/ferrum-dexpi", version = "0.1.0" }
+ferrum-step7 = { path = "crates/ferrum-step7", version = "0.1.0" }
 
 anyhow = "1"
 argon2 = { version = "0.5", features = ["std"] }
