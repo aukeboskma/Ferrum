@@ -1,0 +1,356 @@
+//! # ferrum-alarms
+//!
+//! Alarm engine with the alarm states of ISA-18.2:
+//!
+//! ```text
+//!   Normal ──condition──▶ Active/Unacked ──ack──▶ Active/Acked
+//!     ▲                        │                      │
+//!     │                     condition gone         condition gone
+//!     │                        ▼                      │
+//!     └────────ack─────── Returned/Unacked            │
+//!     └───────────────────────────────────────────────┘
+//! ```
+//!
+//! An alarm that returns to normal before it is acknowledged stays in the list
+//! until an operator acknowledges it, so nothing goes unseen. While a tag has
+//! bad quality its alarms are not evaluated (they keep their state).
+//!
+//! Every transition is a [`Transition`]; [`journal`] stores them in PostgreSQL.
+
+pub mod journal;
+
+use chrono::{DateTime, Utc};
+use ferrum_core::alarm::AlarmDef;
+use ferrum_core::Sample;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    ActiveUnacked,
+    ActiveAcked,
+    ReturnedUnacked,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Event {
+    /// Condition became true.
+    Raised,
+    /// Condition became false (alarm may still need an ack).
+    Cleared,
+    Acked,
+    /// Alarm left the list (cleared and acknowledged).
+    Normal,
+}
+
+impl Event {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Event::Raised => "raised",
+            Event::Cleared => "cleared",
+            Event::Acked => "acked",
+            Event::Normal => "normal",
+        }
+    }
+}
+
+/// An alarm that is in the alarm list.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AlarmState {
+    pub tag: Arc<str>,
+    pub alarm: String,
+    pub phase: Phase,
+    pub priority: u8,
+    pub message: String,
+    pub value: Option<String>,
+    pub raised_at: DateTime<Utc>,
+    pub changed_at: DateTime<Utc>,
+    pub acked_by: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Transition {
+    pub ts: DateTime<Utc>,
+    pub tag: Arc<str>,
+    pub alarm: String,
+    pub event: Event,
+    pub priority: u8,
+    pub message: String,
+    pub value: Option<String>,
+    pub user: Option<String>,
+}
+
+#[derive(Default)]
+pub struct AlarmEngine {
+    defs: HashMap<Arc<str>, Vec<AlarmDef>>,
+    states: HashMap<(Arc<str>, String), AlarmState>,
+}
+
+impl AlarmEngine {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Replace the alarm definitions (after a deploy). Alarms that no longer
+    /// exist leave the list with an `Normal` transition.
+    pub fn set_definitions(
+        &mut self,
+        defs: impl IntoIterator<Item = (Arc<str>, Vec<AlarmDef>)>,
+    ) -> Vec<Transition> {
+        self.defs = defs.into_iter().filter(|(_, d)| !d.is_empty()).collect();
+        let mut out = Vec::new();
+        let gone: Vec<(Arc<str>, String)> = self
+            .states
+            .keys()
+            .filter(|(t, a)| {
+                !self
+                    .defs
+                    .get(t)
+                    .is_some_and(|d| d.iter().any(|x| &x.name == a))
+            })
+            .cloned()
+            .collect();
+        for k in gone {
+            if let Some(s) = self.states.remove(&k) {
+                out.push(transition(&s, Event::Normal, Utc::now(), None));
+            }
+        }
+        out
+    }
+
+    pub fn has_alarms(&self, tag: &str) -> bool {
+        self.defs.contains_key(tag)
+    }
+
+    /// Evaluate the alarms of one tag for a new sample.
+    pub fn on_sample(&mut self, tag: &Arc<str>, sample: &Sample) -> Vec<Transition> {
+        let mut out = Vec::new();
+        let Some(defs) = self.defs.get(tag) else {
+            return out;
+        };
+        let Some(value) = sample.value.as_ref().filter(|_| sample.quality.is_good()) else {
+            return out;
+        };
+        for def in defs {
+            let key = (tag.clone(), def.name.clone());
+            let active = matches!(
+                self.states.get(&key).map(|s| s.phase),
+                Some(Phase::ActiveUnacked | Phase::ActiveAcked)
+            );
+            let Some(now) = def.evaluate(value, active) else {
+                continue;
+            };
+            let ts = sample.timestamp;
+            match (self.states.get_mut(&key), now) {
+                (None, true) => {
+                    let s = AlarmState {
+                        tag: tag.clone(),
+                        alarm: def.name.clone(),
+                        phase: Phase::ActiveUnacked,
+                        priority: def.priority,
+                        message: def.render(value),
+                        value: Some(value.to_string()),
+                        raised_at: ts,
+                        changed_at: ts,
+                        acked_by: None,
+                    };
+                    out.push(transition(&s, Event::Raised, ts, None));
+                    self.states.insert(key, s);
+                }
+                (Some(s), true) if s.phase == Phase::ReturnedUnacked => {
+                    // Came back before anyone acknowledged it: active again, still unacked.
+                    s.phase = Phase::ActiveUnacked;
+                    s.changed_at = ts;
+                    s.value = Some(value.to_string());
+                    s.message = def.render(value);
+                    out.push(transition(s, Event::Raised, ts, None));
+                }
+                (Some(s), false) if s.phase == Phase::ActiveUnacked => {
+                    s.phase = Phase::ReturnedUnacked;
+                    s.changed_at = ts;
+                    s.value = Some(value.to_string());
+                    out.push(transition(s, Event::Cleared, ts, None));
+                }
+                (Some(s), false) if s.phase == Phase::ActiveAcked => {
+                    s.value = Some(value.to_string());
+                    out.push(transition(s, Event::Cleared, ts, None));
+                    out.push(transition(s, Event::Normal, ts, None));
+                    self.states.remove(&key);
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    /// Acknowledge one alarm. Returns the transitions (empty if there was nothing to acknowledge).
+    pub fn ack(&mut self, tag: &str, alarm: &str, user: &str) -> Vec<Transition> {
+        let ts = Utc::now();
+        let key = self
+            .states
+            .keys()
+            .find(|(t, a)| t.as_ref() == tag && a == alarm)
+            .cloned();
+        let Some(key) = key else { return Vec::new() };
+        let mut out = Vec::new();
+        let remove = match self.states.get_mut(&key) {
+            Some(s) if s.phase == Phase::ActiveUnacked => {
+                s.phase = Phase::ActiveAcked;
+                s.acked_by = Some(user.to_string());
+                s.changed_at = ts;
+                out.push(transition(s, Event::Acked, ts, Some(user)));
+                false
+            }
+            Some(s) if s.phase == Phase::ReturnedUnacked => {
+                out.push(transition(s, Event::Acked, ts, Some(user)));
+                out.push(transition(s, Event::Normal, ts, Some(user)));
+                true
+            }
+            _ => false,
+        };
+        if remove {
+            self.states.remove(&key);
+        }
+        out
+    }
+
+    /// The alarm list: most urgent first, then newest first.
+    pub fn list(&self) -> Vec<AlarmState> {
+        let mut v: Vec<AlarmState> = self.states.values().cloned().collect();
+        v.sort_by(|a, b| {
+            a.priority
+                .cmp(&b.priority)
+                .then(b.raised_at.cmp(&a.raised_at))
+        });
+        v
+    }
+}
+
+fn transition(s: &AlarmState, event: Event, ts: DateTime<Utc>, user: Option<&str>) -> Transition {
+    Transition {
+        ts,
+        tag: s.tag.clone(),
+        alarm: s.alarm.clone(),
+        event,
+        priority: s.priority,
+        message: s.message.clone(),
+        value: s.value.clone(),
+        user: user.map(str::to_string),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ferrum_core::alarm::Condition;
+    use ferrum_core::{BadReason, Quality, Value};
+
+    fn engine() -> (AlarmEngine, Arc<str>) {
+        let tag: Arc<str> = Arc::from("TT101.PV");
+        let mut e = AlarmEngine::new();
+        e.set_definitions([(
+            tag.clone(),
+            vec![
+                AlarmDef {
+                    name: "HI".into(),
+                    condition: Condition::Above { limit: 80.0 },
+                    priority: 2,
+                    message: "Temperatuur hoog: {value}".into(),
+                    deadband: 1.0,
+                },
+                AlarmDef {
+                    name: "HIHI".into(),
+                    condition: Condition::Above { limit: 95.0 },
+                    priority: 1,
+                    message: "Temperatuur te hoog".into(),
+                    deadband: 1.0,
+                },
+            ],
+        )]);
+        (e, tag)
+    }
+
+    fn s(v: f32) -> Sample {
+        Sample::good(Value::Real(v), Utc::now())
+    }
+
+    fn events(t: &[Transition]) -> Vec<(String, Event)> {
+        t.iter().map(|x| (x.alarm.clone(), x.event)).collect()
+    }
+
+    #[test]
+    fn raise_ack_clear() {
+        let (mut e, tag) = engine();
+        assert!(e.on_sample(&tag, &s(50.0)).is_empty());
+        assert_eq!(
+            events(&e.on_sample(&tag, &s(81.0))),
+            vec![("HI".into(), Event::Raised)]
+        );
+        assert!(e.on_sample(&tag, &s(80.5)).is_empty(), "inside deadband");
+        assert_eq!(
+            events(&e.on_sample(&tag, &s(96.0))),
+            vec![("HIHI".into(), Event::Raised)]
+        );
+        assert_eq!(e.list()[0].alarm, "HIHI", "priority 1 first");
+        assert_eq!(e.list()[0].phase, Phase::ActiveUnacked);
+        assert_eq!(
+            events(&e.ack("TT101.PV", "HI", "auke")),
+            vec![("HI".into(), Event::Acked)]
+        );
+        let t = e.on_sample(&tag, &s(70.0));
+        assert_eq!(
+            events(&t),
+            vec![
+                ("HI".into(), Event::Cleared),
+                ("HI".into(), Event::Normal),
+                ("HIHI".into(), Event::Cleared)
+            ]
+        );
+        assert_eq!(e.list().len(), 1);
+        assert_eq!(
+            e.list()[0].phase,
+            Phase::ReturnedUnacked,
+            "unacked alarm stays visible"
+        );
+        assert_eq!(
+            events(&e.ack("TT101.PV", "HIHI", "auke")),
+            vec![
+                ("HIHI".into(), Event::Acked),
+                ("HIHI".into(), Event::Normal)
+            ]
+        );
+        assert!(e.list().is_empty());
+    }
+
+    #[test]
+    fn bad_quality_freezes_and_redeploy_removes() {
+        let (mut e, tag) = engine();
+        e.on_sample(&tag, &s(85.0));
+        let bad = Sample::bad(
+            Some(Value::Real(10.0)),
+            Quality::Bad(BadReason::CommFailure),
+            Utc::now(),
+        );
+        assert!(e.on_sample(&tag, &bad).is_empty());
+        assert_eq!(e.list().len(), 1);
+        let t = e.set_definitions(Vec::new());
+        assert_eq!(events(&t), vec![("HI".into(), Event::Normal)]);
+        assert!(e.list().is_empty());
+    }
+
+    #[test]
+    fn returns_and_comes_back_unacked() {
+        let (mut e, tag) = engine();
+        e.on_sample(&tag, &s(85.0));
+        e.on_sample(&tag, &s(70.0));
+        assert_eq!(
+            events(&e.on_sample(&tag, &s(85.0))),
+            vec![("HI".into(), Event::Raised)]
+        );
+        assert_eq!(e.list()[0].phase, Phase::ActiveUnacked);
+        assert!(e.ack("nope", "HI", "x").is_empty());
+    }
+}

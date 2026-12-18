@@ -6,6 +6,7 @@
 //! * [`Sample`]: a value with its quality and timestamp.
 //! * [`version`]: Semantic Versioning helpers for the product and for objects.
 
+pub mod alarm;
 pub mod quality;
 pub mod sample;
 pub mod value;

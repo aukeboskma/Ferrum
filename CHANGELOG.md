@@ -31,4 +31,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 - `ferrum-runtime` (was `ferrum-logger`): bedien-API met REST en WebSocket, HTTP Basic
   login met Argon2 en rollen (viewer/operator/engineer), bediening met audit van elke
   poging, historie-endpoint, en een eerste HTML5-bedienscherm (live, trend, schrijven, audit).
+- `ferrum-alarms`: alarmen op attributen (boven/onder met deadband, discreet), prioriteit,
+  ISA-18.2-toestanden, alarmjournaal; in de runtime: alarmlijst, bevestigen (geaudit) en
+  alarmpaneel in het bedienscherm.
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

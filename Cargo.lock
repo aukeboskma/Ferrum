@@ -475,6 +475,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4443176a9f2c162692bd3d352d745ef9413eec5782a80d8fd6f8a1ac692a07f7"
 
 [[package]]
+name = "ferrum-alarms"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "ferrum-core",
+ "serde",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
 name = "ferrum-audit"
 version = "0.1.0"
 dependencies = [
@@ -565,6 +577,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "clap",
+ "ferrum-alarms",
  "ferrum-audit",
  "ferrum-config",
  "ferrum-core",
@@ -577,6 +590,7 @@ dependencies = [
  "serde_json",
  "snap7-server",
  "tokio",
+ "tokio-postgres",
  "toml",
  "tracing",
  "tracing-subscriber",

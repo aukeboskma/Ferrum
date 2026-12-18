@@ -15,6 +15,7 @@ bevat de code.
 | `crates/ferrum-historian` | Procesdata naar PostgreSQL/TimescaleDB, bulk-writes, queries        |
 | `crates/ferrum-audit`  | Audit trail in een aparte database, append-only met hashketen          |
 | `crates/ferrum-model`  | Objectmodel: templates, instanties, ISA-88/95-hiërarchie, SemVer per object, deployplan, bulk-import |
+| `crates/ferrum-alarms` | Alarmengine met ISA-18.2-toestanden en alarmjournaal                    |
 | `crates/ferrum-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
 | `apps/ferrum-cli`      | Engineering-CLI `ferrum`: importeren, series aanmaken, valideren, deployen, historie |
 | `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
@@ -116,6 +117,11 @@ Op `http://<server>:8080/` staat een eerste HTML5-bedienscherm: live waarden via
 WebSocket, kwaliteit per tag, trend uit de historian en schrijven naar schrijfbare
 attributen (rol *operator*). Elke bediening, ook een geweigerde, komt met oude en nieuwe
 waarde, gebruiker en opmerking in de audit trail. Engineers zien de audit trail in het scherm.
+Alarmen definieer je op attributen in de template (zie `deploy/examples/library.json`):
+grens boven/onder met deadband, of een discreet alarm op een bit, met prioriteit 1–4.
+Ze volgen ISA-18.2: een alarm dat vanzelf herstelt blijft in de lijst tot iemand het
+bevestigt. Elke overgang gaat naar het alarmjournaal, elke bevestiging naar de audit trail.
+
 Dit is een begin; de echte procesbeelden (SVG, editor) volgen in fase 3.
 
 ## Objecten maken en deployen (fase 2, eerste versie)

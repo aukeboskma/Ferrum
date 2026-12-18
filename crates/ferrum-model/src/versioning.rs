@@ -87,6 +87,10 @@ pub fn template_change(old: &Template, new: &Template) -> Option<Change> {
                     a.name, a.data_type, b.data_type
                 ),
             ),
+            Some(b) if b.alarms.len() > a.alarms.len() => acc.add(
+                ChangeKind::Minor,
+                format!("attribute `{}`: alarm added", a.name),
+            ),
             Some(b) if b != a => {
                 acc.add(ChangeKind::Patch, format!("attribute `{}` changed", a.name))
             }
@@ -143,6 +147,14 @@ pub fn instance_change(
                             f(&b.address)
                         ),
                     );
+                }
+                if a.alarms != b.alarms {
+                    let k = if b.alarms.len() > a.alarms.len() {
+                        ChangeKind::Minor
+                    } else {
+                        ChangeKind::Patch
+                    };
+                    acc.add(k, format!("tag `{}`: alarms changed", a.name));
                 }
                 if a.historize != b.historize
                     || a.unit != b.unit

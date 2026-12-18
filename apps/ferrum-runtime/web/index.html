@@ -36,6 +36,12 @@
   .pad { padding:12px; }
   .muted { color:var(--muted); }
   svg { display:block; width:100%; height:220px; }
+  #alarms { margin:16px 16px 0; }
+  #alarms td { white-space:normal; }
+  .prio { display:inline-block; min-width:22px; text-align:center; border-radius:4px; color:#fff; font-weight:600; font-size:12px; padding:1px 4px; }
+  .p1 { background:#c0262d; } .p2 { background:#d9730d; } .p3 { background:#b8930b; } .p4 { background:#2f6fb5; }
+  tr.unacked td { font-weight:600; }
+  .btn.small { padding:2px 8px; font-size:12px; }
   dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); min-width:340px; }
   dialog label { display:block; margin:8px 0 4px; color:var(--muted); font-size:12px; }
   dialog input, dialog textarea { width:100%; }
@@ -50,6 +56,10 @@
   <nav><button class="on" data-view="live">Live</button><button data-view="audit" id="tab-audit" hidden>Audit</button></nav>
   <span class="meta" id="who"></span>
 </header>
+<section id="alarms"><h2>Alarmen <span class="pill" id="alarm-count">0</span></h2>
+  <div class="scroll" style="max-height:220px"><table><thead><tr><th>Prio</th><th>Sinds</th><th>Tag</th><th>Alarm</th><th>Melding</th><th>Toestand</th><th></th></tr></thead><tbody id="alarm-rows"></tbody></table>
+  <div class="pad muted" id="alarm-empty">Geen alarmen.</div></div>
+</section>
 <main id="view-live">
   <section>
     <h2>Tags <input id="filter" placeholder="Filter, bv. P101" style="margin-left:auto;width:220px"></h2>
@@ -155,12 +165,30 @@ async function loadAudit() {
     b.appendChild(tr);
   }
 }
+const phaseText = { active_unacked: 'actief, niet bevestigd', active_acked: 'actief, bevestigd', returned_unacked: 'hersteld, niet bevestigd' };
+function renderAlarms(list) {
+  const b = $('#alarm-rows'); b.textContent = '';
+  $('#alarm-count').textContent = list.length; $('#alarm-empty').hidden = list.length > 0;
+  for (const a of list) {
+    const tr = document.createElement('tr'); const unacked = a.phase !== 'active_acked';
+    if (unacked) tr.className = 'unacked';
+    tr.innerHTML = `<td><span class="prio p${esc(a.priority)}">${esc(a.priority)}</span></td><td>${new Date(a.raised_at).toLocaleTimeString('nl-NL')}</td><td>${esc(a.tag)}</td><td>${esc(a.alarm)}</td><td>${esc(a.message)}</td><td>${esc(phaseText[a.phase] || a.phase)}${a.acked_by ? ' (' + esc(a.acked_by) + ')' : ''}</td><td></td>`;
+    if (unacked && info.can_write) {
+      const btn = document.createElement('button'); btn.className = 'btn small'; btn.textContent = 'Bevestigen';
+      btn.onclick = async ev => { ev.stopPropagation(); try { await api('/api/alarms/ack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tag: a.tag, alarm: a.alarm }) }); } catch (e) { alert(e.message); } };
+      tr.lastChild.appendChild(btn);
+    }
+    tr.onclick = () => { if (tags.has(a.tag)) select(a.tag); };
+    b.appendChild(tr);
+  }
+}
 function connect() {
   const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws');
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.snapshot) { values.clear(); m.snapshot.forEach(s => values.set(s.tag, s)); render(); }
     if (m.updates) m.updates.forEach(s => { values.set(s.tag, s); update(s.tag); });
+    if (m.alarms) renderAlarms(m.alarms);
   };
   ws.onclose = () => { $('#meta').textContent = 'verbinding weg, opnieuw…'; setTimeout(start, 2000); };
 }

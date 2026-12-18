@@ -37,6 +37,8 @@ pub struct Attribute {
     /// Scan group (e.g. `fast`, `slow`) when connected.
     #[serde(default)]
     pub scan_group: Option<String>,
+    #[serde(default)]
+    pub alarms: Vec<ferrum_core::alarm::AlarmDef>,
 }
 
 impl Attribute {
@@ -50,6 +52,7 @@ impl Attribute {
             historize: false,
             io: None,
             scan_group: None,
+            alarms: Vec::new(),
         }
     }
 
@@ -70,6 +73,11 @@ impl Attribute {
 
     pub fn unit(mut self, u: impl Into<String>) -> Self {
         self.unit = Some(u.into());
+        self
+    }
+
+    pub fn alarm(mut self, a: ferrum_core::alarm::AlarmDef) -> Self {
+        self.alarms.push(a);
         self
     }
 

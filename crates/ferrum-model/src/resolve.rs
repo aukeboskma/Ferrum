@@ -57,6 +57,7 @@ pub struct ResolvedTag {
     pub scan_group: String,
     pub unit: Option<String>,
     pub description: String,
+    pub alarms: Vec<ferrum_core::alarm::AlarmDef>,
 }
 
 /// Names of objects: start with a letter; letters, digits, `_`, `-`.
@@ -327,6 +328,7 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             description: ov
                 .and_then(|o| o.description.clone())
                 .unwrap_or(a.description.clone()),
+            alarms: a.alarms.clone(),
         });
     }
     Ok(out)

@@ -101,6 +101,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
                 historize: t.historize,
                 unit: t.unit.clone(),
                 description: t.description.clone(),
+                alarms: t.alarms.clone(),
             })
         })
         .collect();
@@ -171,6 +172,7 @@ async fn main() -> Result<()> {
                     historize: true,
                     unit: None,
                     description: String::new(),
+                    alarms: Vec::new(),
                 })
                 .collect();
             Plan {
@@ -232,6 +234,7 @@ async fn main() -> Result<()> {
     info!(plcs = plan.drivers.len(), tags = tag_count, deployment = ?plan.deployment, "ferrum-runtime starting");
 
     let live = api::Live::new();
+    spawn_alarm_journal(&live, historian_conn.clone());
     let mut handles = start(&plan, &historian, &audit, &live);
     live.install(plan.tags.clone(), &handles, plan.deployment);
     if let Some(a) = &cfg.api {
@@ -413,4 +416,45 @@ async fn shutdown_signal() {
     {
         let _ = tokio::signal::ctrl_c().await;
     }
+}
+
+/// Store alarm transitions in the historian database.
+fn spawn_alarm_journal(live: &Arc<api::Live>, conn: String) {
+    let mut rx = live.alarm_tx.subscribe();
+    tokio::spawn(async move {
+        let mut client: Option<tokio_postgres::Client> = None;
+        loop {
+            let batch = match rx.recv().await {
+                Ok(b) => b,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                    warn!(missed = n, "alarm journal lagged; transitions not stored");
+                    continue;
+                }
+                Err(_) => return,
+            };
+            for t in batch.iter() {
+                info!(tag = %t.tag, alarm = %t.alarm, event = t.event.as_str(), priority = t.priority, "alarm");
+            }
+            if client.as_ref().is_none_or(|c| c.is_closed()) {
+                client = match ferrum_historian::connect(&conn).await {
+                    Ok(mut c) => match ferrum_alarms::journal::migrate(&mut c).await {
+                        Ok(()) => Some(c),
+                        Err(e) => {
+                            warn!(error = %e, "alarm journal migration failed");
+                            None
+                        }
+                    },
+                    Err(e) => {
+                        warn!(error = %e, "alarm journal database unavailable");
+                        None
+                    }
+                };
+            }
+            if let Some(c) = &client {
+                if let Err(e) = ferrum_alarms::journal::write(c, &batch).await {
+                    warn!(error = %e, "could not store alarm transitions");
+                }
+            }
+        }
+    });
 }

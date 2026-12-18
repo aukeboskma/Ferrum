@@ -1,0 +1,111 @@
+//! Alarm definitions, shared by the object model and the alarm engine.
+
+use crate::Value;
+use serde::{Deserialize, Serialize};
+
+/// When an alarm is active.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum Condition {
+    /// Value above limit (HI, HIHI).
+    Above { limit: f64 },
+    /// Value below limit (LO, LOLO).
+    Below { limit: f64 },
+    /// Boolean (or numeric 0/1) equals `value` (discrete alarm, e.g. a fault bit).
+    Equals { value: bool },
+}
+
+/// One alarm on an attribute.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AlarmDef {
+    /// Short name, unique per attribute: `HI`, `HIHI`, `Storing`, ...
+    pub name: String,
+    pub condition: Condition,
+    /// 1 = highest (urgent) .. 4 = lowest. ISA-18.2 recommends a small number of levels.
+    #[serde(default = "default_priority")]
+    pub priority: u8,
+    /// Text for the operator. `{value}` is replaced by the current value.
+    #[serde(default)]
+    pub message: String,
+    /// Hysteresis for analog alarms: return to normal only `deadband` beyond the limit.
+    #[serde(default)]
+    pub deadband: f64,
+}
+
+fn default_priority() -> u8 {
+    3
+}
+
+impl AlarmDef {
+    /// Is the alarm condition met, given whether it is active now (for the deadband)?
+    /// `None` when the value cannot be judged (wrong type).
+    pub fn evaluate(&self, value: &Value, active: bool) -> Option<bool> {
+        match self.condition {
+            Condition::Equals { value: want } => {
+                let b = match value {
+                    Value::Bool(b) => *b,
+                    v => v.as_f64()? != 0.0,
+                };
+                Some(b == want)
+            }
+            Condition::Above { limit } => {
+                let v = value.as_f64()?;
+                Some(if active {
+                    v > limit - self.deadband
+                } else {
+                    v > limit
+                })
+            }
+            Condition::Below { limit } => {
+                let v = value.as_f64()?;
+                Some(if active {
+                    v < limit + self.deadband
+                } else {
+                    v < limit
+                })
+            }
+        }
+    }
+
+    pub fn render(&self, value: &Value) -> String {
+        self.message.replace("{value}", &value.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn analog_with_deadband() {
+        let a = AlarmDef {
+            name: "HI".into(),
+            condition: Condition::Above { limit: 80.0 },
+            priority: 2,
+            message: "Te hoog: {value}".into(),
+            deadband: 2.0,
+        };
+        assert_eq!(a.evaluate(&Value::Real(80.5), false), Some(true));
+        assert_eq!(
+            a.evaluate(&Value::Real(79.0), true),
+            Some(true),
+            "inside deadband stays active"
+        );
+        assert_eq!(a.evaluate(&Value::Real(77.9), true), Some(false));
+        assert_eq!(a.evaluate(&Value::String("x".into()), false), None);
+        assert_eq!(a.render(&Value::Real(81.0)), "Te hoog: 81");
+    }
+
+    #[test]
+    fn discrete() {
+        let a = AlarmDef {
+            name: "Storing".into(),
+            condition: Condition::Equals { value: true },
+            priority: 1,
+            message: String::new(),
+            deadband: 0.0,
+        };
+        assert_eq!(a.evaluate(&Value::Bool(true), false), Some(true));
+        assert_eq!(a.evaluate(&Value::Int(0), false), Some(false));
+    }
+}

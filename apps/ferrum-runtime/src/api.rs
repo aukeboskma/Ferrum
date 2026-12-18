@@ -10,6 +10,9 @@
 //! | `POST /api/write`    | operator  | Write a writable tag; always audited              |
 //! | `GET /api/history`   | viewer    | Raw or aggregated history of one tag              |
 //! | `GET /api/audit`     | engineer  | Latest audit events                               |
+//! | `GET /api/alarms`    | viewer    | Current alarm list                                |
+//! | `POST /api/alarms/ack` | operator | Acknowledge an alarm; audited                    |
+//! | `GET /api/alarms/journal` | viewer | Alarm history                                   |
 
 use crate::auth::{Authenticator, Role};
 use crate::Audit;
@@ -20,7 +23,9 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
+use ferrum_alarms::{AlarmEngine, Transition};
 use ferrum_audit::{AuditEvent, AuditLog, AuditQuery, Category};
+use ferrum_core::alarm::AlarmDef;
 use ferrum_core::{DataType, Sample, Value};
 use ferrum_s7::{S7Driver, TagUpdate};
 use serde::{Deserialize, Serialize};
@@ -42,6 +47,7 @@ pub struct TagInfo {
     pub historize: bool,
     pub unit: Option<String>,
     pub description: String,
+    pub alarms: Vec<AlarmDef>,
 }
 
 /// Live state shared between the drivers and the API.
@@ -51,12 +57,17 @@ pub struct Live {
     pub drivers: RwLock<HashMap<String, S7Driver>>,
     pub deployment: RwLock<Option<i64>>,
     pub tx: broadcast::Sender<Arc<Vec<TagUpdate>>>,
+    pub alarms: std::sync::Mutex<AlarmEngine>,
+    pub alarm_tx: broadcast::Sender<Arc<Vec<Transition>>>,
 }
 
 impl Live {
     pub fn new() -> Arc<Live> {
         let (tx, _) = broadcast::channel(4096);
+        let (alarm_tx, _) = broadcast::channel(1024);
         Arc::new(Live {
+            alarms: std::sync::Mutex::new(AlarmEngine::new()),
+            alarm_tx,
             values: RwLock::new(HashMap::new()),
             tags: RwLock::new(HashMap::new()),
             drivers: RwLock::new(HashMap::new()),
@@ -72,7 +83,24 @@ impl Live {
                 v.insert(u.tag.clone(), u.sample.clone());
             }
         }
+        let mut transitions = Vec::new();
+        if let Ok(mut e) = self.alarms.lock() {
+            for u in batch.iter() {
+                transitions.extend(e.on_sample(&u.tag, &u.sample));
+            }
+        }
+        self.emit(transitions);
         let _ = self.tx.send(batch);
+    }
+
+    pub fn emit(&self, transitions: Vec<Transition>) {
+        if !transitions.is_empty() {
+            let _ = self.alarm_tx.send(Arc::new(transitions));
+        }
+    }
+
+    pub fn alarm_list(&self) -> Vec<ferrum_alarms::AlarmState> {
+        self.alarms.lock().map(|e| e.list()).unwrap_or_default()
     }
 
     /// Replace tags and drivers after a (re)deploy.
@@ -82,6 +110,16 @@ impl Live {
         drivers: &[(String, S7Driver)],
         deployment: Option<i64>,
     ) {
+        let defs: Vec<(Arc<str>, Vec<AlarmDef>)> = tags
+            .iter()
+            .map(|t| (Arc::from(t.name.as_str()), t.alarms.clone()))
+            .collect();
+        let gone = self
+            .alarms
+            .lock()
+            .map(|mut e| e.set_definitions(defs))
+            .unwrap_or_default();
+        self.emit(gone);
         if let Ok(mut t) = self.tags.write() {
             *t = tags.into_iter().map(|x| (x.name.clone(), x)).collect();
             if let Ok(mut v) = self.values.write() {
@@ -118,6 +156,9 @@ pub fn router(state: St) -> Router {
         .route("/api/write", post(write))
         .route("/api/history", get(history))
         .route("/api/audit", get(audit))
+        .route("/api/alarms", get(alarms))
+        .route("/api/alarms/ack", post(ack))
+        .route("/api/alarms/journal", get(journal))
         .with_state(state)
 }
 
@@ -247,7 +288,9 @@ async fn ws(State(st): State<St>, headers: HeaderMap, upgrade: WebSocketUpgrade)
 /// Sends `{"snapshot":[...]}` first, then `{"updates":[...]}` at most every 100 ms.
 async fn live_socket(st: St, mut socket: WebSocket) {
     let mut rx = st.live.tx.subscribe();
-    let first = json!({ "snapshot": snapshot(&st.live) }).to_string();
+    let mut arx = st.live.alarm_tx.subscribe();
+    let first =
+        json!({ "snapshot": snapshot(&st.live), "alarms": st.live.alarm_list() }).to_string();
     if socket.send(Message::Text(first.into())).await.is_err() {
         return;
     }
@@ -261,6 +304,13 @@ async fn live_socket(st: St, mut socket: WebSocket) {
                     // Too slow: resend everything.
                     pending.clear();
                     let msg = json!({ "snapshot": snapshot(&st.live) }).to_string();
+                    if socket.send(Message::Text(msg.into())).await.is_err() { return; }
+                }
+                Err(_) => return,
+            },
+            a = arx.recv() => match a {
+                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {
+                    let msg = json!({ "alarms": st.live.alarm_list() }).to_string();
                     if socket.send(Message::Text(msg.into())).await.is_err() { return; }
                 }
                 Err(_) => return,
@@ -416,6 +466,84 @@ async fn audit(State(st): State<St>, headers: HeaderMap, Query(q): Query<AuditQ>
     };
     match log.query(&query).await {
         Ok(ev) => Json(ev).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+async fn alarms(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    Json(st.live.alarm_list()).into_response()
+}
+
+#[derive(Deserialize)]
+struct AckReq {
+    tag: String,
+    alarm: String,
+    #[serde(default)]
+    comment: Option<String>,
+}
+
+async fn ack(State(st): State<St>, headers: HeaderMap, Json(req): Json<AckReq>) -> Response {
+    let user = match require(&st, &headers, Role::Operator) {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let t = st
+        .live
+        .alarms
+        .lock()
+        .map(|mut e| e.ack(&req.tag, &req.alarm, &user))
+        .unwrap_or_default();
+    if t.is_empty() {
+        return (StatusCode::NOT_FOUND, "no unacknowledged alarm").into_response();
+    }
+    let station = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("web")
+        .to_string();
+    let mut e = AuditEvent::new(Category::Alarm, "ack", &user)
+        .station(station)
+        .object(req.tag.clone())
+        .attribute(req.alarm.clone())
+        .details(json!({ "message": t[0].message, "priority": t[0].priority }));
+    if let Some(c) = req.comment.filter(|c| !c.trim().is_empty()) {
+        e = e.comment(c);
+    }
+    st.audit.record(e).await;
+    st.live.emit(t);
+    Json(json!({ "ok": true })).into_response()
+}
+
+#[derive(Deserialize)]
+struct JournalQ {
+    limit: Option<i64>,
+    tag: Option<String>,
+}
+
+async fn journal(State(st): State<St>, headers: HeaderMap, Query(q): Query<JournalQ>) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    let mut client = match ferrum_historian::connect(&st.historian_conn).await {
+        Ok(c) => c,
+        Err(e) => return (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response(),
+    };
+    if let Err(e) = ferrum_alarms::journal::migrate(&mut client).await {
+        return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
+    }
+    match ferrum_alarms::journal::query(
+        &client,
+        None,
+        None,
+        q.tag.as_deref(),
+        q.limit.unwrap_or(200).min(5000),
+    )
+    .await
+    {
+        Ok(rows) => Json(rows).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }

@@ -14,13 +14,15 @@
     { "name": "Tank", "level": "unit", "parameters": ["db"],
       "attributes": [
         { "name": "Niveau", "data_type": "REAL", "unit": "%", "historize": true, "io": "DB{db}.DBD0" },
-        { "name": "Temp", "data_type": "REAL", "unit": "°C", "historize": true, "io": "DB{db}.DBD4" },
+        { "name": "Temp", "data_type": "REAL", "unit": "°C", "historize": true, "io": "DB{db}.DBD4",
+          "alarms": [ { "name": "HI", "condition": { "op": "above", "limit": 80 }, "priority": 2, "deadband": 1, "message": "Temperatuur hoog: {value} °C" } ] },
         { "name": "Product", "data_type": { "STRING": 20 }, "io": "DB{db}.DBB8" }
       ] },
     { "name": "Motor", "level": "control_module", "parameters": ["db", "base"],
       "attributes": [
         { "name": "Draait", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.0", "scan_group": "snel" },
-        { "name": "Storing", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.1", "scan_group": "snel" },
+        { "name": "Storing", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.1", "scan_group": "snel",
+          "alarms": [ { "name": "Storing", "condition": { "op": "equals", "value": true }, "priority": 1, "message": "Motor in storing" } ] },
         { "name": "Start", "data_type": "BOOL", "access": "read_write", "io": "DB{db}.DBX{base}.2" },
         { "name": "Toerental", "data_type": "REAL", "unit": "rpm", "historize": true, "io": "DB{db}.DBD{base+2}" }
       ] },
