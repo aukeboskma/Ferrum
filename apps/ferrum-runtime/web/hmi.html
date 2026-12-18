@@ -63,6 +63,27 @@
   .fp-phase-cmds { display:flex; gap:4px; flex-wrap:wrap; width:100%; }
   .fp-note { color:var(--muted); font-size:12px; }
   .fp-alarm { margin:2px 0; }
+  .fp-tabs { display:flex; gap:2px; padding:6px 10px 0; border-bottom:2px solid #2348a8; }
+  .fp-tab { background:var(--bg); color:var(--text); border:1px solid var(--line); border-bottom:0; border-radius:5px 5px 0 0; padding:4px 12px; cursor:pointer; font:inherit; font-size:12px; }
+  .fp-tab.on { background:#2348a8; color:#fff; border-color:#2348a8; }
+  .fp-ctl-routes, .fp-ctl-phaselist, .fp-ctl-interlocks { align-items:flex-start; }
+  .fp-routes, .fp-phases, .fp-ils { display:flex; flex-direction:column; gap:2px; width:100%; }
+  .fp-route, .fp-phase { display:flex; gap:6px; align-items:center; padding:3px 6px; border:1px solid var(--line); border-radius:4px; background:var(--bg); }
+  .fp-route.on { border-color:#5cb85c; }
+  .fp-route.active { background:color-mix(in srgb, #5cb85c 22%, var(--bg)); }
+  .fp-route-name, .fp-phase-name { flex:1; font-weight:600; }
+  .fp-prio { min-width:16px; text-align:center; font-size:11px; font-weight:700; color:#2348a8; }
+  .fp-blocked { font-size:12px; }
+  .fp-phase { cursor:pointer; }
+  .fp-phase.sel { outline:2px solid #2348a8; }
+  .fp-phase.run .fp-phase-ic { color:#3f9a3f; }
+  .fp-phase-ic { width:18px; text-align:center; }
+  .fp-phase-st { color:var(--muted); font-size:12px; }
+  .fp-il-head { font-weight:600; padding:2px 0; }
+  .fp-il-head.ok, .fp-il.ok { color:var(--good, #1f7a3d); }
+  .fp-il-head.bad, .fp-il.bad { color:var(--bad, #b42318); }
+  .fp-il.ok { opacity:.7; }
+  .fp-ctl-phaselist .fp-phase-cmds { margin:6px 0; }
   .prio { display:inline-block; min-width:20px; text-align:center; border-radius:3px; color:#fff; font-weight:600; font-size:11px; padding:0 4px; }
   .p1 { background:#d4202a; } .p2 { background:#e8780c; } .p3 { background:#e6c700; color:#000; } .p4 { background:#2f6fb5; }
   .menu { position:fixed; background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.25); z-index:20; min-width:180px; padding:4px 0; }
@@ -125,6 +146,20 @@ let alarms = [], alarmsByObj = new Map();
 const layerOn = new Map();
 let vb = null;            // current viewBox [x, y, w, h]
 const openFps = new Map(); // object -> { node, view }
+// Step texts from the catalogue (same as the trend tool): unit, then template, then '*'.
+let stepTexts = new Map(), unitTemplates = {};
+function stepText(obj, step) {
+  const n = Number(step); if (!Number.isFinite(n)) return '';
+  for (const scope of [obj, unitTemplates[obj] || objects.get(obj)?.template, '*']) { const t = scope && stepTexts.get(scope + '/' + n); if (t) return t; }
+  return '';
+}
+async function loadStepTexts() {
+  try {
+    const c = await api('/api/trend/context?lang=' + encodeURIComponent(I18n.lang));
+    unitTemplates = c.templates || {};
+    stepTexts = new Map((c.step_texts || []).map(t => [t.scope + '/' + t.step_no, t.text]));
+  } catch { /* no catalogue: numbers only */ }
+}
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -139,6 +174,7 @@ const ctx = {
   get objects() { return objects; },
   get lib() { return lib; },
   alarms: obj => alarmsByObj.get(obj) || [],
+  stepText: (obj, step) => stepText(obj, step),
   layerVisible: l => layerOn.has(l.id) ? layerOn.get(l.id) : l.visible !== false,
 };
 
@@ -212,11 +248,11 @@ $('#z-in').onclick = () => zoom(1.25); $('#z-out').onclick = () => zoom(1 / 1.25
 function elementAt(target) { const g = target.closest('.hmi-el'); return g && doc.elements.find(e => e.id === g.dataset.id); }
 $('#svg').addEventListener('click', ev => {
   const e = elementAt(ev.target); if (!e) return;
-  if (e.type === 'symbol' && e.object) openFaceplate(e.object, e.faceplate, ev);
+  if ((e.type === 'symbol' || e.type === 'card') && e.object) openFaceplate(e.object, e.faceplate, ev);
   else if (e.type === 'button') runAction(e, ev);
 });
 $('#svg').addEventListener('contextmenu', ev => {
-  const e = elementAt(ev.target); if (!e || e.type !== 'symbol' || !e.object) return;
+  const e = elementAt(ev.target); if (!e || (e.type !== 'symbol' && e.type !== 'card') || !e.object) return;
   ev.preventDefault(); showMenu(e, ev.clientX, ev.clientY);
 });
 function runAction(e, ev) {
@@ -273,6 +309,10 @@ function openFaceplate(obj, explicit, ev) {
     write: (tag, value, o) => write(tag, value, Object.assign({ obj, fp: fpName }, o)),
     trend: list => { location.href = '/trend?tag=' + encodeURIComponent(list.join(',')); },
   }));
+  // Keep a wide faceplate (tabs, route lists) inside the canvas.
+  const nr = node.getBoundingClientRect();
+  if (x + nr.width > cr.width - 10) node.style.left = Math.max(10, cr.width - nr.width - 10) + 'px';
+  if (y + nr.height > cr.height - 10) node.style.top = Math.max(10, cr.height - nr.height - 10) + 'px';
   openFps.set(obj, { node, view: fview });
   x0.onclick = () => { node.remove(); openFps.delete(obj); };
   let drag = null;
@@ -339,6 +379,7 @@ async function start() {
     const [tl, ol, lst, lb] = await Promise.all([api('/api/tags'), api('/api/objects').catch(() => []), api('/api/hmi/list'), api('/api/hmi/library' + (preview ? '?drafts=1' : ''))]);
     tl.forEach(t => tags.set(t.name, t)); ol.forEach(o => objects.set(o.name, o));
     docs = lst.docs; lib = lb;
+    await loadStepTexts();
     renderList();
     const want = q.get('d') || docs.find(d => d.kind === 'display' && d.released)?.name;
     if (want) await open(want, preview || undefined);

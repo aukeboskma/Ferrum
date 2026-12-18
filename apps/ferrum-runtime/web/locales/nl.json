@@ -387,7 +387,13 @@
       "phase": "Fase",
       "set": "Zet",
       "tags_missing": "Tags {state} / {command} niet gevonden bij {object}.",
-      "unknown_tag": "onbekende tag {tag}"
+      "unknown_tag": "onbekende tag {tag}",
+      "il_blocked": "{count} voorwaarde(n) niet in orde",
+      "il_all_ok": "Alle voorwaarden zijn in orde",
+      "no_routes": "Geen objecten gevonden voor {pattern}",
+      "route": "Route",
+      "select": "Selecteren",
+      "deselect": "Deselecteren"
     },
     "layers": "Lagen",
     "load_failed": "Beeld laden: {msg}",
@@ -452,7 +458,10 @@
       "phase": "Fase (ISA-88)",
       "state": "Toestand (tekst)",
       "trend": "Trendknop",
-      "value": "Waarde"
+      "value": "Waarde",
+      "phaselist": "Fasenlijst",
+      "interlocks": "Voorwaarden (interlocks)",
+      "routes": "Bronnen / bestemmingen"
     },
     "dash": "Streepjes",
     "decimals": "Decimalen",
@@ -627,7 +636,8 @@
       "rect": "Rechthoek",
       "symbol": "Symbool",
       "text": "Tekst",
-      "value": "Waarde"
+      "value": "Waarde",
+      "card": "Objectkaart"
     },
     "tag_help": "Bijvoorbeeld Tank1.Temp of Tank1.Niveau.",
     "tagnames_of": "Tagnamen van {count} symbolen",
@@ -657,7 +667,66 @@
     "visible_when": "Alleen tonen als",
     "what_changed": "Wat is er veranderd? (komt in de versiegeschiedenis en audit trail)",
     "when": "Als",
-    "width_px": "Breedte (px)"
+    "width_px": "Breedte (px)",
+    "steptext": "staptekst",
+    "steptext_help": "Toon de waarde als \"nummer - staptekst\" uit de staptekstcatalogus van de unit van het object.",
+    "object": "Object",
+    "fp_tabs": "Secties als tabbladen tonen",
+    "card": {
+      "row_h": "Rijhoogte",
+      "status": "Statusattribuut",
+      "status_colors": "Statuskleuren",
+      "status_help": "Eén per regel: waarde=tekst kleur, bijv. \"1=Loopt #5cb85c\". Niet genoemde waarden blijven grijs.",
+      "level": "Niveaubalk (attribuut, min, max)",
+      "rows": "Rijen",
+      "step": "Als staptekst tonen",
+      "apply": "Opmaak toepassen op gelijke kaarten",
+      "apply_tip": "Kopieer rijen, status en maat naar alle kaarten van objecten met hetzelfde template",
+      "apply_none": "Geen andere kaarten van hetzelfde template",
+      "apply_confirm": "Deze opmaak toepassen op {count} andere kaart(en)?",
+      "applied": "Opmaak toegepast op {count} kaart(en)",
+      "help": "Een kaart toont een object als blok met een gekleurd statusvierkantje, rijen met waarden en eventueel een niveaubalk. Klikken opent de faceplate.",
+      "head_value": "Waarde in kop"
+    },
+    "il": {
+      "estop": "Noodstop in orde",
+      "items": "Voorwaarden",
+      "placeholder": "Noodstop: NoodstopOk == true",
+      "format": "Regel niet begrepen: {line}",
+      "help": "Eén voorwaarde per regel: \"Tekst: conditie\". De conditie heeft dezelfde vorm als elders, bijv. KleppenOk == true."
+    },
+    "rt": {
+      "source": "Bron",
+      "production": "Productie",
+      "pattern": "Objectpatroon",
+      "pattern_help": "Namen van de xfer-objecten, * is willekeurige tekst, {object} is dit object. Bijv. *_{object}_Xfer (alles wat naar deze lijn stroomt).",
+      "select": "Selectie-attribuut",
+      "prio": "Prioriteitsattribuut",
+      "active": "Actief-attribuut",
+      "available": "Beschikbaar als"
+    },
+    "pl": {
+      "phases": "Fasen",
+      "add": "Fase toevoegen",
+      "help": "Elke fase heeft een eigen status- en commando-attribuut. Start is geblokkeerd zolang een van de voorwaarden niet in orde is."
+    },
+    "mx": {
+      "open": "Tank/lijn-matrix…",
+      "title": "Tank/lijn-matrix",
+      "intro": "Tanks als kolommen, lijnen als rijen, een xfer op elk kruispunt. Namen zijn gedeployde objecten.",
+      "tanks": "Tanks (kolommen, op volgorde)",
+      "lines_in": "Lijnen naar de tanks (▽), één rij per lijn",
+      "lines_out": "Lijnen uit de tanks (△), één rij per lijn",
+      "pattern_in": "Xfer-naam naar de tank",
+      "pattern_out": "Xfer-naam uit de tank",
+      "col": "Kolombreedte",
+      "row": "Rijhoogte",
+      "existing": "alleen waar het xfer-object bestaat",
+      "make": "Tekenen",
+      "need": "Vul minstens één tank en één lijn in.",
+      "done": "{tanks} tanks en {lines} lijnen getekend",
+      "missing": "{count} xfer(s) overgeslagen omdat het object niet bestaat"
+    }
   },
   "level": {
     "area": "gebied",

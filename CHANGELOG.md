@@ -14,6 +14,14 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
+- Procesbeelden: tank/lijn-overzichten zoals in PlantMaster. Objectkaarten (`card`:
+  status, rijen, niveaubalk, waarde in de kop), xfer-symbolen ▽/△ met volgnummer en
+  faceplate *Xfer*, en een generator *Tank/lijn-matrix* in de editor. Faceplates kunnen
+  tabbladen hebben en nieuwe bedienelementen: `routes` (bron/bestemming = xfers aanvragen),
+  `interlocks` (voorwaarden met ✓/⛔) en `phaselist` (meerdere fasen per unit, Start
+  geblokkeerd zolang een voorwaarde niet klopt). Ingebouwde faceplate *Lijn*. Waarden en
+  kaartrijen kunnen een stapnummer als staptekst tonen. Demo uitgebreid met drie lijnen en
+  xfers.
 - Import uit AVEVA System Platform (Wonderware): een Galaxy dump (CSV, ook UTF-16) wordt
   omgezet naar Ferrum-templates, objecten en PLC's. Templates worden opgebouwd uit hun
   instances (UDA's, extensions, I/O, alarmen, historisering, deadband, eenheden); S7-

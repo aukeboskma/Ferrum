@@ -75,7 +75,9 @@ modules instead of loose tag lists.
   pixel column keeps short peaks visible over long periods.
 - **Process displays** with layers, SVG symbols and faceplates: an editor for displays,
   symbols and faceplates (per template, with ISA-88 phase commands), each versioned with
-  SemVer and released to operators; see [docs/procesbeelden.md](docs/procesbeelden.md).
+  SemVer and released to operators. Tank/line overviews with object cards and transfer
+  (xfer) blocks, generated from a matrix; line faceplates with tabs, source/destination
+  lists and a phase list with interlocks. See [docs/procesbeelden.md](docs/procesbeelden.md).
 
 ### Availability
 - **Active/standby redundancy:** two runtime nodes compete for a lease in the

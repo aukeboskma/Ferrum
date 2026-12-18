@@ -55,6 +55,38 @@ Lagen worden in volgorde getekend (eerste = onderop). `visible` = standaard zich
 | `value`   | `tag`, `format`, `text`, `decimals`, `unit`, `onText`, `offText`, `map`, `size`, `align`, `color`, `bg`, `box`, `bold`, `label` |
 | `bar`     | `tag`, `min`, `max`, `orient`, `fill`, `bg`                             |
 | `button`  | `text`, `action` (`{type: display, target}`, `{type: faceplate, object}`, `{type: write, tag, value, confirm}`) |
+| `card`    | `object`, `title`, `size`, `rowH`, `faceplate`, `statusAttr`, `statusMap`, `level`, `headValue`, `rows`, `bg` |
+
+Een **objectkaart** (`card`) toont een object als blok, zoals de tankoverzichten in
+PlantMaster: een statusvierkantje (kleur uit `statusMap`: lijst `{ value, text, color }`
+op `statusAttr`; niet genoemde waarden blijven grijs), de titel, optioneel een
+niveaubalk (`level`: `attr`, `min`, `max`, `fill`), een waarde in de kop (`headValue`:
+`attr`, `unit`, `decimals`) en rijen (`rows`: `label`, `attr`, `unit`, `decimals`, `map`,
+`steptext`, `split`, `align`). Klikken opent de faceplate, rechts klikken het menu.
+
+Een waarde of kaartrij met `steptext: true` toont `nummer - staptekst` uit de
+staptekstcatalogus (scope: object, dan template, dan `*`).
+
+### Xfers en de tank/lijn-matrix
+
+Een xfer is de koppeling tussen een tank en een lijn. De ingebouwde symbolen
+*Xfer in* (▽, naar de tank) en *Xfer uit* (△, uit de tank) lezen `Gevraagd`, `Actief`,
+`Storing` en `Volgorde` (het nummertje rechtsonder) en openen de faceplate *Xfer*
+(aanvragen/vrijgeven op `Gevraagd`). Kleuren: actief groen, gevraagd lichtgroen
+knipperend, storing oranje knipperend, anders grijs. Andere attribuutnamen gaan via
+`attrMap`. Die vijf namen zijn een voorstel; in het Tetra Pak-standaardblok
+`_STD_PhaseXfer` horen ze vermoedelijk bij `SL_StatChar` = Q (gevraagd), `PL_StatChar` =
+R (actief), `RF` (storing), geen `IL` en `AllocationStatus` = 0 (vrij) en `QueIndex`
+(volgorde). Dat is nog niet bevestigd met een echte instance-DB.
+
+In de editor tekent **Tank/lijn-matrix…** (tab *Toevoegen*) zo'n overzicht in één keer:
+tanks als kolommen met een kaart, per lijn een horizontale leiding met een xfer op elk
+kruispunt, rechts een lijnkaart en de omschrijving. De xfer-namen volgen een patroon,
+zoals in de PLC `<van>_<naar>_Xfer`: standaard `{line}_{tank}_Xfer` (naar de tank) en
+`{tank}_{line}_Xfer` (uit de tank); met
+*alleen waar het xfer-object bestaat* blijft een kruispunt zonder object leeg. Alles is
+daarna gewoon los te verschuiven en aan te passen; *Opmaak toepassen op gelijke kaarten*
+kopieert de opmaak van één kaart naar alle kaarten van hetzelfde template.
 
 `label`: `show`, `text` (`{object}`, `{description}`), `pos` (`below`, `above`, `left`,
 `right`, `custom` met `dx`/`dy`), `size`, `color`, `bold`, `layer`.
@@ -74,8 +106,9 @@ symbool met dezelfde naam als een ingebouwd symbool vervangt dat.
 
 ## Faceplate (`kind = faceplate`)
 
-`title`, `appliesTo` (templatenamen), `width`, `menu` (rechtermuisknop: `text`, `attr`,
-`value`, `confirm`, `enabledWhen`) en `sections` met `controls`:
+`title`, `appliesTo` (templatenamen), `width`, `tabs` (secties als tabbladen, zoals
+Productie / Fasen / Alarmen), `menu` (rechtermuisknop: `text`, `attr`, `value`,
+`confirm`, `enabledWhen`) en `sections` met `controls`:
 
 | Type       | Velden                                                                 |
 |------------|------------------------------------------------------------------------|
@@ -84,7 +117,27 @@ symbool met dezelfde naam als een ingebouwd symbool vervangt dat.
 | `buttons`  | `enabledWhen`, `buttons`: `{ text, attr, value, confirm, activeWhen, enabledWhen }` |
 | `setpoint` | `attr`, `min`, `max`, `unit`, `confirm`, `enabledWhen`                  |
 | `phase`    | `stateAttr`, `commandAttr`, `states` (`value`, `text`), `commands` (`text`, `value`, `allowedIn`, `confirm`) |
+| `phaselist` | `phases` (`label`, `stateAttr`, `commandAttr`, `interlocks`), `states`, `commands`, `enabledWhen` |
+| `interlocks` | `items`: `{ text, when }`                                            |
+| `routes`   | `pattern`, `items`, `select`, `selectValue`, `deselectValue`, `prio`, `active`, `available`, `confirm` |
 | `alarms`, `trend` (`attrs`), `text` |                                              |
+
+- `interlocks` toont voorwaarden met ✓ of ⛔ en bovenaan "alle voorwaarden in orde" of
+  hoeveel er niet kloppen. Een voorwaarde is in orde als `when` klopt.
+- `phaselist` toont meerdere fasen van één unit (bv. Productie en CIP) met hun toestand;
+  de operator kiest er een en krijgt de commandoknoppen en de voorwaarden van die fase.
+  Een commando met `interlocked: true` (standaard Start) is uitgeschakeld zolang een
+  voorwaarde niet klopt. De PLC blijft de echte interlock.
+- `routes` is een bron- of bestemmingslijst: alle objecten waarvan de naam past op
+  `pattern` (`*` = willekeurige tekst, `{object}` = dit object, bv. `*_{object}_Xfer` =
+  alle xfers naar deze lijn, uit tanks, warmtewisselaars of losplaatsen) plus vaste `items`. Aanvinken schrijft
+  `selectValue` (standaard `true`) naar `select` (standaard `Gevraagd`) van dat object;
+  `prio` toont de volgorde, `active` kleurt de regel groen en `available` (voorwaarden
+  op het xfer-object) toont ⛔ als hij niet beschikbaar is.
+
+De ingebouwde faceplate *Lijn* gebruikt dit allemaal: tab Productie (stap met
+staptekst, product, debiet, totaal, bron en bestemming), tab Fasen (Productie met
+noodstop/klepfout/bron/bestemming als voorwaarden, CIP) en tab Alarmen.
 
 De standaardnummers van de fasebediening (0 Idle, 1 Running, … 11 Aborted; Start = 1,
 Stop = 2, …) zijn een voorstel en per faceplate aan te passen aan de fase-interface in
