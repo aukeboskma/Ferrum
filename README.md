@@ -19,9 +19,14 @@ bevat de code.
 | `crates/ferrum-dexpi`  | DEXPI 2.0-import: apparatuur, instrumenten en kleppen uit P&ID's als voorstel voor objecten |
 | `crates/ferrum-step7`  | STEP 7 Classic-import: symbooltabel (.SDF/.ASC/.SEQ) en AWL-bronnen met adresberekening van DB's |
 | `crates/ferrum-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
+| `crates/ferrum-events` | Batch-events (ISA-88) in de historian-database, afgeleid uit workid, batchid, product en stap per unit |
+| `crates/ferrum-dwh`    | Datawarehouse: tijdgewogen uur- en minuutwaarden, batches, stappen en KPI-basis in een apart sterschema |
+| `crates/ferrum-sim`    | Gesimuleerde zuivelinstallatie (pasteur, twee fermentatietanks) met batches, stappen en deadband |
 | `apps/ferrum-cli`      | Engineering-CLI `ferrum`: importeren, series aanmaken, valideren, deployen, historie |
 | `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
 | `apps/ferrum-runtime`  | Runtime-node: PLC's → historian, bedien-API (REST/WebSocket) en HTML5-bedienscherm, audit |
+| `apps/ferrum-dwh-cli`  | Laadtool `ferrum-dwh`: vult het datawarehouse vanuit de historian (actief/stand-by) |
+| `apps/ferrum-sim-cli`  | `ferrum-sim`: vult een historian met gesimuleerde fabrieksdata, als historie of live |
 
 ### De S7-driver
 
@@ -125,6 +130,37 @@ Ze volgen ISA-18.2: een alarm dat vanzelf herstelt blijft in de lijst tot iemand
 bevestigt. Elke overgang gaat naar het alarmjournaal, elke bevestiging naar de audit trail.
 
 Dit is een begin; de echte procesbeelden (SVG, editor) volgen in fase 3.
+
+### Trendtool
+
+`/trend` (rol `viewer`) tekent historie uit de historian. Hoe een pen getekend wordt
+volgt uit de rol van het attribuut (feit: analoog, debiet, teller, digitaal; dimensie:
+stap/toestand, identificatie); zonder rol schat Ferrum het uit de tagnaam en kun je het
+per pen wijzigen.
+
+- **Trapjeslijn standaard.** Met deadband-logging geldt een waarde tot de volgende; elke
+  pen begint met de laatste waarde van vóór het venster. Per pen kan ook `lijn`.
+- **Stap als achtergrond.** Een stap-pen kleurt de achtergrond per stap met nummer en
+  tekst, zodat je bij elk feit ziet in welke stap het was. Andere dimensies en digitale
+  signalen krijgen een eigen baan.
+- **Batches en fasen.** Boven de grafiek per unit de batches (batch-id, product,
+  work-id, holds) en de fasen (opeenvolgende stappen met dezelfde fase in de
+  staptekstcatalogus, of fase-events uit `batch_event`). Klik op een batch om erop in te
+  zoomen, klik op een fase om een nieuwe trend te openen met de feiten van die unit. Een
+  engineer bewaart de pennen daar als *faseweergave* voor die unit of dat type.
+- **Alarmen** uit het alarmjournaal als baan, met de start als stippellijn.
+- **Batches vergelijken**: tot 8 batches over elkaar vanaf hun start, met de stappen van
+  de referentiebatch als achtergrond en Δ ten opzichte van die referentie.
+- **Stapteksten** (knop *Stapteksten*, of *Teksten…* bij een stap-pen): tekst en fase per
+  stapnummer, voor één unit, een template of alle units. Staat in de configuratiedatabase
+  (`[config_db]` nodig) en elke wijziging komt in de audit trail. De werklijst toont
+  stappen die de afgelopen 30 dagen liepen zonder tekst.
+- Slepen = inzoomen, Shift+slepen = schuiven, scrollwiel = zoomen, klik = referentie-
+  cursor, dubbelklik = vorige zoom. Opslaan bewaart een trend in de browser; *Link*
+  kopieert een link naar precies deze trend.
+
+Over lange periodes stuurt de server per schermkolom eerste, laatste, minimum en maximum
+in plaats van gemiddelden, zodat een piek van een seconde in een maand zichtbaar blijft.
 
 ### Redundantie (actief/stand-by)
 
@@ -343,6 +379,108 @@ ferrum import voorstel.csv
   configuratiedatabase de objecten.
 
 Op het voorbeeldbestand (44 P&ID's, 25 MB): inlezen in 0,2 s, 3.005 voorgestelde objecten.
+
+## Testmachine inrichten
+
+Op een kale Ubuntu 24.04 (minimaal 4 cores, 8 GB RAM, 50 GB SSD):
+
+```bash
+sudo apt install -y git
+git clone https://github.com/aukeboskma/Ferrum.git && cd Ferrum
+sudo deploy/install-test-ubuntu.sh --demo \
+     --plc-nic enp2s0 --plc-ip 192.168.0.100/24 \
+     --with-claude
+```
+
+Het script installeert PostgreSQL 16 met TimescaleDB en maakt de databases
+(`ferrum_history`, `ferrum_audit`, `ferrum_config`, `ferrum_dwh`, `ferrum_test`) met een
+eigen wachtwoord in `/etc/ferrum/ferrum.env`. Daarna installeert het Rust, bouwt Ferrum
+en zet de binaries in `/usr/local/bin` en de systemd-units klaar. Met `--plc-nic`/`--plc-ip`
+krijgt een tweede netwerkkaart een vast adres zonder gateway voor het PLC-testnetwerk.
+`--with-claude` installeert Claude Code, zodat je met `claude remote-control` in de
+repository Claude live laat meetesten. `--demo` vult de historian en het datawarehouse
+met 72 uur gesimuleerde zuivelfabriek. Opnieuw draaien kan altijd; het wachtwoord blijft.
+
+## Datawarehouse
+
+Het datawarehouse is een aparte PostgreSQL-database (bij voorkeur met TimescaleDB) met
+een sterschema. Het bevat geen ruwe samples, alleen aggregaten en context, zodat het
+klein blijft en zware rapportquery's de historian nooit vertragen. `ferrum-dwh` vult
+het vanuit de historian.
+
+```bash
+sudo -u postgres createdb -O ferrum ferrum_dwh
+export FERRUM_HISTORY_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_history"
+export FERRUM_DWH_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_dwh"
+ferrum-dwh run              # blijft laden; een tweede exemplaar wacht als stand-by
+ferrum-dwh once             # één keer bijwerken
+ferrum-dwh status           # tot waar is geladen, aantallen rijen
+```
+
+**Feiten en dimensies.** Elke tag heeft een soort (`dim_tag.kind`):
+
+| Soort | Rol | Wat het datawarehouse ermee doet |
+|-------|-----|----------------------------------|
+| `analog` | feit | tijdgewogen gemiddelde, min, max, eerste, laatste |
+| `flow` | feit | idem, plus volume (`tw_sum / 3600`, bij een debiet per uur) |
+| `counter` | feit | toename per periode, ook over een reset heen |
+| `digital` | feit | tijd aan en aantal schakelingen |
+| `state` | dimensie | nooit gemiddeld (stapnummer, toestand) |
+| `identity` | dimensie | nooit gemiddeld (workid, batchid, product) |
+
+Nieuwe tags krijgen `analog`; tekst-tags worden vanzelf overgeslagen. Tot de
+engineering-GUI er is, zet je de soort met `ferrum-dwh kind '<LIKE-patroon>' <soort>
+[--minute]` of met een lijst `naam<TAB>soort` via `ferrum-dwh kinds <bestand>`. Met
+`--minute` bewaart het datawarehouse voor die tags ook minuutwaarden.
+
+**Tijdgewogen.** Met deadband-logging is een gewoon gemiddelde over samples fout. Elke
+waarde telt mee voor de tijd dat ze gold, vanaf haar eigen tijdstempel tot het volgende
+sample, maar hoogstens `--max-hold-s` (standaard 3.600 s, moet langer zijn dan
+`max_interval_s` van de runtime). Een langere stilte is ontbrekende data en telt niet als
+goed (`good_pct`).
+
+**Laat binnenkomende data.** Schrijft de historian samples die meer dan 5 minuten oud
+zijn (bijvoorbeeld na een storing uit de buffer), dan noteert hij dat tijdvak in
+`backfill_range`. `ferrum-dwh` laadt die uren en de stappen erin opnieuw. Een uur laden
+vervangt het altijd in zijn geheel, dus twee keer laden geeft hetzelfde resultaat.
+
+**Batches.** De tabel `batch_event` in de historian-database (crate `ferrum-events`)
+bevat per unit de ISA-88-events: batch en stap start/einde, hold, restart. Ze worden
+afgeleid uit de contexttags die de PLC per unit bijhoudt: workid (werkorder, ISA-95),
+batchid (ISA-88), product en stapnummer. Het datawarehouse maakt daar `dim_batch` en
+`fact_step` van, en berekent per afgeronde stap de tijdgewogen waarden van de
+feit-tags van die unit (`fact_step_tag`). Tags horen bij een unit via hun naam
+(`FT01.TT.PV` hoort bij unit `FT01`).
+
+**Rapporten.** De views in schema `rpt` zijn het vaste contract voor Power BI, Excel en
+de schermen (versie in `COMMENT ON SCHEMA rpt`): `rpt.tag_hour`, `rpt.tag_minute`,
+`rpt.batch`, `rpt.batch_step`, `rpt.batch_step_tag`, `rpt.batch_tag` en `rpt.work_order`.
+
+```sql
+-- Gemiddelde fermentatietemperatuur per product
+SELECT product, avg(avg) FROM rpt.batch_step_tag
+ WHERE step_no = 30 AND attribute = 'TT.PV' GROUP BY product;
+-- Volume per werkorder
+SELECT work_id, sum(volume) FROM rpt.batch_tag WHERE attribute = 'FT.PV' GROUP BY work_id;
+```
+
+## Simulator
+
+Zonder PLC's kun je testen met een gesimuleerde zuivelinstallatie: een pasteur (`PA01`)
+en twee fermentatietanks (`FT01`, `FT02`) die yoghurt en kwark maken. Werkorders bevatten
+twee tot vier batches; elke batch doorloopt zijn stappen (vullen, opwarmen, fermenteren,
+koelen, legen), gevolgd door een CIP. Soms komt er een hold of een zelden gebruikte
+wachtstap (45) voorbij. Waarden gaan met deadband en `max_interval_s` naar de historian,
+net als bij de runtime, en batch-events komen uit dezelfde afleiding als voor echte PLC's.
+
+```bash
+ferrum-sim --history "$FERRUM_HISTORY_DB" --from 2026-11-02T00:00:00Z --hours 72 --extra-tags 2000
+ferrum-sim --history "$FERRUM_HISTORY_DB" --realtime        # live, één tick per seconde
+ferrum-sim --history x --list-tags | ferrum-dwh kinds -     # soorten in het datawarehouse zetten
+```
+
+Op een kleine testmachine: 72 uur met 2.035 tags (4,7 miljoen samples) simuleren duurt
+14 s; het datawarehouse laden duurt daarna minder dan een minuut.
 
 ## Ontwikkelen
 

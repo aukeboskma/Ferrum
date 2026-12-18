@@ -556,6 +556,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferrum-dwh"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "ferrum-core",
+ "ferrum-events",
+ "ferrum-historian",
+ "ferrum-sim",
+ "futures-util",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
+name = "ferrum-dwh-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "clap",
+ "ferrum-dwh",
+ "ferrum-historian",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "ferrum-events"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
 name = "ferrum-historian"
 version = "0.1.0"
 dependencies = [
@@ -635,6 +675,30 @@ dependencies = [
  "ferrum-core",
  "ferrum-s7",
  "snap7-client",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "ferrum-sim"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "ferrum-core",
+ "ferrum-events",
+]
+
+[[package]]
+name = "ferrum-sim-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "clap",
+ "ferrum-events",
+ "ferrum-historian",
+ "ferrum-sim",
  "tokio",
  "tracing",
  "tracing-subscriber",
