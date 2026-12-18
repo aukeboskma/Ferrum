@@ -1,0 +1,622 @@
+// Ferrum process displays: drawing code shared by the viewer (/hmi) and the editor (/hmi/edit).
+//
+// A display is JSON: { title, width, height, background, layers: [{id, name, visible, operator}],
+// elements: [{id, type, layer, ...}] }. Layers are drawn in list order (first = bottom).
+// Elements bind to objects and attributes by name; tag = "<object>.<attribute>".
+// Nothing from a document is ever inserted as HTML: all text goes through textContent
+// or setAttribute, and images must be embedded data: URLs (checked by the server too).
+'use strict';
+window.FerrumHMI = (() => {
+  const NS = 'http://www.w3.org/2000/svg';
+
+  // ---- ISA-101 palette: grey for normal, colour only for abnormal ----
+  const C = {
+    bg: '#d6d9dc', line: '#4a5058', dark: '#30353b', fill: '#eceef0', on: '#30353b', off: '#ffffff',
+    text: '#1d2329', muted: '#5c6670', alarm1: '#d4202a', alarm2: '#e8780c', alarm3: '#e6c700', alarm4: '#2f6fb5',
+    bad: '#c040c0', manual: '#2f6fb5', select: '#2a7de1',
+  };
+
+  // ---- Built-in symbols (an engineer can copy one and change it in the editor) ----
+  // Shapes use the symbol's own w×h box. fill/stroke "state" = colour of the current state.
+  // States: first rule whose conditions all hold wins; `default` when none holds.
+  const BUILTIN_SYMBOLS = {
+    'Klep': {
+      title: 'Klep (aan/uit)', w: 40, h: 26, faceplate: 'Klep', builtin: true,
+      shapes: [
+        { id: 's1', type: 'line', points: [[0, 0], [20, 13], [0, 26]], closed: true, fill: 'state', stroke: C.line, sw: 1.5 },
+        { id: 's2', type: 'line', points: [[40, 0], [20, 13], [40, 26]], closed: true, fill: 'state', stroke: C.line, sw: 1.5 },
+      ],
+      states: [
+        { name: 'storing', when: [{ attr: 'IsOpen', op: '==', value: true }, { attr: 'IsDicht', op: '==', value: true }], fill: C.alarm2, blink: true },
+        { name: 'open', when: [{ attr: 'IsOpen', op: '==', value: true }], fill: C.on },
+        { name: 'loopt', when: [{ attr: 'Open', op: '==', value: true }, { attr: 'IsOpen', op: '!=', value: true }], fill: C.fill, blink: true },
+        { name: 'dicht', when: [], fill: C.off },
+      ],
+    },
+    'Regelklep': {
+      title: 'Regelklep', w: 40, h: 44, faceplate: 'Meting', builtin: true,
+      shapes: [
+        { id: 's1', type: 'line', points: [[0, 18], [20, 31], [0, 44]], closed: true, fill: 'state', stroke: C.line, sw: 1.5 },
+        { id: 's2', type: 'line', points: [[40, 18], [20, 31], [40, 44]], closed: true, fill: 'state', stroke: C.line, sw: 1.5 },
+        { id: 's3', type: 'line', points: [[20, 31], [20, 10]], stroke: C.line, sw: 1.5 },
+        { id: 's4', type: 'ellipse', x: 10, y: 0, w: 20, h: 12, fill: C.fill, stroke: C.line, sw: 1.5 },
+      ],
+      states: [{ name: 'normaal', when: [], fill: C.fill }],
+    },
+    'Pomp': {
+      title: 'Pomp', w: 40, h: 40, faceplate: 'Motor', builtin: true,
+      shapes: [
+        { id: 's1', type: 'ellipse', x: 0, y: 0, w: 40, h: 40, fill: 'state', stroke: C.line, sw: 1.5 },
+        { id: 's2', type: 'line', points: [[20, 2], [39, 20], [20, 38]], stroke: 'state-inv', sw: 1.5 },
+      ],
+      states: [
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm1, blink: true },
+        { name: 'draait', when: [{ attr: 'Draait', op: '==', value: true }], fill: C.on },
+        { name: 'stil', when: [], fill: C.off },
+      ],
+    },
+    'Motor': {
+      title: 'Motor', w: 36, h: 36, faceplate: 'Motor', builtin: true,
+      shapes: [
+        { id: 's1', type: 'ellipse', x: 0, y: 0, w: 36, h: 36, fill: 'state', stroke: C.line, sw: 1.5 },
+        { id: 's2', type: 'text', x: 18, y: 23, text: 'M', size: 15, color: 'state-inv', anchor: 'middle', bold: true },
+      ],
+      states: [
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm1, blink: true },
+        { name: 'draait', when: [{ attr: 'Draait', op: '==', value: true }], fill: C.on },
+        { name: 'stil', when: [], fill: C.off },
+      ],
+    },
+    'Roerwerk': {
+      title: 'Roerwerk', w: 40, h: 60, faceplate: 'Motor', builtin: true,
+      shapes: [
+        { id: 's1', type: 'line', points: [[20, 14], [20, 52]], stroke: C.line, sw: 2 },
+        { id: 's2', type: 'line', points: [[6, 52], [34, 52]], stroke: C.line, sw: 3 },
+        { id: 's3', type: 'ellipse', x: 10, y: 0, w: 20, h: 16, fill: 'state', stroke: C.line, sw: 1.5 },
+      ],
+      states: [
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm1, blink: true },
+        { name: 'draait', when: [{ attr: 'Draait', op: '==', value: true }], fill: C.on },
+        { name: 'stil', when: [], fill: C.off },
+      ],
+    },
+    'Tank': {
+      title: 'Tank (staand)', w: 100, h: 180, faceplate: 'Tank', builtin: true,
+      shapes: [
+        { id: 's1', type: 'rect', x: 0, y: 0, w: 100, h: 180, rx: 22, fill: C.fill, stroke: C.line, sw: 2 },
+      ],
+      level: { attr: 'Niveau', min: 0, max: 100, inset: 6, fill: '#9aa3ad' },
+      states: [{ name: 'normaal', when: [], fill: C.fill }],
+    },
+    'Silo': {
+      title: 'Silo / kegeltank', w: 100, h: 200, faceplate: 'Tank', builtin: true,
+      shapes: [
+        { id: 's1', type: 'line', points: [[0, 10], [10, 0], [90, 0], [100, 10], [100, 150], [56, 200], [44, 200], [0, 150]], closed: true, fill: C.fill, stroke: C.line, sw: 2 },
+      ],
+      level: { attr: 'Niveau', min: 0, max: 100, inset: 8, fill: '#9aa3ad' },
+      states: [{ name: 'normaal', when: [], fill: C.fill }],
+    },
+    'Warmtewisselaar': {
+      title: 'Warmtewisselaar', w: 80, h: 40, builtin: true,
+      shapes: [
+        { id: 's1', type: 'rect', x: 0, y: 0, w: 80, h: 40, rx: 4, fill: C.fill, stroke: C.line, sw: 1.5 },
+        { id: 's2', type: 'line', points: [[0, 40], [20, 6], [40, 34], [60, 6], [80, 40]], stroke: C.line, sw: 1.2 },
+      ],
+      states: [{ name: 'normaal', when: [], fill: C.fill }],
+    },
+    'Instrument': {
+      title: 'Instrument (bol)', w: 44, h: 44, faceplate: 'Meting', builtin: true,
+      shapes: [
+        { id: 's1', type: 'ellipse', x: 0, y: 0, w: 44, h: 44, fill: 'state', stroke: C.line, sw: 1.5 },
+        { id: 's2', type: 'line', points: [[0, 22], [44, 22]], stroke: C.line, sw: 1 },
+      ],
+      states: [
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm2 },
+        { name: 'normaal', when: [], fill: C.off },
+      ],
+    },
+    'Filter': {
+      title: 'Filter', w: 40, h: 40, builtin: true,
+      shapes: [
+        { id: 's1', type: 'line', points: [[20, 0], [40, 20], [20, 40], [0, 20]], closed: true, fill: C.fill, stroke: C.line, sw: 1.5 },
+        { id: 's2', type: 'line', points: [[20, 0], [20, 40]], stroke: C.line, sw: 1, dash: '3 2' },
+      ],
+      states: [{ name: 'normaal', when: [], fill: C.fill }],
+    },
+    'Schakelaar': {
+      title: 'Schakelaar / melding', w: 24, h: 24, builtin: true,
+      shapes: [{ id: 's1', type: 'rect', x: 0, y: 0, w: 24, h: 24, rx: 3, fill: 'state', stroke: C.line, sw: 1.5 }],
+      states: [
+        { name: 'aan', when: [{ attr: 'Signaal', op: '==', value: true }], fill: C.on },
+        { name: 'uit', when: [], fill: C.off },
+      ],
+    },
+  };
+
+  // ---- ISA-88 phase states and commands: defaults, every number can be changed per faceplate ----
+  const ISA88_STATES = [
+    { value: 0, text: 'Idle' }, { value: 1, text: 'Running' }, { value: 2, text: 'Complete' },
+    { value: 3, text: 'Pausing' }, { value: 4, text: 'Paused' }, { value: 5, text: 'Holding' },
+    { value: 6, text: 'Held' }, { value: 7, text: 'Restarting' }, { value: 8, text: 'Stopping' },
+    { value: 9, text: 'Stopped' }, { value: 10, text: 'Aborting' }, { value: 11, text: 'Aborted' },
+  ];
+  const ISA88_COMMANDS = [
+    { text: 'Start', value: 1, allowedIn: [0], confirm: true },
+    { text: 'Pauze', value: 3, allowedIn: [1] },
+    { text: 'Hervat', value: 4, allowedIn: [4] },
+    { text: 'Hold', value: 5, allowedIn: [1, 4] },
+    { text: 'Restart', value: 6, allowedIn: [6] },
+    { text: 'Stop', value: 2, allowedIn: [1, 4, 6], confirm: true },
+    { text: 'Abort', value: 7, allowedIn: [1, 3, 4, 5, 6, 7, 8, 9], confirm: true, danger: true },
+    { text: 'Reset', value: 8, allowedIn: [2, 9, 11] },
+  ];
+
+  // ---- Built-in faceplates ----
+  const BUILTIN_FACEPLATES = {
+    'Klep': {
+      title: '{object}', appliesTo: ['Klep'], builtin: true,
+      menu: [
+        { text: 'Open sturen', attr: 'Open', value: true, confirm: false },
+        { text: 'Dicht sturen', attr: 'Open', value: false, confirm: false },
+      ],
+      sections: [
+        { title: 'Status', controls: [
+          { id: 'c1', type: 'state', label: 'Stand', attrs: ['IsOpen', 'IsDicht'], map: [
+            { when: [{ attr: 'IsOpen', op: '==', value: true }, { attr: 'IsDicht', op: '==', value: true }], text: 'Storing: beide eindstanden', color: C.alarm2 },
+            { when: [{ attr: 'IsOpen', op: '==', value: true }], text: 'Open' },
+            { when: [{ attr: 'IsDicht', op: '==', value: true }], text: 'Dicht' },
+            { when: [], text: 'Loopt / onbekend' }] },
+          { id: 'c2', type: 'state', label: 'Stuursignaal', attrs: ['Open'], map: [{ when: [{ attr: 'Open', op: '==', value: true }], text: 'Open' }, { when: [], text: 'Dicht' }] },
+        ] },
+        { title: 'Bediening', controls: [
+          { id: 'c3', type: 'buttons', label: 'Sturen', buttons: [
+            { text: 'Open', attr: 'Open', value: true, activeWhen: [{ attr: 'Open', op: '==', value: true }] },
+            { text: 'Dicht', attr: 'Open', value: false, activeWhen: [{ attr: 'Open', op: '!=', value: true }] }] },
+        ] },
+        { title: 'Alarmen', controls: [{ id: 'c4', type: 'alarms' }] },
+      ],
+    },
+    'Motor': {
+      title: '{object}', appliesTo: ['Motor', 'Pomp'], builtin: true,
+      menu: [{ text: 'Start', attr: 'Start', value: true, confirm: true }, { text: 'Stop', attr: 'Start', value: false, confirm: true }],
+      sections: [
+        { title: 'Status', controls: [
+          { id: 'c1', type: 'state', label: 'Toestand', attrs: ['Draait', 'Storing'], map: [
+            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Storing', color: C.alarm1 },
+            { when: [{ attr: 'Draait', op: '==', value: true }], text: 'Draait' }, { when: [], text: 'Stil' }] },
+          { id: 'c2', type: 'value', label: 'Toerental', attr: 'Toerental', decimals: 0 },
+          { id: 'c3', type: 'value', label: 'Debiet', attr: 'Debiet', decimals: 1 },
+        ] },
+        { title: 'Bediening', controls: [
+          { id: 'c4', type: 'buttons', label: 'Motor', buttons: [
+            { text: 'Start', attr: 'Start', value: true, confirm: true, activeWhen: [{ attr: 'Start', op: '==', value: true }] },
+            { text: 'Stop', attr: 'Start', value: false, confirm: true, activeWhen: [{ attr: 'Start', op: '!=', value: true }] }] },
+        ] },
+        { title: 'Alarmen', controls: [{ id: 'c5', type: 'alarms' }, { id: 'c6', type: 'trend', attrs: ['Toerental', 'Debiet'] }] },
+      ],
+    },
+    'Tank': {
+      title: '{object}', appliesTo: ['Tank'], builtin: true,
+      sections: [
+        { title: 'Waarden', controls: [
+          { id: 'c1', type: 'value', label: 'Niveau', attr: 'Niveau', decimals: 1 },
+          { id: 'c2', type: 'value', label: 'Temperatuur', attr: 'Temp', decimals: 1 },
+          { id: 'c3', type: 'value', label: 'Product', attr: 'Product' },
+        ] },
+        { title: 'Fasen (ISA-88)', controls: [
+          { id: 'c4', type: 'phase', label: 'Fase', stateAttr: 'FaseStatus', commandAttr: 'FaseCommando' },
+        ] },
+        { title: 'Alarmen', controls: [{ id: 'c5', type: 'alarms' }, { id: 'c6', type: 'trend', attrs: ['Niveau', 'Temp'] }] },
+      ],
+    },
+    'Meting': {
+      title: '{object}', appliesTo: ['Meting'], builtin: true,
+      sections: [
+        { title: 'Waarde', controls: [{ id: 'c1', type: 'value', label: 'Meetwaarde', attr: 'PV', decimals: 2, big: true }] },
+        { title: 'Alarmen', controls: [{ id: 'c2', type: 'alarms' }, { id: 'c3', type: 'trend', attrs: ['PV'] }] },
+      ],
+    },
+  };
+
+  // ---- helpers ----
+  function el(name, attrs, parent) {
+    const e = document.createElementNS(NS, name);
+    for (const [k, v] of Object.entries(attrs || {})) if (v !== undefined && v !== null && v !== '') e.setAttribute(k, v);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function tagOf(obj, attr, map) { const a = (map && map[attr]) || attr; return obj ? obj + '.' + a : a; }
+  function num(v) { if (typeof v === 'boolean') return v ? 1 : 0; const n = Number(v); return Number.isFinite(n) ? n : NaN; }
+  function same(a, b) {
+    if (typeof a === 'boolean' || typeof b === 'boolean') return (a === true || a === 1 || a === 'true') === (b === true || b === 1 || b === 'true');
+    if (typeof a === 'number' || typeof b === 'number') return num(a) === num(b);
+    return String(a) === String(b);
+  }
+  // Conditions: [{attr | tag, op, value}], all must hold. Empty list = always.
+  function test(conds, obj, ctx, map) {
+    for (const c of conds || []) {
+      const tag = c.tag || tagOf(obj, c.attr, map);
+      const s = ctx.value(tag); const v = s ? s.v : undefined;
+      if (v === undefined || v === null) return false;
+      switch (c.op || '==') {
+        case '==': if (!same(v, c.value)) return false; break;
+        case '!=': if (same(v, c.value)) return false; break;
+        case '>': if (!(num(v) > num(c.value))) return false; break;
+        case '<': if (!(num(v) < num(c.value))) return false; break;
+        case '>=': if (!(num(v) >= num(c.value))) return false; break;
+        case '<=': if (!(num(v) <= num(c.value))) return false; break;
+        default: return false;
+      }
+    }
+    return true;
+  }
+  function fmtValue(v, e) {
+    if (v === null || v === undefined) return '–';
+    if (typeof v === 'boolean') return v ? (e.onText ?? 'aan') : (e.offText ?? 'uit');
+    if (typeof v === 'number') { const d = e.decimals ?? (Number.isInteger(v) ? 0 : 1); return v.toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+    return String(v);
+  }
+  function fill(template, vars) { return String(template ?? '').replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m); }
+  function symbolOf(name, lib) { return (lib.symbols && lib.symbols[name]) || BUILTIN_SYMBOLS[name] || null; }
+  function faceplateFor(obj, lib, objects, explicit) {
+    const all = Object.assign({}, BUILTIN_FACEPLATES, lib.faceplates || {});
+    if (explicit && all[explicit]) return [explicit, all[explicit]];
+    const tpl = objects?.get?.(obj)?.template;
+    if (tpl) for (const [n, f] of Object.entries(all)) if ((f.appliesTo || []).includes(tpl)) return [n, f];
+    return [null, null];
+  }
+  function alarmPrio(obj, ctx) {
+    const list = ctx.alarms ? ctx.alarms(obj) : [];
+    if (!list.length) return null;
+    return { prio: Math.min(...list.map(a => a.priority || 4)), unacked: list.some(a => a.phase !== 'active_acked') };
+  }
+  function bbox(e) {
+    if (e.type === 'line') {
+      const xs = e.points.map(p => p[0]), ys = e.points.map(p => p[1]);
+      const x = Math.min(...xs), y = Math.min(...ys);
+      return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+    }
+    if (e.type === 'text') { const s = e.size || 14, w = (String(e.text || '').length || 1) * s * 0.55; const ax = e.anchor === 'middle' ? w / 2 : e.anchor === 'end' ? w : 0; return { x: e.x - ax, y: e.y - s, w, h: s * 1.25 }; }
+    if (e.type === 'value') { const s = e.size || 14; return { x: e.x, y: e.y, w: e.w || 90, h: e.h || s + 10 }; }
+    return { x: e.x || 0, y: e.y || 0, w: e.w || 0, h: e.h || 0 };
+  }
+
+  // ---- shapes (used for display elements and inside symbols) ----
+  function shape(s, g, color) {
+    const pick = v => v === 'state' ? color.fill : v === 'state-inv' ? color.inv : v;
+    const common = { fill: pick(s.fill) || 'none', stroke: pick(s.stroke) || 'none', 'stroke-width': s.sw ?? 1, 'stroke-dasharray': s.dash, opacity: s.opacity };
+    switch (s.type) {
+      case 'rect': return el('rect', Object.assign({ x: s.x, y: s.y, width: Math.max(0, s.w), height: Math.max(0, s.h), rx: s.rx }, common), g);
+      case 'ellipse': return el('ellipse', Object.assign({ cx: s.x + s.w / 2, cy: s.y + s.h / 2, rx: Math.max(0, s.w / 2), ry: Math.max(0, s.h / 2) }, common), g);
+      case 'line': {
+        const pts = (s.points || []).map(p => p.join(',')).join(' ');
+        const n = el(s.closed ? 'polygon' : 'polyline', Object.assign({ points: pts, 'stroke-linejoin': 'round', 'stroke-linecap': s.pipe ? 'butt' : 'round' }, common, s.closed ? {} : { fill: 'none' }), g);
+        return n;
+      }
+      case 'text': {
+        const t = el('text', { x: s.x, y: s.y, fill: pick(s.color) || C.text, 'font-size': s.size || 14, 'text-anchor': s.anchor || 'start', 'font-weight': s.bold ? 700 : 400, 'font-family': 'system-ui, sans-serif' }, g);
+        t.textContent = s.text ?? '';
+        return t;
+      }
+    }
+    return null;
+  }
+
+  // ---- symbol instance ----
+  function drawSymbol(e, g, ctx) {
+    const sym = symbolOf(e.symbol, ctx.lib);
+    const w = e.w || sym?.w || 40, h = e.h || sym?.h || 40;
+    if (!sym) { el('rect', { x: 0, y: 0, width: w, height: h, fill: 'none', stroke: C.bad, 'stroke-dasharray': '4 3' }, g); const t = el('text', { x: 2, y: 12, 'font-size': 10, fill: C.bad }, g); t.textContent = '? ' + (e.symbol || ''); return; }
+    // Invisible hit area: a valve's bow-tie is only a point wide in the middle.
+    el('rect', { x: 0, y: 0, width: w, height: h, fill: 'transparent', class: 'hmi-hit' }, g);
+    const map = e.attrMap || {};
+    let state = null;
+    if (!ctx.editor) state = (sym.states || []).find(s => test(s.when, e.object, ctx, map)) || null;
+    else state = (sym.states || [])[e.previewState ?? (sym.states || []).length - 1] || null;
+    const badQ = !ctx.editor && e.object && sym.states?.some(s => (s.when || []).some(c => { const v = ctx.value(tagOf(e.object, c.attr, map)); return v && !v.good; }));
+    const fillC = badQ ? C.bad : (state?.fill || C.fill);
+    const inv = (fillC === C.on || fillC === C.dark) ? '#ffffff' : C.line;
+    const inner = el('g', { transform: `scale(${w / sym.w} ${h / sym.h})` }, g);
+    if (sym.level) {
+      // Level fill behind the outline, clipped to the inset box.
+      const lv = sym.level, s = ctx.editor ? { v: (lv.max - lv.min) * 0.6 + lv.min } : ctx.value(tagOf(e.object, lv.attr, map));
+      const frac = s && s.v !== null && s.v !== undefined ? Math.max(0, Math.min(1, (num(s.v) - lv.min) / ((lv.max - lv.min) || 1))) : 0;
+      for (const sh of sym.shapes) shape(Object.assign({}, sh, { fill: sh.fill === 'state' ? fillC : sh.fill }), inner, { fill: fillC, inv });
+      const ih = sym.h - 2 * lv.inset;
+      el('rect', { x: lv.inset, y: lv.inset + ih * (1 - frac), width: sym.w - 2 * lv.inset, height: ih * frac, fill: lv.fill, opacity: 0.85 }, inner);
+    } else {
+      for (const sh of sym.shapes) shape(sh, inner, { fill: fillC, inv });
+    }
+    if (state?.blink && !ctx.editor) g.classList.add('hmi-blink');
+    if (e.manualAttr && !ctx.editor && test([{ attr: e.manualAttr, op: '==', value: e.manualValue ?? true }], e.object, ctx, map)) {
+      // Hand-mode marker: a small "H" box at the top right (ISA-101: show a deviation from normal).
+      el('rect', { x: w - 2, y: -10, width: 12, height: 12, fill: C.manual }, g);
+      const t = el('text', { x: w + 4, y: -0.5, 'font-size': 10, fill: '#fff', 'text-anchor': 'middle', 'font-weight': 700 }, g); t.textContent = 'H';
+    }
+  }
+
+  // Tag label of a symbol/value: position below/above/left/right or free (dx, dy).
+  function labelPos(e, w, h) {
+    const L = e.label || {}, s = L.size || 12;
+    if (L.pos !== 'custom' && (e.rot == 90 || e.rot == 270)) {
+      // Quarter turn: place the label around the box as it looks on screen.
+      const p = labelPos(Object.assign({}, e, { rot: 0 }), h, w);
+      return { x: p.x + (w - h) / 2, y: p.y + (h - w) / 2, anchor: p.anchor };
+    }
+    switch (L.pos || 'below') {
+      case 'above': return { x: w / 2, y: -5, anchor: 'middle' };
+      case 'left': return { x: -6, y: h / 2 + s / 3, anchor: 'end' };
+      case 'right': return { x: w + 6, y: h / 2 + s / 3, anchor: 'start' };
+      case 'custom': return { x: L.dx ?? w / 2, y: L.dy ?? h + s + 2, anchor: L.anchor || 'middle' };
+      default: return { x: w / 2, y: h + s + 2, anchor: 'middle' };
+    }
+  }
+  function drawLabel(e, g, ctx, w, h) {
+    const L = e.label || {};
+    if (L.show === false) return;
+    const text = fill(L.text || '{object}', { object: e.object || '', description: ctx.objects?.get?.(e.object)?.description || '' });
+    if (!text.trim()) return;
+    const p = labelPos(e, w, h);
+    const t = el('text', { x: p.x, y: p.y, 'font-size': L.size || 12, fill: L.color || C.text, 'text-anchor': p.anchor, 'font-family': 'system-ui, sans-serif', 'font-weight': L.bold ? 700 : 400, class: 'hmi-label', 'data-label': e.id }, g);
+    t.textContent = text;
+  }
+  function drawAlarm(e, g, ctx, w) {
+    if (ctx.editor || !e.object) return;
+    const a = alarmPrio(e.object, ctx); if (!a) return;
+    // ISA-101 alarm indicator: priority-coloured shape with the priority number.
+    const col = C['alarm' + Math.min(4, a.prio)] || C.alarm4;
+    const ag = el('g', { transform: `translate(${-14} ${-14})`, class: a.unacked ? 'hmi-blink' : '' }, g);
+    el('rect', { x: 0, y: 0, width: 14, height: 14, fill: col, stroke: '#000', 'stroke-width': 0.8 }, ag);
+    const t = el('text', { x: 7, y: 11, 'font-size': 10, 'text-anchor': 'middle', fill: a.prio === 3 ? '#000' : '#fff', 'font-weight': 700 }, ag); t.textContent = a.prio;
+  }
+
+  // ---- one display element; returns its <g> ----
+  function drawElement(e, ctx) {
+    const b = bbox(e);
+    const outer = el('g', { 'data-id': e.id, class: 'hmi-el hmi-' + e.type });
+    // Shapes go in an inner group that rotates and flips; tag label and alarm
+    // indicator stay upright in the outer group.
+    const rot = e.rot ? ` rotate(${e.rot} ${b.w / 2} ${b.h / 2})` : '';
+    const flip = e.flip ? ` translate(${b.w} 0) scale(-1 1)` : '';
+    let g = outer;
+    if (e.type !== 'line' && e.type !== 'text') {
+      outer.setAttribute('transform', `translate(${e.x || 0} ${e.y || 0})`);
+      if (rot || flip) g = el('g', { transform: (rot + flip).trim() }, outer);
+    }
+    if (e.visibleWhen?.length && !ctx.editor && !test(e.visibleWhen, e.object, ctx)) outer.setAttribute('display', 'none');
+    const ownLabel = !e.label?.layer || ctx.inlineLabels;
+    switch (e.type) {
+      case 'rect': case 'ellipse':
+        shape(Object.assign({}, e, { x: 0, y: 0 }), g, { fill: e.fill, inv: C.line }); break;
+      case 'text': {
+        const t = shape(e, g, { fill: e.color, inv: C.line });
+        if (e.object && t) t.textContent = fill(e.text, { object: e.object, description: ctx.objects?.get?.(e.object)?.description || '' });
+        break;
+      }
+      case 'line': {
+        const flowing = e.flowTag && !ctx.editor && test([{ tag: e.flowTag, op: '==', value: e.flowValue ?? true }], null, ctx);
+        const color = flowing && e.flowColor ? e.flowColor : (e.stroke || C.line);
+        shape(Object.assign({}, e, { stroke: color }), g, { fill: e.fill, inv: C.line });
+        if (flowing) {
+          const pts = e.points.map(p => p.join(',')).join(' ');
+          el('polyline', { points: pts, fill: 'none', stroke: '#ffffff', 'stroke-width': Math.max(1, (e.sw || 3) / 3), 'stroke-dasharray': '6 10', class: 'hmi-flow', opacity: 0.9 }, g);
+        }
+        break;
+      }
+      case 'image':
+        if (/^data:image\/(png|jpeg|svg\+xml);base64,/.test(e.href || '')) el('image', { href: e.href, x: 0, y: 0, width: e.w, height: e.h, preserveAspectRatio: e.keepAspect === false ? 'none' : 'xMidYMid meet', opacity: e.opacity }, g);
+        else el('rect', { width: e.w, height: e.h, fill: 'none', stroke: C.muted, 'stroke-dasharray': '6 4' }, g);
+        break;
+      case 'symbol':
+        drawSymbol(e, g, ctx); if (ownLabel) drawLabel(e, outer, ctx, b.w, b.h); drawAlarm(e, outer, ctx, b.w); break;
+      case 'value': {
+        const s = e.size || 14, w = e.w || 90, h = e.h || s + 10;
+        const tag = e.tag || '';
+        const smp = ctx.editor ? null : ctx.value(tag);
+        const info = ctx.tags?.get?.(tag);
+        const obj = tag.includes('.') ? tag.slice(0, tag.lastIndexOf('.')) : '';
+        const a = !ctx.editor && obj ? (ctx.alarms ? ctx.alarms(obj).filter(x => x.tag === tag) : []) : [];
+        const inAlarm = a.length > 0;
+        if (e.box !== false) el('rect', { x: 0, y: 0, width: w, height: h, rx: 2, fill: e.bg || '#f4f5f6', stroke: inAlarm ? C['alarm' + Math.min(4, Math.min(...a.map(x => x.priority || 4)))] : (e.border || '#9aa3ad'), 'stroke-width': inAlarm ? 2.5 : 1 }, g);
+        // Optional value → text list ("0=Idle", "1=Running"), with colour.
+        const mapped = smp && smp.v !== null && smp.v !== undefined ? (e.map || []).find(m => same(m.value, smp.v)) : null;
+        const vtext = ctx.editor ? (e.sample ?? '12,3') : (mapped ? mapped.text : smp ? fmtValue(smp.v, e) : '–');
+        const unit = e.unit ?? info?.unit ?? '';
+        const txt = fill(e.format || '{value} {unit}', { value: vtext, unit, label: e.text || '', tag, object: obj }).trim();
+        const anchor = e.align || 'end';
+        const tx = anchor === 'end' ? w - 5 : anchor === 'middle' ? w / 2 : 5;
+        const t = el('text', { x: tx, y: h / 2 + s * 0.36, 'font-size': s, 'text-anchor': anchor, fill: smp && !smp.good ? C.bad : (mapped?.color || e.color || C.text), 'font-family': 'system-ui, sans-serif', 'font-variant-numeric': 'tabular-nums', 'font-weight': e.bold ? 700 : 400 }, g);
+        t.textContent = ctx.editor && !e.sample ? fill(e.format || '{value} {unit}', { value: '##,#', unit, label: e.text || '', tag, object: obj }).trim() : txt;
+        if (smp && !smp.good) { const q = el('text', { x: 3, y: 10, 'font-size': 9, fill: C.bad }, g); q.textContent = '?'; }
+        if (e.label?.show && ownLabel) drawLabel(Object.assign({}, e, { object: e.label.text ? obj : tag }), outer, ctx, w, h);
+        break;
+      }
+      case 'bar': {
+        const w = e.w || 16, h = e.h || 100, min = e.min ?? 0, max = e.max ?? 100;
+        const smp = ctx.editor ? { v: min + (max - min) * 0.6 } : ctx.value(e.tag);
+        const frac = smp && smp.v !== null && smp.v !== undefined ? Math.max(0, Math.min(1, (num(smp.v) - min) / ((max - min) || 1))) : 0;
+        el('rect', { x: 0, y: 0, width: w, height: h, fill: e.bg || '#f4f5f6', stroke: '#7d868f' }, g);
+        if (e.orient === 'horizontal') el('rect', { x: 0, y: 0, width: w * frac, height: h, fill: e.fill || '#7d868f' }, g);
+        else el('rect', { x: 0, y: h * (1 - frac), width: w, height: h * frac, fill: e.fill || '#7d868f' }, g);
+        break;
+      }
+      case 'button': {
+        const w = e.w || 100, h = e.h || 30;
+        el('rect', { x: 0, y: 0, width: w, height: h, rx: 4, fill: e.fill || '#eceef0', stroke: e.stroke || '#7d868f' }, g);
+        const t = el('text', { x: w / 2, y: h / 2 + (e.size || 13) * 0.36, 'font-size': e.size || 13, 'text-anchor': 'middle', fill: e.color || C.text, 'font-family': 'system-ui, sans-serif' }, g);
+        t.textContent = e.text || 'Knop';
+        break;
+      }
+    }
+    if (e.type === 'symbol' && !ctx.editor) outer.classList.add('hmi-click');
+    if (e.type === 'button') outer.classList.add('hmi-click');
+    return outer;
+  }
+
+  // Tag label drawn on its own layer (so operators can switch tag names on and off).
+  function drawLabelNode(e, ctx) {
+    const b = bbox(e);
+    const g = el('g', { 'data-id': e.id, class: 'hmi-el hmi-labelnode', transform: `translate(${e.x || 0} ${e.y || 0})` });
+    if (e.type === 'symbol') drawLabel(e, g, ctx, b.w, b.h);
+    else if (e.type === 'value' && e.label?.show) { const tag = e.tag || ''; drawLabel(Object.assign({}, e, { object: e.label.text ? tag.slice(0, tag.lastIndexOf('.')) : tag }), g, ctx, b.w, b.h); }
+    return g;
+  }
+
+  // Tags an element depends on (to redraw only what changed).
+  function depsOf(e, lib) {
+    const d = new Set();
+    if (e.tag) d.add(e.tag);
+    if (e.flowTag) d.add(e.flowTag);
+    for (const c of e.visibleWhen || []) d.add(c.tag || tagOf(e.object, c.attr));
+    if (e.type === 'symbol' && e.object) {
+      const sym = symbolOf(e.symbol, lib);
+      const map = e.attrMap || {};
+      for (const s of sym?.states || []) for (const c of s.when || []) d.add(tagOf(e.object, c.attr, map));
+      if (sym?.level) d.add(tagOf(e.object, sym.level.attr, map));
+      if (e.manualAttr) d.add(tagOf(e.object, e.manualAttr, map));
+    }
+    return d;
+  }
+
+  // Render a whole display into an <svg>. Returns { redraw(tags), redrawAll(), nodes }.
+  function renderDisplay(svg, doc, ctx) {
+    svg.textContent = '';
+    svg.setAttribute('viewBox', `0 0 ${doc.width} ${doc.height}`);
+    el('rect', { x: 0, y: 0, width: doc.width, height: doc.height, fill: doc.background || C.bg, class: 'hmi-bg' }, svg);
+    const layerG = new Map(), nodes = new Map(), deps = new Map();
+    for (const l of doc.layers) {
+      const g = el('g', { 'data-layer': l.id, class: 'hmi-layer' }, svg);
+      if (!(ctx.layerVisible ? ctx.layerVisible(l) : l.visible !== false)) g.setAttribute('display', 'none');
+      if (l.opacity !== undefined && l.opacity !== 1) g.setAttribute('opacity', l.opacity);
+      layerG.set(l.id, g);
+    }
+    const byId = new Map(doc.elements.map(e => [e.id, e]));
+    const labelNodes = new Map();
+    function put(map, g, id, n) {
+      const old = map.get(id);
+      if (old && old.parentNode === g) g.replaceChild(n, old); else { old?.remove(); g.appendChild(n); }
+      map.set(id, n);
+    }
+    function place(e) {
+      if (!e) return;
+      const g = layerG.get(e.layer); if (!g) return;
+      put(nodes, g, e.id, drawElement(e, ctx));
+      const lg = !ctx.inlineLabels && e.label?.layer && layerG.get(e.label.layer);
+      if (lg) put(labelNodes, lg, e.id, drawLabelNode(e, ctx));
+    }
+    for (const e of doc.elements) {
+      place(e);
+      for (const t of depsOf(e, ctx.lib)) { if (!deps.has(t)) deps.set(t, new Set()); deps.get(t).add(e.id); }
+    }
+    return {
+      nodes, layers: layerG,
+      redraw(tags) { const ids = new Set(); for (const t of tags) for (const id of deps.get(t) || []) ids.add(id); for (const id of ids) place(byId.get(id)); },
+      redrawObjects(objs) { for (const e of doc.elements) if (e.object && objs.has(e.object) || (e.tag && objs.has(e.tag.slice(0, e.tag.lastIndexOf('.'))))) place(e); },
+      redrawAll() { for (const e of doc.elements) place(e); },
+      redrawIds(ids) { for (const id of ids) place(byId.get(id)); },
+      labelNodes,
+      setLayerVisible(id, on) { const g = layerG.get(id); if (g) on ? g.removeAttribute('display') : g.setAttribute('display', 'none'); },
+    };
+  }
+
+  // Render a symbol by itself (palette previews, symbol editor).
+  function renderSymbolPreview(svg, sym, stateIndex) {
+    svg.textContent = '';
+    const pad = 8;
+    svg.setAttribute('viewBox', `${-pad} ${-pad} ${sym.w + 2 * pad} ${sym.h + 2 * pad}`);
+    const g = el('g', {}, svg);
+    drawSymbol({ symbol: '__preview', w: sym.w, h: sym.h, previewState: stateIndex }, g, { editor: true, lib: { symbols: { __preview: sym } }, value: () => null });
+  }
+
+  // ---- faceplates (HTML) ----
+  // ctx: { value(tag), tags, alarms(obj), canWrite, write(tag, value, {text, confirm}), trend(tags) }
+  function renderFaceplate(root, fp, obj, ctx) {
+    root.textContent = '';
+    const h = (name, cls, text, parent) => { const n = document.createElement(name); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; if (parent) parent.appendChild(n); return n; };
+    const updaters = [];
+    for (const sec of fp.sections || []) {
+      const s = h('div', 'fp-section', undefined, root);
+      if (sec.title) h('div', 'fp-section-title', sec.title, s);
+      for (const c of sec.controls || []) {
+        const row = h('div', 'fp-row fp-ctl-' + c.type, undefined, s);
+        if (c.label && c.type !== 'text') h('div', 'fp-label', c.label, row);
+        const body = h('div', 'fp-body', undefined, row);
+        const enabled = () => ctx.canWrite && test(c.enabledWhen, obj, ctx);
+        switch (c.type) {
+          case 'text': h('div', 'fp-note', c.text || '', body); break;
+          case 'value': {
+            const tag = tagOf(obj, c.attr); const unit = c.unit ?? ctx.tags?.get?.(tag)?.unit ?? '';
+            const v = h('span', 'fp-value' + (c.big ? ' big' : ''), '–', body); const u = h('span', 'fp-unit', unit, body);
+            updaters.push(() => { const smp = ctx.value(tag); v.textContent = smp ? fmtValue(smp.v, c) : '–'; v.classList.toggle('bad', !!smp && !smp.good); u.textContent = unit; });
+            if (!ctx.tags?.has?.(tag)) { v.title = 'onbekende tag ' + tag; v.classList.add('missing'); }
+            break;
+          }
+          case 'state': {
+            const v = h('span', 'fp-state', '–', body);
+            updaters.push(() => { const m = (c.map || []).find(x => test(x.when, obj, ctx)); v.textContent = m ? m.text : '–'; v.style.background = m?.color || ''; v.style.color = m?.color ? '#fff' : ''; });
+            break;
+          }
+          case 'buttons': {
+            const btns = (c.buttons || []).map(b => {
+              const bt = h('button', 'fp-btn' + (b.danger ? ' danger' : ''), b.text, body);
+              bt.onclick = () => ctx.write(tagOf(obj, b.attr), b.value, { text: `${c.label ? c.label + ': ' : ''}${b.text}`, confirm: !!b.confirm });
+              return [bt, b];
+            });
+            updaters.push(() => { const en = enabled(); for (const [bt, b] of btns) { bt.disabled = !en || !test(b.enabledWhen, obj, ctx); bt.classList.toggle('on', !!b.activeWhen && test(b.activeWhen, obj, ctx)); } });
+            break;
+          }
+          case 'setpoint': {
+            const tag = tagOf(obj, c.attr);
+            const cur = h('span', 'fp-value', '–', body); h('span', 'fp-unit', c.unit ?? ctx.tags?.get?.(tag)?.unit ?? '', body);
+            const inp = h('input', 'fp-input', undefined, body); inp.type = 'number'; inp.step = 'any'; if (c.min !== undefined) inp.min = c.min; if (c.max !== undefined) inp.max = c.max;
+            const bt = h('button', 'fp-btn', 'Zet', body);
+            bt.onclick = () => {
+              const n = Number(inp.value);
+              if (inp.value === '' || !Number.isFinite(n)) return;
+              if ((c.min !== undefined && n < c.min) || (c.max !== undefined && n > c.max)) { inp.setCustomValidity(`tussen ${c.min ?? '…'} en ${c.max ?? '…'}`); inp.reportValidity(); return; }
+              inp.setCustomValidity('');
+              ctx.write(tag, n, { text: `${c.label || c.attr} → ${n}`, confirm: c.confirm !== false });
+            };
+            updaters.push(() => { const smp = ctx.value(tag); cur.textContent = smp ? fmtValue(smp.v, c) : '–'; inp.disabled = bt.disabled = !enabled(); });
+            break;
+          }
+          case 'phase': {
+            const states = c.states?.length ? c.states : ISA88_STATES, cmds = c.commands?.length ? c.commands : ISA88_COMMANDS;
+            const stTag = tagOf(obj, c.stateAttr), cmdTag = tagOf(obj, c.commandAttr);
+            const st = h('span', 'fp-state', '–', body);
+            const bar = h('div', 'fp-phase-cmds', undefined, body);
+            const btns = cmds.map(cm => { const b = h('button', 'fp-btn' + (cm.danger ? ' danger' : ''), cm.text, bar); b.onclick = () => ctx.write(cmdTag, cm.value, { text: `${c.label || 'Fase'}: ${cm.text}`, confirm: !!cm.confirm }); return [b, cm]; });
+            const missing = !ctx.tags?.has?.(stTag) || !ctx.tags?.has?.(cmdTag);
+            if (missing && !ctx.preview) h('div', 'fp-note', `Tags ${c.stateAttr} / ${c.commandAttr} niet gevonden bij ${obj}.`, body);
+            updaters.push(() => {
+              const smp = ctx.value(stTag); const cur = smp ? num(smp.v) : NaN;
+              const s = states.find(x => num(x.value) === cur); st.textContent = s ? s.text : (smp ? String(smp.v) : '–');
+              for (const [b, cm] of btns) b.disabled = !enabled() || !(cm.allowedIn || []).some(v => num(v) === cur);
+            });
+            break;
+          }
+          case 'alarms': {
+            const list = h('div', 'fp-alarms', undefined, body);
+            updaters.push(() => {
+              list.textContent = '';
+              const as = ctx.alarms ? ctx.alarms(obj) : [];
+              if (!as.length) h('span', 'fp-muted', 'Geen actieve alarmen', list);
+              for (const a of as) { const r = h('div', 'fp-alarm', undefined, list); h('span', 'prio p' + Math.min(4, a.priority || 4), String(a.priority || ''), r); h('span', '', ' ' + (a.message || a.alarm), r); }
+            });
+            break;
+          }
+          case 'trend': {
+            const bt = h('button', 'fp-btn sec', 'Trend openen', body);
+            bt.onclick = () => ctx.trend((c.attrs || []).map(a => tagOf(obj, a)).filter(t => ctx.tags?.has?.(t)));
+            break;
+          }
+        }
+      }
+    }
+    const update = () => updaters.forEach(f => f());
+    update();
+    return { update };
+  }
+
+  return { drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
+})();

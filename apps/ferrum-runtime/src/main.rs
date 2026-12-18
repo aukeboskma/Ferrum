@@ -21,6 +21,7 @@ mod api;
 mod auth;
 mod config;
 mod eng;
+mod hmi;
 mod logfilter;
 mod scripts;
 mod steptext;

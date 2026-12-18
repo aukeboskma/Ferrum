@@ -14,6 +14,8 @@
 //! | `POST /api/alarms/ack` | operator | Acknowledge an alarm; audited                    |
 //! | `GET /api/alarms/journal` | viewer | Alarm history                                   |
 //!
+//! Process displays, symbols and faceplates (`/hmi`, `/api/hmi/*`) are in [`crate::hmi`].
+//!
 //! The engineering routes (`/eng`, `/api/eng/*`) are in [`crate::eng`], the trend
 //! tool (`/trend`, `/api/trend/*`) in [`crate::trend`].
 
@@ -268,6 +270,7 @@ pub fn router(state: St) -> Router {
         .route("/api/alarms/journal", get(journal))
         .merge(crate::eng::routes())
         .merge(crate::trend::routes())
+        .merge(crate::hmi::routes())
         .with_state(state)
 }
 
@@ -446,6 +449,9 @@ struct WriteReq {
     value: serde_json::Value,
     #[serde(default)]
     comment: Option<String>,
+    /// Where the operator gave the command, e.g. `faceplate Klep · display Ontvangst`.
+    #[serde(default)]
+    via: Option<String>,
 }
 
 async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteReq>) -> Response {
@@ -481,6 +487,12 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
         .change(old.as_ref().map(plain), Some(json!(text)));
     let base = match &req.comment {
         Some(c) if !c.trim().is_empty() => base.comment(c.clone()),
+        _ => base,
+    };
+    let base = match &req.via {
+        Some(v) if !v.trim().is_empty() => {
+            base.details(json!({ "via": v.chars().take(200).collect::<String>() }))
+        }
         _ => base,
     };
     match st.live.write_text(&req.tag, &text).await {

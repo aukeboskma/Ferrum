@@ -1,0 +1,54 @@
+{
+  "devices": [
+    { "name": "PLC_DEMO", "kind": "s7", "address": "127.0.0.1:10102", "rack": 0, "slot": 2,
+      "scan_groups": { "default": 500, "snel": 250 } }
+  ],
+  "templates": [
+    { "name": "Area", "level": "area" },
+    { "name": "Tank", "level": "unit", "parameters": ["db"],
+      "attributes": [
+        { "name": "Niveau", "data_type": "REAL", "unit": "%", "historize": true, "log_deadband": 0.5, "io": "DB{db}.DBD0" },
+        { "name": "Temp", "data_type": "REAL", "unit": "°C", "historize": true, "log_deadband": 0.2, "io": "DB{db}.DBD4",
+          "alarms": [ { "name": "HI", "condition": { "op": "above", "limit": 70 }, "priority": 2, "deadband": 1, "message": "Temperatuur hoog: {value} °C" } ] },
+        { "name": "Product", "data_type": { "STRING": 20 }, "io": "DB{db}.DBB8" },
+        { "name": "FaseStatus", "data_type": "INT", "role": "state", "historize": true, "io": "DB{db}.DBW30" },
+        { "name": "FaseCommando", "data_type": "INT", "access": "read_write", "io": "DB{db}.DBW32" }
+      ] },
+    { "name": "Klep", "level": "control_module", "parameters": ["db", "byte"],
+      "attributes": [
+        { "name": "Open", "data_type": "BOOL", "access": "read_write", "historize": true, "io": "DB{db}.DBX{byte}.0", "scan_group": "snel" },
+        { "name": "IsOpen", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{byte+2}.0", "scan_group": "snel" },
+        { "name": "IsDicht", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{byte+2}.1", "scan_group": "snel" },
+        { "name": "Hand", "data_type": "BOOL", "access": "read_write", "historize": true, "io": "DB{db}.DBX{byte+1}.0" }
+      ] },
+    { "name": "Motor", "level": "control_module", "parameters": ["db", "base"],
+      "attributes": [
+        { "name": "Draait", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.0", "scan_group": "snel" },
+        { "name": "Storing", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.1", "scan_group": "snel",
+          "alarms": [ { "name": "Storing", "condition": { "op": "equals", "value": true }, "priority": 1, "message": "Motor in storing" } ] },
+        { "name": "Start", "data_type": "BOOL", "access": "read_write", "io": "DB{db}.DBX{base+1}.0" },
+        { "name": "Toerental", "data_type": "REAL", "unit": "rpm", "historize": true, "io": "DB{db}.DBD{base+2}" }
+      ] },
+    { "name": "Pomp", "level": "control_module", "parent": "Motor",
+      "attributes": [
+        { "name": "Debiet", "data_type": "REAL", "unit": "m3/h", "historize": true, "io": "DB{db}.DBD{base+6}" }
+      ] },
+    { "name": "Meting", "level": "control_module", "parameters": ["db", "base"],
+      "attributes": [
+        { "name": "PV", "data_type": "REAL", "unit": "°C", "historize": true, "io": "DB{db}.DBD{base}" },
+        { "name": "Storing", "data_type": "BOOL", "io": "DB{db}.DBX{base+4}.0" }
+      ] }
+  ],
+  "instances": [
+    { "name": "Ontvangst", "template": "Area", "description": "Melkontvangst" },
+    { "name": "T101", "template": "Tank", "parent": "Ontvangst", "description": "Opslagtank rauwe melk 1", "device": "PLC_DEMO", "parameters": { "db": "20" } },
+    { "name": "T102", "template": "Tank", "parent": "Ontvangst", "description": "Opslagtank rauwe melk 2", "device": "PLC_DEMO", "parameters": { "db": "21" } },
+    { "name": "P101", "template": "Pomp", "parent": "Ontvangst", "description": "Ontvangstpomp", "device": "PLC_DEMO", "parameters": { "db": "10", "base": "0" } },
+    { "name": "P102", "template": "Pomp", "parent": "Ontvangst", "description": "Overpomp T101 → T102", "device": "PLC_DEMO", "parameters": { "db": "10", "base": "10" } },
+    { "name": "XV101", "template": "Klep", "parent": "T101", "description": "Inlaat T101", "device": "PLC_DEMO", "parameters": { "db": "30", "byte": "0" } },
+    { "name": "XV102", "template": "Klep", "parent": "T101", "description": "Uitlaat T101", "device": "PLC_DEMO", "parameters": { "db": "30", "byte": "4" } },
+    { "name": "XV103", "template": "Klep", "parent": "T102", "description": "Inlaat T102", "device": "PLC_DEMO", "parameters": { "db": "30", "byte": "8" } },
+    { "name": "XV104", "template": "Klep", "parent": "T102", "description": "Uitlaat T102", "device": "PLC_DEMO", "parameters": { "db": "30", "byte": "12" } },
+    { "name": "TT101", "template": "Meting", "parent": "T101", "description": "Temperatuur inlaat", "device": "PLC_DEMO", "parameters": { "db": "40", "base": "0" } }
+  ]
+}
