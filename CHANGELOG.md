@@ -7,6 +7,16 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 ## [Unreleased]
 
 ### Toegevoegd
+- Grafische procesbeelden (`/hmi`) en editor (`/hmi/edit`): lagen (P&ID, tanks/lijnen/
+  machines, waarden, tagnamen; operator mag lagen aan/uit zetten), vrij te plaatsen
+  leidingen met stromingsanimatie, symbolen, waarden met eigen opmaak, balken, knoppen en
+  afbeeldingen; tagnamen verschuifbaar of op een eigen laag. Symbooleditor met
+  toestanden op voorwaarden, faceplate-editor per template (waarden, Auto/Hand-knoppen,
+  setpoints, ISA-88-fasebediening, alarmen, trend) met rechtermuisknopmenu. Beelden,
+  symbolen en faceplates hebben eigen SemVer-versies (`hmi_doc`) en een vrijgegeven
+  versie voor operators (`hmi_release`); opslaan en vrijgeven geaudit.
+- `/api/write` neemt een optioneel veld `via` mee in de audit trail.
+- `deploy/examples/hmi-demo.json` en voorbeeld `hmi_demo_plc` (gesimuleerde S7).
 - Trendtool (`/trend`): tot 16 pennen, trapjeslijn als standaard (deadband: een waarde
   geldt tot de volgende, en elke pen begint met de waarde van vóór het venster), lange
   periodes per schermkolom samengevat tot eerste/laatste/min/max zodat pieken zichtbaar
