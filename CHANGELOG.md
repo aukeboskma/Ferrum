@@ -50,4 +50,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 - Bedienscherm: tab Objecten met ISA-95-objectboom en faceplate per object (waarden,
   schrijven, alarmen, scripts, versies); `GET /api/objects`.
 - Alarmmeldingen tonen REAL-waarden met hooguit 2 decimalen.
+- Deadband-logging: `log_deadband` per attribuut, override per instantie, maximaal
+  interval `[historian] max_interval_s`; statistiek in het runtime-log.
+- Belastingstest voor de historian (`ferrum-historian` example `load`).
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

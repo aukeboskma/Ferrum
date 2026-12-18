@@ -73,6 +73,8 @@ pub struct ResolvedTag {
     pub device: Option<String>,
     pub address: Option<S7Address>,
     pub historize: bool,
+    /// Historian deadband (absolute, engineering units); `None` = store every change.
+    pub log_deadband: Option<f64>,
     pub access: Access,
     pub scan_group: String,
     pub unit: Option<String>,
@@ -413,6 +415,21 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             }
             _ => None,
         };
+        let deadband = ov
+            .and_then(|o| o.log_deadband)
+            .or(a.log_deadband)
+            .filter(|d| *d > 0.0);
+        if ov
+            .and_then(|o| o.log_deadband)
+            .or(a.log_deadband)
+            .is_some_and(|d| d < 0.0 || !d.is_finite())
+        {
+            return Err(ModelError::Io {
+                instance: inst.name.clone(),
+                attribute: a.name.clone(),
+                msg: "log deadband must be zero or positive".into(),
+            });
+        }
         out.push(ResolvedTag {
             name: format!("{}.{}", inst.name, a.name),
             instance: inst.name.clone(),
@@ -421,6 +438,7 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             device: inst.device.clone(),
             address,
             historize: ov.and_then(|o| o.historize).unwrap_or(a.historize),
+            log_deadband: deadband,
             access: a.access,
             scan_group: ov
                 .and_then(|o| o.scan_group.clone())

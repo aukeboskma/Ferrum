@@ -176,6 +176,31 @@ ferrum running --node node1                       # welke versie draait er echt
 - `ferrum-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
   pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
 
+### Deadband-logging
+
+Per attribuut stel je in de template een deadband in (in de eenheid van de tag); per
+instantie kun je die overschrijven (`0` = elke wijziging opslaan):
+
+```json
+{ "name": "Temp", "data_type": "REAL", "unit": "°C", "historize": true, "log_deadband": 0.2 }
+"overrides": { "Temp": { "log_deadband": 0.5 } }
+```
+
+Een wijziging kleiner dan de deadband (ten opzichte van de laatst opgeslagen waarde) gaat
+niet naar de historian. Een kwaliteitswijziging gaat altijd mee, en een kleine wijziging
+wordt alsnog opgeslagen als de laatst opgeslagen waarde ouder is dan
+`[historian] max_interval_s` (standaard 900 s). De bedienschermen en alarmen zien wel
+elke wijziging; de deadband geldt alleen voor de opslag. Elke 5 minuten logt de runtime
+per PLC hoeveel samples zijn opgeslagen en hoeveel de deadband heeft tegengehouden.
+
+### Capaciteit van de historian
+
+`cargo run --release -p ferrum-historian --example load -- "<conn>" --fast 25000 --slow 10000 --slow-every 15`
+belast een (lege) database zoals de fabriek dat zou doen. Op een kleine testmachine
+(4 cores, gewone PostgreSQL, geen tuning) haalde de historian 26.500 samples/s zonder
+achterstand en 104.000 samples/s als stresstest. Zonder compressie kost een sample
+ongeveer 100 bytes; met TimescaleDB-compressie en deadband is dat een fractie daarvan.
+
 ### Objectweergave
 
 Draait de runtime met `[config_db]`, dan heeft het bedienscherm een tab **Objecten**: links

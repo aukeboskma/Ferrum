@@ -3,6 +3,7 @@
 # en bewerk je het in de engineering-GUI.
 
 [historian]
+# max_interval_s = 900   # kleine wijzigingen binnen de deadband toch opslaan na zoveel seconden
 # Wachtwoord uit een omgevingsvariabele, zodat het niet in dit bestand staat.
 conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_history"
 

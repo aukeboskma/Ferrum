@@ -169,6 +169,7 @@ pub fn instance_change(
                     acc.add(k, format!("tag `{}`: alarms changed", a.name));
                 }
                 if a.historize != b.historize
+                    || a.log_deadband != b.log_deadband
                     || a.unit != b.unit
                     || a.scan_group != b.scan_group
                     || a.description != b.description

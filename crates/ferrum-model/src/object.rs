@@ -29,6 +29,10 @@ pub struct Attribute {
     /// Store changes in the historian.
     #[serde(default)]
     pub historize: bool,
+    /// Historian deadband in engineering units: a numeric change smaller than this is
+    /// not stored (the runtime's maximum interval still stores it eventually).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log_deadband: Option<f64>,
     /// PLC address pattern, e.g. `DB{db}.DBD{base+4}`. Placeholders are
     /// instance parameters; `{name+N}` adds N. The data type is appended
     /// automatically. `None` for attributes not connected to the PLC.
@@ -50,6 +54,7 @@ impl Attribute {
             unit: None,
             access: Access::Read,
             historize: false,
+            log_deadband: None,
             io: None,
             scan_group: None,
             alarms: Vec::new(),
@@ -63,6 +68,13 @@ impl Attribute {
 
     pub fn historize(mut self) -> Self {
         self.historize = true;
+        self
+    }
+
+    /// Historize with a deadband (see [`Attribute::log_deadband`]).
+    pub fn deadband(mut self, d: f64) -> Self {
+        self.historize = true;
+        self.log_deadband = Some(d);
         self
     }
 
@@ -194,6 +206,9 @@ pub struct AttributeOverride {
     pub io: Option<String>,
     #[serde(default)]
     pub historize: Option<bool>,
+    /// Per-instance historian deadband; `0` turns the template's deadband off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log_deadband: Option<f64>,
     #[serde(default)]
     pub description: Option<String>,
     #[serde(default)]

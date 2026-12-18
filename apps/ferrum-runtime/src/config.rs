@@ -15,7 +15,7 @@ use std::time::Duration;
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
-    pub historian: DbConfig,
+    pub historian: HistorianDb,
     pub audit: Option<DbConfig>,
     /// Take PLCs and tags from what is deployed to `node` in the configuration database.
     pub config_db: Option<ConfigDb>,
@@ -35,6 +35,21 @@ pub struct DbConfig {
     /// libpq connection string. `${VAR}` is replaced by the environment variable VAR
     /// so passwords need not be in the file.
     pub conn: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HistorianDb {
+    /// libpq connection string; `${VAR}` is replaced by the environment variable.
+    pub conn: String,
+    /// A change inside a tag's deadband is still stored when the last stored sample is
+    /// older than this (seconds).
+    #[serde(default = "default_max_interval")]
+    pub max_interval_s: u64,
+}
+
+fn default_max_interval() -> u64 {
+    900
 }
 
 #[derive(Debug, Deserialize)]

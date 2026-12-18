@@ -20,6 +20,7 @@
 mod api;
 mod auth;
 mod config;
+mod logfilter;
 mod scripts;
 
 use anyhow::Result;
@@ -28,7 +29,6 @@ use ferrum_audit::{AuditEvent, AuditLog, Category};
 use ferrum_config::{ConfigStore, Kind};
 use ferrum_historian::{Historian, HistorianConfig};
 use ferrum_s7::{DriverConfig, LinkState, S7Driver};
-use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -63,7 +63,7 @@ struct Cli {
 struct Plan {
     drivers: Vec<DriverConfig>,
     tags: Vec<api::TagInfo>,
-    historize: Option<Arc<HashSet<Arc<str>>>>,
+    historize: logfilter::LogSet,
     deployment: Option<i64>,
     running: Vec<(Kind, String, semver::Version)>,
     scripts: Vec<ferrum_model::ResolvedScript>,
@@ -91,10 +91,10 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
             }
         })
         .collect();
-    let historize: HashSet<Arc<str>> = tags
+    let historize: std::collections::HashMap<Arc<str>, Option<f64>> = tags
         .iter()
         .filter(|t| t.historize)
-        .map(|t| Arc::from(t.name.as_str()))
+        .map(|t| (Arc::from(t.name.as_str()), t.log_deadband))
         .collect();
     let mut running: Vec<(Kind, String, semver::Version)> = Vec::new();
     running.extend(
@@ -235,6 +235,7 @@ async fn main() -> Result<()> {
 
     let historian_conn = config::expand_env(&cfg.historian.conn)?;
     let historian = Historian::start(HistorianConfig::new(historian_conn.clone()));
+    let max_interval = Duration::from_secs(cfg.historian.max_interval_s.max(1));
     let audit_log = match &cfg.audit {
         Some(a) => match AuditLog::connect(&config::expand_env(&a.conn)?).await {
             Ok(l) => Some(Arc::new(l)),
@@ -272,7 +273,7 @@ async fn main() -> Result<()> {
     let mut active = redundancy.is_none();
     let mut last_renew = tokio::time::Instant::now();
     let mut handles = if active {
-        start(&plan, &historian, &audit, &live)
+        start(max_interval, &plan, &historian, &audit, &live)
     } else {
         Vec::new()
     };
@@ -341,7 +342,7 @@ async fn main() -> Result<()> {
                         if !active {
                             info!(group = %group, node = %me, "lease acquired: becoming ACTIVE");
                             active = true;
-                            handles = start(&plan, &historian, &audit, &live);
+                            handles = start(max_interval, &plan, &historian, &audit, &live);
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             set_role(&live, true, true);
                             host = start_scripts(&plan, &cfg.scripts, true, &live, &script_tx);
@@ -383,7 +384,7 @@ async fn main() -> Result<()> {
                                 d.shutdown().await;
                             }
                             plan = p;
-                            handles = if active { start(&plan, &historian, &audit, &live) } else { Vec::new() };
+                            handles = if active { start(max_interval, &plan, &historian, &audit, &live) } else { Vec::new() };
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
                             if let Err(e) = s.report_running(node, &plan.running).await {
@@ -426,6 +427,7 @@ async fn main() -> Result<()> {
 
 /// Spawn drivers and their forwarding tasks.
 fn start(
+    max_interval: Duration,
     plan: &Plan,
     historian: &Historian,
     audit: &Arc<Audit>,
@@ -439,18 +441,24 @@ fn start(
         let mut rx = driver.subscribe();
         let h = historian.clone();
         let dev = name.clone();
-        let filter = plan.historize.clone();
+        let mut filter = logfilter::LogFilter::new(plan.historize.clone(), max_interval);
         let live = live.clone();
         tokio::spawn(async move {
+            let mut report = tokio::time::Instant::now();
             loop {
                 match rx.recv().await {
                     Ok(batch) => {
                         live.apply(batch.clone());
-                        let items = batch
+                        let items: Vec<_> = batch
                             .iter()
-                            .filter(|u| filter.as_ref().is_none_or(|f| f.contains(&u.tag)))
-                            .map(|u| (u.tag.clone(), u.sample.clone()));
-                        h.record_many(items).await
+                            .filter(|u| filter.pass(&u.tag, &u.sample))
+                            .map(|u| (u.tag.clone(), u.sample.clone()))
+                            .collect();
+                        h.record_many(items).await;
+                        if report.elapsed() >= Duration::from_secs(300) {
+                            report = tokio::time::Instant::now();
+                            info!(device = %dev, stored = filter.stored, suppressed_by_deadband = filter.suppressed, "historian filter");
+                        }
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
                         warn!(device = %dev, missed = n, "historian forwarder lagged; some changes not stored")
