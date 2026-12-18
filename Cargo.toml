@@ -1,0 +1,56 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "apps/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "UNLICENSED"
+repository = "https://github.com/aukeboskma/Ferrum"
+authors = ["Ferrum contributors"]
+
+[workspace.dependencies]
+ferrum-core = { path = "crates/ferrum-core", version = "0.1.0" }
+ferrum-s7 = { path = "crates/ferrum-s7", version = "0.1.0" }
+ferrum-historian = { path = "crates/ferrum-historian", version = "0.1.0" }
+ferrum-audit = { path = "crates/ferrum-audit", version = "0.1.0" }
+ferrum-model = { path = "crates/ferrum-model", version = "0.1.0" }
+ferrum-alarms = { path = "crates/ferrum-alarms", version = "0.1.0" }
+ferrum-config = { path = "crates/ferrum-config", version = "0.1.0" }
+ferrum-dexpi = { path = "crates/ferrum-dexpi", version = "0.1.0" }
+ferrum-step7 = { path = "crates/ferrum-step7", version = "0.1.0" }
+
+anyhow = "1"
+argon2 = { version = "0.5", features = ["std"] }
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.22"
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+regex = "1"
+roxmltree = "0.21"
+clap = { version = "4", features = ["derive"] }
+sha2 = "0.10"
+semver = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+snap7-client = "=0.1.7"
+snap7-server = "=0.1.7"
+thiserror = "2"
+tokio-postgres = { version = "0.7", features = ["with-chrono-0_4", "with-serde_json-1"] }
+toml = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

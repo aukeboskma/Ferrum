@@ -1,0 +1,41 @@
+{
+  "templates": [
+    {
+      "name": "Proceslijn",
+      "level": "process_cell",
+      "description": "Proceslijn of -cel binnen een gebied (ISA-95)"
+    },
+    {
+      "name": "Meting",
+      "level": "control_module",
+      "description": "Analoge meting (TT, PT, FT, LT, ...)",
+      "parameters": ["db", "base"],
+      "attributes": [
+        { "name": "PV", "data_type": "REAL", "historize": true, "io": "DB{db}.DBD{base}" },
+        { "name": "Storing", "data_type": "BOOL", "io": "DB{db}.DBX{base+4}.0",
+          "alarms": [ { "name": "Storing", "condition": { "op": "equals", "value": true },
+                        "priority": 2, "message": "Meting in storing" } ] }
+      ]
+    },
+    {
+      "name": "Schakelaar",
+      "level": "control_module",
+      "description": "Digitale schakelaar of niveauschakelaar (LSHH, LSLL, FS, BS, ...)",
+      "parameters": ["db", "byte", "bit"],
+      "attributes": [
+        { "name": "Signaal", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{byte}.{bit}" }
+      ]
+    },
+    {
+      "name": "Klep",
+      "level": "control_module",
+      "description": "Klep met aandrijving",
+      "parameters": ["db", "base"],
+      "attributes": [
+        { "name": "Open", "data_type": "BOOL", "access": "read_write", "io": "DB{db}.DBX{base}.0" },
+        { "name": "IsOpen", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.1" },
+        { "name": "IsDicht", "data_type": "BOOL", "historize": true, "io": "DB{db}.DBX{base}.2" }
+      ]
+    }
+  ]
+}

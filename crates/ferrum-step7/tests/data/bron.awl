@@ -1,0 +1,98 @@
+TYPE "UDT_Motor"
+VERSION : 0.1
+
+
+  STRUCT 	
+   Run : BOOL ;	//Motor draait
+   Fault : BOOL ;	//Storing
+   Speed : REAL ;	//Toerental in rpm
+   Name : STRING  [16 ] := 'motor';	
+  END_STRUCT ;	
+END_TYPE
+
+DATA_BLOCK "DB_Motoren"
+TITLE =Motoren hal 1
+AUTHOR : Auke
+VERSION : 0.1
+
+
+  STRUCT 	
+   M : ARRAY  [1 .. 3 ] OF "UDT_Motor";	
+   Spare { S7_m_c := 'true' }: INT  := 5;	//reserve
+   Flags : ARRAY  [0 .. 15 ] OF BOOL ;	
+   S : STRUCT 	
+    A : BYTE ;	
+    B : WORD  := W#16#FF;	
+   END_STRUCT ;	
+  END_STRUCT ;	
+BEGIN
+   M[1].Run := FALSE; 
+   Spare := 5; 
+END_DATA_BLOCK
+
+FUNCTION_BLOCK "FB_Klep"
+TITLE =
+VERSION : 0.1
+
+VAR_INPUT
+  Open : BOOL ;	
+END_VAR
+VAR_OUTPUT
+  IsOpen : BOOL ;	
+END_VAR
+BEGIN
+NETWORK
+TITLE =
+      A     #Open; 
+      =     #IsOpen; 
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK "FB_Pomp"
+TITLE =Pomp
+VERSION : 0.1
+
+VAR_INPUT
+  Start : BOOL ;	//startcommando
+END_VAR
+VAR_OUTPUT
+  Running : BOOL ;	
+END_VAR
+VAR_IN_OUT
+  Sp : REAL ;	
+  Cfg : "UDT_Motor";	
+END_VAR
+VAR
+  Teller : INT ;	
+  Sub : "FB_Klep";	
+END_VAR
+VAR_TEMP
+  tmp : INT ;	
+END_VAR
+BEGIN
+NETWORK
+TITLE =
+      CALL #Sub (Open := #Start);
+END_FUNCTION_BLOCK
+
+DATA_BLOCK "P101"
+TITLE =
+VERSION : 0.0
+
+"FB_Pomp"
+BEGIN
+   Start := FALSE; 
+END_DATA_BLOCK
+
+DATA_BLOCK DB 30
+TITLE =
+VERSION : 0.0
+
+ "UDT_Motor"
+BEGIN
+END_DATA_BLOCK
+
+FUNCTION FC 1 : VOID
+BEGIN
+NETWORK
+      CALL "FB_Pomp" , "P101" (Start := TRUE);
+END_FUNCTION

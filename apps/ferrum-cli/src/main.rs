@@ -1,0 +1,625 @@
+//! `ferrum`: engineering from the command line (until the GUI exists, and for scripts).
+//!
+//! ```text
+//! export FERRUM_CONFIG_DB="host=... dbname=ferrum_config"
+//! export FERRUM_AUDIT_DB="host=... dbname=ferrum_audit"
+//! ferrum import library.json                 # templates, devices, instances (JSON)
+//! ferrum import pompen.csv                   # instances (CSV, e.g. from Excel)
+//! ferrum series --name 'P{n:03}' --template Pomp --from 1 --to 50 \
+//!        --device PLC1 --parent Tank1 --param db=10 --param base=0+20
+//! ferrum validate
+//! ferrum deploy --node logger1 --dry-run
+//! ferrum deploy --node logger1 --comment "storingsbits toegevoegd"
+//! ferrum history instance P001
+//! ferrum running --node logger1
+//! ferrum export --csv > instanties.csv
+//! ferrum dexpi plant.xml --map dexpi-mapping.toml --csv voorstel.csv
+//! ferrum step7 --symbols symbolen.sdf --csv tags.csv bron1.awl bron2.awl
+//! ```
+//!
+//! Every save and deploy is written to the audit database.
+
+use anyhow::{bail, Context, Result};
+use clap::{Parser, Subcommand};
+use ferrum_audit::{AuditEvent, AuditLog, Category};
+use ferrum_config::{Changes, ConfigStore, Kind, Saved};
+use ferrum_model::bulk::{self, SeriesParam};
+use ferrum_model::deploy::DeployStep;
+use ferrum_model::resolve::Resolver;
+use ferrum_model::EquipmentLevel;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+
+#[derive(Parser)]
+#[command(name = "ferrum", version, about = "Ferrum engineering command line")]
+struct Cli {
+    /// Configuration database (not needed for `step7`).
+    #[arg(long, env = "FERRUM_CONFIG_DB")]
+    config_db: Option<String>,
+    #[arg(long, env = "FERRUM_AUDIT_DB")]
+    audit_db: Option<String>,
+    /// Who makes the change (recorded in versions and audit).
+    #[arg(long, env = "FERRUM_USER", default_value_t = whoami())]
+    user: String,
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+fn whoami() -> String {
+    std::env::var("USER").unwrap_or_else(|_| "unknown".into())
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Import templates/devices/instances from JSON, or instances from CSV.
+    Import {
+        file: PathBuf,
+        #[arg(long)]
+        comment: Option<String>,
+    },
+    /// Create a numbered series of instances.
+    Series {
+        /// Name pattern, `{n}` or `{n:03}` is replaced by the number.
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        template: String,
+        #[arg(long)]
+        from: i64,
+        #[arg(long)]
+        to: i64,
+        #[arg(long)]
+        device: Option<String>,
+        #[arg(long)]
+        parent: Option<String>,
+        /// `key=value` (fixed) or `key=start+step` (per number). Repeat for more.
+        #[arg(long = "param")]
+        params: Vec<String>,
+        #[arg(long)]
+        comment: Option<String>,
+    },
+    /// Delete instances.
+    Delete {
+        names: Vec<String>,
+        #[arg(long)]
+        comment: Option<String>,
+    },
+    /// Check the configured model.
+    Validate,
+    /// List the tags the configured model produces.
+    Tags,
+    /// Export the configured model (JSON, or instances as CSV).
+    Export {
+        #[arg(long)]
+        csv: bool,
+    },
+    /// Deploy the configured model to a runtime node.
+    Deploy {
+        #[arg(long)]
+        node: String,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        comment: Option<String>,
+    },
+    /// Version history of one object.
+    History { kind: String, name: String },
+    /// Propose instances from a DEXPI 2.0 P&ID export (equipment, instruments, valves).
+    /// Instances that already exist are left untouched.
+    Dexpi {
+        file: PathBuf,
+        /// Mapping (TOML or JSON): DEXPI class / ISA letters -> template, hierarchy.
+        #[arg(long)]
+        map: PathBuf,
+        /// Write the proposal as CSV, to complete device and parameters in Excel
+        /// and then load with `ferrum import`.
+        #[arg(long)]
+        csv: Option<PathBuf>,
+    },
+    /// STEP 7 Classic import: symbol table and AWL sources to tags with absolute addresses.
+    /// Writes `name;address;group;comment`, the runtime's tag CSV format.
+    Step7 {
+        /// AWL sources with UDTs, DBs and FBs (SIMATIC Manager: Generate Source).
+        sources: Vec<PathBuf>,
+        /// Symbol table export (.SDF, .ASC or .SEQ).
+        #[arg(long)]
+        symbols: Option<PathBuf>,
+        /// Only these DBs (symbolic name or `DB 10`); repeat for more.
+        #[arg(long = "db")]
+        dbs: Vec<String>,
+        /// Also list I/Q/M/T/C operands from the symbol table.
+        #[arg(long)]
+        operands: bool,
+        /// Scan group to put in the CSV.
+        #[arg(long, default_value = "default")]
+        group: String,
+        /// Output file (default: standard output).
+        #[arg(long)]
+        csv: Option<PathBuf>,
+    },
+    /// Which object versions a node reports as running.
+    Running {
+        #[arg(long)]
+        node: String,
+    },
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()),
+        )
+        .init();
+    let cli = Cli::parse();
+    if let Cmd::Step7 {
+        sources,
+        symbols,
+        dbs,
+        operands,
+        group,
+        csv,
+    } = &cli.cmd
+    {
+        return step7(
+            sources,
+            symbols.as_deref(),
+            dbs,
+            *operands,
+            group,
+            csv.as_deref(),
+        );
+    }
+    let Some(config_db) = &cli.config_db else {
+        bail!("set --config-db or FERRUM_CONFIG_DB");
+    };
+    let store = ConfigStore::connect(config_db)
+        .await
+        .context("configuration database")?;
+    let audit = match &cli.audit_db {
+        Some(c) => Some(AuditLog::connect(c).await.context("audit database")?),
+        None => None,
+    };
+    let user = cli.user.clone();
+
+    match cli.cmd {
+        Cmd::Import { file, comment } => {
+            let text = std::fs::read_to_string(&file)
+                .with_context(|| format!("read {}", file.display()))?;
+            let changes = if file
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("csv"))
+            {
+                Changes {
+                    instances: bulk::from_csv(&text)?,
+                    ..Default::default()
+                }
+            } else {
+                serde_json::from_str::<Changes>(&text).context(
+                    "JSON must look like {\"templates\":[..],\"devices\":[..],\"instances\":[..]}",
+                )?
+            };
+            let saved = store.save(&changes, &user, comment.as_deref()).await?;
+            report(&saved, audit.as_ref(), &user, comment.as_deref()).await;
+        }
+        Cmd::Dexpi { file, map, csv } => {
+            let xml = std::fs::read_to_string(&file)
+                .with_context(|| format!("read {}", file.display()))?;
+            let inv = ferrum_dexpi::Inventory::parse(&xml)?;
+            let map_text =
+                std::fs::read_to_string(&map).with_context(|| format!("read {}", map.display()))?;
+            let mapping: ferrum_dexpi::Mapping = if map
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+            {
+                serde_json::from_str(&map_text)?
+            } else {
+                toml::from_str(&map_text).with_context(|| format!("parse {}", map.display()))?
+            };
+            let model = store.configured().await?;
+            let levels: HashMap<String, EquipmentLevel> = model
+                .templates
+                .iter()
+                .map(|t| (t.name.clone(), t.level))
+                .collect();
+            let root_level = mapping
+                .hierarchy
+                .as_ref()
+                .and_then(|h| h.root.as_deref())
+                .and_then(|r| model.instances.iter().find(|i| i.name == r))
+                .and_then(|i| levels.get(&i.template).copied());
+            let plan = mapping.plan(&inv, &levels, root_level)?;
+
+            println!(
+                "{} (DEXPI {}): {} equipment, {} instruments, {} valves/components with a tag",
+                inv.name,
+                inv.version.as_deref().unwrap_or("?"),
+                inv.equipment.len(),
+                inv.instruments.len(),
+                inv.components.len()
+            );
+            println!(
+                "  without a usable tag: {} equipment, {} instruments, {} components",
+                inv.untagged_equipment, inv.untagged_instruments, inv.untagged_components
+            );
+            let existing: HashSet<&str> = model.instances.iter().map(|i| i.name.as_str()).collect();
+            let (new, kept): (Vec<_>, Vec<_>) = plan
+                .instances
+                .into_iter()
+                .partition(|i| !existing.contains(i.name.as_str()));
+            let mut per_template = BTreeMap::<&str, usize>::new();
+            for i in &new {
+                *per_template.entry(i.template.as_str()).or_default() += 1;
+            }
+            println!("proposal: {} new instances {per_template:?}", new.len());
+            if !kept.is_empty() {
+                println!("  {} already configured, left untouched", kept.len());
+            }
+            if !plan.unmapped.is_empty() {
+                println!(
+                    "  no template in the mapping (skipped): {:?}",
+                    plan.unmapped
+                );
+            }
+            if !plan.duplicates.is_empty() {
+                println!(
+                    "  {} tags appear more than once (first kept): {}",
+                    plan.duplicates.len(),
+                    plan.duplicates.join(", ")
+                );
+            }
+            if !plan.unknown_templates.is_empty() {
+                bail!(
+                    "the mapping names templates that do not exist: {} (import them first)",
+                    plan.unknown_templates.join(", ")
+                );
+            }
+            if let Some(path) = csv {
+                std::fs::write(&path, bulk::to_csv(&new))
+                    .with_context(|| format!("write {}", path.display()))?;
+                println!(
+                    "written to {}: fill in device and parameters, then `ferrum import`",
+                    path.display()
+                );
+            }
+        }
+        Cmd::Step7 { .. } => unreachable!("handled above"),
+        Cmd::Series {
+            name,
+            template,
+            from,
+            to,
+            device,
+            parent,
+            params,
+            comment,
+        } => {
+            if to < from {
+                bail!("--to must be >= --from");
+            }
+            let mut p = BTreeMap::new();
+            for kv in params {
+                let (k, v) = kv
+                    .split_once('=')
+                    .with_context(|| format!("--param {kv}: expected key=value"))?;
+                let sp = match v.split_once('+') {
+                    Some((a, b))
+                        if a.trim().parse::<i64>().is_ok() && b.trim().parse::<i64>().is_ok() =>
+                    {
+                        SeriesParam::Linear {
+                            start: a.trim().parse()?,
+                            step: b.trim().parse()?,
+                        }
+                    }
+                    _ => SeriesParam::Fixed(v.to_string()),
+                };
+                p.insert(k.to_string(), sp);
+            }
+            let list = bulk::series(
+                &name,
+                &template,
+                from..=to,
+                parent.as_deref(),
+                device.as_deref(),
+                &p,
+            );
+            let saved = store
+                .save(
+                    &Changes {
+                        instances: list,
+                        ..Default::default()
+                    },
+                    &user,
+                    comment.as_deref(),
+                )
+                .await?;
+            report(&saved, audit.as_ref(), &user, comment.as_deref()).await;
+        }
+        Cmd::Delete { names, comment } => {
+            let saved = store
+                .save(
+                    &Changes {
+                        delete_instances: names,
+                        ..Default::default()
+                    },
+                    &user,
+                    comment.as_deref(),
+                )
+                .await?;
+            report(&saved, audit.as_ref(), &user, comment.as_deref()).await;
+        }
+        Cmd::Validate => {
+            let m = store.configured().await?;
+            let r = Resolver::new(&m.templates, &m.instances)?;
+            match r.validate() {
+                Ok(()) => println!(
+                    "OK: {} templates, {} instances, {} devices",
+                    m.templates.len(),
+                    m.instances.len(),
+                    m.devices.len()
+                ),
+                Err(errs) => {
+                    for e in &errs {
+                        println!("- {e}");
+                    }
+                    bail!("{} problem(s)", errs.len());
+                }
+            }
+        }
+        Cmd::Tags => {
+            let m = store.configured().await?;
+            let r = Resolver::new(&m.templates, &m.instances)?;
+            for t in r.all_tags()? {
+                let addr = t
+                    .address
+                    .as_ref()
+                    .map(ToString::to_string)
+                    .unwrap_or_else(|| "-".into());
+                println!(
+                    "{}\t{}\t{}\t{}\t{}",
+                    t.name,
+                    t.device.as_deref().unwrap_or("-"),
+                    addr,
+                    t.scan_group,
+                    if t.historize { "hist" } else { "" }
+                );
+            }
+        }
+        Cmd::Export { csv } => {
+            let m = store.configured().await?;
+            if csv {
+                print!("{}", bulk::to_csv(&m.instances));
+            } else {
+                println!("{}", serde_json::to_string_pretty(&m)?);
+            }
+        }
+        Cmd::Deploy {
+            node,
+            dry_run,
+            comment,
+        } => {
+            let p = store
+                .deploy(&node, &user, comment.as_deref(), dry_run)
+                .await?;
+            if !p.unversioned.is_empty() {
+                bail!(
+                    "objects changed without a version bump: {:?}",
+                    p.unversioned
+                );
+            }
+            for s in &p.steps {
+                match s {
+                    DeployStep::Add {
+                        instance,
+                        version,
+                        tags,
+                    } => println!("+ {instance} {version} ({tags} tags)"),
+                    DeployStep::Change {
+                        instance,
+                        from,
+                        to,
+                        details,
+                    } => println!("~ {instance} {from} -> {to}: {}", details.join("; ")),
+                    DeployStep::Remove { instance, version } => println!("- {instance} {version}"),
+                    DeployStep::Template { template, from, to } => match from {
+                        Some(f) => println!("~ template {template} {f} -> {to}"),
+                        None => println!("+ template {template} {to}"),
+                    },
+                }
+            }
+            if dry_run {
+                println!("(dry run: {} change(s), nothing deployed)", p.steps.len());
+            } else {
+                println!("deployed {} change(s) to {node}", p.steps.len());
+                if let Some(a) = &audit {
+                    let e = AuditEvent::new(Category::Engineering, "deploy", &user)
+                        .object(node.clone())
+                        .details(serde_json::to_value(&p).unwrap_or_default());
+                    let e = match &comment {
+                        Some(c) => e.comment(c.clone()),
+                        None => e,
+                    };
+                    a.record(&e).await?;
+                }
+            }
+        }
+        Cmd::History { kind, name } => {
+            let k = match kind.as_str() {
+                "template" | "t" => Kind::Template,
+                "device" | "d" => Kind::Device,
+                _ => Kind::Instance,
+            };
+            for v in store.history(k, &name).await? {
+                println!(
+                    "{}{}\t{}\t{}\t{}\t{}",
+                    v.version,
+                    if v.deleted { " (deleted)" } else { "" },
+                    v.created_at.format("%Y-%m-%d %H:%M:%S"),
+                    v.created_by,
+                    v.comment.unwrap_or_default(),
+                    v.details.join("; ")
+                );
+            }
+        }
+        Cmd::Running { node } => {
+            let configured = store.configured().await?;
+            for r in store.running(&node).await? {
+                let conf = match r.kind {
+                    Kind::Instance => configured
+                        .instances
+                        .iter()
+                        .find(|i| i.name == r.name)
+                        .map(|i| i.version.to_string()),
+                    Kind::Template => configured
+                        .templates
+                        .iter()
+                        .find(|t| t.name == r.name)
+                        .map(|t| t.version.to_string()),
+                    Kind::Device => None,
+                }
+                .unwrap_or_else(|| "-".into());
+                let flag = if conf != r.version.to_string() {
+                    "  (configured differs)"
+                } else {
+                    ""
+                };
+                println!(
+                    "{}\t{}\trunning {}\tconfigured {}\tsince {}{flag}",
+                    r.kind.as_str(),
+                    r.name,
+                    r.version,
+                    conf,
+                    r.since.format("%Y-%m-%d %H:%M:%S")
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn report(saved: &[Saved], audit: Option<&AuditLog>, user: &str, comment: Option<&str>) {
+    if saved.is_empty() {
+        println!("no changes");
+        return;
+    }
+    for s in saved {
+        let from = s
+            .from
+            .as_ref()
+            .map(|v| format!("{v} -> "))
+            .unwrap_or_default();
+        println!(
+            "{} {} {}{}{}",
+            s.kind.as_str(),
+            s.name,
+            from,
+            s.to,
+            if s.deleted { " (deleted)" } else { "" }
+        );
+        if let Some(a) = audit {
+            let mut e = AuditEvent::new(
+                Category::Engineering,
+                if s.deleted { "delete" } else { "save" },
+                user,
+            )
+            .object(s.name.clone())
+            .attribute(s.kind.as_str())
+            .change(
+                s.from.as_ref().map(|v| serde_json::json!(v.to_string())),
+                Some(serde_json::json!(s.to.to_string())),
+            )
+            .details(serde_json::json!({ "changes": s.details }));
+            if let Some(c) = comment {
+                e = e.comment(c);
+            }
+            if let Err(err) = a.record(&e).await {
+                eprintln!("warning: audit write failed: {err}");
+            }
+        }
+    }
+    println!("{} object(s) saved", saved.len());
+}
+
+/// Read a file that may be in Windows-1252 (as STEP 7 writes them) or UTF-8.
+fn read_text(path: &std::path::Path) -> Result<String> {
+    let bytes = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    Ok(match String::from_utf8(bytes) {
+        Ok(s) => s,
+        // Latin-1 is close enough to Windows-1252 for names and comments.
+        Err(e) => e.into_bytes().iter().map(|&b| b as char).collect(),
+    })
+}
+
+fn step7(
+    sources: &[PathBuf],
+    symbols: Option<&std::path::Path>,
+    only: &[String],
+    operands: bool,
+    group: &str,
+    csv: Option<&std::path::Path>,
+) -> Result<()> {
+    use ferrum_step7::{symbols as sym, Source, Target};
+    let symbols = match symbols {
+        Some(p) => sym::parse(&read_text(p)?),
+        None => Vec::new(),
+    };
+    let mut src = Source::default();
+    for p in sources {
+        src.add(&read_text(p)?)
+            .with_context(|| format!("{}", p.display()))?;
+    }
+    let (dbs, problems) = ferrum_step7::layouts(&src, &symbols);
+    for p in &problems {
+        eprintln!("warning: {p}");
+    }
+    let clean = |s: &str| s.replace([';', '\n', '\r'], " ");
+    let mut out = String::from("name;address;group;comment\n");
+    let mut count = 0usize;
+    for db in &dbs {
+        let norm = |x: &str| x.replace(' ', "").to_ascii_uppercase();
+        let key = db.number.map(|n| format!("DB{n}"));
+        if !only.is_empty()
+            && !only
+                .iter()
+                .any(|o| norm(o) == norm(&db.name) || Some(norm(o)) == key)
+        {
+            continue;
+        }
+        if db.number.is_none() {
+            continue;
+        }
+        eprintln!(
+            "{} (DB {}): {} members, {} bytes",
+            db.name,
+            db.number.unwrap_or(0),
+            db.members.len(),
+            db.size
+        );
+        for m in &db.members {
+            out.push_str(&format!(
+                "{}.{};{};{group};{}\n",
+                db.name,
+                m.path,
+                m.address,
+                clean(&m.comment)
+            ));
+            count += 1;
+        }
+    }
+    if operands {
+        for s in &symbols {
+            if let Target::Operand(a) = s.target() {
+                out.push_str(&format!("{};{a};{group};{}\n", s.name, clean(&s.comment)));
+                count += 1;
+            }
+        }
+    }
+    match csv {
+        Some(p) => {
+            std::fs::write(p, out).with_context(|| format!("write {}", p.display()))?;
+            eprintln!("{count} tags written to {}", p.display());
+        }
+        None => print!("{out}"),
+    }
+    Ok(())
+}

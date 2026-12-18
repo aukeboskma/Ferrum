@@ -1,0 +1,63 @@
+# Changelog
+
+Alle noemenswaardige wijzigingen in Ferrum staan in dit bestand.
+Het formaat volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en Ferrum
+gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
+
+## [Unreleased]
+
+### Toegevoegd
+- Engineeringscherm in de browser (`/eng`, rol `engineer`): objecten, templates
+  (attributen, alarmen, scripts, batchkoppeling) en PLC's bewerken, wijzigingen vooraf
+  controleren met de nieuwe versienummers, opslaan, deployen en historie bekijken;
+  alles geaudit. `ConfigStore::preview` controleert wijzigingen zonder op te slaan.
+- Het deployplan noemt ook oudertemplates van gebruikte templates.
+- Rust-workspace met `ferrum-core` (waarden, kwaliteit, samples, SemVer-hulpfuncties).
+- `ferrum-s7`: S7Comm-driver voor S7-300/400 met STEP 7-adressen (Engels en Duits),
+  leesoptimalisatie, echte bit-writes, per-item foutafhandeling, scan groups,
+  automatisch herverbinden en statusinformatie.
+- `ferrum-s7` CLI om de driver tegen een echte PLC te testen (`info`, `read`, `write`, `poll`, `bench`).
+- Gesimuleerde PLC (`cargo run -p ferrum-s7 --example simulator`).
+- `ferrum-historian`: procesdata naar PostgreSQL, TimescaleDB-hypertable met compressie
+  als die extensie er is; bulk-writes met `COPY BINARY`, buffer bij databasestoring,
+  ruwe en geaggregeerde queries.
+- `ferrum-audit`: audit trail in een aparte database, append-only (trigger) met
+  SHA-256-hashketen en verificatie.
+- `ferrum-runtime`: datalogger-service (PLC's naar historian, systeemgebeurtenissen naar
+  audit), TOML-configuratie met CSV-import van tags, systemd-unit.
+- `ferrum-model`: objectmodel met templates (overerving, adrespatronen), instanties,
+  ISA-88/95-hiërarchie, SemVer per object afgeleid uit de wijziging, deployplan,
+  bulk-aanmaak uit CSV, JSON en genummerde series.
+- `ferrum-config`: configuratiedatabase met onveranderlijke versies per object,
+  deployments per node en rapportage van draaiende versies.
+- `ferrum` CLI: import, series, delete, validate, tags, export, deploy, history, running.
+- `ferrum-runtime` kan zijn configuratie uit de configuratiedatabase halen (`[config_db]`),
+  logt alleen attributen met *historize*, en pikt nieuwe deployments automatisch op.
+- `ferrum-runtime` (was `ferrum-logger`): bedien-API met REST en WebSocket, HTTP Basic
+  login met Argon2 en rollen (viewer/operator/engineer), bediening met audit van elke
+  poging, historie-endpoint, en een eerste HTML5-bedienscherm (live, trend, schrijven, audit).
+- `ferrum-alarms`: alarmen op attributen (boven/onder met deadband, discreet), prioriteit,
+  ISA-18.2-toestanden, alarmjournaal; in de runtime: alarmlijst, bevestigen (geaudit) en
+  alarmpaneel in het bedienscherm.
+- Redundantie: twee of meer runtimes met dezelfde `[redundancy] group` vormen een
+  actief/stand-by-paar via een lease in de configuratiedatabase. Alleen de actieve node
+  pollt PLC's; de stand-by neemt over na `ttl_ms` (standaard 3 s), bij netjes stoppen direct.
+- `ferrum-dexpi`: DEXPI 2.0-import (apparatuur, instrumenten, kleppen) met instelbare
+  mapping naar templates en ISA-95-hiërarchie uit tagnummers; `ferrum dexpi` maakt er een
+  CSV-voorstel van om in Excel aan te vullen.
+- Scripts in Python op templates (interval of bij wijziging), uitgevoerd in een aparte
+  script host die de runtime bewaakt: timeouts, herstart, vastlopende scripts uitgezet tot
+  de volgende deploy, fouten en mislukte writes in de audit trail, `GET /api/scripts`.
+- Deployplan toont nu ook gewijzigde templates (bijv. een aangepast script).
+- `ferrum-step7` en `ferrum step7`: symbooltabel (.SDF/.ASC/.SEQ) en AWL-bronnen
+  (UDT's, DB's, FB-interfaces) inlezen en per DB-element het absolute adres berekenen;
+  uitvoer in het tag-CSV-formaat van de runtime.
+- Bedienscherm: tab Objecten met ISA-95-objectboom en faceplate per object (waarden,
+  schrijven, alarmen, scripts, versies); `GET /api/objects`.
+- Alarmmeldingen tonen REAL-waarden met hooguit 2 decimalen.
+- Deadband-logging: `log_deadband` per attribuut, override per instantie, maximaal
+  interval `[historian] max_interval_s`; statistiek in het runtime-log.
+- Belastingstest voor de historian (`ferrum-historian` example `load`).
+- `role` per attribuut (analog, flow, counter, digital, state, identity) en `batch` op
+  unit-templates: welke attributen batch-id, work-id, stap, product en recept zijn.
+- CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

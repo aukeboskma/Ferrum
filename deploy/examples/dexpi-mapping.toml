@@ -1,0 +1,41 @@
+# Hoe DEXPI-items Ferrum-objecten worden (voorbeeld voor de zuivelfabriek).
+# Gebruik: ferrum dexpi plant.xml --map dexpi-mapping.toml --csv voorstel.csv
+# Klassen en lettercodes zonder regel worden overgeslagen en in het rapport geteld.
+
+[hierarchy]
+# Tagnummer PU-110310: gebied 11, lijn 03.
+pattern = '^[A-Za-z]+-(?P<area>\d{2})(?P<cell>\d{2})'
+area = "Gebied_{area}"
+area_template = "Area"
+cell = "Lijn_{area}{cell}"
+cell_template = "Proceslijn"
+# root = "Zuivelfabriek"   # optioneel: bestaande site-instantie erboven
+
+# DEXPI-klasse -> template
+[equipment]
+Tank = "Tank"
+Vessel = "Tank"
+CentrifugalPump = "Pomp"
+Agitator = "Motor"
+Centrifuge = "Motor"
+
+# ISA-lettercode -> template
+[instruments]
+TT = "Meting"
+TE = "Meting"
+PT = "Meting"
+FT = "Meting"
+MFT = "Meting"
+LT = "Meting"
+QT = "Meting"
+CT = "Meting"
+LSHH = "Schakelaar"
+LSH = "Schakelaar"
+LSL = "Schakelaar"
+LSLL = "Schakelaar"
+LS = "Schakelaar"
+FS = "Schakelaar"
+
+# DEXPI-leidingklasse -> template
+[components]
+OperatedValve = "Klep"

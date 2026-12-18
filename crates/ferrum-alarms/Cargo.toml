@@ -1,0 +1,19 @@
+[package]
+name = "ferrum-alarms"
+description = "Ferrum alarm engine (ISA-18.2 states) and alarm journal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono.workspace = true
+ferrum-core.workspace = true
+serde = { workspace = true, features = ["rc"] }
+tokio-postgres.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

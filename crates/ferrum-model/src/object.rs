@@ -1,0 +1,388 @@
+//! Templates, attributes and instances.
+
+use crate::hierarchy::EquipmentLevel;
+use ferrum_core::DataType;
+use semver::Version;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Access mode of an attribute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Access {
+    #[default]
+    Read,
+    ReadWrite,
+}
+
+/// One attribute of a template, e.g. `PV`, `Running`, `SP`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Attribute {
+    pub name: String,
+    pub data_type: DataType,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub access: Access,
+    /// Store changes in the historian.
+    #[serde(default)]
+    pub historize: bool,
+    /// What kind of signal this is, for reporting and the data warehouse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<TagRole>,
+    /// Historian deadband in engineering units: a numeric change smaller than this is
+    /// not stored (the runtime's maximum interval still stores it eventually).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log_deadband: Option<f64>,
+    /// PLC address pattern, e.g. `DB{db}.DBD{base+4}`. Placeholders are
+    /// instance parameters; `{name+N}` adds N. The data type is appended
+    /// automatically. `None` for attributes not connected to the PLC.
+    #[serde(default)]
+    pub io: Option<String>,
+    /// Scan group (e.g. `fast`, `slow`) when connected.
+    #[serde(default)]
+    pub scan_group: Option<String>,
+    #[serde(default)]
+    pub alarms: Vec<ferrum_core::alarm::AlarmDef>,
+}
+
+impl Attribute {
+    pub fn new(name: impl Into<String>, data_type: DataType) -> Self {
+        Self {
+            name: name.into(),
+            data_type,
+            description: String::new(),
+            unit: None,
+            access: Access::Read,
+            historize: false,
+            log_deadband: None,
+            role: None,
+            io: None,
+            scan_group: None,
+            alarms: Vec::new(),
+        }
+    }
+
+    pub fn io(mut self, pattern: impl Into<String>) -> Self {
+        self.io = Some(pattern.into());
+        self
+    }
+
+    pub fn historize(mut self) -> Self {
+        self.historize = true;
+        self
+    }
+
+    pub fn role(mut self, r: TagRole) -> Self {
+        self.role = Some(r);
+        self
+    }
+
+    /// Historize with a deadband (see [`Attribute::log_deadband`]).
+    pub fn deadband(mut self, d: f64) -> Self {
+        self.historize = true;
+        self.log_deadband = Some(d);
+        self
+    }
+
+    pub fn writable(mut self) -> Self {
+        self.access = Access::ReadWrite;
+        self
+    }
+
+    pub fn unit(mut self, u: impl Into<String>) -> Self {
+        self.unit = Some(u.into());
+        self
+    }
+
+    pub fn alarm(mut self, a: ferrum_core::alarm::AlarmDef) -> Self {
+        self.alarms.push(a);
+        self
+    }
+
+    pub fn scan_group(mut self, g: impl Into<String>) -> Self {
+        self.scan_group = Some(g.into());
+        self
+    }
+}
+
+/// A kind of equipment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Template {
+    /// Unique name, e.g. `Pomp`. By convention templates start with `$` in AVEVA;
+    /// Ferrum does not require that.
+    pub name: String,
+    #[serde(default = "initial_version")]
+    pub version: Version,
+    #[serde(default)]
+    pub description: String,
+    /// ISA-88/95 level of instances of this template.
+    pub level: EquipmentLevel,
+    /// Template this one derives from; its attributes are inherited.
+    #[serde(default)]
+    pub parent: Option<String>,
+    #[serde(default)]
+    pub attributes: Vec<Attribute>,
+    /// Parameters every instance must supply (e.g. `db`, `base`).
+    #[serde(default)]
+    pub parameters: Vec<String>,
+    /// Python scripts every instance runs (inherited; same name replaces).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scripts: Vec<Script>,
+    /// For unit templates: which attributes carry the batch context (ISA-88).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub batch: Option<BatchBinding>,
+}
+
+/// Kind of signal of an attribute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TagRole {
+    /// Continuous measurement (temperature, pressure, level).
+    Analog,
+    /// Flow rate.
+    Flow,
+    /// Totaliser / counter that only increases (resets aside).
+    Counter,
+    /// On/off signal (valve open, pump running).
+    Digital,
+    /// Enumerated state or step number.
+    State,
+    /// Identification such as a batch id, work id or product code.
+    Identity,
+}
+
+/// Attributes of a unit that tell which batch it is running (names of attributes of the
+/// same template, inherited ones included). `batch_id` and `step` are required.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BatchBinding {
+    pub batch_id: String,
+    pub step: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipe: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipe_version: Option<String>,
+    /// BOOL attribute that is true while the unit is held.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<String>,
+}
+
+impl BatchBinding {
+    /// (field, attribute) pairs that are set.
+    pub fn fields(&self) -> Vec<(&'static str, &str)> {
+        let mut v = vec![
+            ("batch_id", self.batch_id.as_str()),
+            ("step", self.step.as_str()),
+        ];
+        for (k, a) in [
+            ("work_id", &self.work_id),
+            ("product", &self.product),
+            ("recipe", &self.recipe),
+            ("recipe_version", &self.recipe_version),
+            ("held", &self.held),
+        ] {
+            if let Some(a) = a {
+                v.push((k, a.as_str()));
+            }
+        }
+        v
+    }
+}
+
+/// A Python script on a template, run per instance by the runtime's script host.
+///
+/// In the code, `me.Attr` reads and `me.Attr = v` writes an attribute of the own
+/// instance; `tag("X.Y")` and `write("X.Y", v)` reach any tag; `state` is a dict
+/// that survives between runs; `log(...)` writes to the runtime log.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Script {
+    pub name: String,
+    pub trigger: Trigger,
+    pub code: String,
+    /// A run taking longer than this stops the script host, which is then restarted.
+    #[serde(default = "default_script_timeout")]
+    pub timeout_ms: u64,
+}
+
+fn default_script_timeout() -> u64 {
+    1000
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "on", rename_all = "snake_case")]
+pub enum Trigger {
+    /// Every `ms` milliseconds (minimum 100).
+    Interval { ms: u64 },
+    /// When the value of an attribute of the own instance changes.
+    Change { attribute: String },
+}
+
+impl Script {
+    pub fn new(name: impl Into<String>, trigger: Trigger, code: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            trigger,
+            code: code.into(),
+            timeout_ms: default_script_timeout(),
+        }
+    }
+}
+
+impl Template {
+    pub fn new(name: impl Into<String>, level: EquipmentLevel) -> Self {
+        Self {
+            name: name.into(),
+            version: Version::new(1, 0, 0),
+            description: String::new(),
+            level,
+            parent: None,
+            attributes: Vec::new(),
+            parameters: Vec::new(),
+            scripts: Vec::new(),
+            batch: None,
+        }
+    }
+
+    pub fn script(mut self, s: Script) -> Self {
+        self.scripts.push(s);
+        self
+    }
+
+    pub fn attr(mut self, a: Attribute) -> Self {
+        self.attributes.push(a);
+        self
+    }
+
+    pub fn param(mut self, p: impl Into<String>) -> Self {
+        self.parameters.push(p.into());
+        self
+    }
+
+    pub fn derive_from(mut self, parent: impl Into<String>) -> Self {
+        self.parent = Some(parent.into());
+        self
+    }
+}
+
+/// Per-instance change to one attribute.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct AttributeOverride {
+    #[serde(default)]
+    pub io: Option<String>,
+    #[serde(default)]
+    pub historize: Option<bool>,
+    /// Per-instance historian deadband; `0` turns the template's deadband off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log_deadband: Option<f64>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub scan_group: Option<String>,
+}
+
+fn initial_version() -> Version {
+    Version::new(1, 0, 0)
+}
+
+/// One piece of equipment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Instance {
+    /// Unique name, used as tag prefix: `P101` gives tags `P101.Running`, ...
+    pub name: String,
+    #[serde(default = "initial_version")]
+    pub version: Version,
+    pub template: String,
+    #[serde(default)]
+    pub description: String,
+    /// Containing object in the equipment hierarchy (`None` for the top).
+    #[serde(default)]
+    pub parent: Option<String>,
+    /// PLC this instance's I/O lives in.
+    #[serde(default)]
+    pub device: Option<String>,
+    #[serde(default)]
+    pub parameters: BTreeMap<String, String>,
+    #[serde(default)]
+    pub overrides: BTreeMap<String, AttributeOverride>,
+}
+
+impl Instance {
+    pub fn new(name: impl Into<String>, template: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            version: Version::new(1, 0, 0),
+            template: template.into(),
+            description: String::new(),
+            parent: None,
+            device: None,
+            parameters: BTreeMap::new(),
+            overrides: BTreeMap::new(),
+        }
+    }
+
+    pub fn in_parent(mut self, p: impl Into<String>) -> Self {
+        self.parent = Some(p.into());
+        self
+    }
+
+    pub fn on_device(mut self, d: impl Into<String>) -> Self {
+        self.device = Some(d.into());
+        self
+    }
+
+    pub fn param(mut self, k: impl Into<String>, v: impl ToString) -> Self {
+        self.parameters.insert(k.into(), v.to_string());
+        self
+    }
+}
+
+/// Kind of device an instance's I/O lives in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DeviceKind {
+    /// Siemens S7 over ISO-on-TCP.
+    S7 {
+        address: String,
+        #[serde(default)]
+        rack: u8,
+        #[serde(default = "default_slot")]
+        slot: u8,
+        #[serde(default)]
+        pdu_size: Option<u16>,
+    },
+}
+
+fn default_slot() -> u8 {
+    2
+}
+
+/// A PLC (or other I/O source) and its scan groups.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Device {
+    pub name: String,
+    #[serde(flatten)]
+    pub kind: DeviceKind,
+    /// Scan group name -> interval in ms. Tags with an unknown group use `default`.
+    #[serde(default = "default_groups")]
+    pub scan_groups: BTreeMap<String, u64>,
+    #[serde(default = "enabled")]
+    pub enabled: bool,
+}
+
+fn default_groups() -> BTreeMap<String, u64> {
+    [("default".to_string(), 1000)].into()
+}
+
+fn enabled() -> bool {
+    true
+}

@@ -1,0 +1,67 @@
+# Ferrum runtime — voorbeeldconfiguratie.
+# Tijdelijk formaat voor fase 1; vanaf fase 2 staat dit in de configuratiedatabase
+# en bewerk je het in de engineering-GUI.
+
+[historian]
+# max_interval_s = 900   # kleine wijzigingen binnen de deadband toch opslaan na zoveel seconden
+# Wachtwoord uit een omgevingsvariabele, zodat het niet in dit bestand staat.
+conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_history"
+
+# Aparte database voor de audit trail (bedieningen, systeemgebeurtenissen).
+[audit]
+conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_audit"
+
+# Optie A: PLC's en tags uit de configuratiedatabase (aanbevolen).
+# Alles wat met `ferrum deploy --node logger1` is gedeployd wordt gelogd
+# (alleen attributen met historize = true). Dan zijn de [[plc]]-secties niet nodig.
+# [config_db]
+# conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_config"
+# node = "logger1"
+# poll_secs = 10
+
+# Actief/stand-by: zet op beide servers dezelfde group en een eigen node_id.
+# Werkt alleen samen met [config_db]; de lease staat in die database.
+# [redundancy]
+# group = "hal1"
+# node_id = "scada-a"
+# ttl_ms = 3000
+
+# Python-scripts uit de templates (alleen op de actieve node).
+# [scripts]
+# python = "python3"   # of een pad naar een virtualenv: /opt/ferrum/venv/bin/python
+# enabled = true
+
+# Optie B: PLC's en tags direct in dit bestand (alles wordt gelogd).
+[[plc]]
+name = "PLC_ONTVANGST"
+address = "192.168.10.11"   # IP van de CP
+rack = 0
+slot = 2                    # S7-300: CPU in slot 2
+# pdu_size = 480            # optioneel; standaard 960 aanvragen
+# max_gap = 32              # tags samenvoegen bij max. 32 ongebruikte bytes ertussen
+# Veel tags? Zet ze in CSV (naam;adres;groep), bijvoorbeeld gegenereerd met een script:
+# tags_csv = ["ontvangst-tags.csv"]
+
+  [[plc.group]]
+  name = "snel"
+  interval_ms = 500
+  tags = [
+    { name = "ONTV.TT101.PV",      address = "DB10.DBD0:REAL" },
+    { name = "ONTV.P101.Draait",   address = "DB10.DBX4.0" },
+    { name = "ONTV.P101.Storing",  address = "DB10.DBX4.1" },
+  ]
+
+  [[plc.group]]
+  name = "traag"
+  interval_ms = 5000
+  tags = [
+    { name = "ONTV.Tank1.Product", address = "DB11.DBB0:STRING[20]" },
+  ]
+
+# Bedien-API en HTML5-scherm (optioneel). Zet er een TLS-proxy voor.
+# [api]
+# bind = "0.0.0.0:8080"
+# [[api.user]]
+# name = "auke"
+# password_hash = "<uitvoer van: ferrum-runtime --hash-password 'wachtwoord'>"
+# role = "engineer"   # viewer | operator | engineer
