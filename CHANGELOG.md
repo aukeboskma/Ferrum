@@ -6,6 +6,10 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Unreleased]
 
+### Gewijzigd
+- README is nu een Engelstalig overzicht met features, screenshots en roadmap; de
+  uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
+
 ### Toegevoegd
 - Grafische procesbeelden (`/hmi`) en editor (`/hmi/edit`): lagen (P&ID, tanks/lijnen/
   machines, waarden, tagnamen; operator mag lagen aan/uit zetten), vrij te plaatsen
