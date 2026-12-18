@@ -131,6 +131,37 @@ bevestigt. Elke overgang gaat naar het alarmjournaal, elke bevestiging naar de a
 
 Dit is een begin; de echte procesbeelden (SVG, editor) volgen in fase 3.
 
+### Trendtool
+
+`/trend` (rol `viewer`) tekent historie uit de historian. Hoe een pen getekend wordt
+volgt uit de rol van het attribuut (feit: analoog, debiet, teller, digitaal; dimensie:
+stap/toestand, identificatie); zonder rol schat Ferrum het uit de tagnaam en kun je het
+per pen wijzigen.
+
+- **Trapjeslijn standaard.** Met deadband-logging geldt een waarde tot de volgende; elke
+  pen begint met de laatste waarde van vóór het venster. Per pen kan ook `lijn`.
+- **Stap als achtergrond.** Een stap-pen kleurt de achtergrond per stap met nummer en
+  tekst, zodat je bij elk feit ziet in welke stap het was. Andere dimensies en digitale
+  signalen krijgen een eigen baan.
+- **Batches en fasen.** Boven de grafiek per unit de batches (batch-id, product,
+  work-id, holds) en de fasen (opeenvolgende stappen met dezelfde fase in de
+  staptekstcatalogus, of fase-events uit `batch_event`). Klik op een batch om erop in te
+  zoomen, klik op een fase om een nieuwe trend te openen met de feiten van die unit. Een
+  engineer bewaart de pennen daar als *faseweergave* voor die unit of dat type.
+- **Alarmen** uit het alarmjournaal als baan, met de start als stippellijn.
+- **Batches vergelijken**: tot 8 batches over elkaar vanaf hun start, met de stappen van
+  de referentiebatch als achtergrond en Δ ten opzichte van die referentie.
+- **Stapteksten** (knop *Stapteksten*, of *Teksten…* bij een stap-pen): tekst en fase per
+  stapnummer, voor één unit, een template of alle units. Staat in de configuratiedatabase
+  (`[config_db]` nodig) en elke wijziging komt in de audit trail. De werklijst toont
+  stappen die de afgelopen 30 dagen liepen zonder tekst.
+- Slepen = inzoomen, Shift+slepen = schuiven, scrollwiel = zoomen, klik = referentie-
+  cursor, dubbelklik = vorige zoom. Opslaan bewaart een trend in de browser; *Link*
+  kopieert een link naar precies deze trend.
+
+Over lange periodes stuurt de server per schermkolom eerste, laatste, minimum en maximum
+in plaats van gemiddelden, zodat een piek van een seconde in een maand zichtbaar blijft.
+
 ### Redundantie (actief/stand-by)
 
 Zet op twee servers dezelfde runtime-configuratie met een `[redundancy]`-blok:

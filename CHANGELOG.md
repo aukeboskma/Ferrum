@@ -7,6 +7,18 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 ## [Unreleased]
 
 ### Toegevoegd
+- Trendtool (`/trend`): tot 16 pennen, trapjeslijn als standaard (deadband: een waarde
+  geldt tot de volgende, en elke pen begint met de waarde van vóór het venster), lange
+  periodes per schermkolom samengevat tot eerste/laatste/min/max zodat pieken zichtbaar
+  blijven, feiten als lijn of baan en dimensies als baan of achtergrondvlak (stap met
+  tekst), batch- en fasetijdlijn per unit, alarmen, cursor met referentie en Δ, zoomen
+  en schuiven, live meelopen, batches vergelijken vanaf de start, CSV, opgeslagen trends
+  en deelbare link. Klik op een fase opent een ingezoomde trend met de feiten van die
+  unit (of de opgeslagen faseweergave).
+- Stapteksten met fase per stapnummer (`step_text`, scope unit, template of `*`) en
+  faseweergaven (`phase_view`) in de configuratiedatabase; bewerken door een engineer
+  vanuit de trendtool, geaudit; werklijst van stappen zonder tekst (`/api/trend/missing`).
+- Historian: `reader::catalog`, `last_before`, `count` en `envelope`.
 - Engineeringscherm in de browser (`/eng`, rol `engineer`): objecten, templates
   (attributen, alarmen, scripts, batchkoppeling) en PLC's bewerken, wijzigingen vooraf
   controleren met de nieuwe versienummers, opslaan, deployen en historie bekijken;

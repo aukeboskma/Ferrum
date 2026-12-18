@@ -23,6 +23,8 @@ mod config;
 mod eng;
 mod logfilter;
 mod scripts;
+mod steptext;
+mod trend;
 
 use anyhow::Result;
 use clap::Parser;
@@ -123,6 +125,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
                 unit: t.unit.clone(),
                 description: t.description.clone(),
                 alarms: t.alarms.clone(),
+                role: t.role,
             })
         })
         .collect();
@@ -196,6 +199,7 @@ async fn main() -> Result<()> {
                     unit: None,
                     description: String::new(),
                     alarms: Vec::new(),
+                    role: None,
                 })
                 .collect();
             Plan {
@@ -294,6 +298,10 @@ async fn main() -> Result<()> {
             audit_log: audit_log.clone(),
             historian_conn: historian_conn.clone(),
             config: store.as_ref().map(|s| s.0.clone()),
+            config_conn: match &cfg.config_db {
+                Some(c) => Some(config::expand_env(&c.conn)?),
+                None => None,
+            },
             node: store
                 .as_ref()
                 .map_or_else(|| "local".to_string(), |s| s.1.clone()),
