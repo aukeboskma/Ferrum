@@ -376,6 +376,10 @@ async fn main() -> Result<()> {
                         details,
                     } => println!("~ {instance} {from} -> {to}: {}", details.join("; ")),
                     DeployStep::Remove { instance, version } => println!("- {instance} {version}"),
+                    DeployStep::Template { template, from, to } => match from {
+                        Some(f) => println!("~ template {template} {f} -> {to}"),
+                        None => println!("+ template {template} {to}"),
+                    },
                 }
             }
             if dry_run {

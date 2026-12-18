@@ -107,6 +107,49 @@ pub struct Template {
     /// Parameters every instance must supply (e.g. `db`, `base`).
     #[serde(default)]
     pub parameters: Vec<String>,
+    /// Python scripts every instance runs (inherited; same name replaces).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scripts: Vec<Script>,
+}
+
+/// A Python script on a template, run per instance by the runtime's script host.
+///
+/// In the code, `me.Attr` reads and `me.Attr = v` writes an attribute of the own
+/// instance; `tag("X.Y")` and `write("X.Y", v)` reach any tag; `state` is a dict
+/// that survives between runs; `log(...)` writes to the runtime log.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Script {
+    pub name: String,
+    pub trigger: Trigger,
+    pub code: String,
+    /// A run taking longer than this stops the script host, which is then restarted.
+    #[serde(default = "default_script_timeout")]
+    pub timeout_ms: u64,
+}
+
+fn default_script_timeout() -> u64 {
+    1000
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "on", rename_all = "snake_case")]
+pub enum Trigger {
+    /// Every `ms` milliseconds (minimum 100).
+    Interval { ms: u64 },
+    /// When the value of an attribute of the own instance changes.
+    Change { attribute: String },
+}
+
+impl Script {
+    pub fn new(name: impl Into<String>, trigger: Trigger, code: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            trigger,
+            code: code.into(),
+            timeout_ms: default_script_timeout(),
+        }
+    }
 }
 
 impl Template {
@@ -119,7 +162,13 @@ impl Template {
             parent: None,
             attributes: Vec::new(),
             parameters: Vec::new(),
+            scripts: Vec::new(),
         }
+    }
+
+    pub fn script(mut self, s: Script) -> Self {
+        self.scripts.push(s);
+        self
     }
 
     pub fn attr(mut self, a: Attribute) -> Self {

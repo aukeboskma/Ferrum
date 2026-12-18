@@ -39,6 +39,13 @@ pub enum DeployStep {
         instance: String,
         version: Version,
     },
+    /// A template that is new or has another version than the deployed one, e.g. because
+    /// a script changed. `from` is `None` for a new template.
+    Template {
+        template: String,
+        from: Option<Version>,
+        to: Version,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize, Default)]
@@ -124,6 +131,25 @@ pub fn plan(deployed: &Model, configured: &Model) -> Result<DeployPlan, Vec<Mode
             });
         }
     }
+    // Only templates that are in use matter to the runtime.
+    let used: std::collections::HashSet<&str> = configured
+        .instances
+        .iter()
+        .map(|i| i.template.as_str())
+        .collect();
+    for t in &configured.templates {
+        let old_t = deployed.templates.iter().find(|o| o.name == t.name);
+        if old_t.is_some_and(|o| o.version == t.version) {
+            continue;
+        }
+        if old_t.is_some() || used.contains(t.name.as_str()) {
+            p.steps.push(DeployStep::Template {
+                template: t.name.clone(),
+                from: old_t.map(|o| o.version.clone()),
+                to: t.version.clone(),
+            });
+        }
+    }
     Ok(p)
 }
 
@@ -161,8 +187,26 @@ mod tests {
     #[test]
     fn first_deploy_adds_everything() {
         let p = plan(&Model::default(), &model()).unwrap_or_default();
-        assert_eq!(p.steps.len(), 4);
-        assert!(matches!(&p.steps[0], DeployStep::Add { .. }));
+        let adds = p
+            .steps
+            .iter()
+            .filter(|s| matches!(s, DeployStep::Add { .. }))
+            .count();
+        assert_eq!(adds, 4);
+        // Templates in use come along; unused ones do not.
+        let templates: Vec<&str> = p
+            .steps
+            .iter()
+            .filter_map(|s| match s {
+                DeployStep::Template {
+                    template,
+                    from: None,
+                    ..
+                } => Some(template.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(templates.contains(&"Pomp") && !templates.is_empty());
     }
 
     #[test]

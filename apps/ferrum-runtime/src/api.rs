@@ -61,6 +61,43 @@ pub struct Live {
     pub tx: broadcast::Sender<Arc<Vec<TagUpdate>>>,
     pub alarms: std::sync::Mutex<AlarmEngine>,
     pub alarm_tx: broadcast::Sender<Arc<Vec<Transition>>>,
+    pub scripts: RwLock<std::collections::BTreeMap<String, crate::scripts::ScriptStatus>>,
+}
+
+/// Why a write was refused.
+#[derive(Debug)]
+pub enum WriteError {
+    Standby,
+    UnknownTag,
+    ReadOnly,
+    Parse(String),
+    NotRunning,
+    Device(String),
+}
+
+impl WriteError {
+    pub fn status(&self) -> StatusCode {
+        match self {
+            WriteError::Standby | WriteError::NotRunning => StatusCode::SERVICE_UNAVAILABLE,
+            WriteError::UnknownTag => StatusCode::NOT_FOUND,
+            WriteError::ReadOnly => StatusCode::FORBIDDEN,
+            WriteError::Parse(_) => StatusCode::BAD_REQUEST,
+            WriteError::Device(_) => StatusCode::BAD_GATEWAY,
+        }
+    }
+}
+
+impl std::fmt::Display for WriteError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            WriteError::Standby => f.write_str("this node is standby; write via the active node"),
+            WriteError::UnknownTag => f.write_str("unknown tag"),
+            WriteError::ReadOnly => f.write_str("tag is read-only"),
+            WriteError::Parse(e) => f.write_str(e),
+            WriteError::NotRunning => f.write_str("device not running"),
+            WriteError::Device(e) => f.write_str(e),
+        }
+    }
 }
 
 impl Live {
@@ -75,8 +112,48 @@ impl Live {
             drivers: RwLock::new(HashMap::new()),
             deployment: RwLock::new(None),
             role: RwLock::new("single"),
+            scripts: RwLock::new(Default::default()),
             tx,
         })
+    }
+
+    /// Write a value given as text to a tag. Returns the previous and the written value.
+    /// Used by the operator API and by scripts; auditing is up to the caller.
+    pub async fn write_text(
+        &self,
+        tag: &str,
+        text: &str,
+    ) -> Result<(Option<Value>, Value), WriteError> {
+        if self.role.read().is_ok_and(|r| *r == "standby") {
+            return Err(WriteError::Standby);
+        }
+        let info = self
+            .tags
+            .read()
+            .ok()
+            .and_then(|t| t.get(tag).cloned())
+            .ok_or(WriteError::UnknownTag)?;
+        if !info.writable {
+            return Err(WriteError::ReadOnly);
+        }
+        let value =
+            Value::parse_as(text, info.data_type).map_err(|e| WriteError::Parse(e.to_string()))?;
+        let old = self
+            .values
+            .read()
+            .ok()
+            .and_then(|v| v.get(tag).and_then(|s| s.value.clone()));
+        let driver = self
+            .drivers
+            .read()
+            .ok()
+            .and_then(|d| d.get(&info.device).cloned())
+            .ok_or(WriteError::NotRunning)?;
+        driver
+            .write_tag(tag, value.clone())
+            .await
+            .map_err(|e| WriteError::Device(e.to_string()))?;
+        Ok((old, value))
     }
 
     /// Store a batch of updates and pass it on to WebSocket clients.
@@ -160,6 +237,7 @@ pub fn router(state: St) -> Router {
         .route("/api/history", get(history))
         .route("/api/audit", get(audit))
         .route("/api/alarms", get(alarms))
+        .route("/api/scripts", get(scripts))
         .route("/api/alarms/ack", post(ack))
         .route("/api/alarms/journal", get(journal))
         .with_state(state)
@@ -346,20 +424,13 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
         Ok(u) => u,
         Err(r) => return r,
     };
-    if st.live.role.read().is_ok_and(|r| *r == "standby") {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            "this node is standby; write via the active node",
-        )
-            .into_response();
-    }
-    let info = st
+    let address = st
         .live
         .tags
         .read()
         .ok()
-        .and_then(|t| t.get(&req.tag).cloned());
-    let Some(info) = info else {
+        .and_then(|t| t.get(&req.tag).map(|i| i.address.clone()));
+    let Some(address) = address else {
         return (StatusCode::NOT_FOUND, "unknown tag").into_response();
     };
     let station = headers
@@ -373,42 +444,18 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
         .read()
         .ok()
         .and_then(|v| v.get(req.tag.as_str()).and_then(|s| s.value.clone()));
-    let text = match &req.value {
-        serde_json::Value::String(s) => s.clone(),
-        other => other.to_string(),
-    };
+    let text = crate::scripts::value_text(&req.value);
     let base = AuditEvent::new(Category::OperatorAction, "write", &user)
         .station(station)
         .object(req.tag.clone())
-        .attribute(info.address.clone())
+        .attribute(address)
         .change(old.as_ref().map(plain), Some(json!(text)));
     let base = match &req.comment {
         Some(c) if !c.trim().is_empty() => base.comment(c.clone()),
         _ => base,
     };
-    if !info.writable {
-        st.audit.record(base.failed("tag is read-only")).await;
-        return (StatusCode::FORBIDDEN, "tag is read-only").into_response();
-    }
-    let value = match Value::parse_as(&text, info.data_type) {
-        Ok(v) => v,
-        Err(e) => {
-            st.audit.record(base.failed(&e)).await;
-            return (StatusCode::BAD_REQUEST, e.to_string()).into_response();
-        }
-    };
-    let driver = st
-        .live
-        .drivers
-        .read()
-        .ok()
-        .and_then(|d| d.get(&info.device).cloned());
-    let Some(driver) = driver else {
-        st.audit.record(base.failed("device not running")).await;
-        return (StatusCode::SERVICE_UNAVAILABLE, "device not running").into_response();
-    };
-    match driver.write_tag(&req.tag, value.clone()).await {
-        Ok(()) => {
+    match st.live.write_text(&req.tag, &text).await {
+        Ok((old, value)) => {
             st.audit
                 .record(base.change(old.as_ref().map(plain), Some(plain(&value))))
                 .await;
@@ -416,9 +463,22 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
         }
         Err(e) => {
             st.audit.record(base.failed(&e)).await;
-            (StatusCode::BAD_GATEWAY, e.to_string()).into_response()
+            (e.status(), e.to_string()).into_response()
         }
     }
+}
+
+async fn scripts(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    let list = st
+        .live
+        .scripts
+        .read()
+        .map(|s| s.clone())
+        .unwrap_or_default();
+    Json(list).into_response()
 }
 
 #[derive(Deserialize)]

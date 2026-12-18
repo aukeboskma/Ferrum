@@ -175,6 +175,40 @@ ferrum running --node node1                       # welke versie draait er echt
 - `ferrum-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
   pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
 
+## Scripts (Python)
+
+Scripts horen bij een template, net als in System Platform: elke instantie draait ze.
+Een script start op een interval of als een attribuut van de eigen instantie verandert.
+
+```json
+{ "name": "Pomp", "level": "control_module", "...": "...",
+  "scripts": [
+    { "name": "DroogloopBeveiliging",
+      "trigger": { "on": "change", "attribute": "Debiet" },
+      "code": "if me.Draait and me.Debiet < 0.5:\n    state['n'] = state.get('n', 0) + 1\n    if state['n'] >= 5:\n        me.Start = False\n        log('droogloop, pomp gestopt')\nelse:\n    state['n'] = 0" },
+    { "name": "Teller", "trigger": { "on": "interval", "ms": 1000 }, "timeout_ms": 500,
+      "code": "write('Lijn_1101.Teller', tag('Lijn_1101.Teller', 0) + 1)" }
+  ] }
+```
+
+- `me.Attr` leest, `me.Attr = waarde` schrijft een attribuut van de eigen instantie;
+  `tag("X.Y")` en `write("X.Y", waarde)` werken op elke tag. `state` is een dict dat
+  tussen runs bewaard blijft, `log(...)` schrijft naar het runtime-log. `math` en `time`
+  zijn al geïmporteerd.
+- De scripts draaien in een apart Python-proces (de *script host*) dat de runtime beheert.
+  Een script dat crasht of vastloopt kan de runtime dus niet meenemen. Overschrijdt een
+  run zijn `timeout_ms` (standaard 1000), dan wordt het proces herstart en dat script
+  uitgezet tot de volgende deploy. De andere scripts lopen door.
+- Schrijven gaat via dezelfde weg als het bedienscherm. Mislukte writes, scriptfouten
+  en herstarts komen in de audit trail (categorie `script`). Een fout die bij elke run
+  terugkomt wordt één keer gelogd, niet elke seconde.
+- Alleen de actieve node draait scripts; bij overname start de stand-by ze. `state` begint
+  dan leeg.
+- `GET /api/scripts` toont per script de trigger, het aantal runs en fouten, de laatste
+  looptijd en de laatste fout.
+- Een nieuw, gewijzigd of verwijderd script verhoogt de versie van de template (minor,
+  patch of minor) en verschijnt in het deployplan.
+
 ## Objecten uit P&ID's (DEXPI 2.0)
 
 De DEXPI-export van de P&ID's (uit het AutoCAD-naar-DEXPI-project) levert de lijst

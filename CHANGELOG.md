@@ -40,4 +40,8 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 - `ferrum-dexpi`: DEXPI 2.0-import (apparatuur, instrumenten, kleppen) met instelbare
   mapping naar templates en ISA-95-hiërarchie uit tagnummers; `ferrum dexpi` maakt er een
   CSV-voorstel van om in Excel aan te vullen.
+- Scripts in Python op templates (interval of bij wijziging), uitgevoerd in een aparte
+  script host die de runtime bewaakt: timeouts, herstart, vastlopende scripts uitgezet tot
+  de volgende deploy, fouten en mislukte writes in de audit trail, `GET /api/scripts`.
+- Deployplan toont nu ook gewijzigde templates (bijv. een aangepast script).
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

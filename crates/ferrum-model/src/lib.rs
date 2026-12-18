@@ -27,5 +27,7 @@ pub mod runtime;
 pub mod versioning;
 
 pub use hierarchy::EquipmentLevel;
-pub use object::{Access, Attribute, AttributeOverride, Device, DeviceKind, Instance, Template};
-pub use resolve::{resolve_instance, ResolvedTag, Resolver};
+pub use object::{
+    Access, Attribute, AttributeOverride, Device, DeviceKind, Instance, Script, Template, Trigger,
+};
+pub use resolve::{resolve_instance, ResolvedScript, ResolvedTag, Resolver};

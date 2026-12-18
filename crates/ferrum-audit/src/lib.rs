@@ -39,6 +39,8 @@ pub enum Category {
     System,
     /// Batch / recipe events (ISA-88).
     Batch,
+    /// Scripts: compile errors, failed writes, host restarts.
+    Script,
 }
 
 impl Category {
@@ -50,6 +52,7 @@ impl Category {
             Category::Security => "security",
             Category::System => "system",
             Category::Batch => "batch",
+            Category::Script => "script",
         }
     }
 
@@ -60,6 +63,7 @@ impl Category {
             "engineering" => Category::Engineering,
             "security" => Category::Security,
             "batch" => Category::Batch,
+            "script" => Category::Script,
             _ => Category::System,
         }
     }

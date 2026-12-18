@@ -23,6 +23,8 @@ pub struct Config {
     pub api: Option<ApiConfig>,
     /// Active/standby with another runtime node (needs `[config_db]`).
     pub redundancy: Option<Redundancy>,
+    #[serde(default)]
+    pub scripts: ScriptsConfig,
     #[serde(default, rename = "plc")]
     pub plcs: Vec<PlcConfig>,
 }
@@ -33,6 +35,34 @@ pub struct DbConfig {
     /// libpq connection string. `${VAR}` is replaced by the environment variable VAR
     /// so passwords need not be in the file.
     pub conn: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScriptsConfig {
+    /// Python interpreter for the script host.
+    #[serde(default = "default_python")]
+    pub python: String,
+    /// Set to false to run no scripts on this node.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+}
+
+impl Default for ScriptsConfig {
+    fn default() -> Self {
+        Self {
+            python: default_python(),
+            enabled: true,
+        }
+    }
+}
+
+fn default_python() -> String {
+    "python3".into()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Deserialize)]

@@ -1,6 +1,6 @@
 //! From templates and instances to concrete tags.
 
-use crate::object::{Access, Attribute, Instance, Template};
+use crate::object::{Access, Attribute, Instance, Script, Template, Trigger};
 use ferrum_core::DataType;
 use ferrum_s7::S7Address;
 use serde::Serialize;
@@ -40,6 +40,26 @@ pub enum ModelError {
     UnknownOverride { instance: String, attribute: String },
     #[error("invalid name `{0}`: use letters, digits, `_` and `-`, starting with a letter")]
     Name(String),
+    #[error("template `{template}`, script `{script}`: {msg}")]
+    Script {
+        template: String,
+        script: String,
+        msg: String,
+    },
+}
+
+/// A script bound to one instance, ready for the script host.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ResolvedScript {
+    /// `<instance>.<script>`
+    pub id: String,
+    pub instance: String,
+    pub code: String,
+    /// Interval in ms, or `None` for change-triggered scripts.
+    pub interval_ms: Option<u64>,
+    /// Full tag name for change-triggered scripts.
+    pub on_change: Option<String>,
+    pub timeout_ms: u64,
 }
 
 /// A concrete tag produced from an instance attribute.
@@ -180,6 +200,83 @@ impl<'a> Resolver<'a> {
         Ok((attrs, params))
     }
 
+    /// Scripts including inherited ones (a derived template replaces a script with the same name).
+    pub fn effective_scripts(&self, template: &str) -> Result<Vec<Script>, ModelError> {
+        let mut chain = Vec::new();
+        let mut seen = HashSet::new();
+        let mut cur = Some(template.to_string());
+        while let Some(name) = cur {
+            if !seen.insert(name.clone()) {
+                return Err(ModelError::TemplateCycle(template.to_string()));
+            }
+            let t = self.template(&name)?;
+            chain.push(t);
+            cur = t.parent.clone();
+        }
+        let mut out: Vec<Script> = Vec::new();
+        for t in chain.iter().rev() {
+            for s in &t.scripts {
+                match out.iter_mut().find(|x| x.name == s.name) {
+                    Some(x) => *x = s.clone(),
+                    None => out.push(s.clone()),
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Scripts of one instance.
+    pub fn scripts(&self, inst: &Instance) -> Result<Vec<ResolvedScript>, ModelError> {
+        let (attrs, _) = self.effective(&inst.template)?;
+        self.effective_scripts(&inst.template)?
+            .into_iter()
+            .map(|s| {
+                let err = |msg: String| ModelError::Script {
+                    template: inst.template.clone(),
+                    script: s.name.clone(),
+                    msg,
+                };
+                if !valid_name(&s.name) {
+                    return Err(ModelError::Name(s.name.clone()));
+                }
+                let (interval_ms, on_change) = match &s.trigger {
+                    Trigger::Interval { ms } if *ms < 100 => {
+                        return Err(err(format!(
+                            "interval {ms} ms is below the minimum of 100 ms"
+                        )))
+                    }
+                    Trigger::Interval { ms } => (Some(*ms), None),
+                    Trigger::Change { attribute } => {
+                        if !attrs.iter().any(|a| &a.name == attribute) {
+                            return Err(err(format!(
+                                "trigger attribute `{attribute}` does not exist"
+                            )));
+                        }
+                        (None, Some(format!("{}.{attribute}", inst.name)))
+                    }
+                };
+                Ok(ResolvedScript {
+                    id: format!("{}.{}", inst.name, s.name),
+                    instance: inst.name.clone(),
+                    code: s.code,
+                    interval_ms,
+                    on_change,
+                    timeout_ms: s.timeout_ms.clamp(10, 60_000),
+                })
+            })
+            .collect()
+    }
+
+    /// All scripts of all instances, sorted by id.
+    pub fn all_scripts(&self) -> Result<Vec<ResolvedScript>, ModelError> {
+        let mut out = Vec::new();
+        for inst in self.instances.values() {
+            out.extend(self.scripts(inst)?);
+        }
+        out.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(out)
+    }
+
     /// Check every instance: template, parameters, hierarchy and I/O.
     pub fn validate(&self) -> Result<(), Vec<ModelError>> {
         let mut errors = Vec::new();
@@ -190,8 +287,13 @@ impl<'a> Resolver<'a> {
             if let Err(e) = self.check_hierarchy(inst) {
                 errors.push(e);
             }
-            if let Err(e) = resolve_instance(self, inst) {
-                errors.push(e);
+            match resolve_instance(self, inst) {
+                Err(e) => errors.push(e),
+                Ok(_) => {
+                    if let Err(e) = self.scripts(inst) {
+                        errors.push(e);
+                    }
+                }
             }
         }
         if errors.is_empty() {
@@ -519,5 +621,52 @@ pub(crate) mod tests {
             resolve_instance(&r, &i[0]),
             Err(ModelError::Io { .. })
         ));
+    }
+
+    #[test]
+    fn scripts_are_inherited_and_checked() {
+        let mut t = library();
+        t[2] = t[2].clone().script(Script::new(
+            "Watch",
+            Trigger::Change {
+                attribute: "Fault".into(),
+            },
+            "log('fault', me.Fault)",
+        ));
+        t[3] = t[3]
+            .clone()
+            .script(Script::new(
+                "Ramp",
+                Trigger::Interval { ms: 500 },
+                "me.Speed = 1",
+            ))
+            .script(Script::new(
+                "Watch",
+                Trigger::Change {
+                    attribute: "Flow".into(),
+                },
+                "pass",
+            ));
+        let i = vec![Instance::new("P1", "Pomp")
+            .on_device("PLC1")
+            .param("db", "1")
+            .param("base", "0")];
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        let s = r.scripts(&i[0]).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(s.len(), 2);
+        // Pomp's Watch replaces Motor's Watch.
+        let watch = s.iter().find(|x| x.id == "P1.Watch");
+        assert_eq!(watch.and_then(|w| w.on_change.as_deref()), Some("P1.Flow"));
+        let ramp = s.iter().find(|x| x.id == "P1.Ramp");
+        assert_eq!(ramp.and_then(|w| w.interval_ms), Some(500));
+
+        t[3].scripts[1].trigger = Trigger::Change {
+            attribute: "Nope".into(),
+        };
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        assert!(matches!(r.validate(), Err(e) if matches!(&e[0], ModelError::Script { .. })));
+        t[3].scripts[1].trigger = Trigger::Interval { ms: 10 };
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        assert!(r.validate().is_err());
     }
 }

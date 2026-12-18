@@ -102,6 +102,18 @@ pub fn template_change(old: &Template, new: &Template) -> Option<Change> {
             acc.add(ChangeKind::Minor, format!("attribute `{}` added", b.name));
         }
     }
+    for s in &old.scripts {
+        match new.scripts.iter().find(|b| b.name == s.name) {
+            None => acc.add(ChangeKind::Minor, format!("script `{}` removed", s.name)),
+            Some(b) if b != s => acc.add(ChangeKind::Patch, format!("script `{}` changed", s.name)),
+            _ => {}
+        }
+    }
+    for b in &new.scripts {
+        if !old.scripts.iter().any(|s| s.name == b.name) {
+            acc.add(ChangeKind::Minor, format!("script `{}` added", b.name));
+        }
+    }
     if old.description != new.description {
         acc.add(ChangeKind::Patch, "description changed".into());
     }
@@ -204,6 +216,29 @@ mod tests {
     use crate::resolve::tests::{library, plant};
     use crate::resolve::{resolve_instance, Resolver};
     use ferrum_core::DataType;
+
+    #[test]
+    fn script_rules() {
+        use crate::object::{Script, Trigger};
+        let a = Template::new("T", crate::EquipmentLevel::ControlModule);
+        let b = a
+            .clone()
+            .script(Script::new("S", Trigger::Interval { ms: 1000 }, "pass"));
+        assert_eq!(
+            template_change(&a, &b).map(|c| c.kind),
+            Some(ChangeKind::Minor)
+        );
+        let mut c = b.clone();
+        c.scripts[0].code = "me.X = 1".into();
+        assert_eq!(
+            template_change(&b, &c).map(|c| c.kind),
+            Some(ChangeKind::Patch)
+        );
+        assert_eq!(
+            template_change(&c, &a).map(|c| c.kind),
+            Some(ChangeKind::Minor)
+        );
+    }
 
     #[test]
     fn template_rules() {

@@ -2,7 +2,7 @@
 
 use crate::deploy::Model;
 use crate::object::DeviceKind;
-use crate::resolve::{ModelError, ResolvedTag, Resolver};
+use crate::resolve::{ModelError, ResolvedScript, ResolvedTag, Resolver};
 use ferrum_s7::{DriverConfig, LinkConfig, ScanGroup, TagDef};
 use std::collections::BTreeMap;
 use std::net::ToSocketAddrs;
@@ -17,6 +17,11 @@ pub enum RuntimeError {
     UnknownDevice(String),
     #[error("device `{device}`: cannot resolve `{address}`")]
     Address { device: String, address: String },
+}
+
+/// All scripts the runtime's script host must run for this model.
+pub fn scripts(model: &Model) -> Result<Vec<ResolvedScript>, ModelError> {
+    Resolver::new(&model.templates, &model.instances)?.all_scripts()
 }
 
 /// Driver configs for every enabled device, plus all resolved tags.

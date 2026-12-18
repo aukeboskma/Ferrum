@@ -20,6 +20,7 @@
 mod api;
 mod auth;
 mod config;
+mod scripts;
 
 use anyhow::Result;
 use clap::Parser;
@@ -65,12 +66,14 @@ struct Plan {
     historize: Option<Arc<HashSet<Arc<str>>>>,
     deployment: Option<i64>,
     running: Vec<(Kind, String, semver::Version)>,
+    scripts: Vec<ferrum_model::ResolvedScript>,
 }
 
 async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
     let deployment = store.latest_deployment(node).await?;
     let model = store.deployed(node).await?;
     let (drivers, tags) = ferrum_model::runtime::driver_configs(&model)?;
+    let scripts = ferrum_model::runtime::scripts(&model)?;
     let historize: HashSet<Arc<str>> = tags
         .iter()
         .filter(|t| t.historize)
@@ -111,6 +114,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
         historize: Some(Arc::new(historize)),
         deployment,
         running,
+        scripts,
     })
 }
 
@@ -181,6 +185,7 @@ async fn main() -> Result<()> {
                 historize: None,
                 deployment: None,
                 running: Vec::new(),
+                scripts: Vec::new(),
             }
         }
     };
@@ -254,6 +259,9 @@ async fn main() -> Result<()> {
     };
     live.install(plan.tags.clone(), &handles, plan.deployment);
     set_role(&live, redundancy.is_some(), active);
+    let (script_tx, script_rx) = tokio::sync::mpsc::channel(1024);
+    spawn_script_events(&live, &audit, script_rx);
+    let mut host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
     if let Some(a) = &cfg.api {
         if a.users.is_empty() {
             warn!("[api] has no users; nobody can log in");
@@ -317,12 +325,14 @@ async fn main() -> Result<()> {
                             handles = start(&plan, &historian, &audit, &live);
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             set_role(&live, true, true);
+                            host = start_scripts(&plan, &cfg.scripts, true, &live, &script_tx);
                             audit.record(AuditEvent::new(Category::System, "became_active", "ferrum-runtime").object(group.clone())).await;
                         }
                     }
                     Ok(false) => {
                         if active {
                             warn!(group = %group, "another node holds the lease: becoming STANDBY");
+                            stop_scripts(&mut host).await;
                             demote(&mut handles, &live, &plan).await;
                             active = false;
                             set_role(&live, true, false);
@@ -333,6 +343,7 @@ async fn main() -> Result<()> {
                         // Self-fencing: without a renewed lease we must assume the standby takes over.
                         if active && last_renew.elapsed() >= *ttl * 4 / 5 {
                             error!(error = %e, "lease cannot be renewed: stopping drivers (fencing)");
+                            stop_scripts(&mut host).await;
                             demote(&mut handles, &live, &plan).await;
                             active = false;
                             set_role(&live, true, false);
@@ -348,12 +359,14 @@ async fn main() -> Result<()> {
                     Ok(id) if id != plan.deployment => match plan_from_db(s, node).await {
                         Ok(p) => {
                             info!(from = ?plan.deployment, to = ?p.deployment, "new deployment, restarting drivers");
+                            stop_scripts(&mut host).await;
                             for (_, d) in &handles {
                                 d.shutdown().await;
                             }
                             plan = p;
                             handles = if active { start(&plan, &historian, &audit, &live) } else { Vec::new() };
                             live.install(plan.tags.clone(), &handles, plan.deployment);
+                            host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
                             if let Err(e) = s.report_running(node, &plan.running).await {
                                 warn!(error = %e, "could not report running objects");
                             }
@@ -371,6 +384,7 @@ async fn main() -> Result<()> {
     }
 
     info!("stopping");
+    stop_scripts(&mut host).await;
     for (_, d) in &handles {
         d.shutdown().await;
     }
@@ -541,4 +555,150 @@ async fn demote(handles: &mut Vec<(String, S7Driver)>, live: &api::Live, plan: &
         v.clear();
     }
     live.install(plan.tags.clone(), handles, plan.deployment);
+}
+
+/// Start the script host when this node is active and the deployment has scripts.
+fn start_scripts(
+    plan: &Plan,
+    cfg: &config::ScriptsConfig,
+    active: bool,
+    live: &Arc<api::Live>,
+    events: &tokio::sync::mpsc::Sender<scripts::ScriptEvent>,
+) -> Option<scripts::ScriptHost> {
+    if let Ok(mut st) = live.scripts.write() {
+        *st = plan
+            .scripts
+            .iter()
+            .map(|s| {
+                let trigger = match (&s.interval_ms, &s.on_change) {
+                    (Some(ms), _) => format!("every {ms} ms"),
+                    (_, Some(t)) => format!("on change of {t}"),
+                    _ => String::new(),
+                };
+                (
+                    s.id.clone(),
+                    scripts::ScriptStatus {
+                        trigger,
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect();
+    }
+    if !active || !cfg.enabled || plan.scripts.is_empty() {
+        return None;
+    }
+    scripts::announce(&plan.scripts);
+    Some(scripts::ScriptHost::spawn(
+        cfg.python.clone(),
+        plan.scripts.clone(),
+        live.clone(),
+        events.clone(),
+    ))
+}
+
+async fn stop_scripts(host: &mut Option<scripts::ScriptHost>) {
+    if let Some(h) = host.take() {
+        h.shutdown().await;
+    }
+}
+
+/// Apply what the script host reports: writes go to the PLC, errors to log and audit.
+fn spawn_script_events(
+    live: &Arc<api::Live>,
+    audit: &Arc<Audit>,
+    mut rx: tokio::sync::mpsc::Receiver<scripts::ScriptEvent>,
+) {
+    use scripts::ScriptEvent as E;
+    let live = live.clone();
+    let audit = audit.clone();
+    tokio::spawn(async move {
+        let script_event = |action: &str, script: &str| {
+            AuditEvent::new(Category::Script, action, format!("script:{script}")).object(script)
+        };
+        while let Some(ev) = rx.recv().await {
+            match ev {
+                E::Loaded { count, errors } => {
+                    info!(count, failed = errors.len(), "scripts loaded");
+                    for (id, msg) in errors {
+                        error!(script = %id, %msg, "script does not compile");
+                        if let Ok(mut st) = live.scripts.write() {
+                            if let Some(s) = st.get_mut(&id) {
+                                s.errors += 1;
+                                s.last_error = Some(msg.clone());
+                            }
+                        }
+                        audit
+                            .record(script_event("compile_error", &id).failed(&msg))
+                            .await;
+                    }
+                }
+                E::Write { script, tag, value } => {
+                    let text = scripts::value_text(&value);
+                    if let Err(e) = live.write_text(&tag, &text).await {
+                        warn!(script = %script, tag = %tag, error = %e, "script write failed");
+                        audit
+                            .record(
+                                script_event("write", &script)
+                                    .attribute(tag)
+                                    .change(None, Some(serde_json::json!(text)))
+                                    .failed(&e),
+                            )
+                            .await;
+                    }
+                }
+                E::Log { script, msg } => info!(script = %script, "{msg}"),
+                E::Done { script, ms } => {
+                    if let Ok(mut st) = live.scripts.write() {
+                        if let Some(s) = st.get_mut(&script) {
+                            s.runs += 1;
+                            s.last_ms = Some(ms);
+                            s.last_error = None;
+                        }
+                    }
+                }
+                E::Error { script, msg, line } => {
+                    let msg = match line {
+                        Some(l) => format!("line {l}: {msg}"),
+                        None => msg,
+                    };
+                    // Log and audit only when the error changes, not on every run.
+                    let new = live.scripts.write().ok().is_some_and(|mut st| {
+                        st.get_mut(&script).is_some_and(|s| {
+                            s.runs += 1;
+                            s.errors += 1;
+                            let new = s.last_error.as_deref() != Some(msg.as_str());
+                            s.last_error = Some(msg.clone());
+                            new
+                        })
+                    });
+                    if new {
+                        warn!(script = %script, %msg, "script error");
+                        audit
+                            .record(script_event("error", &script).failed(&msg))
+                            .await;
+                    }
+                }
+                E::Restart { reason, disabled } => {
+                    error!(%reason, "script host stopped; restarting");
+                    if let Some(id) = &disabled {
+                        error!(script = %id, "script disabled until the next deployment");
+                        if let Ok(mut st) = live.scripts.write() {
+                            if let Some(s) = st.get_mut(id) {
+                                s.errors += 1;
+                                s.last_error =
+                                    Some("timeout: disabled until the next deployment".into());
+                            }
+                        }
+                    }
+                    audit
+                        .record(
+                            AuditEvent::new(Category::Script, "host_restart", "ferrum-runtime")
+                                .failed(&reason),
+                        )
+                        .await;
+                }
+            }
+        }
+    });
 }

@@ -25,6 +25,11 @@ conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_
 # node_id = "scada-a"
 # ttl_ms = 3000
 
+# Python-scripts uit de templates (alleen op de actieve node).
+# [scripts]
+# python = "python3"   # of een pad naar een virtualenv: /opt/ferrum/venv/bin/python
+# enabled = true
+
 # Optie B: PLC's en tags direct in dit bestand (alles wordt gelogd).
 [[plc]]
 name = "PLC_ONTVANGST"
