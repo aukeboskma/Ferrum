@@ -34,6 +34,10 @@ pub struct Mapping {
     /// Parameter that records the DEXPI object id on each instance (empty: don't record).
     #[serde(default = "default_id_param")]
     pub id_parameter: String,
+    /// Remove `-` from tag numbers, so `YV-110311` on the P&ID becomes object `YV110311`,
+    /// the name used in the PLC, EPLAN and SCADA. The hierarchy pattern sees the result.
+    #[serde(default = "yes")]
+    pub strip_dashes: bool,
 }
 
 fn yes() -> bool {
@@ -132,6 +136,15 @@ impl Builder<'_> {
 }
 
 impl Mapping {
+    /// The object name for a P&ID tag number.
+    pub fn tag_name(&self, tag: &str) -> String {
+        if self.strip_dashes {
+            tag.replace('-', "")
+        } else {
+            tag.to_string()
+        }
+    }
+
     /// Build the instances. `levels` gives the ISA-88/95 level of every known template;
     /// `root_level` that of `hierarchy.root` when it is set.
     pub fn plan(
@@ -204,8 +217,9 @@ impl Mapping {
                     *b.plan.unmapped.entry(it.class.clone()).or_default() += 1;
                     continue;
                 };
-                let (cell, area) = place(&mut b, &it.tag);
-                let mut inst = Instance::new(it.tag.clone(), tpl.clone());
+                let name = self.tag_name(&it.tag);
+                let (cell, area) = place(&mut b, &name);
+                let mut inst = Instance::new(name, tpl.clone());
                 inst.description = if it.description.is_empty() {
                     it.class.clone()
                 } else {
@@ -224,15 +238,17 @@ impl Mapping {
                 *b.plan.unmapped.entry(f.letters.clone()).or_default() += 1;
                 continue;
             };
-            let (cell, area) = place(&mut b, &f.number);
-            let mut inst = Instance::new(f.number.clone(), tpl.clone());
+            let name = self.tag_name(&f.number);
+            let (cell, area) = place(&mut b, &name);
+            let mut inst = Instance::new(name, tpl.clone());
             inst.description = f.letters.clone();
             if let Some(l) = b.level(tpl) {
                 let eq = f
                     .equipment
                     .as_deref()
-                    .filter(|_| self.instruments_below_equipment);
-                inst.parent = b.parent_for(l, &[eq, cell.as_deref(), area.as_deref()]);
+                    .filter(|_| self.instruments_below_equipment)
+                    .map(|e| self.tag_name(e));
+                inst.parent = b.parent_for(l, &[eq.as_deref(), cell.as_deref(), area.as_deref()]);
             }
             id_param(&mut inst, &f.id);
             b.push(inst);

@@ -29,7 +29,7 @@ fn reads_items() {
 
 const MAPPING: &str = r#"
     [hierarchy]
-    pattern = '^[A-Za-z]+-(?P<area>\d{2})(?P<cell>\d{2})'
+    pattern = '^[A-Za-z]{2,4}(?P<area>\d{2})(?P<cell>\d{2})\d{2}'
     area = "Gebied_{area}"
     area_template = "Area"
     cell = "Lijn_{area}{cell}"
@@ -77,16 +77,16 @@ fn proposes_instances_in_hierarchy() {
     };
     assert_eq!(parent("Gebied_11"), None);
     assert_eq!(parent("Lijn_1101").as_deref(), Some("Gebied_11"));
-    assert_eq!(parent("TA-110129").as_deref(), Some("Lijn_1101"));
+    assert_eq!(parent("TA110129").as_deref(), Some("Lijn_1101"));
     // Measures on the tank -> below the tank.
-    assert_eq!(parent("LT-110130").as_deref(), Some("TA-110129"));
+    assert_eq!(parent("LT110130").as_deref(), Some("TA110129"));
     // No sensing location -> below the process cell from its number.
-    assert_eq!(parent("PT-110120").as_deref(), Some("Lijn_1101"));
-    assert_eq!(parent("YV-110111").as_deref(), Some("Lijn_1101"));
-    assert_eq!(plan.duplicates, vec!["YV-110111".to_string()]);
+    assert_eq!(parent("PT110120").as_deref(), Some("Lijn_1101"));
+    assert_eq!(parent("YV110111").as_deref(), Some("Lijn_1101"));
+    assert_eq!(plan.duplicates, vec!["YV110111".to_string()]);
     assert_eq!(plan.unmapped.get("HeatExchanger"), Some(&1));
     assert!(plan.unknown_templates.is_empty());
-    let tank = plan.instances.iter().find(|i| i.name == "TA-110129");
+    let tank = plan.instances.iter().find(|i| i.name == "TA110129");
     assert_eq!(
         tank.and_then(|t| t.parameters.get("dexpi_id"))
             .map(String::as_str),
@@ -105,7 +105,7 @@ fn reports_unknown_templates_and_respects_levels() {
         .plan(&inventory(), &lv, None)
         .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(plan.unknown_templates, vec!["Klep".to_string()]);
-    let lt = plan.instances.iter().find(|i| i.name == "LT-110130");
+    let lt = plan.instances.iter().find(|i| i.name == "LT110130");
     assert_eq!(lt.and_then(|i| i.parent.as_deref()), Some("Lijn_1101"));
 }
 
@@ -114,4 +114,17 @@ fn example_mapping_in_repo_parses() {
     let text = include_str!("../../../deploy/examples/dexpi-mapping.toml");
     let map: Mapping = toml::from_str(text).unwrap_or_else(|e| panic!("{e}"));
     assert!(map.hierarchy.is_some());
+}
+
+#[test]
+fn dashes_can_be_kept() {
+    let text = MAPPING
+        .replace("[hierarchy]", "strip_dashes = false\n[hierarchy]")
+        .replace("{2,4}(?P<area>", "{2,4}-(?P<area>");
+    let map: Mapping = toml::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
+    let plan = map
+        .plan(&inventory(), &levels(), None)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let lt = plan.instances.iter().find(|i| i.name == "LT-110130");
+    assert_eq!(lt.and_then(|i| i.parent.as_deref()), Some("TA-110129"));
 }
