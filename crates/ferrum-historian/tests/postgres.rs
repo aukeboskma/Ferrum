@@ -122,5 +122,5 @@ async fn migration_is_idempotent() {
         .await
         .expect("q")
         .get(0);
-    assert_eq!(n, 1);
+    assert_eq!(n, 2, "one row per migration, applied once");
 }

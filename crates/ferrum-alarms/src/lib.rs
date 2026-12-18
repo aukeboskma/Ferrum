@@ -65,6 +65,9 @@ pub struct AlarmState {
     pub phase: Phase,
     pub priority: u8,
     pub message: String,
+    /// The message in other languages, `{value}` filled in.
+    #[serde(skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub message_i18n: ferrum_core::i18n::Translations,
     pub value: Option<String>,
     pub raised_at: DateTime<Utc>,
     pub changed_at: DateTime<Utc>,
@@ -152,6 +155,7 @@ impl AlarmEngine {
                         phase: Phase::ActiveUnacked,
                         priority: def.priority,
                         message: def.render(value),
+                        message_i18n: def.render_i18n(value),
                         value: Some(value.to_string()),
                         raised_at: ts,
                         changed_at: ts,
@@ -166,6 +170,7 @@ impl AlarmEngine {
                     s.changed_at = ts;
                     s.value = Some(value.to_string());
                     s.message = def.render(value);
+                    s.message_i18n = def.render_i18n(value);
                     out.push(transition(s, Event::Raised, ts, None));
                 }
                 (Some(s), false) if s.phase == Phase::ActiveUnacked => {
@@ -259,6 +264,7 @@ mod tests {
                     condition: Condition::Above { limit: 80.0 },
                     priority: 2,
                     message: "Temperatuur hoog: {value}".into(),
+                    message_i18n: Default::default(),
                     deadband: 1.0,
                 },
                 AlarmDef {
@@ -266,6 +272,7 @@ mod tests {
                     condition: Condition::Above { limit: 95.0 },
                     priority: 1,
                     message: "Temperatuur te hoog".into(),
+                    message_i18n: Default::default(),
                     deadband: 1.0,
                 },
             ],

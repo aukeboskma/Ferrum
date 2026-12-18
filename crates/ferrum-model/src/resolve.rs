@@ -77,11 +77,18 @@ pub struct ResolvedTag {
     pub historize: bool,
     /// Historian deadband (absolute, engineering units); `None` = store every change.
     pub log_deadband: Option<f64>,
+    /// Publish via MQTT.
+    pub publish: bool,
+    /// MQTT deadband (absolute, engineering units); `None` = publish every change.
+    pub publish_deadband: Option<f64>,
     pub role: Option<TagRole>,
     pub access: Access,
     pub scan_group: String,
     pub unit: Option<String>,
     pub description: String,
+    /// `description` in other languages (template, merged with the instance override).
+    #[serde(skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub description_i18n: ferrum_core::i18n::Translations,
     pub alarms: Vec<ferrum_core::alarm::AlarmDef>,
 }
 
@@ -467,21 +474,19 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             }
             _ => None,
         };
-        let deadband = ov
-            .and_then(|o| o.log_deadband)
-            .or(a.log_deadband)
-            .filter(|d| *d > 0.0);
-        if ov
-            .and_then(|o| o.log_deadband)
-            .or(a.log_deadband)
-            .is_some_and(|d| d < 0.0 || !d.is_finite())
-        {
-            return Err(ModelError::Io {
+        let check_deadband = |d: Option<f64>, what: &str| match d {
+            Some(d) if d < 0.0 || !d.is_finite() => Err(ModelError::Io {
                 instance: inst.name.clone(),
                 attribute: a.name.clone(),
-                msg: "log deadband must be zero or positive".into(),
-            });
-        }
+                msg: format!("{what} deadband must be zero or positive"),
+            }),
+            d => Ok(d.filter(|d| *d > 0.0)),
+        };
+        let deadband = check_deadband(ov.and_then(|o| o.log_deadband).or(a.log_deadband), "log")?;
+        let publish_deadband = check_deadband(
+            ov.and_then(|o| o.publish_deadband).or(a.publish_deadband),
+            "publish",
+        )?;
         out.push(ResolvedTag {
             name: format!("{}.{}", inst.name, a.name),
             instance: inst.name.clone(),
@@ -491,6 +496,8 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             address,
             historize: ov.and_then(|o| o.historize).unwrap_or(a.historize),
             log_deadband: deadband,
+            publish: ov.and_then(|o| o.publish).unwrap_or(a.publish),
+            publish_deadband,
             role: a.role,
             access: a.access,
             scan_group: ov
@@ -501,7 +508,20 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             description: ov
                 .and_then(|o| o.description.clone())
                 .unwrap_or(a.description.clone()),
-            alarms: a.alarms.clone(),
+            description_i18n: match ov {
+                // An instance with its own base description does not inherit the
+                // template's translations: they translate a different text.
+                Some(o) if o.description.is_some() => o.description_i18n.clone(),
+                Some(o) => {
+                    let mut m = a.description_i18n.clone();
+                    m.extend(o.description_i18n.clone());
+                    m
+                }
+                None => a.description_i18n.clone(),
+            },
+            alarms: ov
+                .and_then(|o| o.alarms.clone())
+                .unwrap_or_else(|| a.alarms.clone()),
         });
     }
     Ok(out)
@@ -809,5 +829,81 @@ pub(crate) mod tests {
         let t3 = vec![bad];
         let r = Resolver::new(&t3, &i2).unwrap_or_else(|e| panic!("{e}"));
         assert!(r.validate().is_err());
+    }
+
+    #[test]
+    fn alarm_and_io_overrides() {
+        use ferrum_core::alarm::{AlarmDef, Condition};
+        let t = library();
+        let mut i = plant();
+        let hi = AlarmDef {
+            name: "HI".into(),
+            condition: Condition::Above { limit: 42.0 },
+            priority: 1,
+            message: String::new(),
+            message_i18n: Default::default(),
+            deadband: 0.0,
+        };
+        if let Some(p) = i.iter_mut().find(|i| i.name == "P102") {
+            p.overrides.insert(
+                "Flow".into(),
+                AttributeOverride {
+                    alarms: Some(vec![hi.clone()]),
+                    io: Some(String::new()),
+                    ..Default::default()
+                },
+            );
+        }
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        let tags = r.all_tags().unwrap_or_else(|e| panic!("{e}"));
+        let get = |n: &str| tags.iter().find(|t| t.name == n).cloned();
+        let f2 = get("P102.Flow").unwrap_or_else(|| panic!("no P102.Flow"));
+        assert_eq!(f2.alarms, vec![hi]);
+        assert_eq!(f2.address, None, "empty io override disconnects the tag");
+        let f1 = get("P101.Flow").unwrap_or_else(|| panic!("no P101.Flow"));
+        assert!(f1.address.is_some());
+    }
+
+    #[test]
+    fn publish_from_template_and_override() {
+        let mut t = library();
+        if let Some(tank) = t.iter_mut().find(|t| t.name == "Tank") {
+            tank.attributes[0] = tank.attributes[0].clone().publish(Some(0.5));
+        }
+        let mut i = plant();
+        if let Some(p) = i.iter_mut().find(|i| i.name == "P102") {
+            p.overrides.insert(
+                "Flow".into(),
+                AttributeOverride {
+                    publish: Some(true),
+                    publish_deadband: Some(0.2),
+                    ..Default::default()
+                },
+            );
+        }
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        let tags = r.all_tags().unwrap_or_else(|e| panic!("{e}"));
+        let get = |n: &str| tags.iter().find(|t| t.name == n).cloned();
+        let level = get("Tank1.Level").unwrap_or_else(|| panic!("no Tank1.Level"));
+        assert!(level.publish);
+        assert_eq!(level.publish_deadband, Some(0.5));
+        assert_eq!(level.log_deadband, None);
+        let flow2 = get("P102.Flow").unwrap_or_else(|| panic!("no P102.Flow"));
+        assert!(flow2.publish);
+        assert_eq!(flow2.publish_deadband, Some(0.2));
+        assert!(!get("P101.Flow").is_some_and(|t| t.publish));
+
+        // A negative deadband is refused.
+        if let Some(p) = i.iter_mut().find(|i| i.name == "P101") {
+            p.overrides.insert(
+                "Flow".into(),
+                AttributeOverride {
+                    publish_deadband: Some(-1.0),
+                    ..Default::default()
+                },
+            );
+        }
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        assert!(r.all_tags().is_err());
     }
 }

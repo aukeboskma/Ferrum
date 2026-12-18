@@ -14,7 +14,10 @@
 //! | `POST /api/alarms/ack` | operator | Acknowledge an alarm; audited                    |
 //! | `GET /api/alarms/journal` | viewer | Alarm history                                   |
 //!
-//! The engineering routes (`/eng`, `/api/eng/*`) are in [`crate::eng`].
+//! Process displays, symbols and faceplates (`/hmi`, `/api/hmi/*`) are in [`crate::hmi`].
+//!
+//! The engineering routes (`/eng`, `/api/eng/*`) are in [`crate::eng`], the trend
+//! tool (`/trend`, `/api/trend/*`) in [`crate::trend`].
 
 use crate::auth::{Authenticator, Role};
 use crate::Audit;
@@ -47,9 +50,18 @@ pub struct TagInfo {
     pub data_type: DataType,
     pub writable: bool,
     pub historize: bool,
+    /// Published via MQTT.
+    #[serde(default)]
+    pub publish: bool,
     pub unit: Option<String>,
     pub description: String,
+    /// `description` in other languages.
+    #[serde(skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub description_i18n: ferrum_core::i18n::Translations,
     pub alarms: Vec<AlarmDef>,
+    /// Kind of signal from the template (drives how the trend tool draws it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<ferrum_model::TagRole>,
 }
 
 /// Live state shared between the drivers and the API.
@@ -66,6 +78,8 @@ pub struct Live {
     pub scripts: RwLock<std::collections::BTreeMap<String, crate::scripts::ScriptStatus>>,
     /// Deployed objects (instances) for the object view.
     pub objects: RwLock<Vec<ObjectInfo>>,
+    /// MQTT publisher status while it runs (active node with `[mqtt]`).
+    pub mqtt: RwLock<Option<tokio::sync::watch::Receiver<ferrum_mqtt::MqttStatus>>>,
 }
 
 /// One deployed instance, for the object tree and faceplates.
@@ -78,6 +92,8 @@ pub struct ObjectInfo {
     pub parent: Option<String>,
     pub level: String,
     pub description: String,
+    #[serde(skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    pub description_i18n: ferrum_core::i18n::Translations,
 }
 
 /// Why a write was refused.
@@ -130,6 +146,7 @@ impl Live {
             role: RwLock::new("single"),
             scripts: RwLock::new(Default::default()),
             objects: RwLock::new(Vec::new()),
+            mqtt: RwLock::new(None),
             tx,
         })
     }
@@ -240,7 +257,13 @@ pub struct ApiState {
     pub historian_conn: String,
     /// Configuration database, for the engineering screen.
     pub config: Option<Arc<ferrum_config::ConfigStore>>,
+    /// Connection string of the configuration database (step texts, phase views).
+    pub config_conn: Option<String>,
     pub node: String,
+    /// Message catalogues of the screens.
+    pub i18n: Arc<crate::i18n::Catalogs>,
+    /// MQTT topic prefix of this node (to show topics in the engineering screen).
+    pub mqtt_prefix: Option<String>,
 }
 
 type St = Arc<ApiState>;
@@ -261,6 +284,9 @@ pub fn router(state: St) -> Router {
         .route("/api/alarms/ack", post(ack))
         .route("/api/alarms/journal", get(journal))
         .merge(crate::eng::routes())
+        .merge(crate::trend::routes())
+        .merge(crate::i18n::routes())
+        .merge(crate::hmi::routes())
         .with_state(state)
 }
 
@@ -337,9 +363,15 @@ async fn info(State(st): State<St>, headers: HeaderMap) -> Response {
                 .collect()
         })
         .unwrap_or_default();
+    let mqtt = st
+        .live
+        .mqtt
+        .read()
+        .ok()
+        .and_then(|m| m.as_ref().map(|r| r.borrow().clone()));
     Json(json!({
         "node": st.node, "role": node_role, "version": env!("CARGO_PKG_VERSION"), "deployment": deployment,
-        "tags": tags, "devices": devices, "user": user,
+        "tags": tags, "devices": devices, "user": user, "mqtt": mqtt,
         "can_write": node_role != "standby" && role.is_some_and(|r| r >= Role::Operator),
         "can_audit": role.is_some_and(|r| r >= Role::Engineer),
         "can_engineer": st.config.is_some() && role.is_some_and(|r| r >= Role::Engineer),
@@ -439,6 +471,9 @@ struct WriteReq {
     value: serde_json::Value,
     #[serde(default)]
     comment: Option<String>,
+    /// Where the operator gave the command, e.g. `faceplate Klep · display Ontvangst`.
+    #[serde(default)]
+    via: Option<String>,
 }
 
 async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteReq>) -> Response {
@@ -474,6 +509,12 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
         .change(old.as_ref().map(plain), Some(json!(text)));
     let base = match &req.comment {
         Some(c) if !c.trim().is_empty() => base.comment(c.clone()),
+        _ => base,
+    };
+    let base = match &req.via {
+        Some(v) if !v.trim().is_empty() => {
+            base.details(json!({ "via": v.chars().take(200).collect::<String>() }))
+        }
         _ => base,
     };
     match st.live.write_text(&req.tag, &text).await {

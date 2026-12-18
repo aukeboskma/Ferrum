@@ -19,9 +19,16 @@ ferrum-model = { path = "crates/ferrum-model", version = "0.1.0" }
 ferrum-alarms = { path = "crates/ferrum-alarms", version = "0.1.0" }
 ferrum-config = { path = "crates/ferrum-config", version = "0.1.0" }
 ferrum-dexpi = { path = "crates/ferrum-dexpi", version = "0.1.0" }
+ferrum-aveva = { path = "crates/ferrum-aveva", version = "0.1.0" }
 ferrum-step7 = { path = "crates/ferrum-step7", version = "0.1.0" }
+ferrum-mqtt = { path = "crates/ferrum-mqtt", version = "0.1.0" }
+ferrum-events = { path = "crates/ferrum-events", version = "0.1.0" }
+ferrum-dwh = { path = "crates/ferrum-dwh", version = "0.1.0" }
+ferrum-sim = { path = "crates/ferrum-sim", version = "0.1.0" }
 
 anyhow = "1"
+rumqttc = { version = "0.25", default-features = false, features = ["use-rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 argon2 = { version = "0.5", features = ["std"] }
 axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"

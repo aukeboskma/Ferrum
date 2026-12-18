@@ -16,6 +16,7 @@ chrono.workspace = true
 futures-util = "0.3"
 clap = { workspace = true, features = ["env"] }
 ferrum-audit.workspace = true
+ferrum-aveva.workspace = true
 ferrum-alarms.workspace = true
 tokio-postgres.workspace = true
 ferrum-config.workspace = true
@@ -23,6 +24,7 @@ ferrum-model.workspace = true
 semver.workspace = true
 ferrum-core.workspace = true
 ferrum-historian.workspace = true
+ferrum-mqtt.workspace = true
 ferrum-s7.workspace = true
 serde.workspace = true
 serde_json.workspace = true

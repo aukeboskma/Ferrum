@@ -31,6 +31,30 @@ conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_
 # python = "python3"   # of een pad naar een virtualenv: /opt/ferrum/venv/bin/python
 # enabled = true
 
+# Waarden en alarmen publiceren via MQTT (camerasysteem, dashboards, unified namespace).
+# Welke attributen gaan, stel je per attribuut in de template in (kolom MQTT in het
+# engineeringscherm), per instantie te overschrijven. Alleen de actieve node publiceert.
+# Zie docs/mqtt.md.
+# User interface languages. English is built in as the base language, Dutch ships as
+# second language. Extra or adjusted catalogues (de.json, fr.json, ...) go in `dir`
+# and are merged over the built-in ones. See docs/i18n.md.
+# [i18n]
+# default_language = "nl"          # when empty, the browser language decides
+# dir = "/etc/ferrum/locales"
+
+# [mqtt]
+# host = "mqtt.fabriek.local"
+# port = 8883                      # standaard 8883 met TLS, 1883 zonder
+# username = "ferrum"
+# password = "${FERRUM_MQTT_PASSWORD}"
+# tls = true
+# ca_file = "/etc/ferrum/mqtt-ca.crt"
+# prefix = "zuivelfabriek"         # eerste topicniveau
+# qos = 0                          # waarden; alarmen gaan altijd met QoS 1
+# alarms = "all"                   # all | published | none
+# flush_ms = 200                   # wijzigingen bundelen; per tag alleen de laatste waarde
+# publish_all_tags = false         # alleen voor optie B hieronder: alle tags publiceren
+
 # Optie B: PLC's en tags direct in dit bestand (alles wordt gelogd).
 [[plc]]
 name = "PLC_ONTVANGST"
@@ -65,3 +89,4 @@ slot = 2                    # S7-300: CPU in slot 2
 # name = "auke"
 # password_hash = "<uitvoer van: ferrum-runtime --hash-password 'wachtwoord'>"
 # role = "engineer"   # viewer | operator | engineer
+# language = "nl"     # optional UI language for this user (see docs/i18n.md)

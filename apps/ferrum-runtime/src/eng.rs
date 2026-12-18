@@ -14,10 +14,15 @@
 //! | `POST /api/eng/deploy`      | Deploy the configured model to a node                  |
 //! | `GET /api/eng/history`      | All versions of one object                             |
 //! | `GET /api/eng/deployments`  | Latest deployments of a node                           |
+//! | `POST /api/eng/import/aveva`| AVEVA Galaxy dump -> Ferrum objects, with report and version preview |
+//! | `POST /api/eng/import/csv`  | Bulk CSV (one instance per row) -> instances           |
+//!
+//! Imports never save by themselves: the screen adds their result to the pending
+//! changes, where the engineer reviews and saves them like any other edit.
 
 use crate::api::{require, ApiState};
 use crate::auth::Role;
-use axum::extract::{Query, State};
+use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
@@ -43,7 +48,14 @@ pub fn routes() -> Router<St> {
         .route("/api/eng/deploy", post(deploy))
         .route("/api/eng/history", get(history))
         .route("/api/eng/deployments", get(deployments))
+        .route("/api/eng/import/aveva", post(import_aveva))
+        .route("/api/eng/import/csv", post(import_csv))
+        // Bulk imports and their saves carry thousands of objects.
+        .layer(DefaultBodyLimit::max(BODY_LIMIT))
 }
+
+/// Largest request the engineering API accepts (a Galaxy dump of a big plant, as base64).
+const BODY_LIMIT: usize = 512 * 1024 * 1024;
 
 /// Check the role and that a configuration database is configured.
 fn engineer(st: &ApiState, headers: &HeaderMap) -> Result<(String, Arc<ConfigStore>), Response> {
@@ -162,6 +174,7 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
 }
 
 async fn audit_saved(st: &ApiState, saved: &[Saved], user: &str, comment: Option<&str>) {
+    let mut events = Vec::with_capacity(saved.len());
     for s in saved {
         let mut e = AuditEvent::new(
             Category::Engineering,
@@ -178,8 +191,9 @@ async fn audit_saved(st: &ApiState, saved: &[Saved], user: &str, comment: Option
         if let Some(c) = comment {
             e = e.comment(c);
         }
-        st.audit.record(e).await;
+        events.push(e);
     }
+    st.audit.record_many(events).await;
 }
 
 #[derive(Deserialize)]
@@ -208,18 +222,25 @@ async fn tags(State(st): State<St>, headers: HeaderMap, Query(q): Query<InstQ>) 
     };
     match resolve_instance(&r, inst) {
         Ok(tags) => {
+            let path = r.path(&inst.name);
             let tags: Vec<_> = tags
                 .iter()
                 .map(|t| {
+                    // The topic this tag gets on a node with [mqtt] (prefix from this node).
+                    let mqtt_topic = t.publish.then(|| {
+                        let prefix = st.mqtt_prefix.as_deref().unwrap_or("ferrum");
+                        ferrum_mqtt::payload::topic(prefix, [path.as_str(), t.attribute.as_str()])
+                    });
                     json!({
                         "name": t.name, "attribute": t.attribute, "data_type": t.data_type.to_string(),
                         "device": t.device, "address": t.address.as_ref().map(|a| a.to_string()),
                         "access": t.access, "historize": t.historize, "log_deadband": t.log_deadband,
+                        "publish": t.publish, "publish_deadband": t.publish_deadband, "mqtt_topic": mqtt_topic,
                         "scan_group": t.scan_group, "unit": t.unit, "alarms": t.alarms.len(),
                     })
                 })
                 .collect();
-            Json(json!({ "path": r.path(&inst.name), "tags": tags })).into_response()
+            Json(json!({ "path": path, "tags": tags })).into_response()
         }
         Err(e) => fail(ConfigError::Invalid(vec![e])),
     }
@@ -314,5 +335,162 @@ async fn deployments(State(st): State<St>, headers: HeaderMap, Query(q): Query<N
     match store.deployments(&node, 20).await {
         Ok(d) => Json(d).into_response(),
         Err(e) => fail(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct AvevaReq {
+    /// The dump file, base64 encoded (it is often UTF-16).
+    data: String,
+    #[serde(default)]
+    options: ferrum_aveva::Options,
+    /// Leave out templates and objects that already exist in Ferrum.
+    #[serde(default)]
+    skip_existing: bool,
+}
+
+/// How many versions a preview lists one by one.
+const PREVIEW_LIST: usize = 500;
+
+async fn import_aveva(
+    State(st): State<St>,
+    headers: HeaderMap,
+    Json(req): Json<AvevaReq>,
+) -> Response {
+    use base64::Engine;
+    let (_, store) = match engineer(&st, &headers) {
+        Ok(x) => x,
+        Err(r) => return r,
+    };
+    let bad = |m: String| (StatusCode::BAD_REQUEST, Json(json!({ "errors": [m] }))).into_response();
+    let bytes = match base64::engine::general_purpose::STANDARD.decode(req.data.trim()) {
+        Ok(b) => b,
+        Err(e) => return bad(format!("file: {e}")),
+    };
+    let dump = match ferrum_aveva::parse(&bytes) {
+        Ok(d) => d,
+        Err(e) => return bad(e.to_string()),
+    };
+    let conv = ferrum_aveva::convert(&dump, &req.options);
+    let configured = match store.configured().await {
+        Ok(m) => m,
+        Err(e) => return fail(e),
+    };
+    let mut report = conv.report;
+    let has = |names: &[String], n: &str| names.iter().any(|x| x == n);
+    let tpl_names: Vec<String> = configured
+        .templates
+        .iter()
+        .map(|t| t.name.clone())
+        .collect();
+    let inst_names: Vec<String> = configured
+        .instances
+        .iter()
+        .map(|i| i.name.clone())
+        .collect();
+    let dev_names: Vec<String> = configured.devices.iter().map(|d| d.name.clone()).collect();
+    let mut changes = Changes {
+        templates: conv.templates,
+        instances: conv.instances,
+        devices: Vec::new(),
+        ..Default::default()
+    };
+    // Areas the import creates use the existing `Area` template when there is one.
+    if has(&tpl_names, ferrum_aveva::convert::AREA_TEMPLATE) {
+        changes
+            .templates
+            .retain(|t| t.name != ferrum_aveva::convert::AREA_TEMPLATE);
+    }
+    let (mut skipped_t, mut skipped_i) = (0usize, 0usize);
+    if req.skip_existing {
+        changes.templates.retain(|t| {
+            let keep = !has(&tpl_names, &t.name);
+            skipped_t += usize::from(!keep);
+            keep
+        });
+        changes.instances.retain(|i| {
+            let keep = !has(&inst_names, &i.name);
+            skipped_i += usize::from(!keep);
+            keep
+        });
+    }
+    // Existing PLCs keep their settings (scan groups); only new ones are created.
+    for d in conv.devices {
+        if has(&dev_names, &d.name) {
+            report.warnings.push(format!(
+                "PLC `{}` already exists: its settings are kept, the IP address from the import is ignored",
+                d.name
+            ));
+        } else {
+            changes.devices.push(d);
+        }
+    }
+    let mut missing: BTreeMap<String, usize> = BTreeMap::new();
+    for i in &changes.instances {
+        if let Some(d) = &i.device {
+            if !has(&dev_names, d) && !changes.devices.iter().any(|x| &x.name == d) {
+                *missing.entry(d.clone()).or_default() += 1;
+            }
+        }
+    }
+    let (saved, errors) = match store.preview(&changes).await {
+        Ok(s) => (s, Vec::new()),
+        Err(ConfigError::Invalid(errs)) => (
+            Vec::new(),
+            errs.iter()
+                .take(200)
+                .map(|e| e.to_string())
+                .collect::<Vec<_>>(),
+        ),
+        Err(e) => return fail(e),
+    };
+    let count = |kind: Kind, new: bool| {
+        saved
+            .iter()
+            .filter(|s| s.kind == kind && s.from.is_none() == new && !s.deleted)
+            .count()
+    };
+    let summary = json!({
+        "templates_new": count(Kind::Template, true), "templates_changed": count(Kind::Template, false),
+        "instances_new": count(Kind::Instance, true), "instances_changed": count(Kind::Instance, false),
+        "devices_new": count(Kind::Device, true),
+        "skipped_templates": skipped_t, "skipped_instances": skipped_i,
+    });
+    // Templates first: their version changes matter most.
+    let mut listed: Vec<&Saved> = saved.iter().filter(|s| s.kind == Kind::Template).collect();
+    listed.extend(
+        saved
+            .iter()
+            .filter(|s| s.kind != Kind::Template && s.from.is_some()),
+    );
+    listed.truncate(PREVIEW_LIST);
+    Json(json!({
+        "sections": dump.sections.len(),
+        "changes": changes,
+        "report": report,
+        "missing_devices": missing,
+        "summary": summary,
+        "versions": listed,
+        "errors": errors,
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+struct CsvReq {
+    text: String,
+}
+
+async fn import_csv(State(st): State<St>, headers: HeaderMap, Json(req): Json<CsvReq>) -> Response {
+    if let Err(r) = engineer(&st, &headers) {
+        return r;
+    }
+    match ferrum_model::bulk::from_csv(&req.text) {
+        Ok(instances) => Json(json!({ "instances": instances })).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "errors": [e.to_string()] })),
+        )
+            .into_response(),
     }
 }

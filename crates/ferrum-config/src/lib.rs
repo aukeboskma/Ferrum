@@ -22,7 +22,7 @@ use ferrum_model::{Device, Instance, Template};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use thiserror::Error;
 use tokio::sync::Mutex;
 use tokio_postgres::Client;
@@ -282,10 +282,15 @@ impl ConfigStore {
         new.devices
             .retain(|d| !changes.delete_devices.contains(&d.name));
 
+        let old_templates: HashMap<&str, &Template> =
+            old.templates.iter().map(|t| (t.name.as_str(), t)).collect();
+        let old_instances: HashMap<&str, &Instance> =
+            old.instances.iter().map(|i| (i.name.as_str(), i)).collect();
+
         // Templates first: their versions are part of nothing else, but instances depend on their content.
         let mut saved = Vec::new();
         for t in new.templates.iter_mut() {
-            match old.templates.iter().find(|o| o.name == t.name) {
+            match old_templates.get(t.name.as_str()).copied() {
                 None => {
                     t.version = Version::new(1, 0, 0);
                     saved.push(Saved {
@@ -331,7 +336,7 @@ impl ConfigStore {
 
         let mut new_instances = new.instances.clone();
         for i in new_instances.iter_mut() {
-            match old.instances.iter().find(|o| o.name == i.name) {
+            match old_instances.get(i.name.as_str()).copied() {
                 None => {
                     i.version = Version::new(1, 0, 0);
                     saved.push(Saved {
@@ -453,20 +458,36 @@ impl ConfigStore {
         let tx = c.transaction().await?;
         tx.execute("SELECT pg_advisory_xact_lock(7_202_614)", &[])
             .await?;
+        // Prepared once: a bulk import writes thousands of rows.
+        let st_version = tx
+            .prepare(
+                "INSERT INTO object_version (kind, name, version, definition, deleted, created_by, comment, details)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            )
+            .await?;
+        let st_delete = tx
+            .prepare("DELETE FROM object_current WHERE kind = $1 AND name = $2")
+            .await?;
+        let st_current = tx
+            .prepare(
+                "INSERT INTO object_current (kind, name, version) VALUES ($1, $2, $3)
+                 ON CONFLICT (kind, name) DO UPDATE SET version = EXCLUDED.version",
+            )
+            .await?;
+        let new_templates: HashMap<&str, &Template> =
+            new.templates.iter().map(|t| (t.name.as_str(), t)).collect();
+        let new_instances: HashMap<&str, &Instance> =
+            new.instances.iter().map(|i| (i.name.as_str(), i)).collect();
         for s in &saved {
             let def: Json = match (s.kind, s.deleted) {
                 (_, true) => Json::Null,
-                (Kind::Template, _) => new
-                    .templates
-                    .iter()
-                    .find(|t| t.name == s.name)
-                    .map(json)
+                (Kind::Template, _) => new_templates
+                    .get(s.name.as_str())
+                    .map(|t| json(*t))
                     .unwrap_or(Json::Null),
-                (Kind::Instance, _) => new
-                    .instances
-                    .iter()
-                    .find(|t| t.name == s.name)
-                    .map(json)
+                (Kind::Instance, _) => new_instances
+                    .get(s.name.as_str())
+                    .map(|t| json(*t))
                     .unwrap_or(Json::Null),
                 (Kind::Device, _) => new
                     .devices
@@ -477,24 +498,24 @@ impl ConfigStore {
             };
             let ver = s.to.to_string();
             tx.execute(
-                "INSERT INTO object_version (kind, name, version, definition, deleted, created_by, comment, details)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-                &[&s.kind.as_str(), &s.name, &ver, &def, &s.deleted, &user, &comment, &json(&s.details)],
+                &st_version,
+                &[
+                    &s.kind.as_str(),
+                    &s.name,
+                    &ver,
+                    &def,
+                    &s.deleted,
+                    &user,
+                    &comment,
+                    &json(&s.details),
+                ],
             )
             .await?;
             if s.deleted {
-                tx.execute(
-                    "DELETE FROM object_current WHERE kind = $1 AND name = $2",
-                    &[&s.kind.as_str(), &s.name],
-                )
-                .await?;
+                tx.execute(&st_delete, &[&s.kind.as_str(), &s.name]).await?;
             } else {
-                tx.execute(
-                    "INSERT INTO object_current (kind, name, version) VALUES ($1, $2, $3)
-                     ON CONFLICT (kind, name) DO UPDATE SET version = EXCLUDED.version",
-                    &[&s.kind.as_str(), &s.name, &ver],
-                )
-                .await?;
+                tx.execute(&st_current, &[&s.kind.as_str(), &s.name, &ver])
+                    .await?;
             }
         }
         tx.commit().await?;
@@ -699,10 +720,19 @@ fn plan_from_json(j: Json) -> Result<DeployPlan, ConfigError> {
 }
 
 fn upsert<T: Clone>(list: &mut Vec<T>, items: &[T], key: impl Fn(&T) -> &String) {
+    // Indexed by name: bulk imports upsert thousands of objects at once.
+    let mut pos: std::collections::HashMap<String, usize> = list
+        .iter()
+        .enumerate()
+        .map(|(i, x)| (key(x).clone(), i))
+        .collect();
     for it in items {
-        match list.iter_mut().find(|x| key(x) == key(it)) {
-            Some(x) => *x = it.clone(),
-            None => list.push(it.clone()),
+        match pos.get(key(it)) {
+            Some(&i) => list[i] = it.clone(),
+            None => {
+                pos.insert(key(it).clone(), list.len());
+                list.push(it.clone());
+            }
         }
     }
 }

@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrum · Trend</title>
+<style>
+  /* ISA-101: neutral grey surfaces, muted pen colours, saturated colour only for abnormal states. */
+  :root { --bg:#e9ebee; --panel:#fff; --plot:#f7f8f9; --grid:#e1e4e8; --line:#d3d8de; --text:#1d2329; --muted:#66707a; --bad:#b42318; --accent:#2457c5; --hold:#b8860b; --batch:#5b6b7c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --plot:#191d21; --grid:#262c32; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; --hold:#e0b040; --batch:#8a9bad; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; }
+  header nav a.on { color:var(--text); background:var(--bg); }
+  input, select, button { font:inherit; color:var(--text); }
+  input, select { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .btn { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:4px 10px; cursor:pointer; white-space:nowrap; }
+  .btn:hover { border-color:var(--muted); }
+  .btn.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.small { padding:1px 7px; font-size:12px; }
+  .seg { display:inline-flex; }
+  .seg .btn { border-radius:0; margin-left:-1px; }
+  .seg .btn:first-child { border-radius:6px 0 0 6px; margin-left:0; }
+  .seg .btn:last-child { border-radius:0 6px 6px 0; }
+  .wrap { padding:12px 16px; display:grid; gap:12px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); }
+  .toolbar .grow { flex:1; }
+  .muted { color:var(--muted); }
+  .small { font-size:12px; }
+  #plotbox { position:relative; }
+  #plot { display:block; width:100%; cursor:crosshair; touch-action:none; }
+  #readout { position:absolute; pointer-events:none; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:12px; box-shadow:0 2px 8px rgba(0,0,0,.12); min-width:200px; }
+  #readout table { border-collapse:collapse; }
+  #readout td { padding:1px 6px 1px 0; white-space:nowrap; }
+  #readout td.v { text-align:right; font-variant-numeric:tabular-nums; }
+  #readout .t { font-weight:600; margin-bottom:3px; }
+  .sw { display:inline-block; width:12px; height:3px; border-radius:2px; vertical-align:middle; }
+  table.pens { width:100%; border-collapse:collapse; }
+  table.pens th, table.pens td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  table.pens th { color:var(--muted); font-weight:500; font-size:12px; }
+  table.pens td.v { text-align:right; font-variant-numeric:tabular-nums; }
+  table.pens tr.sel { background:color-mix(in srgb, var(--accent) 10%, transparent); }
+  table.pens tr { cursor:pointer; }
+  table.pens input[type=color] { width:26px; height:20px; padding:0; border:0; background:none; }
+  table.pens input.num { width:70px; }
+  .picker { position:relative; }
+  #tag-input { width:300px; }
+  #suggest { position:absolute; z-index:5; top:100%; left:0; width:420px; max-height:320px; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,.15); }
+  #suggest div { padding:4px 8px; cursor:pointer; display:flex; gap:8px; }
+  #suggest div.hl, #suggest div:hover { background:color-mix(in srgb, var(--accent) 12%, transparent); }
+  #suggest .k { margin-left:auto; color:var(--muted); font-size:12px; }
+  .pill { font-size:11px; padding:0 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  #batchlist { max-height:260px; overflow:auto; }
+  #batchlist table { width:100%; border-collapse:collapse; }
+  #batchlist td, #batchlist th { padding:3px 8px; border-bottom:1px solid var(--line); white-space:nowrap; text-align:left; }
+  #batchlist th { color:var(--muted); font-weight:500; font-size:12px; position:sticky; top:0; background:var(--panel); }
+  .status-aborted { color:var(--bad); }
+  .empty { padding:40px; text-align:center; color:var(--muted); }
+  #msg { min-height:1.2em; }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ferrum</h1>
+  <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/trend" class="on" data-i18n="nav.trend">Trend</a><a href="/eng" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<div class="wrap">
+  <section>
+    <div class="toolbar">
+      <span class="seg" id="mode"><button class="btn on" data-mode="time" data-i18n="trend.mode.time">Time</button><button class="btn" data-mode="compare" data-i18n-title="trend.mode.compare_tip" data-i18n="trend.mode.compare">Compare batches</button></span>
+      <span class="seg" id="spans">
+        <button class="btn" data-s="900" data-i18n="trend.span.15m">15 min</button><button class="btn" data-s="3600" data-i18n="trend.span.1h">1 h</button><button class="btn" data-s="28800" data-i18n="trend.span.8h">8 h</button><button class="btn" data-s="86400" data-i18n="trend.span.24h">24 h</button><button class="btn" data-s="604800" data-i18n="trend.span.7d">7 d</button><button class="btn" data-s="2592000" data-i18n="trend.span.30d">30 d</button>
+      </span>
+      <span class="seg"><button class="btn" id="pan-l" data-i18n-title="trend.pan_back">‹</button><button class="btn" id="zoom-out" data-i18n-title="trend.zoom_out">−</button><button class="btn" id="zoom-back" data-i18n-title="trend.zoom_back">↶</button><button class="btn" id="pan-r" data-i18n-title="trend.pan_fwd">›</button></span>
+      <button class="btn" id="live" data-i18n-title="trend.live_tip" data-i18n="trend.live">● Live</button>
+      <span class="small muted" id="range-text"></span>
+      <span class="grow"></span>
+      <label class="small"><input type="checkbox" id="show-batches" checked> <span data-i18n="trend.batches">Batches</span></label>
+      <select id="sets" data-i18n-title="trend.saved_sets_tip"><option value="" data-i18n="trend.saved_sets">Saved trends…</option></select>
+      <button class="btn" id="save-set" data-i18n="common.save">Save</button>
+      <button class="btn" id="missing" hidden data-i18n-title="trend.step_texts_tip" data-i18n="trend.step_texts">Step texts</button>
+      <button class="btn" id="csv" data-i18n="trend.csv">CSV</button>
+      <button class="btn" id="share" data-i18n-title="trend.link_tip" data-i18n="trend.link">Link</button>
+    </div>
+    <div class="toolbar" id="phasebar" hidden style="background:color-mix(in srgb, var(--accent) 6%, transparent)">
+      <span id="phase-title"></span><span class="small muted" id="phase-src"></span><span class="grow"></span>
+      <span id="phase-save"><button class="btn small" id="phase-save-unit" data-i18n="trend.save_pens_unit">Keep pens for this unit</button> <button class="btn small" id="phase-save-all" data-i18n="trend.save_pens_all">… for all units of this type</button></span>
+    </div>
+    <div id="plotbox"><canvas id="plot"></canvas><div id="readout" hidden></div>
+      <div class="empty" id="empty" data-i18n="trend.empty">Add a tag below, or pick a saved trend.</div></div>
+    <div class="toolbar small muted" style="border-top:1px solid var(--line);border-bottom:0">
+      <span id="msg"></span><span class="grow"></span>
+      <span data-i18n="trend.help"></span>
+    </div>
+  </section>
+
+  <section id="compare-panel" hidden>
+    <div class="toolbar"><strong data-i18n="trend.batches">Batches</strong>
+      <input id="batch-search" data-i18n-ph="trend.batch_search" style="width:260px">
+      <select id="batch-unit"><option value="" data-i18n="trend.all_units">All units</option></select>
+      <select id="compare-pen" data-i18n-title="trend.compare_pen_tip"></select>
+      <span class="grow"></span><span class="small muted" data-i18n="trend.compare_help"></span>
+    </div>
+    <div id="batchlist"><table><thead><tr><th></th><th data-i18n="trend.col.unit">Unit</th><th data-i18n="trend.col.batch">Batch</th><th data-i18n="trend.col.work_id">Work ID</th><th data-i18n="trend.col.product">Product</th><th data-i18n="trend.col.start">Start</th><th data-i18n="trend.col.duration">Duration</th><th data-i18n="trend.col.status">Status</th></tr></thead><tbody id="batch-rows"></tbody></table></div>
+  </section>
+
+  <section>
+    <div class="toolbar">
+      <strong data-i18n="trend.pens">Pens</strong>
+      <span class="picker"><input id="tag-input" data-i18n-ph="trend.tag_search" autocomplete="off"><div id="suggest" hidden></div></span>
+      <button class="btn" id="add-object" data-i18n-title="trend.whole_object_tip" data-i18n="trend.whole_object">Whole object</button>
+      <span class="grow"></span>
+      <span class="small muted" id="pen-count"></span>
+    </div>
+    <table class="pens"><thead><tr><th></th><th></th><th data-i18n="trend.col.tag">Tag</th><th data-i18n="trend.col.kind">Kind</th><th data-i18n="trend.col.scale">Scale</th><th style="text-align:right" data-i18n="trend.col.cursor">Cursor</th><th style="text-align:right" data-i18n="trend.col.min">Min</th><th style="text-align:right" data-i18n="trend.col.avg">Avg</th><th style="text-align:right" data-i18n="trend.col.max">Max</th><th data-i18n="trend.col.eu">Unit</th><th></th></tr></thead><tbody id="pen-rows"></tbody></table>
+  </section>
+</div>
+
+<dialog id="texts-dlg"><form method="dialog">
+  <strong id="texts-title" data-i18n="trend.step_texts">Step texts</strong><p class="small muted" id="texts-sub"></p>
+  <div style="max-height:60vh;overflow:auto"><table class="pens"><thead><tr><th data-i18n="trend.col.unit">Unit</th><th data-i18n="trend.col.step">Step</th><th></th><th id="texts-col-text">Text</th><th data-i18n="trend.col.phase">Phase</th><th data-i18n="trend.col.applies">Applies to</th></tr></thead><tbody id="texts-rows"></tbody></table></div>
+  <p class="small muted" id="texts-note"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" value="cancel" formnovalidate data-i18n="common.close">Close</button><button class="btn on" type="button" id="texts-save" data-i18n="common.save">Save</button></div>
+</form></dialog>
+<datalist id="phase-list"></datalist>
+<dialog id="save-dlg"><form method="dialog">
+  <strong data-i18n="trend.save_title">Save trend</strong><p class="small muted" data-i18n="trend.save_help"></p>
+  <input id="save-name" data-i18n-ph="trend.save_name" style="width:300px" required>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button><button class="btn on" value="ok" data-i18n="common.save">Save</button></div>
+</form></dialog>
+
+<script src="/i18n.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+async function api(path) { const r = await fetch(path); if (!r.ok) throw new Error((await r.text()) || r.status); return r.json(); }
+
+// Muted, distinguishable pen colours; red is kept for alarms and bad quality.
+const COLORS = ['#2f62b8', '#b86a1e', '#2e7d4f', '#7b4aa6', '#8a7300', '#16808c', '#9c4565', '#56677a', '#4f8fd6', '#6a8f2a'];
+const kindName = k => T('trend.kind.' + k);
+const LANE_KINDS = new Set(['digital', 'state', 'identity']);
+const MAX_PENS = 16;
+
+const st = {
+  mode: 'time',
+  span: 3600 * 1000,      // window length (ms)
+  to: Date.now(),         // window end (ms); follows the clock in live mode
+  live: true,
+  pens: [],               // {tag, kind, color, visible, min, max, unit, desc}
+  data: new Map(),        // tag -> series from /api/trend/data
+  batches: [],
+  showBatches: true,
+  sel: null,              // selected pen tag
+  hover: null,            // ms under the mouse
+  ref: null,              // reference cursor (ms)
+  history: [],            // zoom stack
+  compare: [],            // selected batches [{key, batch}]
+  compareData: new Map(), // key -> series of the compare pen
+  comparePen: null,
+  alarms: [],             // folded alarm spans
+  phase: null,            // {unit, name, start, end, batch} when opened from the phase timeline
+};
+// Step texts and phases from the configuration database.
+const ctxInfo = { texts: new Map(), views: [], templates: {}, canEdit: false };
+// Colours of well-known phases (by phase key, in English and Dutch); others get a hashed colour.
+const PHASE_COLORS = { heating: '#c98a5a', cooling: '#6f97c4', circulating: '#5aa3a0', circulation: '#5aa3a0', emptying: '#9aa3ad', filling: '#7fae6e', cleaning: '#9b82c2', cip: '#9b82c2', fermenting: '#b5a25a', acidifying: '#b5a25a', waiting: '#c3c8ce', stirring: '#8fb0a0', dosing: '#c48aa6',
+  verwarmen: '#c98a5a', koelen: '#6f97c4', circuleren: '#5aa3a0', circulatie: '#5aa3a0', legen: '#9aa3ad', vullen: '#7fae6e', reinigen: '#9b82c2', fermenteren: '#b5a25a', aanzuren: '#b5a25a', wachten: '#c3c8ce', roeren: '#8fb0a0', doseren: '#c48aa6' };
+let catalog = [], catalogByName = new Map(), loading = 0, reqSeq = 0;
+const cv = $('#plot'), ctx = cv.getContext('2d');
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---------- formatting ----------
+function pad(n) { return String(n).padStart(2, '0'); }
+function fmtTime(ms, withDate) { return withDate ? I18n.dateTime(ms) : I18n.time(ms); }
+function fmtDur(ms) { const s = Math.round(Math.abs(ms) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (ms < 0 ? '−' : '') + (h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`); }
+function fmtNum(v, span) {
+  if (v === null || v === undefined || Number.isNaN(v)) return '–';
+  const d = span === undefined ? (Math.abs(v) >= 100 ? 1 : Math.abs(v) >= 10 ? 2 : 3) : Math.max(0, Math.min(4, 2 - Math.floor(Math.log10(Math.max(span, 1e-9)))));
+  return I18n.num(v, d);
+}
+const unitOf = tag => tag.split('.')[0];
+function stepInfo(unit, no) {
+  if (no === null || no === undefined) return null;
+  const tpl = ctxInfo.templates[unit];
+  return ctxInfo.texts.get(`${unit}|${no}`) || (tpl && ctxInfo.texts.get(`${tpl}|${no}`)) || ctxInfo.texts.get(`*|${no}`) || null;
+}
+const isStepPen = p => p.kind === 'state' && /step|stap/i.test(p.tag);
+function stateText(p, v) {
+  if (v === null || v === undefined) return '–';
+  if (p.kind === 'digital') return T(v ? 'trend.on1' : 'trend.off0');
+  if (isStepPen(p)) { if (!v) return T('trend.idle0'); const i = stepInfo(unitOf(p.tag), v); return i ? `${v} · ${i.text}` : T('trend.step_no_text', { step: String(v) }); }
+  return String(v);
+}
+function phaseColor(name) { return PHASE_COLORS[String(name).toLowerCase()] || hashColor(name); }
+// Phase key of a step (language independent, groups steps into phases) and its label in the user's language.
+const phaseKey = i => i ? (i.phase_key || i.phase || null) : null;
+function phaseLabel(key) { for (const t of ctxInfo.texts.values()) if (phaseKey(t) === key && t.phase) return t.phase; return key; }
+
+// ---------- series access (step-hold: a value holds until the next one) ----------
+function seriesPoints(s) {
+  // Normalised [t, value, good, lo, hi] list, starting with the value before the window.
+  if (!s) return [];
+  if (s._norm) return s._norm;
+  const out = [];
+  const b = s.before;
+  if (b) out.push([s.from ?? 0, s.text ? b.s : b.v, b.g, null, null, true]);
+  if (s.mode === 'raw') for (const p of s.points) out.push([p.t, s.text ? p.s : p.v, p.g, null, null]);
+  else for (const p of s.points) out.push([p.t, p.l ?? p.f, p.bad === 0 || p.l !== null, p.lo, p.hi, false, p.f]);
+  s._norm = out; return out;
+}
+function valueAt(s, t) {
+  const pts = seriesPoints(s); let lo = 0, hi = pts.length - 1, ans = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (pts[m][0] <= t) { ans = m; lo = m + 1; } else hi = m - 1; }
+  return ans < 0 ? null : pts[ans];
+}
+function stats(p, s, from, to) {
+  const pts = seriesPoints(s); if (!pts.length) return null;
+  const end = Math.min(to, Date.now());
+  let min = Infinity, max = -Infinity, area = 0, dur = 0, first = null, last = null, switches = 0, prev = null;
+  for (let i = 0; i < pts.length; i++) {
+    const [t, v, g, lo, hi] = pts[i]; const t0 = Math.max(t, from), t1 = Math.min(i + 1 < pts.length ? pts[i + 1][0] : end, end);
+    if (typeof v !== 'number' || !g) continue;
+    if (first === null) first = v; last = v;
+    min = Math.min(min, lo ?? v, v); max = Math.max(max, hi ?? v, v);
+    if (t1 > t0) { area += v * (t1 - t0); dur += t1 - t0; }
+    if (prev !== null && v !== prev) switches++; prev = v;
+  }
+  if (first === null) return null;
+  return { min, max, avg: dur ? area / dur : last, first, last, onPct: dur ? area / dur * 100 : 0, switches };
+}
+
+// ---------- layout ----------
+const M = { r: 14, axisW: 54, laneH: 22, batchH: 22, timeH: 26, top: 8 };
+function layout() {
+  const w = cv.clientWidth;
+  const vis = st.pens.filter(p => p.visible);
+  const lanes = st.mode === 'time' ? vis.filter(p => LANE_KINDS.has(p.kind) && p.display !== 'background') : [];
+  const bgs = st.mode === 'time' ? vis.filter(p => p.kind === 'state' && p.display === 'background') : [];
+  const units = st.mode === 'time' && st.showBatches ? batchUnits() : [];
+  const rows = [];
+  for (const u of units) { rows.push({ type: 'batch', unit: u }); if (phasesOf(u).length) rows.push({ type: 'phase', unit: u }); }
+  if (st.mode === 'time' && visibleAlarms().length) rows.push({ type: 'alarm' });
+  const groups = scaleGroups();
+  const nAxes = Math.max(1, Math.min(groups.length, 3));
+  const left = 10 + nAxes * M.axisW;
+  const batchTop = M.top, mainTop = batchTop + rows.length * M.batchH + (rows.length ? 4 : 0) + 16;
+  const mainH = Math.max(260, Math.min(460, window.innerHeight - 420));
+  const lanesTop = mainTop + mainH + 6;
+  const timeTop = lanesTop + lanes.length * M.laneH + (lanes.length ? 4 : 0);
+  return { w, h: timeTop + M.timeH, left, right: w - M.r, batchTop, units, rows, bgs, mainTop, mainH, lanesTop, lanes, timeTop, groups, nAxes };
+}
+function windowRange() {
+  if (st.mode === 'compare') {
+    const dur = Math.max(60000, ...st.compare.map(c => (c.batch.end ?? Date.now()) - c.batch.start));
+    return [0, dur];
+  }
+  return [st.to - st.span, st.to];
+}
+function scaleGroups() {
+  // Pens with the same unit share a scale; pens without a unit get their own.
+  const groups = new Map();
+  const pens = st.mode === 'compare' ? st.pens.filter(p => p.tag === st.comparePen) : st.pens.filter(p => p.visible && !LANE_KINDS.has(p.kind));
+  for (const p of pens) {
+    const key = p.min !== null && p.max !== null ? 'pen:' + p.tag : (p.unit ? 'unit:' + p.unit : 'pen:' + p.tag);
+    if (!groups.has(key)) groups.set(key, { key, pens: [], unit: p.unit });
+    groups.get(key).pens.push(p);
+  }
+  const [from, to] = windowRange();
+  for (const g of groups.values()) {
+    let lo = Infinity, hi = -Infinity;
+    const fixed = g.pens.find(p => p.min !== null && p.max !== null);
+    if (fixed) { lo = fixed.min; hi = fixed.max; }
+    else {
+      const all = st.mode === 'compare' ? [...st.compareData.values()] : g.pens.map(p => st.data.get(p.tag));
+      for (const s of all) for (const [t, v, g2, l, h] of seriesPoints(s)) {
+        if (typeof v !== 'number' || !g2) continue;
+        lo = Math.min(lo, l ?? v, v); hi = Math.max(hi, h ?? v, v);
+      }
+      if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
+      if (hi === lo) { lo -= 1; hi += 1; }
+      const padv = (hi - lo) * 0.06; lo -= padv; hi += padv;
+      const nice = niceStep((hi - lo) / 5); lo = Math.floor(lo / nice) * nice; hi = Math.ceil(hi / nice) * nice;
+    }
+    g.lo = lo; g.hi = hi;
+  }
+  // The selected pen's group first, so its axis is closest to the plot.
+  return [...groups.values()].sort((a, b) => (b.pens.some(p => p.tag === st.sel) ? 1 : 0) - (a.pens.some(p => p.tag === st.sel) ? 1 : 0));
+}
+function niceStep(raw) { const e = Math.pow(10, Math.floor(Math.log10(raw || 1))); const f = raw / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; }
+const TSTEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800].map(s => s * 1000);
+
+// ---------- drawing ----------
+function draw() {
+  const L = layout(); const dpr = window.devicePixelRatio || 1;
+  const anyPen = st.mode === 'compare' ? st.compare.length > 0 && st.comparePen : st.pens.length > 0;
+  $('#empty').hidden = anyPen; cv.style.visibility = anyPen ? 'visible' : 'hidden';
+  if (!anyPen) { cv.style.height = '0px'; $('#readout').hidden = true; return; }
+  cv.style.height = L.h + 'px'; cv.width = Math.round(L.w * dpr); cv.height = Math.round(L.h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, L.w, L.h);
+  const [from, to] = windowRange();
+  const X = t => L.left + (t - from) / (to - from) * (L.right - L.left);
+  L.X = X; L.from = from; L.to = to; draw.L = L;
+  const font = '12px system-ui, sans-serif'; ctx.font = font; ctx.textBaseline = 'middle';
+  const cText = css('--text'), cMuted = css('--muted'), cGrid = css('--grid'), cPlot = css('--plot'), cLine = css('--line');
+
+  // plot backgrounds
+  ctx.fillStyle = cPlot; ctx.fillRect(L.left, L.mainTop, L.right - L.left, L.mainH);
+  L.lanes.forEach((p, i) => { ctx.fillRect(L.left, L.lanesTop + i * M.laneH + 1, L.right - L.left, M.laneH - 2); });
+  L.rows.forEach((r, i) => { ctx.fillRect(L.left, L.batchTop + i * M.batchH + 1, L.right - L.left, M.batchH - 4); });
+
+  // time grid
+  const step = TSTEPS.find(s => (L.right - L.left) / ((to - from) / s) >= 90) ?? TSTEPS[TSTEPS.length - 1];
+  const tz = st.mode === 'compare' ? 0 : new Date(from).getTimezoneOffset() * -60000;
+  ctx.strokeStyle = cGrid; ctx.lineWidth = 1; ctx.fillStyle = cMuted; ctx.textAlign = 'center';
+  let lastDay = null;
+  for (let t = Math.ceil((from + tz) / step) * step - tz; t <= to; t += step) {
+    const x = Math.round(X(t)) + .5;
+    ctx.beginPath(); ctx.moveTo(x, L.mainTop); ctx.lineTo(x, L.timeTop); ctx.stroke();
+    let label;
+    if (st.mode === 'compare') label = fmtDur(t);
+    else { const d = new Date(t); const day = d.toDateString(); label = step >= 86400000 ? I18n.dayMonth(d) : step >= 60000 ? I18n.hm(d) : fmtTime(t);
+      if (step < 86400000 && day !== lastDay && lastDay !== null) label = `${I18n.dayMonth(d)} ${label}`; lastDay = day; }
+    ctx.fillText(label, x, L.timeTop + 13);
+  }
+
+  // value axes and horizontal grid (first group)
+  ctx.textAlign = 'right';
+  L.groups.slice(0, 3).forEach((g, gi) => {
+    const ax = L.left - 6 - gi * M.axisW; const ys = v => L.mainTop + L.mainH - (v - g.lo) / (g.hi - g.lo) * L.mainH;
+    const nice = niceStep((g.hi - g.lo) / 6);
+    ctx.fillStyle = g.pens.length === 1 || gi === 0 ? g.pens[0].color : cText;
+    for (let v = Math.ceil(g.lo / nice) * nice; v <= g.hi + nice / 1000; v += nice) {
+      const y = Math.round(ys(v)) + .5;
+      if (gi === 0) { ctx.strokeStyle = cGrid; ctx.beginPath(); ctx.moveTo(L.left, y); ctx.lineTo(L.right, y); ctx.stroke(); }
+      ctx.fillText(fmtNum(v, nice), ax, y);
+    }
+    ctx.save(); ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    const title = g.unit || (g.pens.length === 1 ? g.pens[0].tag.split('.').slice(-2).join('.') : '');
+    ctx.fillText(title.length > 9 ? title.slice(0, 8) + '…' : title, ax - M.axisW / 2 + 8, L.mainTop - 8);
+    ctx.restore();
+    ctx.strokeStyle = cLine; ctx.beginPath(); ctx.moveTo(ax + 3.5, L.mainTop); ctx.lineTo(ax + 3.5, L.mainTop + L.mainH); ctx.stroke();
+    g.ys = ys;
+  });
+
+  // dimensions as background areas (step: which step were all these facts in)
+  if (st.mode === 'time') for (const p of L.bgs) drawBackground(L, p);
+  // compare mode: the steps of the reference batch as background
+  if (st.mode === 'compare' && st.compare.length) drawRefSteps(L, st.compare[0].batch);
+  // highlighted phase (opened from the phase timeline)
+  if (st.mode === 'time' && st.phase) { const a = Math.max(L.left, L.X(st.phase.start)), z = Math.min(L.right, L.X(st.phase.end)); if (z > a) { ctx.strokeStyle = phaseColor(st.phase.name); ctx.lineWidth = 2; ctx.strokeRect(a, L.mainTop + 1, z - a, L.mainH - 2); ctx.lineWidth = 1; } }
+  // batch, phase and alarm rows + shading in the main plot
+  if (st.mode === 'time') drawRows(L);
+
+  ctx.save(); ctx.beginPath(); ctx.rect(L.left, L.mainTop, L.right - L.left, L.mainH); ctx.clip();
+  if (st.mode === 'time') {
+    for (const g of L.groups) for (const p of g.pens) drawLine(L, p, st.data.get(p.tag), g, p.color, p.tag === st.sel ? 2.4 : st.sel ? 1.1 : 1.6, 0);
+  } else {
+    const g = L.groups[0]; const p = st.pens.find(q => q.tag === st.comparePen);
+    st.compare.forEach((c, i) => { const s = st.compareData.get(c.key); if (g && p) drawLine(L, p, s, g, COLORS[i % COLORS.length], i === 0 ? 2.4 : 1.5, c.batch.start, c.batch.end ?? Date.now()); });
+  }
+  ctx.restore();
+
+  // lanes
+  L.lanes.forEach((p, i) => drawLane(L, p, L.lanesTop + i * M.laneH));
+
+  // borders
+  ctx.strokeStyle = cLine; ctx.lineWidth = 1; ctx.strokeRect(L.left + .5, L.mainTop + .5, L.right - L.left - 1, L.mainH - 1);
+
+  // now marker
+  const now = Date.now();
+  if (st.mode === 'time' && now > from && now < to) { const x = Math.round(X(now)) + .5; ctx.setLineDash([3, 3]); ctx.strokeStyle = cMuted; ctx.beginPath(); ctx.moveTo(x, L.mainTop); ctx.lineTo(x, L.timeTop); ctx.stroke(); ctx.setLineDash([]); }
+
+  // cursors
+  for (const [t, dash] of [[st.ref, [5, 3]], [st.hover, []]]) {
+    if (t === null || t < from || t > to) continue;
+    const x = Math.round(X(t)) + .5; ctx.strokeStyle = cText; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x, L.batchTop); ctx.lineTo(x, L.timeTop); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // zoom box
+  if (drag && drag.mode === 'zoom' && Math.abs(drag.x1 - drag.x0) > 3) {
+    ctx.fillStyle = 'rgba(36,87,197,.12)'; ctx.fillRect(Math.min(drag.x0, drag.x1), L.mainTop, Math.abs(drag.x1 - drag.x0), L.timeTop - L.mainTop);
+  }
+  updateReadout(L); updatePenValues();
+}
+
+function drawLine(L, p, s, g, color, width, offset, endAt) {
+  if (!s || !g.ys) return;
+  const pts = seriesPoints(s); if (!pts.length) return;
+  const ys = g.ys, X = t => L.X(t - offset);
+  const end = Math.min(endAt ?? Date.now(), (offset ? offset : 0) + L.to);
+  const linear = p.interp === 'linear' && p.kind !== 'counter';
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round';
+  ctx.beginPath(); let pen = false, prevY = null;
+  const bad = [];
+  for (let i = 0; i < pts.length; i++) {
+    const [t, v, good, lo, hi, , first] = pts[i];
+    const x = X(Math.max(t, offset + L.from));
+    if (typeof v !== 'number' || !good) { pen = false; prevY = null; const tn = i + 1 < pts.length ? pts[i + 1][0] : end; bad.push([x, X(tn)]); continue; }
+    const yf = ys(first ?? v), yl = ys(v);
+    if (!pen) { ctx.moveTo(x, yf); pen = true; }
+    else if (linear) ctx.lineTo(x, yf);
+    else { ctx.lineTo(x, prevY); ctx.lineTo(x, yf); }
+    if (lo !== null && lo !== undefined) { ctx.lineTo(x, ys(lo)); ctx.lineTo(x, ys(hi)); ctx.lineTo(x, yl); }
+    else if (first !== undefined && first !== null) ctx.lineTo(x, yl);
+    prevY = yl;
+  }
+  if (pen && prevY !== null) ctx.lineTo(X(end), prevY);
+  ctx.stroke();
+  // Bad or missing quality: hatched band at the bottom (subtle, ISA-101), the line is interrupted.
+  if (bad.length) { ctx.fillStyle = css('--bad'); ctx.globalAlpha = .35; for (const [a, b] of bad) ctx.fillRect(a, L.mainTop + L.mainH - 4, Math.max(2, b - a), 4); ctx.globalAlpha = 1; }
+}
+
+function hashColor(v) { let h = 0; for (const c of String(v)) h = (h * 31 + c.charCodeAt(0)) | 0; const hues = [210, 30, 150, 270, 50, 185, 330, 100]; return `hsl(${hues[Math.abs(h) % hues.length]} 35% 62%)`; }
+function drawLane(L, p, y) {
+  const s = st.data.get(p.tag); const h = M.laneH - 2; y += 1;
+  ctx.fillStyle = p.tag === st.sel ? css('--text') : css('--muted'); ctx.textAlign = 'right'; ctx.font = '11px system-ui, sans-serif';
+  ctx.fillText(p.tag.length > 22 ? '…' + p.tag.slice(-21) : p.tag, L.left - 6, y + h / 2);
+  ctx.font = '12px system-ui, sans-serif';
+  const pts = seriesPoints(s); const end = Math.min(Date.now(), L.to);
+  ctx.save(); ctx.beginPath(); ctx.rect(L.left, y, L.right - L.left, h); ctx.clip();
+  const runs = runsOf(pts, end);
+  for (let i = 0; i < runs.length; i++) {
+    const { t, t1, v, good, busy } = runs[i];
+    const x0 = L.X(Math.max(t, L.from)), x1 = L.X(Math.min(t1, end)); if (x1 < L.left || x0 > L.right) continue;
+    if (!good) { ctx.fillStyle = css('--bad'); ctx.globalAlpha = .25; ctx.fillRect(x0, y, x1 - x0, h); ctx.globalAlpha = 1; continue; }
+    if (p.kind === 'digital') {
+      if (v) { ctx.fillStyle = p.color; ctx.fillRect(x0, y + 4, Math.max(1, x1 - x0), h - 8); }
+      else { ctx.fillStyle = css('--line'); ctx.fillRect(x0, y + h / 2 - .5, x1 - x0, 1); }
+      if (busy) { ctx.fillStyle = p.color; ctx.globalAlpha = .4; ctx.fillRect(x0, y + 4, Math.max(1, x1 - x0), h - 8); ctx.globalAlpha = 1; }
+    } else {
+      const empty = v === null || v === '' || v === 0;
+      if (!empty) {
+        ctx.fillStyle = p.kind === 'identity' ? (i % 2 ? css('--grid') : css('--line')) : hashColor(v);
+        ctx.fillRect(x0, y + 2, Math.max(1, x1 - x0 - 1), h - 4);
+        const label = p.kind === 'state' ? stateText(p, v) : String(v);
+        if (x1 - x0 > ctx.measureText(label).width + 8) { ctx.fillStyle = css('--text'); ctx.textAlign = 'left'; ctx.fillText(label, Math.max(x0, L.left) + 4, y + h / 2); }
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function batchUnits() {
+  const units = [...new Set(st.batches.map(b => b.unit))];
+  // Prefer the units of the pens on screen (tag names start with the unit, e.g. FT01.TT.PV).
+  const mine = units.filter(u => st.pens.some(p => p.tag.startsWith(u + '.')));
+  return (mine.length ? mine : units).sort();
+}
+// Phases of a unit: consecutive steps with the same phase in the step catalogue, or
+// phase/operation elements from batch_event.
+function phasesOf(unit) {
+  const out = [];
+  for (const b of st.batches.filter(b => b.unit === unit)) {
+    for (const s of b.steps) {
+      const info = s.step_no === null || s.step_no === undefined ? null : stepInfo(unit, s.step_no);
+      const name = info ? phaseKey(info) : s.element;
+      if (!name) continue;
+      const end = s.end ?? b.end ?? Date.now(); const last = out[out.length - 1];
+      if (last && last.name === name && last.batch === b && s.start - last.end < 1000) last.end = Math.max(last.end, end);
+      else out.push({ unit, name, label: info?.phase || name, start: s.start, end, batch: b });
+    }
+  }
+  return out;
+}
+function phaseAt(unit, t) { return phasesOf(unit).find(p => t >= p.start && t <= p.end); }
+function rowLabel(L, text, y, h) { ctx.fillStyle = css('--muted'); ctx.textAlign = 'right'; ctx.font = '11px system-ui, sans-serif'; ctx.fillText(text, L.left - 6, y + h / 2 + 1); }
+function drawRows(L) {
+  L.rows.forEach((r, i) => {
+    const y = L.batchTop + i * M.batchH, h = M.batchH - 4;
+    if (r.type === 'batch') drawBatchRow(L, r.unit, y, h);
+    else if (r.type === 'phase') drawPhaseRow(L, r.unit, y, h);
+    else drawAlarmRow(L, y, h);
+  });
+}
+function drawBatchRow(L, u, y, h) {
+  rowLabel(L, T('trend.row.batch', { unit: u }), y, h);
+  for (const b of st.batches.filter(b => b.unit === u)) {
+    const x0 = Math.max(L.left, L.X(b.start)), x1 = Math.min(L.right, L.X(b.end ?? Date.now())); if (x1 <= x0) continue;
+    const hov = st.hover !== null && st.hover >= b.start && st.hover <= (b.end ?? Date.now());
+    ctx.fillStyle = b.status === 'aborted' ? css('--bad') : css('--batch'); ctx.globalAlpha = hov ? .9 : .7; ctx.fillRect(x0, y + 1, x1 - x0, h); ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1;
+    for (const s of b.steps) { const x = Math.round(L.X(s.start)) + .5; if (x > x0 + 1 && x < x1) { ctx.beginPath(); ctx.moveTo(x, y + h - 5); ctx.lineTo(x, y + h + 1); ctx.stroke(); } }
+    for (const hd of b.holds) { const a = Math.max(x0, L.X(hd.start)), z = Math.min(x1, L.X(hd.end ?? Date.now())); ctx.fillStyle = css('--hold'); ctx.fillRect(a, y + 1, Math.max(2, z - a), 3); }
+    const label = `${b.batch_id}${b.product ? ' · ' + b.product : ''}${b.work_id ? ' · ' + b.work_id : ''}`;
+    ctx.font = '11px system-ui, sans-serif';
+    if (x1 - x0 > ctx.measureText(label).width + 8) { ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, x0 + 4, y + h / 2 + 1); }
+    if (hov) { ctx.fillStyle = css('--batch'); ctx.globalAlpha = .06; ctx.fillRect(x0, L.mainTop, x1 - x0, L.mainH); ctx.globalAlpha = 1; }
+  }
+}
+function drawPhaseRow(L, u, y, h) {
+  rowLabel(L, T('trend.row.phase', { unit: u }), y, h);
+  for (const ph of phasesOf(u)) {
+    const x0 = Math.max(L.left, L.X(ph.start)), x1 = Math.min(L.right, L.X(ph.end)); if (x1 <= x0) continue;
+    const hov = st.hover !== null && st.hover >= ph.start && st.hover <= ph.end && hoverRow === `phase:${u}`;
+    ctx.fillStyle = phaseColor(ph.name); ctx.globalAlpha = hov ? 1 : .8; ctx.fillRect(x0, y + 1, Math.max(1, x1 - x0 - 1), h); ctx.globalAlpha = 1;
+    if (hov) { ctx.strokeStyle = css('--text'); ctx.strokeRect(x0 + .5, y + 1.5, x1 - x0 - 2, h - 1); }
+    const label = ph.label[0].toUpperCase() + ph.label.slice(1);
+    ctx.font = '11px system-ui, sans-serif';
+    if (x1 - x0 > ctx.measureText(label).width + 8) { ctx.fillStyle = '#1d2329'; ctx.textAlign = 'left'; ctx.fillText(label, x0 + 4, y + h / 2 + 1); }
+  }
+}
+const PRIO_COLORS = { 1: '#c0262d', 2: '#d9730d', 3: '#b8930b', 4: '#2f6fb5' };
+function visibleAlarms() {
+  const units = new Set(st.pens.map(p => unitOf(p.tag)));
+  const [from, to] = windowRange();
+  return st.alarms.filter(a => units.has(unitOf(a.tag)) && a.start < to && (a.end ?? Infinity) > from);
+}
+function drawAlarmRow(L, y, h) {
+  rowLabel(L, T('trend.row.alarms'), y, h);
+  const list = visibleAlarms();
+  for (const a of list) {
+    const x0 = Math.max(L.left, L.X(a.start)), x1 = Math.min(L.right, L.X(a.end ?? Date.now())); if (x1 < L.left || x0 > L.right) continue;
+    ctx.fillStyle = PRIO_COLORS[a.priority] || PRIO_COLORS[4]; ctx.globalAlpha = .35; ctx.fillRect(x0, y + 5, Math.max(2, x1 - x0), h - 8); ctx.globalAlpha = 1;
+    if (a.start >= L.from) { const x = L.X(a.start); ctx.beginPath(); ctx.moveTo(x, y + 2); ctx.lineTo(x + 5, y + h - 1); ctx.lineTo(x - 5, y + h - 1); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = .35; ctx.strokeStyle = ctx.fillStyle; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, L.mainTop); ctx.lineTo(Math.round(x) + .5, L.mainTop + L.mainH); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+  }
+}
+function foldAlarms(events) {
+  const open = new Map(), out = [];
+  for (const e of events) {
+    const k = e.tag + '|' + e.alarm;
+    if (e.event === 'raised') { const prev = open.get(k); if (!prev || prev.end !== null) { const a = { tag: e.tag, alarm: e.alarm, priority: e.priority, message: e.message, start: e.t, end: null, acked: null }; open.set(k, a); out.push(a); } }
+    else if (e.event === 'acked') { const a = open.get(k); if (a) a.acked = e.t; }
+    else if (e.event === 'cleared' || e.event === 'normal') { const a = open.get(k); if (a && a.end === null) a.end = e.t; if (e.event === 'normal') open.delete(k); }
+  }
+  return out;
+}
+// Consecutive samples with the same value as one segment (the historian re-logs an
+// unchanged value every max_interval_s).
+function runsOf(pts, end) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const [t, v, good, lo, hi] = pts[i]; const t1 = i + 1 < pts.length ? pts[i + 1][0] : end;
+    const busy = lo !== null && lo !== undefined && lo !== hi;
+    const last = out[out.length - 1];
+    if (last && last.v === v && last.good === good && !busy && !last.busy) last.t1 = t1;
+    else out.push({ t, t1, v, good, busy });
+  }
+  return out;
+}
+function drawRefSteps(L, b) {
+  ctx.save(); ctx.beginPath(); ctx.rect(L.left, L.mainTop, L.right - L.left, L.mainH); ctx.clip(); ctx.font = '11px system-ui, sans-serif';
+  b.steps.forEach((s, i) => {
+    const x0 = L.X(s.start - b.start), x1 = L.X((s.end ?? b.end ?? Date.now()) - b.start); if (x1 <= x0) return;
+    const info = stepInfo(b.unit, s.step_no);
+    ctx.fillStyle = phaseKey(info) ? phaseColor(phaseKey(info)) : hashColor(s.step_no ?? s.element); ctx.globalAlpha = i % 2 ? .14 : .22; ctx.fillRect(x0, L.mainTop, x1 - x0, L.mainH); ctx.globalAlpha = 1;
+    const label = `${s.step_no ?? s.element}${info ? ' ' + info.text : ''}`;
+    if (x1 - x0 > ctx.measureText(label).width + 8) { ctx.fillStyle = css('--text'); ctx.globalAlpha = .8; ctx.textAlign = 'left'; ctx.fillText(label, x0 + 4, L.mainTop + 10); ctx.globalAlpha = 1; }
+  });
+  ctx.restore();
+}
+function drawBackground(L, p) {
+  const s = st.data.get(p.tag); const pts = seriesPoints(s); const end = Math.min(Date.now(), L.to);
+  const unit = unitOf(p.tag);
+  ctx.save(); ctx.beginPath(); ctx.rect(L.left, L.mainTop, L.right - L.left, L.mainH); ctx.clip();
+  const runs = runsOf(pts, end);
+  for (let i = 0; i < runs.length; i++) {
+    const { t, t1, v, good } = runs[i];
+    if (!good || v === null || v === 0 || v === '') continue;
+    const x0 = Math.max(L.left, L.X(Math.max(t, L.from))), x1 = Math.min(L.right, L.X(Math.min(t1, end))); if (x1 <= x0) continue;
+    const info = isStepPen(p) ? stepInfo(unit, v) : null;
+    ctx.fillStyle = phaseKey(info) ? phaseColor(phaseKey(info)) : hashColor(v); ctx.globalAlpha = i % 2 ? .16 : .24; ctx.fillRect(x0, L.mainTop, x1 - x0, L.mainH); ctx.globalAlpha = 1;
+    ctx.strokeStyle = css('--line'); ctx.beginPath(); ctx.moveTo(Math.round(x0) + .5, L.mainTop); ctx.lineTo(Math.round(x0) + .5, L.mainTop + L.mainH); ctx.stroke();
+    const label = isStepPen(p) ? (info ? `${v} ${info.text}` : `${v} ?`) : String(v);
+    ctx.font = (info || !isStepPen(p) ? '' : 'italic ') + '11px system-ui, sans-serif';
+    const w = ctx.measureText(label).width;
+    if (x1 - x0 > w + 8) { ctx.fillStyle = info || !isStepPen(p) ? css('--text') : css('--muted'); ctx.textAlign = 'left'; ctx.globalAlpha = .8; ctx.fillText(label, x0 + 4, L.mainTop + 10); ctx.globalAlpha = 1; }
+    else if (x1 - x0 > ctx.measureText(String(v)).width + 6) { ctx.fillStyle = css('--muted'); ctx.textAlign = 'left'; ctx.fillText(String(v), x0 + 3, L.mainTop + 10); }
+  }
+  ctx.restore();
+}
+
+// ---------- readout ----------
+function batchAt(unit, t) { return st.batches.find(b => b.unit === unit && t >= b.start && t <= (b.end ?? Date.now())); }
+function updateReadout(L) {
+  const ro = $('#readout');
+  if (st.hover === null || st.hover < L.from || st.hover > L.to) { ro.hidden = true; return; }
+  const t = st.hover; let rows = '';
+  if (st.mode === 'time') {
+    for (const p of st.pens.filter(p => p.visible)) {
+      const pt = valueAt(st.data.get(p.tag), t); const v = pt ? pt[1] : null;
+      let txt = LANE_KINDS.has(p.kind) ? stateText(p, v) : fmtNum(v);
+      if (pt && !pt[2]) txt = `<span style="color:var(--bad)">${T('trend.bad')}</span>`;
+      let delta = '';
+      if (st.ref !== null && typeof v === 'number' && !LANE_KINDS.has(p.kind)) { const r = valueAt(st.data.get(p.tag), st.ref); if (r && typeof r[1] === 'number') delta = `<td class="v muted">Δ ${fmtNum(v - r[1])}</td>`; }
+      rows += `<tr><td><span class="sw" style="background:${p.color}"></span> ${esc(p.tag)}</td><td class="v">${txt}</td><td class="muted">${esc(p.unit || '')}</td>${delta}</tr>`;
+    }
+    if (st.showBatches) for (const u of L.units) { const b = batchAt(u, t); if (!b) continue;
+      const s = [...b.steps].reverse().find(s => s.start <= t); const ph = phaseAt(u, t);
+      const stx = s ? (s.step_no !== null && s.step_no !== undefined ? `${T('trend.step_n', { step: String(s.step_no) })}${stepInfo(u, s.step_no) ? ' ' + stepInfo(u, s.step_no).text : ''}` : s.element) : '';
+      rows += `<tr><td class="muted">${esc(u)}</td><td colspan="3">${esc(b.batch_id)}${b.work_id ? ' · ' + esc(b.work_id) : ''}${ph ? ' · <b>' + esc(ph.label) + '</b>' : ''}${stx ? ' · ' + esc(stx) : ''}</td></tr>`; }
+    const act = visibleAlarms().filter(a => t >= a.start && t <= (a.end ?? Date.now())).slice(0, 5);
+    for (const a of act) rows += `<tr><td><span class="sw" style="background:${PRIO_COLORS[a.priority] || PRIO_COLORS[4]};height:8px;width:8px"></span> ${esc(a.tag)}</td><td colspan="3">${esc(I18n.text(a, 'message') || a.alarm)}</td></tr>`;
+  } else {
+    const p = st.pens.find(q => q.tag === st.comparePen);
+    st.compare.forEach((c, i) => { const pt = valueAt(st.compareData.get(c.key), c.batch.start + t); const ref = i > 0 ? valueAt(st.compareData.get(st.compare[0].key), st.compare[0].batch.start + t) : null;
+      const s = [...c.batch.steps].reverse().find(s => s.start <= c.batch.start + t);
+      rows += `<tr><td><span class="sw" style="background:${COLORS[i % COLORS.length]}"></span> ${esc(c.batch.batch_id)}</td><td class="v">${pt ? fmtNum(pt[1]) : '–'}</td><td class="muted">${esc(p?.unit || '')}</td><td class="v muted">${ref && pt && typeof pt[1] === 'number' && typeof ref[1] === 'number' ? 'Δ ' + fmtNum(pt[1] - ref[1]) : ''}</td><td class="muted">${s ? esc(T('trend.step_n', { step: String(s.step_no ?? s.element) })) : ''}</td></tr>`; });
+  }
+  const head = st.mode === 'compare' ? esc(T('trend.after_start', { dur: fmtDur(t) })) : fmtTime(t, true) + (st.ref !== null ? ` <span class="muted">(Δt ${fmtDur(t - st.ref)})</span>` : '');
+  ro.innerHTML = `<div class="t">${head}</div><table>${rows}</table>`; ro.hidden = false;
+  const x = L.X(t); const w = ro.offsetWidth;
+  ro.style.left = (x + 14 + w > L.w ? x - w - 14 : x + 14) + 'px'; ro.style.top = (L.mainTop + 8) + 'px';
+}
+
+// ---------- pen table ----------
+function renderPens() {
+  const body = $('#pen-rows'); body.textContent = '';
+  for (const p of st.pens) {
+    const tr = document.createElement('tr'); if (p.tag === st.sel) tr.className = 'sel';
+    const scale = p.kind === 'state' ? `<select data-f="display" title="${esc(T('trend.display_tip'))}"><option value="background">${T('trend.background')}</option><option value="lane"${p.display === 'lane' ? ' selected' : ''}>${T('trend.own_lane')}</option></select>${isStepPen(p) ? ` <button class="btn small" data-f="texts">${T('trend.texts_btn')}</button>` : ''}` :
+      LANE_KINDS.has(p.kind) ? `<span class="muted small">${T('trend.own_lane')}</span>` :
+      `<input class="num" data-f="min" placeholder="auto" value="${p.min ?? ''}"> – <input class="num" data-f="max" placeholder="auto" value="${p.max ?? ''}">` +
+      (p.kind === 'counter' ? '' : ` <select data-f="interp" title="${esc(T('trend.interp_tip'))}"><option value="step">${T('trend.interp_step')}</option><option value="linear"${p.interp === 'linear' ? ' selected' : ''}>${T('trend.interp_line')}</option></select>`);
+    tr.innerHTML = `<td><input type="checkbox" data-f="visible" ${p.visible ? 'checked' : ''} title="${esc(T('trend.show'))}"></td>
+      <td><input type="color" data-f="color" value="${p.color}"></td>
+      <td title="${esc(p.desc || '')}">${esc(p.tag)}${p.live ? '' : ` <span class="pill" title="${esc(T('trend.history_only_tip'))}">${T('trend.history_only')}</span>`}</td>
+      <td><select data-f="kind">${kindOptions(p.kind)}</select>${p.kindSource === 'model' ? '' : ` <span class="muted small" title="${esc(T('trend.kind_guess_tip'))}">?</span>`}</td>
+      <td>${scale}</td><td class="v" data-c="cur"></td><td class="v" data-c="min"></td><td class="v" data-c="avg"></td><td class="v" data-c="max"></td>
+      <td class="muted">${esc(p.unit || '')}</td><td><button class="btn small" data-f="remove" title="${esc(T('trend.remove'))}">✕</button></td>`;
+    tr.onclick = e => { if (e.target.closest('input,select,button')) return; st.sel = st.sel === p.tag ? null : p.tag; renderPens(); draw(); };
+    tr.querySelectorAll('[data-f]').forEach(el => {
+      const f = el.dataset.f;
+      const apply = () => {
+        if (f === 'texts') { openTexts(p); return; }
+        if (f === 'remove') { st.pens = st.pens.filter(q => q !== p); st.data.delete(p.tag); if (st.sel === p.tag) st.sel = null; }
+        else if (f === 'visible') p.visible = el.checked;
+        else if (f === 'min' || f === 'max') { const v = el.value.trim().replace(',', '.'); p[f] = v === '' || Number.isNaN(+v) ? null : +v; }
+        else p[f] = el.value;
+        if (f === 'kind') p.display = p.kind === 'state' && !st.pens.some(q => q !== p && q.display === 'background' && q.visible) ? 'background' : 'lane';
+        if (f === 'kind' || f === 'remove') renderPens();
+        saveUrl(); draw(); if (f === 'remove') updateComparePenList();
+      };
+      if (f === 'remove' || f === 'texts') el.onclick = apply; else el.onchange = apply;
+    });
+    body.appendChild(tr); p._tr = tr;
+  }
+  $('#pen-count').textContent = st.pens.length ? T('trend.pen_count', { count: st.pens.length, max: MAX_PENS }) : '';
+}
+function kindOptions(cur) {
+  const o = k => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(kindName(k))}</option>`;
+  return `<optgroup label="${esc(T('trend.kind_fact'))}">${['analog', 'flow', 'counter', 'digital'].map(o).join('')}</optgroup><optgroup label="${esc(T('trend.kind_dimension'))}">${['state', 'identity'].map(o).join('')}</optgroup>`;
+}
+function updatePenValues() {
+  const L = draw.L; if (!L) return;
+  for (const p of st.pens) {
+    if (!p._tr) continue; const s = st.data.get(p.tag); const c = k => p._tr.querySelector(`[data-c=${k}]`);
+    const t = st.hover ?? Math.min(Date.now(), L.to); const pt = st.mode === 'time' ? valueAt(s, t) : null;
+    c('cur').textContent = pt ? (LANE_KINDS.has(p.kind) ? stateText(p, pt[1]) : fmtNum(pt[1])) : '–';
+    const S = st.mode === 'time' ? stats(p, s, L.from, L.to) : null;
+    if (!S) { c('min').textContent = c('avg').textContent = c('max').textContent = '–'; continue; }
+    if (p.kind === 'digital') { c('min').textContent = T('trend.switched', { count: S.switches }); c('avg').textContent = T('trend.pct_on', { pct: fmtNum(S.onPct, 10) }); c('max').textContent = ''; }
+    else if (p.kind === 'counter') { c('min').textContent = fmtNum(S.first); c('avg').textContent = `+${fmtNum(S.last - S.first)}`; c('max').textContent = fmtNum(S.last); }
+    else if (LANE_KINDS.has(p.kind)) { c('min').textContent = c('max').textContent = ''; c('avg').textContent = T('trend.changes', { count: S.switches }); }
+    else { c('min').textContent = fmtNum(S.min); c('avg').textContent = fmtNum(S.avg); c('max').textContent = fmtNum(S.max); }
+  }
+}
+
+// ---------- data loading ----------
+async function load() {
+  const seq = ++reqSeq; const [from, to] = windowRange();
+  const width = Math.max(200, Math.round((draw.L?.right ?? 1000) - (draw.L?.left ?? 60)));
+  try {
+    setMsg(T('trend.loading'));
+    if (st.mode === 'time') {
+      const tags = st.pens.map(p => p.tag);
+      const [data, batches] = await Promise.all([
+        tags.length ? api(`/api/trend/data?tags=${encodeURIComponent(tags.join(','))}&from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}&width=${width}`) : { series: [] },
+        st.showBatches ? api(`/api/trend/batches?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`).catch(() => []) : [],
+        tags.length ? api(`/api/trend/alarms?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`).catch(() => []) : [],
+      ]).then(([d, b, a]) => { st.alarms = foldAlarms(a); return [d, b]; });
+      if (seq !== reqSeq) return;
+      st.data.clear(); for (const s of data.series) { s.from = from; st.data.set(s.tag, s); }
+      st.batches = batches;
+      const n = data.series.reduce((a, s) => a + s.points.length, 0), env = data.series.filter(s => s.mode === 'envelope').length;
+      setMsg(tags.length ? `${T('trend.points', { count: n })} · ${env ? T('trend.summarized', { count: env, bucket: fmtDur(data.bucket_ms) }) : T('trend.raw')}${data.series.some(s => s.truncated) ? ' · ' + T('trend.truncated') : ''}` : '');
+    } else if (st.comparePen && st.compare.length) {
+      const res = await Promise.all(st.compare.map(c => api(`/api/trend/data?tags=${encodeURIComponent(st.comparePen)}&from=${new Date(c.batch.start).toISOString()}&to=${new Date(c.batch.end ?? Date.now()).toISOString()}&width=${width}`)));
+      if (seq !== reqSeq) return;
+      st.compareData.clear(); res.forEach((r, i) => { const s = r.series[0]; if (s) { s.from = st.compare[i].batch.start; st.compareData.set(st.compare[i].key, s); } });
+      setMsg(T('trend.compare_msg', { count: st.compare.length, pen: st.comparePen }));
+    } else setMsg(st.mode === 'compare' ? T('trend.compare_pick') : '');
+  } catch (e) { setMsg(T('common.error', { msg: e.message })); }
+  updateRangeText(); draw();
+}
+function setMsg(t) { $('#msg').textContent = t; }
+function updateRangeText() {
+  const [from, to] = windowRange();
+  const short = t => `${I18n.dayMonth(t)} ${I18n.hm(t)}`;
+  $('#range-text').textContent = st.mode === 'compare' ? T('trend.reference', { batch: st.compare[0]?.batch.batch_id ?? '–' }) : `${short(from)} – ${st.live ? T('trend.now') : short(to)}`;
+  document.querySelectorAll('#spans .btn').forEach(b => b.classList.toggle('on', st.mode === 'time' && +b.dataset.s * 1000 === st.span));
+  $('#live').classList.toggle('on', st.live && st.mode === 'time');
+}
+function setWindow(to, span, keepHistory) {
+  if (!keepHistory) { st.history.push([st.to, st.span, st.live]); if (st.history.length > 50) st.history.shift(); }
+  st.span = Math.max(10000, Math.min(span, 5 * 366 * 86400000)); st.to = to;
+  st.live = st.to >= Date.now() - 1000 && st.live; saveUrl(); load();
+}
+
+// ---------- tag picker ----------
+let hl = -1;
+function suggest() {
+  const q = $('#tag-input').value.trim().toLowerCase(); const box = $('#suggest');
+  if (!q) { box.hidden = true; return; }
+  const words = q.split(/\s+/);
+  const list = catalog.filter(t => words.every(w => t.name.toLowerCase().includes(w) || (t.description || '').toLowerCase().includes(w))).slice(0, 60);
+  box.innerHTML = list.map((t, i) => `<div data-i="${i}" class="${i === hl ? 'hl' : ''}"><span>${esc(t.name)}</span><span class="muted small">${esc(I18n.text(t, 'description'))}</span><span class="k">${esc(kindName(t.kind))}${t.live ? '' : ' · ' + T('trend.history_only')}</span></div>`).join('') || `<div class="muted">${T('trend.no_tag_found')}</div>`;
+  box.hidden = false; box._list = list;
+  box.querySelectorAll('[data-i]').forEach(d => d.onmousedown = e => { e.preventDefault(); addPen(list[+d.dataset.i].name); $('#tag-input').value = ''; box.hidden = true; });
+}
+function addPen(tag, opts = {}) {
+  if (st.pens.some(p => p.tag === tag)) return;
+  if (st.pens.length >= MAX_PENS) { setMsg(T('trend.max_pens', { max: MAX_PENS })); return; }
+  const t = catalogByName.get(tag) || { name: tag, kind: 'analog' };
+  const used = new Set(st.pens.map(p => p.color));
+  st.pens.push({ tag, kind: opts.kind || t.kind, kindSource: opts.kind ? 'user' : t.kind_source, color: opts.color || COLORS.find(c => !used.has(c)) || COLORS[st.pens.length % COLORS.length],
+    display: opts.display || ((opts.kind || t.kind) === 'state' && !st.pens.some(q => q.kind === 'state' && q.display === 'background') ? 'background' : 'lane'),
+    visible: opts.visible ?? true, min: opts.min ?? null, max: opts.max ?? null, interp: opts.interp || 'step', unit: t.unit, desc: I18n.text(t, 'description'), live: t.live ?? false });
+  if (!opts.silent) { renderPens(); updateComparePenList(); saveUrl(); load(); }
+}
+
+// ---------- compare mode ----------
+async function loadBatchList() {
+  const q = $('#batch-search').value.trim(); const unit = $('#batch-unit').value;
+  const to = new Date(), from = new Date(Date.now() - 30 * 86400000);
+  let list = [];
+  try { list = await api(`/api/trend/batches?from=${from.toISOString()}&to=${to.toISOString()}${unit ? '&unit=' + encodeURIComponent(unit) : ''}${q ? '&search=' + encodeURIComponent(q) : ''}`); }
+  catch (e) { setMsg(T('trend.batches_err', { msg: e.message })); }
+  list.sort((a, b) => b.start - a.start);
+  const units = [...new Set(list.map(b => b.unit))].sort(); const sel = $('#batch-unit');
+  if (sel.options.length <= 1) for (const u of units) sel.add(new Option(u, u));
+  const body = $('#batch-rows'); body.textContent = '';
+  for (const b of list) {
+    const key = b.unit + '/' + b.batch_id; const on = st.compare.some(c => c.key === key);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><input type="checkbox" ${on ? 'checked' : ''}></td><td>${esc(b.unit)}</td><td>${esc(b.batch_id)}</td><td>${esc(b.work_id || '')}</td><td>${esc(b.product || '')}</td><td>${fmtTime(b.start, true)}</td><td>${fmtDur((b.end ?? Date.now()) - b.start)}</td><td class="status-${b.status}">${esc(I18n.has('trend.status.' + b.status) ? T('trend.status.' + b.status) : b.status)}</td>`;
+    tr.querySelector('input').onchange = e => {
+      if (e.target.checked) { if (st.compare.length >= 8) { e.target.checked = false; return; } st.compare.push({ key, batch: b }); }
+      else st.compare = st.compare.filter(c => c.key !== key);
+      load();
+    };
+    body.appendChild(tr);
+  }
+  if (!list.length) body.innerHTML = `<tr><td colspan="8" class="muted">${T('trend.no_batches')}</td></tr>`;
+}
+function updateComparePenList() {
+  const sel = $('#compare-pen'); const cur = st.comparePen; sel.textContent = '';
+  const pens = st.pens.filter(p => !LANE_KINDS.has(p.kind));
+  if (!pens.length) sel.add(new Option(T('trend.add_analog_first'), ''));
+  for (const p of pens) sel.add(new Option(p.tag, p.tag));
+  st.comparePen = pens.some(p => p.tag === cur) ? cur : pens[0]?.tag ?? null; sel.value = st.comparePen ?? '';
+}
+function setMode(m) {
+  st.mode = m; document.querySelectorAll('#mode .btn').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $('#compare-panel').hidden = m !== 'compare'; $('#spans').style.opacity = m === 'compare' ? .4 : 1;
+  st.hover = st.ref = null; updateComparePenList(); if (m === 'compare') loadBatchList(); saveUrl(); load();
+}
+
+// ---------- url, saved sets, csv ----------
+function stateObj() { return { pens: st.pens.map(p => ({ tag: p.tag, kind: p.kind, color: p.color, visible: p.visible, min: p.min, max: p.max, interp: p.interp, display: p.display })), span: st.span, to: st.live ? null : st.to, batches: st.showBatches, phase: st.phase ? { unit: st.phase.unit, name: st.phase.name, start: st.phase.start, end: st.phase.end, batch: st.phase.batch } : undefined }; }
+function saveUrl() { history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(stateObj()))); }
+function applyState(o) {
+  st.pens = []; st.data.clear(); for (const p of o.pens || []) addPen(p.tag, { ...p, silent: true });
+  st.phase = o.phase || null; showPhaseBar();
+  st.span = o.span || 3600000; st.live = !o.to; st.to = o.to || Date.now(); st.showBatches = o.batches !== false; $('#show-batches').checked = st.showBatches;
+  renderPens(); updateComparePenList(); load();
+}
+function sets() { try { return JSON.parse(localStorage.getItem('ferrum.trendsets') || '{}'); } catch { return {}; } }
+function renderSets() { const s = $('#sets'); s.length = 1; for (const n of Object.keys(sets()).sort()) s.add(new Option(n, n)); }
+function exportCsv() {
+  const [from, to] = windowRange(); const pens = st.pens.filter(p => p.visible);
+  const times = new Set([from]); for (const p of pens) for (const pt of seriesPoints(st.data.get(p.tag))) if (pt[0] >= from) times.add(pt[0]);
+  const sep = I18n.csvSep(), dec = I18n.decimalSep();
+  const rows = [[T('trend.csv_time'), ...pens.map(p => p.tag + (p.unit ? ` [${p.unit}]` : ''))].join(sep)];
+  for (const t of [...times].sort((a, b) => a - b)) rows.push([new Date(t).toISOString(), ...pens.map(p => { const v = valueAt(st.data.get(p.tag), t); return v === null || v[1] === null ? '' : String(v[1]).replace('.', dec); })].join(sep));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv' }));
+  a.download = `trend-${new Date(from).toISOString().slice(0, 16).replace(/[:T]/g, '')}.csv`; a.click();
+}
+
+// ---------- phases: click opens a focused trend in a new tab ----------
+function phasePens(unit, phase) {
+  const tpl = ctxInfo.templates[unit]; const key = String(phase).toLowerCase(); // phase key
+  const view = ctxInfo.views.find(v => v.scope === unit && v.phase.toLowerCase() === key) || (tpl && ctxInfo.views.find(v => v.scope === tpl && v.phase.toLowerCase() === key)) || ctxInfo.views.find(v => v.scope === '*' && v.phase.toLowerCase() === key);
+  let tags;
+  if (view) tags = view.attributes.map(a => `${unit}.${a}`).filter(t => catalogByName.has(t));
+  else {
+    // From the model: the unit's facts, most telling first, and its step as background.
+    const order = { analog: 0, flow: 1, digital: 2, counter: 3 };
+    tags = catalog.filter(t => t.name.startsWith(unit + '.') && t.kind in order).sort((a, b) => order[a.kind] - order[b.kind] || I18n.compare(a.name, b.name)).slice(0, 8).map(t => t.name);
+  }
+  const step = catalog.find(t => t.name.startsWith(unit + '.') && t.kind === 'state' && /step|stap/i.test(t.name));
+  if (step && !tags.includes(step.name)) tags.push(step.name);
+  return { tags, fromView: !!view };
+}
+function openPhase(ph) {
+  const { tags } = phasePens(ph.unit, ph.name);
+  const pad = Math.max(60000, (ph.end - ph.start) * .15);
+  const o = { pens: tags.map(tag => ({ tag })), span: ph.end - ph.start + 2 * pad, to: ph.end + pad, batches: true,
+    phase: { unit: ph.unit, name: ph.name, start: ph.start, end: ph.end, batch: ph.batch.batch_id } };
+  window.open('/trend#' + encodeURIComponent(JSON.stringify(o)), '_blank');
+}
+function showPhaseBar() {
+  const bar = $('#phasebar'); if (!st.phase) { bar.hidden = true; return; }
+  const ph = st.phase; const { fromView } = phasePens(ph.unit, ph.name);
+  bar.hidden = false;
+  $('#phase-title').innerHTML = `<span class="sw" style="background:${phaseColor(ph.name)};height:10px;width:10px"></span> ` + T('trend.phase_title', { phase: esc(phaseLabel(ph.name)), unit: esc(ph.unit), batch: esc(ph.batch), start: fmtTime(ph.start, true), dur: fmtDur(ph.end - ph.start) });
+  $('#phase-src').textContent = T(fromView ? 'trend.phase_from_view' : 'trend.phase_from_model');
+  $('#phase-save').hidden = !ctxInfo.canEdit;
+}
+async function savePhaseView(scope) {
+  const ph = st.phase; const attrs = st.pens.filter(p => p.tag.startsWith(ph.unit + '.')).map(p => p.tag.slice(ph.unit.length + 1));
+  const r = await fetch('/api/trend/phaseview', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scope, phase: ph.name, attributes: attrs }) });
+  if (!r.ok) { setMsg(T('trend.save_failed', { msg: await r.text() })); return; }
+  await loadContext(); showPhaseBar(); setMsg(T('trend.phase_saved', { phase: phaseLabel(ph.name), scope: scope === '*' ? T('trend.all_units_lc') : scope }));
+}
+
+// ---------- step texts (engineer) ----------
+async function openTexts(pen) {
+  const dlg = $('#texts-dlg'); const body = $('#texts-rows'); body.textContent = '';
+  let rows;
+  if (pen) {
+    const unit = unitOf(pen.tag); const seen = new Map();
+    for (const pt of seriesPoints(st.data.get(pen.tag))) if (typeof pt[1] === 'number' && pt[1]) seen.set(pt[1], (seen.get(pt[1]) || 0) + 1);
+    rows = [...seen.keys()].sort((a, b) => a - b).map(no => ({ unit, step_no: no, runs: seen.get(no) }));
+    $('#texts-title').textContent = T('trend.texts_unit', { unit }); $('#texts-sub').textContent = T('trend.texts_unit_sub');
+  } else {
+    try { rows = await api('/api/trend/missing?days=30&lang=' + encodeURIComponent(I18n.lang)); } catch (e) { rows = []; setMsg(e.message); }
+    $('#texts-title').textContent = T('trend.texts_missing'); $('#texts-sub').textContent = T('trend.texts_missing_sub');
+  }
+  for (const r of rows) {
+    const tpl = ctxInfo.templates[r.unit]; const found = stepInfo(r.unit, r.step_no);
+    // A text in another language (fallback) is a hint to translate, not the current value.
+    const cur = found && found.lang === I18n.lang ? found : null, hint = found && !cur ? found : null;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${esc(r.unit)}</td><td style="text-align:right">${r.step_no}</td><td class="muted small">${r.runs ?? ''}×</td>
+      <td><input data-k="text" value="${esc(cur?.text ?? '')}" placeholder="${esc(hint ? `${hint.text} (${hint.lang})` : T('trend.text_ph'))}" style="width:240px" maxlength="200" ${ctxInfo.canEdit ? '' : 'disabled'}></td>
+      <td><input data-k="phase" list="phase-list" value="${esc(cur?.phase ?? '')}" placeholder="${esc(hint?.phase || T('trend.phase_ph'))}" style="width:120px" ${ctxInfo.canEdit ? '' : 'disabled'}></td>
+      <td><select data-k="scope" ${ctxInfo.canEdit ? '' : 'disabled'}><option value="${esc(r.unit)}">${esc(T('trend.only_unit', { unit: r.unit }))}</option>${tpl ? `<option value="${esc(tpl)}"${found?.scope === tpl ? ' selected' : ''}>${esc(T('trend.template_scope', { template: tpl }))}</option>` : ''}<option value="*"${found?.scope === '*' ? ' selected' : ''}>${esc(T('trend.all_units_lc'))}</option></select></td>`;
+    tr.dataset.unit = r.unit; tr.dataset.step = r.step_no; tr._orig = cur; body.appendChild(tr);
+  }
+  if (!rows.length) body.innerHTML = `<tr><td colspan="6" class="muted">${T('common.nothing_found')}</td></tr>`;
+  $('#texts-note').textContent = T(ctxInfo.canEdit ? 'trend.texts_note_edit' : 'trend.texts_note_view');
+  $('#texts-col-text').textContent = T('trend.col.text', { lang: I18n.languages.find(l => l.code === I18n.lang)?.name || I18n.lang });
+  $('#texts-save').hidden = !ctxInfo.canEdit; dlg.showModal();
+}
+async function saveTexts() {
+  let n = 0;
+  for (const tr of $('#texts-rows').querySelectorAll('tr[data-unit]')) {
+    const v = k => tr.querySelector(`[data-k=${k}]`).value.trim(); const o = tr._orig;
+    if ((o?.text ?? '') === v('text') && (o?.phase ?? '') === v('phase')) continue;
+    if (!v('text') && !o) continue;
+    const r = await fetch('/api/trend/steptext', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scope: v('scope'), step_no: +tr.dataset.step, lang: I18n.lang, text: v('text'), phase: v('phase') || null }) });
+    if (!r.ok) { setMsg(T('trend.save_failed', { msg: await r.text() })); return; } n++;
+  }
+  $('#texts-dlg').close(); await loadContext(); setMsg(T('trend.texts_saved', { count: n })); draw();
+}
+async function loadContext() {
+  try {
+    const c = await api('/api/trend/context?lang=' + encodeURIComponent(I18n.lang));
+    ctxInfo.texts = new Map(c.step_texts.map(t => [`${t.scope}|${t.step_no}`, t])); ctxInfo.views = c.phase_views; ctxInfo.templates = c.templates; ctxInfo.canEdit = c.can_edit;
+    $('#missing').hidden = false;
+  } catch { /* optional */ }
+}
+
+// ---------- mouse ----------
+let drag = null, hoverRow = null;
+function tAt(x) { const L = draw.L; return L.from + (x - L.left) / (L.right - L.left) * (L.to - L.from); }
+cv.addEventListener('pointermove', e => {
+  const L = draw.L; if (!L) return; const x = e.offsetX;
+  if (drag) {
+    drag.x1 = x;
+    if (drag.mode === 'pan' && st.mode === 'time') { const dt = (drag.x0 - x) / (L.right - L.left) * st.span; st.to = drag.to0 + dt; st.live = false; updateRangeText(); }
+    draw(); return;
+  }
+  st.hover = x >= L.left && x <= L.right ? tAt(x) : null;
+  const r = e.offsetY < L.mainTop ? L.rows[Math.floor((e.offsetY - L.batchTop) / M.batchH)] : null;
+  hoverRow = r ? `${r.type}:${r.unit ?? ''}` : null; cv.style.cursor = r && (r.type === 'phase' || r.type === 'batch') ? 'pointer' : 'crosshair';
+  draw();
+});
+cv.addEventListener('pointerleave', () => { if (!drag) { st.hover = null; draw(); } });
+cv.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return; cv.setPointerCapture(e.pointerId);
+  drag = { x0: e.offsetX, x1: e.offsetX, mode: e.shiftKey ? 'pan' : 'zoom', to0: st.to, span0: st.span };
+});
+cv.addEventListener('pointerup', e => {
+  if (!drag) return; const d = drag; drag = null; const L = draw.L;
+  if (Math.abs(d.x1 - d.x0) < 4) {
+    // click: batch lane zooms to the batch, elsewhere sets / clears the reference cursor
+    const y = e.offsetY;
+    if (st.mode === 'time' && y < L.mainTop) { const r = L.rows[Math.floor((y - L.batchTop) / M.batchH)]; const t = tAt(d.x0);
+      if (r?.type === 'batch') { const b = batchAt(r.unit, t); if (b) { st.live = false; const pad = ((b.end ?? Date.now()) - b.start) * .05; setWindow((b.end ?? Date.now()) + pad, (b.end ?? Date.now()) - b.start + 2 * pad); return; } }
+      if (r?.type === 'phase') { const ph = phaseAt(r.unit, t); if (ph) { openPhase(ph); return; } } }
+    st.ref = st.ref === null ? tAt(d.x0) : null; draw(); return;
+  }
+  if (d.mode === 'pan') { if (st.mode === 'time') { st.history.push([d.to0, d.span0, false]); saveUrl(); load(); } return; }
+  if (st.mode !== 'time') { draw(); return; }
+  const a = tAt(Math.min(d.x0, d.x1)), b = tAt(Math.max(d.x0, d.x1)); st.live = false; setWindow(b, b - a);
+});
+cv.addEventListener('dblclick', () => { const h = st.history.pop(); if (h) { [st.to, st.span, st.live] = h; saveUrl(); load(); } });
+cv.addEventListener('wheel', e => {
+  if (st.mode !== 'time') return; e.preventDefault(); const L = draw.L; const t = tAt(e.offsetX);
+  const f = e.deltaY > 0 ? 1.4 : 1 / 1.4; const span = st.span * f; const to = t + (st.to - t) * f;
+  clearTimeout(cv._wt); st.span = span; st.to = to; if (to < Date.now() - 1000) st.live = false; updateRangeText(); draw();
+  cv._wt = setTimeout(() => { saveUrl(); load(); }, 250);
+}, { passive: false });
+
+// ---------- controls ----------
+document.querySelectorAll('#spans .btn').forEach(b => b.onclick = () => { if (st.mode !== 'time') return; const span = +b.dataset.s * 1000; setWindow(st.live ? Date.now() : st.to, span); });
+$('#pan-l').onclick = () => { st.live = false; setWindow(st.to - st.span / 2, st.span); };
+$('#pan-r').onclick = () => { const to = st.to + st.span / 2; if (to >= Date.now()) { st.live = true; setWindow(Date.now(), st.span); } else setWindow(to, st.span); };
+$('#zoom-out').onclick = () => { const mid = st.to - st.span / 2; const span = st.span * 2; setWindow(st.live ? Date.now() : Math.min(mid + span / 2, Date.now()), span); };
+$('#zoom-back').onclick = () => cv.dispatchEvent(new Event('dblclick'));
+$('#live').onclick = () => { st.live = !st.live; if (st.live) setWindow(Date.now(), st.span); else updateRangeText(); };
+$('#show-batches').onchange = e => { st.showBatches = e.target.checked; saveUrl(); load(); };
+document.querySelectorAll('#mode .btn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$('#compare-pen').onchange = e => { st.comparePen = e.target.value; load(); };
+$('#batch-search').oninput = () => { clearTimeout(loadBatchList._t); loadBatchList._t = setTimeout(loadBatchList, 300); };
+$('#batch-unit').onchange = loadBatchList;
+$('#tag-input').oninput = () => { hl = -1; suggest(); };
+$('#tag-input').onblur = () => setTimeout(() => $('#suggest').hidden = true, 150);
+$('#tag-input').onkeydown = e => {
+  const list = $('#suggest')._list || [];
+  if (e.key === 'ArrowDown') { hl = Math.min(hl + 1, list.length - 1); suggest(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { hl = Math.max(hl - 1, 0); suggest(); e.preventDefault(); }
+  else if (e.key === 'Enter') { const t = list[hl >= 0 ? hl : 0]; if (t) { addPen(t.name); e.target.value = ''; $('#suggest').hidden = true; } }
+  else if (e.key === 'Escape') $('#suggest').hidden = true;
+};
+$('#add-object').onclick = () => {
+  let q = $('#tag-input').value.trim(); if (!q) return; if (!q.endsWith('.')) q += '.';
+  const list = catalog.filter(t => t.name.startsWith(q)); for (const t of list) addPen(t.name, { silent: true });
+  $('#tag-input').value = ''; $('#suggest').hidden = true; renderPens(); updateComparePenList(); saveUrl(); load();
+};
+$('#save-set').onclick = () => { $('#save-name').value = $('#sets').value; $('#save-dlg').showModal(); };
+$('#save-dlg').onclose = () => { if ($('#save-dlg').returnValue !== 'ok') return; const n = $('#save-name').value.trim(); if (!n) return; const s = sets(); s[n] = stateObj(); s[n].to = null; localStorage.setItem('ferrum.trendsets', JSON.stringify(s)); renderSets(); $('#sets').value = n; };
+$('#sets').onchange = e => { const s = sets()[e.target.value]; if (s) applyState(s); };
+$('#csv').onclick = exportCsv;
+$('#missing').onclick = () => openTexts(null);
+$('#texts-save').onclick = saveTexts;
+$('#phase-save-unit').onclick = () => savePhaseView(st.phase.unit);
+$('#phase-save-all').onclick = () => savePhaseView(ctxInfo.templates[st.phase.unit] || '*');
+$('#share').onclick = async () => { saveUrl(); try { await navigator.clipboard.writeText(location.href); setMsg(T('trend.link_copied')); } catch { setMsg(location.href); } };
+window.addEventListener('resize', () => { draw(); clearTimeout(window._rt); window._rt = setTimeout(load, 300); });
+
+// Live: refresh the window; short windows often, long ones rarely.
+setInterval(() => { if (st.live && st.mode === 'time' && !drag) { st.to = Date.now(); if (st.span <= 86400000 || Date.now() % 60000 < 5000) load(); } }, 5000);
+
+// ---------- start ----------
+(async function start() {
+  await I18n.init(); $('#lang').appendChild(I18n.picker());
+  try {
+    const info = await api('/api/info');
+    $('#meta').textContent = `${info.node ?? ''} · v${info.version ?? ''}`;
+    $('#who').textContent = info.user ? `${info.user} (${info.role})` : '';
+    if (info.role === 'engineer') $('#nav-eng').hidden = false;
+  } catch { /* info is optional */ }
+  $('#phase-list').innerHTML = T('trend.phases').split(',').map(p => `<option value="${esc(p.trim())}">`).join('');
+  try { [catalog] = await Promise.all([api('/api/trend/tags'), loadContext()]); } catch (e) { setMsg(T('trend.tags_err', { msg: e.message })); }
+  catalogByName = new Map(catalog.map(t => [t.name, t]));
+  renderSets();
+  let o = null; try { if (location.hash.length > 1) o = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { /* ignore */ }
+  const q = new URLSearchParams(location.search);
+  if (!o && q.get('tag')) o = { pens: q.get('tag').split(',').map(tag => ({ tag })) };
+  if (o) applyState(o); else { renderPens(); updateComparePenList(); load(); }
+})();
+</script>
+</body>
+</html>

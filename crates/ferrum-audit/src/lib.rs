@@ -274,6 +274,56 @@ impl AuditLog {
         Ok(id)
     }
 
+    /// Record many events in one transaction (a bulk import saves thousands of objects;
+    /// one commit per event would take minutes). The hash chain is the same as when
+    /// they are recorded one by one. Returns the ids in order.
+    pub async fn record_many(&self, events: &[AuditEvent]) -> Result<Vec<i64>, AuditError> {
+        if events.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut c = self.client.lock().await;
+        let tx = c.transaction().await?;
+        tx.execute("SELECT pg_advisory_xact_lock(7_202_613)", &[])
+            .await?;
+        let st = tx
+            .prepare(
+                "WITH prev AS (SELECT hash FROM audit_event ORDER BY id DESC LIMIT 1)
+                 INSERT INTO audit_event (ts, category, action, user_name, station, object, attribute,
+                                          old_value, new_value, comment, outcome, details, prev_hash, hash)
+                 SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, (SELECT hash FROM prev),
+                        sha256(coalesce((SELECT hash FROM prev), ''::bytea)
+                               || convert_to(audit_payload($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12), 'UTF8'))
+                 RETURNING id",
+            )
+            .await?;
+        let mut ids = Vec::with_capacity(events.len());
+        for e in events {
+            let row = tx
+                .query_one(
+                    &st,
+                    &[
+                        &e.ts,
+                        &e.category.as_str(),
+                        &e.action,
+                        &e.user,
+                        &e.station,
+                        &e.object,
+                        &e.attribute,
+                        &e.old_value,
+                        &e.new_value,
+                        &e.comment,
+                        &e.outcome,
+                        &e.details,
+                    ],
+                )
+                .await?;
+            ids.push(row.get(0));
+        }
+        tx.commit().await?;
+        info!(count = ids.len(), user = %events[0].user, action = %events[0].action, "audit (batch)");
+        Ok(ids)
+    }
+
     /// Recompute the hash chain. Returns the id of the first row that does not match, or `None` if intact.
     pub async fn verify(&self) -> Result<Option<i64>, AuditError> {
         let c = self.client.lock().await;

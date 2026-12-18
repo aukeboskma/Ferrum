@@ -10,13 +10,81 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 - DEXPI-import: objectnamen zonder streepje (`YV-110311` wordt `YV110311`), gelijk aan
   de tags in PLC, EPLAN en SCADA; uit te zetten met `strip_dashes = false`. Het
   voorbeeldpatroon leest gebied en sectie uit 2-4 letters + 6 cijfers.
+- README is nu een Engelstalig overzicht met features, screenshots en roadmap; de
+  uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
+- Import uit AVEVA System Platform (Wonderware): een Galaxy dump (CSV, ook UTF-16) wordt
+  omgezet naar Ferrum-templates, objecten en PLC's. Templates worden opgebouwd uit hun
+  instances (UDA's, extensions, I/O, alarmen, historisering, deadband, eenheden); S7-
+  adressen (`PLC01.Fast.DB110,REAL4`, `DB10.DBD4`, `MX10.3`, ...) worden een adrespatroon
+  met `db`/`base` per object, afwijkingen worden overrides. Tagnamen naar de conventie
+  (`YV_110311` → `YV110311`), ontbrekende areas, ISA-88/95-niveaus uit de containment.
+  In `/eng` onder Importeren met preview, PLC-mapping, versies na opslaan en fouten;
+  ook `ferrum aveva`. Zie `docs/aveva-import.md`.
+- Engineering: Ferrum-bestanden (JSON of CSV) importeren via bestandskeuze, objecten
+  exporteren als Ferrum-bestand (templatebibliotheek), alarmen per object
+  (`overrides.<attr>.alarms`) en I/O per object loskoppelen (`-`).
+- Bulk opslaan is veel sneller: configuratie indexeert op naam en gebruikt voorbereide
+  statements, de audit trail schrijft een batch in één transactie (`record_many`);
+  12.000 objecten in ±7 s in plaats van ±33 s (debug-build).
+- Meertaligheid: Engels is de basistaal van alle schermen (operator, engineering, trend,
+  procesbeelden, faceplates), Nederlands wordt meegeleverd. Taal per gebruiker
+  (taalmenu, `language` per gebruiker, `[i18n] default_language`), extra talen als
+  catalogusbestand in `[i18n] dir`, datum- en getalnotatie per taal. Vertaalbare
+  omschrijvingen (`description_i18n`), alarmteksten (`message_i18n`), teksten in
+  procesbeelden (`<veld>_i18n`) en staptekstcatalogus per taal met terugval. Zie
+  `docs/i18n.md`.
+- Grafische procesbeelden (`/hmi`) en editor (`/hmi/edit`): lagen (P&ID, tanks/lijnen/
+  machines, waarden, tagnamen; operator mag lagen aan/uit zetten), vrij te plaatsen
+  leidingen met stromingsanimatie, symbolen, waarden met eigen opmaak, balken, knoppen en
+  afbeeldingen; tagnamen verschuifbaar of op een eigen laag. Symbooleditor met
+  toestanden op voorwaarden, faceplate-editor per template (waarden, Auto/Hand-knoppen,
+  setpoints, ISA-88-fasebediening, alarmen, trend) met rechtermuisknopmenu. Beelden,
+  symbolen en faceplates hebben eigen SemVer-versies (`hmi_doc`) en een vrijgegeven
+  versie voor operators (`hmi_release`); opslaan en vrijgeven geaudit.
+- `/api/write` neemt een optioneel veld `via` mee in de audit trail.
+- `deploy/examples/hmi-demo.json` en voorbeeld `hmi_demo_plc` (gesimuleerde S7).
+- MQTT-publisher (`ferrum-mqtt`, `[mqtt]` in de runtime): waarden en alarmen naar een
+  broker in een unified namespace met topics volgens de ISA-95-hiërarchie. Per attribuut
+  `publish` en `publish_deadband` op de template, per instantie te overschrijven, in het
+  engineeringscherm. Alleen bij wijziging, bundelen per `flush_ms`, retained, begrensde
+  wachtrij (alleen de nieuwste waarde per tag), alles opnieuw na een reconnect, oude topics
+  opruimen na een deploy. Alarmen als retained toestand per alarm, eventstroom en
+  overzicht. Node-status met last will, alleen de actieve node publiceert. TLS (eigen CA,
+  optioneel clientcertificaat) en login. Status in `/api/info` en het bedienscherm.
+  Belastingstest: `cargo run --release -p ferrum-mqtt --example bench`.
+- Trendtool (`/trend`): tot 16 pennen, trapjeslijn als standaard (deadband: een waarde
+  geldt tot de volgende, en elke pen begint met de waarde van vóór het venster), lange
+  periodes per schermkolom samengevat tot eerste/laatste/min/max zodat pieken zichtbaar
+  blijven, feiten als lijn of baan en dimensies als baan of achtergrondvlak (stap met
+  tekst), batch- en fasetijdlijn per unit, alarmen, cursor met referentie en Δ, zoomen
+  en schuiven, live meelopen, batches vergelijken vanaf de start, CSV, opgeslagen trends
+  en deelbare link. Klik op een fase opent een ingezoomde trend met de feiten van die
+  unit (of de opgeslagen faseweergave).
+- Stapteksten met fase per stapnummer (`step_text`, scope unit, template of `*`) en
+  faseweergaven (`phase_view`) in de configuratiedatabase; bewerken door een engineer
+  vanuit de trendtool, geaudit; werklijst van stappen zonder tekst (`/api/trend/missing`).
+- Historian: `reader::catalog`, `last_before`, `count` en `envelope`.
 - Engineeringscherm in de browser (`/eng`, rol `engineer`): objecten, templates
   (attributen, alarmen, scripts, batchkoppeling) en PLC's bewerken, wijzigingen vooraf
   controleren met de nieuwe versienummers, opslaan, deployen en historie bekijken;
   alles geaudit. `ConfigStore::preview` controleert wijzigingen zonder op te slaan.
 - Het deployplan noemt ook oudertemplates van gebruikte templates.
+- `ferrum-events`: tabel `batch_event` (ISA-88: batch en stap start/einde, hold, restart,
+  met workid en batchid) in de historian-database, en afleiding van events uit de
+  contexttags per unit.
+- `ferrum-dwh` en `ferrum-dwh`-CLI: datawarehouse in een aparte database met sterschema;
+  tijdgewogen uur- en minuutwaarden (correct bij deadband), soorten per tag (feit of
+  dimensie), batches, stappen en waarden per stap, rapportviews `rpt.*`, herladen bij
+  laat binnenkomende data, actief/stand-by via een advisory lock.
+- `ferrum-sim` en `ferrum-sim`-CLI: gesimuleerde zuivelinstallatie met werkorders,
+  batches, stappen, holds en deadband-logging, als historie of live.
+- `deploy/install-test-ubuntu.sh`: testmachine op kale Ubuntu 24.04 inrichten
+  (PostgreSQL + TimescaleDB, databases, Rust, bouwen, PLC-netwerkkaart, Claude Code, demo),
+  en `deploy/ferrum-dwh.service`.
+- Historian: tabel `backfill_range` registreert tijdvakken waarin samples te laat zijn
+  geschreven (`HistorianConfig::late_after`, standaard 5 minuten).
 - Rust-workspace met `ferrum-core` (waarden, kwaliteit, samples, SemVer-hulpfuncties).
 - `ferrum-s7`: S7Comm-driver voor S7-300/400 met STEP 7-adressen (Engels en Duits),
   leesoptimalisatie, echte bit-writes, per-item foutafhandeling, scan groups,

@@ -21,8 +21,13 @@ mod api;
 mod auth;
 mod config;
 mod eng;
+mod hmi;
+mod i18n;
 mod logfilter;
+mod mqtt;
 mod scripts;
+mod steptext;
+mod trend;
 
 use anyhow::Result;
 use clap::Parser;
@@ -69,6 +74,8 @@ struct Plan {
     running: Vec<(Kind, String, semver::Version)>,
     scripts: Vec<ferrum_model::ResolvedScript>,
     objects: Vec<api::ObjectInfo>,
+    /// Tags that are published via MQTT or have alarms, with their topic path.
+    mqtt: Vec<mqtt::TopicSource>,
 }
 
 async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
@@ -89,9 +96,11 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
                 parent: i.parent.clone(),
                 level: t.map(|t| t.level.to_string()).unwrap_or_default(),
                 description: i.description.clone(),
+                description_i18n: i.description_i18n.clone(),
             }
         })
         .collect();
+    let mqtt = mqtt::from_model(&model, &tags)?;
     let historize: std::collections::HashMap<Arc<str>, Option<f64>> = tags
         .iter()
         .filter(|t| t.historize)
@@ -120,9 +129,12 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
                 data_type: t.data_type,
                 writable: t.access == ferrum_model::Access::ReadWrite,
                 historize: t.historize,
+                publish: t.publish,
                 unit: t.unit.clone(),
                 description: t.description.clone(),
+                description_i18n: t.description_i18n.clone(),
                 alarms: t.alarms.clone(),
+                role: t.role,
             })
         })
         .collect();
@@ -134,6 +146,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
         running,
         scripts,
         objects,
+        mqtt,
     })
 }
 
@@ -147,6 +160,19 @@ impl Audit {
         if let Some(a) = &self.log {
             if let Err(err) = a.record(&e.station(self.station.clone())).await {
                 warn!(error = %err, "could not write audit event");
+            }
+        }
+    }
+
+    /// Many events in one transaction (bulk saves).
+    pub async fn record_many(&self, events: Vec<AuditEvent>) {
+        if let Some(a) = &self.log {
+            let events: Vec<AuditEvent> = events
+                .into_iter()
+                .map(|e| e.station(self.station.clone()))
+                .collect();
+            if let Err(err) = a.record_many(&events).await {
+                warn!(error = %err, count = events.len(), "could not write audit events");
             }
         }
     }
@@ -193,11 +219,15 @@ async fn main() -> Result<()> {
                     data_type: t.address.data_type,
                     writable: false,
                     historize: true,
+                    publish: cfg.mqtt.as_ref().is_some_and(|m| m.publish_all_tags),
                     unit: None,
                     description: String::new(),
+                    description_i18n: Default::default(),
                     alarms: Vec::new(),
+                    role: None,
                 })
-                .collect();
+                .collect::<Vec<api::TagInfo>>();
+            let mqtt = mqtt::from_tags(&tags);
             Plan {
                 drivers,
                 tags,
@@ -206,6 +236,7 @@ async fn main() -> Result<()> {
                 running: Vec::new(),
                 scripts: Vec::new(),
                 objects: Vec::new(),
+                mqtt,
             }
         }
     };
@@ -271,6 +302,10 @@ async fn main() -> Result<()> {
         (Some(_), None) => anyhow::bail!("[redundancy] needs [config_db]"),
         _ => None,
     };
+    let node_id = redundancy
+        .as_ref()
+        .map_or_else(|| audit.station.clone(), |r| r.1.clone());
+    let mqtt = mqtt::Mqtt::new(cfg.mqtt.clone(), node_id, live.clone())?;
     let mut active = redundancy.is_none();
     let mut last_renew = tokio::time::Instant::now();
     let mut handles = if active {
@@ -283,6 +318,7 @@ async fn main() -> Result<()> {
     let (script_tx, script_rx) = tokio::sync::mpsc::channel(1024);
     spawn_script_events(&live, &audit, script_rx);
     let mut host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
+    let mut publisher = if active { mqtt.start(&plan.mqtt) } else { None };
     if let Some(a) = &cfg.api {
         if a.users.is_empty() {
             warn!("[api] has no users; nobody can log in");
@@ -294,9 +330,15 @@ async fn main() -> Result<()> {
             audit_log: audit_log.clone(),
             historian_conn: historian_conn.clone(),
             config: store.as_ref().map(|s| s.0.clone()),
+            config_conn: match &cfg.config_db {
+                Some(c) => Some(config::expand_env(&c.conn)?),
+                None => None,
+            },
             node: store
                 .as_ref()
                 .map_or_else(|| "local".to_string(), |s| s.1.clone()),
+            i18n: Arc::new(i18n::Catalogs::load(&cfg.i18n)?),
+            mqtt_prefix: cfg.mqtt.as_ref().map(|m| m.prefix.clone()),
         });
         let listener = tokio::net::TcpListener::bind(&a.bind).await?;
         info!(bind = %a.bind, "operator API listening");
@@ -335,6 +377,10 @@ async fn main() -> Result<()> {
                 }
                 let hs = historian.stats().borrow().clone();
                 info!(connected = hs.connected, written = hs.written, buffered = hs.buffered, dropped = hs.dropped, "historian status");
+                if let Some(p) = &publisher {
+                    let m = p.status().borrow().clone();
+                    info!(connected = m.connected, topics = m.topics, published = m.published, suppressed = m.suppressed, coalesced = m.coalesced, error = ?m.last_error, "mqtt status");
+                }
             }
             _ = lease_tick.tick(), if redundancy.is_some() => {
                 let (Some((s, _, _)), Some((group, me, ttl))) = (&store, &redundancy) else { continue };
@@ -348,6 +394,7 @@ async fn main() -> Result<()> {
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             set_role(&live, true, true);
                             host = start_scripts(&plan, &cfg.scripts, true, &live, &script_tx);
+                            publisher = mqtt.start(&plan.mqtt);
                             audit.record(AuditEvent::new(Category::System, "became_active", "ferrum-runtime").object(group.clone())).await;
                         }
                     }
@@ -355,6 +402,7 @@ async fn main() -> Result<()> {
                         if active {
                             warn!(group = %group, "another node holds the lease: becoming STANDBY");
                             stop_scripts(&mut host).await;
+                            mqtt.stop(&mut publisher).await;
                             demote(&mut handles, &live, &plan).await;
                             active = false;
                             set_role(&live, true, false);
@@ -366,6 +414,7 @@ async fn main() -> Result<()> {
                         if active && last_renew.elapsed() >= *ttl * 4 / 5 {
                             error!(error = %e, "lease cannot be renewed: stopping drivers (fencing)");
                             stop_scripts(&mut host).await;
+                            mqtt.stop(&mut publisher).await;
                             demote(&mut handles, &live, &plan).await;
                             active = false;
                             set_role(&live, true, false);
@@ -382,6 +431,7 @@ async fn main() -> Result<()> {
                         Ok(p) => {
                             info!(from = ?plan.deployment, to = ?p.deployment, "new deployment, restarting drivers");
                             stop_scripts(&mut host).await;
+                            mqtt.stop(&mut publisher).await;
                             for (_, d) in &handles {
                                 d.shutdown().await;
                             }
@@ -389,6 +439,7 @@ async fn main() -> Result<()> {
                             handles = if active { start(max_interval, &plan, &historian, &audit, &live) } else { Vec::new() };
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
+                            publisher = if active { mqtt.start(&plan.mqtt) } else { None };
                             if let Err(e) = s.report_running(node, &plan.running).await {
                                 warn!(error = %e, "could not report running objects");
                             }
@@ -410,6 +461,9 @@ async fn main() -> Result<()> {
     for (_, d) in &handles {
         d.shutdown().await;
     }
+    // After the drivers, so the final (out of service) values still go out.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    mqtt.stop(&mut publisher).await;
     if let (Some((s, _, _)), Some((group, me, _)), true) = (&store, &redundancy, active) {
         // Hand over at once instead of letting the lease expire.
         let _ = s.release(group, me).await;
