@@ -67,6 +67,7 @@ struct Plan {
     deployment: Option<i64>,
     running: Vec<(Kind, String, semver::Version)>,
     scripts: Vec<ferrum_model::ResolvedScript>,
+    objects: Vec<api::ObjectInfo>,
 }
 
 async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
@@ -74,6 +75,22 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
     let model = store.deployed(node).await?;
     let (drivers, tags) = ferrum_model::runtime::driver_configs(&model)?;
     let scripts = ferrum_model::runtime::scripts(&model)?;
+    let objects = model
+        .instances
+        .iter()
+        .map(|i| {
+            let t = model.templates.iter().find(|t| t.name == i.template);
+            api::ObjectInfo {
+                name: i.name.clone(),
+                template: i.template.clone(),
+                template_version: t.map(|t| t.version.to_string()).unwrap_or_default(),
+                version: i.version.to_string(),
+                parent: i.parent.clone(),
+                level: t.map(|t| t.level.to_string()).unwrap_or_default(),
+                description: i.description.clone(),
+            }
+        })
+        .collect();
     let historize: HashSet<Arc<str>> = tags
         .iter()
         .filter(|t| t.historize)
@@ -115,6 +132,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
         deployment,
         running,
         scripts,
+        objects,
     })
 }
 
@@ -186,6 +204,7 @@ async fn main() -> Result<()> {
                 deployment: None,
                 running: Vec::new(),
                 scripts: Vec::new(),
+                objects: Vec::new(),
             }
         }
     };
@@ -565,6 +584,9 @@ fn start_scripts(
     live: &Arc<api::Live>,
     events: &tokio::sync::mpsc::Sender<scripts::ScriptEvent>,
 ) -> Option<scripts::ScriptHost> {
+    if let Ok(mut o) = live.objects.write() {
+        *o = plan.objects.clone();
+    }
     if let Ok(mut st) = live.scripts.write() {
         *st = plan
             .scripts

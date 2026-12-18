@@ -47,4 +47,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 - `ferrum-step7` en `ferrum step7`: symbooltabel (.SDF/.ASC/.SEQ) en AWL-bronnen
   (UDT's, DB's, FB-interfaces) inlezen en per DB-element het absolute adres berekenen;
   uitvoer in het tag-CSV-formaat van de runtime.
+- Bedienscherm: tab Objecten met ISA-95-objectboom en faceplate per object (waarden,
+  schrijven, alarmen, scripts, versies); `GET /api/objects`.
+- Alarmmeldingen tonen REAL-waarden met hooguit 2 decimalen.
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

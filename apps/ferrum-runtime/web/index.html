@@ -46,6 +46,28 @@
   dialog label { display:block; margin:8px 0 4px; color:var(--muted); font-size:12px; }
   dialog input, dialog textarea { width:100%; }
   .err { color:var(--bad); min-height:1.4em; }
+  #view-objects { grid-template-columns: 320px minmax(0,1fr); }
+  @media (max-width: 1000px) { #view-objects { grid-template-columns: 1fr; } }
+  .tree ul { list-style:none; margin:0; padding-left:16px; }
+  .tree > ul { padding:6px 8px; }
+  .tree li > div { display:flex; gap:6px; align-items:center; padding:2px 6px; border-radius:5px; cursor:pointer; white-space:nowrap; }
+  .tree li > div:hover { background:color-mix(in srgb, var(--accent) 6%, transparent); }
+  .tree li > div.sel { background:color-mix(in srgb, var(--accent) 14%, transparent); }
+  .tree .tw { width:14px; text-align:center; color:var(--muted); flex:none; }
+  .tree .lvl { font-size:10px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  .tree .bad { color:var(--bad); }
+  .fp-head { padding:12px; border-bottom:1px solid var(--line); }
+  .fp-head h3 { margin:0 0 4px; font-size:18px; }
+  .crumbs a { color:var(--accent); cursor:pointer; text-decoration:none; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; padding:12px; }
+  .tile { border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .tile .n { color:var(--muted); font-size:12px; }
+  .tile .val { font-size:24px; font-variant-numeric:tabular-nums; margin:2px 0; }
+  .tile .u { font-size:13px; color:var(--muted); margin-left:4px; }
+  .tile .acts { display:flex; gap:6px; margin-top:6px; }
+  .tile.alarm { border-color:var(--bad); }
+  .fp-sub { padding:0 12px 12px; }
+  .fp-sub h4 { margin:8px 0 4px; font-size:12px; color:var(--muted); font-weight:500; text-transform:uppercase; letter-spacing:.04em; }
 </style>
 </head>
 <body>
@@ -53,7 +75,7 @@
   <h1>Ferrum</h1>
   <span class="meta" id="meta">verbinden…</span>
   <span class="spacer"></span>
-  <nav><button class="on" data-view="live">Live</button><button data-view="audit" id="tab-audit" hidden>Audit</button></nav>
+  <nav><button class="on" data-view="live">Live</button><button data-view="objects" id="tab-objects" hidden>Objecten</button><button data-view="audit" id="tab-audit" hidden>Audit</button></nav>
   <span class="meta" id="who"></span>
 </header>
 <section id="alarms"><h2>Alarmen <span class="pill" id="alarm-count">0</span></h2>
@@ -76,6 +98,13 @@
       <div id="detail" class="muted" style="margin-top:8px"></div></div>
   </section>
 </main>
+<main id="view-objects" hidden>
+  <section>
+    <h2>Objecten <input id="tree-filter" placeholder="Zoeken" style="margin-left:auto;width:150px"></h2>
+    <div class="scroll tree" id="tree"></div>
+  </section>
+  <section id="faceplate"><div class="pad muted">Kies een object in de boom.</div></section>
+</main>
 <main id="view-audit" hidden style="grid-template-columns:1fr">
   <section><h2>Audit trail <span class="muted">(laatste 200)</span><button class="btn sec" id="audit-reload" style="margin-left:auto">Vernieuwen</button></h2>
     <div class="scroll"><table><thead><tr><th>Tijd</th><th>Gebruiker</th><th>Soort</th><th>Actie</th><th>Object</th><th>Oud → nieuw</th><th>Resultaat</th><th>Opmerking</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
@@ -96,6 +125,8 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tags = new Map(), values = new Map(), rowEls = new Map();
 let info = {}, selected = null;
+let objects = new Map(), children = new Map(), openNodes = new Set(), currentObj = null, lastAlarms = [];
+const tileEls = new Map();
 
 function fmt(v) { if (v === null || v === undefined) return '–'; if (typeof v === 'number') return Number.isInteger(v) ? v : v.toFixed(Math.abs(v) < 10 ? 3 : 2); return String(v); }
 function qclass(s) { return !s ? 'q-unc' : s.good ? 'q-good' : (s.q.startsWith('bad') ? 'q-bad' : 'q-unc'); }
@@ -114,6 +145,7 @@ function render() {
   }
 }
 function update(name) {
+  updateTile(name);
   const tr = rowEls.get(name), s = values.get(name); if (!tr) return;
   tr.children[1].textContent = s ? fmt(s.v) : '–';
   tr.children[1].className = 'v ' + qclass(s);
@@ -167,6 +199,7 @@ async function loadAudit() {
 }
 const phaseText = { active_unacked: 'actief, niet bevestigd', active_acked: 'actief, bevestigd', returned_unacked: 'hersteld, niet bevestigd' };
 function renderAlarms(list) {
+  lastAlarms = list; if (currentObj) renderFpAlarms(); markTree();
   const b = $('#alarm-rows'); b.textContent = '';
   $('#alarm-count').textContent = list.length; $('#alarm-empty').hidden = list.length > 0;
   for (const a of list) {
@@ -192,6 +225,95 @@ function connect() {
   };
   ws.onclose = () => { $('#meta').textContent = 'verbinding weg, opnieuw…'; setTimeout(start, 2000); };
 }
+// ---- Object view: ISA-95 tree and faceplates ----
+const levelText = { enterprise: 'bedrijf', site: 'locatie', area: 'gebied', process_cell: 'proceslijn', unit: 'unit', equipment_module: 'equipment module', control_module: 'control module' };
+function objOf(tag) { return tag.split('.')[0]; }
+async function loadObjects() {
+  let list = [];
+  try { list = await api('/api/objects'); } catch { }
+  objects = new Map(list.map(o => [o.name, o])); children = new Map();
+  for (const o of list) { const p = o.parent && objects.has(o.parent) ? o.parent : ''; if (!children.has(p)) children.set(p, []); children.get(p).push(o.name); }
+  for (const c of children.values()) c.sort((a, b) => a.localeCompare(b, 'nl', { numeric: true }));
+  $('#tab-objects').hidden = list.length === 0;
+  renderTree();
+  if (currentObj && objects.has(currentObj)) showObject(currentObj);
+}
+function subtreeMatches(name, f) { return name.toLowerCase().includes(f) || (objects.get(name)?.description || '').toLowerCase().includes(f) || (children.get(name) || []).some(c => subtreeMatches(c, f)); }
+function renderTree() {
+  const f = $('#tree-filter').value.trim().toLowerCase();
+  const build = parent => {
+    const ul = document.createElement('ul');
+    for (const n of children.get(parent) || []) {
+      if (f && !subtreeMatches(n, f)) continue;
+      const o = objects.get(n), kids = children.get(n) || [], open = f || openNodes.has(n);
+      const li = document.createElement('li'), row = document.createElement('div');
+      row.dataset.obj = n; if (n === currentObj) row.className = 'sel';
+      row.innerHTML = `<span class="tw">${kids.length ? (open ? '▾' : '▸') : ''}</span><span class="nm">${esc(n)}</span><span class="lvl">${esc(levelText[o.level] || o.level)}</span><span class="muted" style="overflow:hidden;text-overflow:ellipsis">${esc(o.description)}</span>`;
+      row.onclick = ev => { if (ev.target.classList.contains('tw')) { openNodes.has(n) ? openNodes.delete(n) : openNodes.add(n); renderTree(); } else showObject(n); };
+      li.appendChild(row);
+      if (kids.length && open) li.appendChild(build(n));
+      ul.appendChild(li);
+    }
+    return ul;
+  };
+  const t = $('#tree'); t.textContent = ''; t.appendChild(build('')); markTree();
+}
+function markTree() {
+  const inAlarm = new Set(lastAlarms.map(a => objOf(a.tag)));
+  document.querySelectorAll('#tree [data-obj]').forEach(r => r.querySelector('.nm').classList.toggle('bad', inAlarm.has(r.dataset.obj)));
+}
+function pathOf(name) { const p = []; let c = name, g = 0; while (c && objects.has(c) && g++ < 64) { p.unshift(c); c = objects.get(c).parent; } return p; }
+function showObject(name) {
+  currentObj = name; const o = objects.get(name); if (!o) return;
+  for (const p of pathOf(name).slice(0, -1)) openNodes.add(p);
+  renderTree();
+  const own = [...tags.values()].filter(t => objOf(t.name) === name);
+  const fp = $('#faceplate'); tileEls.clear();
+  fp.innerHTML = `<div class="fp-head"><div class="crumbs muted">${pathOf(name).map(p => `<a data-go="${esc(p)}">${esc(p)}</a>`).join(' / ')}</div>
+    <h3>${esc(name)}</h3><div>${esc(o.description)}</div>
+    <div class="muted" style="margin-top:4px">${esc(levelText[o.level] || o.level)} · template ${esc(o.template)} v${esc(o.template_version)} · object v${esc(o.version)}</div></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="fp-sub"><div id="fp-alarms"></div><div id="fp-scripts"></div><div id="fp-children"></div></div>`;
+  fp.querySelectorAll('[data-go]').forEach(a => a.onclick = () => showObject(a.dataset.go));
+  const tiles = $('#tiles');
+  if (!own.length) tiles.innerHTML = '<div class="muted">Dit object heeft zelf geen tags.</div>';
+  for (const t of own) {
+    const d = document.createElement('div'); d.className = 'tile';
+    d.innerHTML = `<div class="n" title="${esc(t.address)}">${esc(t.name.slice(name.length + 1))}</div><div><span class="val">–</span><span class="u">${esc(t.unit)}</span></div><div class="q muted"></div><div class="acts"><button class="btn sec small" data-a="trend">Trend</button>${t.writable && info.can_write ? '<button class="btn small" data-a="write">Schrijven…</button>' : ''}</div>`;
+    d.querySelector('[data-a=trend]').onclick = () => { $('#filter').value = name + '.'; showView('live'); render(); select(t.name); };
+    const w = d.querySelector('[data-a=write]'); if (w) w.onclick = () => openWrite(t);
+    tiles.appendChild(d); tileEls.set(t.name, d); updateTile(t.name);
+  }
+  const kids = children.get(name) || [];
+  $('#fp-children').innerHTML = kids.length ? `<h4>Onderdelen (${kids.length})</h4>` + kids.map(k => `<a class="pill" style="cursor:pointer;display:inline-block;margin:0 4px 4px 0" data-go="${esc(k)}">${esc(k)}</a>`).join('') : '';
+  $('#fp-children').querySelectorAll('[data-go]').forEach(a => a.onclick = () => showObject(a.dataset.go));
+  renderFpAlarms(); loadFpScripts();
+}
+function updateTile(tag) {
+  const d = tileEls.get(tag); if (!d) return; const s = values.get(tag);
+  const v = d.querySelector('.val'); v.textContent = s ? (typeof s.v === 'boolean' ? (s.v ? 'aan' : 'uit') : fmt(s.v)) : '–'; v.className = 'val ' + qclass(s);
+  d.querySelector('.q').textContent = s ? `${s.q} · ${time(s.ts)}` : 'nog geen waarde';
+  d.classList.toggle('alarm', lastAlarms.some(a => a.tag === tag));
+}
+function renderFpAlarms() {
+  const el = $('#fp-alarms'); if (!el || !currentObj) return;
+  const own = lastAlarms.filter(a => objOf(a.tag) === currentObj);
+  el.innerHTML = own.length ? '<h4>Alarmen</h4>' + own.map(a => `<div><span class="prio p${esc(a.priority)}">${esc(a.priority)}</span> ${esc(a.message)} <span class="muted">(${esc(phaseText[a.phase] || a.phase)})</span></div>`).join('') : '';
+  tileEls.forEach((_, t) => updateTile(t));
+}
+async function loadFpScripts() {
+  const el = $('#fp-scripts'); if (!el || !currentObj) return;
+  let all = {}; try { all = await api('/api/scripts'); } catch { }
+  const own = Object.entries(all).filter(([id]) => objOf(id) === currentObj);
+  el.innerHTML = own.length ? '<h4>Scripts</h4><table><thead><tr><th>Script</th><th>Trigger</th><th>Runs</th><th>Fouten</th><th>Laatste fout</th></tr></thead><tbody>' +
+    own.map(([id, s]) => `<tr><td>${esc(id.slice(currentObj.length + 1))}</td><td class="muted">${esc(s.trigger)}</td><td>${s.runs}</td><td class="${s.errors ? 'q-bad' : ''}">${s.errors}</td><td class="q-bad" style="white-space:normal">${esc(s.last_error)}</td></tr>`).join('') + '</tbody></table>' : '';
+}
+function showView(v) {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.view === v));
+  for (const k of ['live', 'objects', 'audit']) $('#view-' + k).hidden = k !== v;
+  if (v === 'audit') loadAudit();
+}
+
 async function start() {
   try {
     info = await api('/api/info');
@@ -199,16 +321,14 @@ async function start() {
     const devs = info.devices.map(d => `<span class="dot" style="background:${d.status.state.state === 'connected' ? 'var(--good)' : 'var(--bad)'}"></span>${esc(d.name)}`).join(' ');
     $('#meta').innerHTML = `node ${esc(info.node)}${info.role && info.role !== 'single' ? ` (${info.role === 'active' ? 'actief' : 'stand-by'})` : ''} · v${esc(info.version)} · deployment ${info.deployment ?? '–'} · ${info.tags} tags · ${devs}`;
     $('#who').textContent = info.user; $('#tab-audit').hidden = !info.can_audit;
-    render(); connect();
+    render(); connect(); loadObjects();
   } catch (e) { $('#meta').textContent = 'fout: ' + e.message; setTimeout(start, 5000); }
 }
 $('#filter').oninput = render; $('#range').onchange = trend; $('#audit-reload').onclick = loadAudit;
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  $('#view-live').hidden = b.dataset.view !== 'live'; $('#view-audit').hidden = b.dataset.view !== 'audit';
-  if (b.dataset.view === 'audit') loadAudit();
-});
+$('#tree-filter').oninput = renderTree;
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
 setInterval(() => { if (selected) trend(); }, 30000);
+setInterval(() => { if (currentObj && !$('#view-objects').hidden) loadFpScripts(); }, 10000);
 start();
 </script>
 </body>

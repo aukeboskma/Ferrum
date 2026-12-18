@@ -68,7 +68,15 @@ impl AlarmDef {
     }
 
     pub fn render(&self, value: &Value) -> String {
-        self.message.replace("{value}", &value.to_string())
+        let text = match value {
+            // Floats: at most 2 decimals, without trailing zeros (71.65093 -> 71.65).
+            Value::Real(f) => {
+                let t = format!("{f:.2}");
+                t.trim_end_matches('0').trim_end_matches('.').to_string()
+            }
+            other => other.to_string(),
+        };
+        self.message.replace("{value}", &text)
     }
 }
 
@@ -107,5 +115,18 @@ mod tests {
         };
         assert_eq!(a.evaluate(&Value::Bool(true), false), Some(true));
         assert_eq!(a.evaluate(&Value::Int(0), false), Some(false));
+    }
+
+    #[test]
+    fn real_value_is_rounded_in_message() {
+        let a = AlarmDef {
+            name: "HI".into(),
+            condition: Condition::Above { limit: 1.0 },
+            priority: 2,
+            message: "hoog: {value}".into(),
+            deadband: 0.0,
+        };
+        assert_eq!(a.render(&Value::Real(71.65093)), "hoog: 71.65");
+        assert_eq!(a.render(&Value::Real(80.0)), "hoog: 80");
     }
 }

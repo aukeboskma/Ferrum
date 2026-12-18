@@ -62,6 +62,20 @@ pub struct Live {
     pub alarms: std::sync::Mutex<AlarmEngine>,
     pub alarm_tx: broadcast::Sender<Arc<Vec<Transition>>>,
     pub scripts: RwLock<std::collections::BTreeMap<String, crate::scripts::ScriptStatus>>,
+    /// Deployed objects (instances) for the object view.
+    pub objects: RwLock<Vec<ObjectInfo>>,
+}
+
+/// One deployed instance, for the object tree and faceplates.
+#[derive(Debug, Clone, Serialize)]
+pub struct ObjectInfo {
+    pub name: String,
+    pub template: String,
+    pub template_version: String,
+    pub version: String,
+    pub parent: Option<String>,
+    pub level: String,
+    pub description: String,
 }
 
 /// Why a write was refused.
@@ -113,6 +127,7 @@ impl Live {
             deployment: RwLock::new(None),
             role: RwLock::new("single"),
             scripts: RwLock::new(Default::default()),
+            objects: RwLock::new(Vec::new()),
             tx,
         })
     }
@@ -238,6 +253,7 @@ pub fn router(state: St) -> Router {
         .route("/api/audit", get(audit))
         .route("/api/alarms", get(alarms))
         .route("/api/scripts", get(scripts))
+        .route("/api/objects", get(objects))
         .route("/api/alarms/ack", post(ack))
         .route("/api/alarms/journal", get(journal))
         .with_state(state)
@@ -466,6 +482,19 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
             (e.status(), e.to_string()).into_response()
         }
     }
+}
+
+async fn objects(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    let list = st
+        .live
+        .objects
+        .read()
+        .map(|o| o.clone())
+        .unwrap_or_default();
+    Json(list).into_response()
 }
 
 async fn scripts(State(st): State<St>, headers: HeaderMap) -> Response {

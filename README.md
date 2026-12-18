@@ -176,6 +176,14 @@ ferrum running --node node1                       # welke versie draait er echt
 - `ferrum-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
   pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
 
+### Objectweergave
+
+Draait de runtime met `[config_db]`, dan heeft het bedienscherm een tab **Objecten**: links
+de ISA-95-boom van alle gedeployde objecten (gebied, proceslijn, unit, ...), rechts een
+faceplate van het gekozen object met zijn waarden als tegels, schrijfknoppen, actieve
+alarmen, de status van zijn scripts, template- en objectversie en de onderdelen eronder.
+Objecten met een actief alarm staan rood in de boom. `GET /api/objects` levert de lijst.
+
 ## STEP 7 Classic-projecten
 
 Uit de SIMATIC Manager heb je twee exports nodig:
