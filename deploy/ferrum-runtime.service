@@ -1,0 +1,24 @@
+# systemd unit voor de Ferrum datalogger.
+#   sudo cp target/release/ferrum-runtime /usr/local/bin/
+#   sudo mkdir -p /etc/ferrum && sudo cp deploy/runtime.example.toml /etc/ferrum/runtime.toml
+#   echo 'FERRUM_DB_PASSWORD=...' | sudo tee /etc/ferrum/runtime.env && sudo chmod 600 /etc/ferrum/runtime.env
+#   sudo cp deploy/ferrum-runtime.service /etc/systemd/system/ && sudo systemctl enable --now ferrum-runtime
+[Unit]
+Description=Ferrum runtime (datalogger en bedien-API)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ferrum
+EnvironmentFile=-/etc/ferrum/runtime.env
+ExecStart=/usr/local/bin/ferrum-runtime --config /etc/ferrum/runtime.toml
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

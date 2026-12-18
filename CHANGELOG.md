@@ -18,7 +18,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   ruwe en geaggregeerde queries.
 - `ferrum-audit`: audit trail in een aparte database, append-only (trigger) met
   SHA-256-hashketen en verificatie.
-- `ferrum-logger`: datalogger-service (PLC's naar historian, systeemgebeurtenissen naar
+- `ferrum-runtime`: datalogger-service (PLC's naar historian, systeemgebeurtenissen naar
   audit), TOML-configuratie met CSV-import van tags, systemd-unit.
 - `ferrum-model`: objectmodel met templates (overerving, adrespatronen), instanties,
   ISA-88/95-hiërarchie, SemVer per object afgeleid uit de wijziging, deployplan,
@@ -26,6 +26,9 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 - `ferrum-config`: configuratiedatabase met onveranderlijke versies per object,
   deployments per node en rapportage van draaiende versies.
 - `ferrum` CLI: import, series, delete, validate, tags, export, deploy, history, running.
-- `ferrum-logger` kan zijn configuratie uit de configuratiedatabase halen (`[config_db]`),
+- `ferrum-runtime` kan zijn configuratie uit de configuratiedatabase halen (`[config_db]`),
   logt alleen attributen met *historize*, en pikt nieuwe deployments automatisch op.
+- `ferrum-runtime` (was `ferrum-logger`): bedien-API met REST en WebSocket, HTTP Basic
+  login met Argon2 en rollen (viewer/operator/engineer), bediening met audit van elke
+  poging, historie-endpoint, en een eerste HTML5-bedienscherm (live, trend, schrijven, audit).
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

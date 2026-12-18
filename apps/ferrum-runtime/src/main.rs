@@ -1,4 +1,4 @@
-//! `ferrum-logger`: the datalogger service.
+//! `ferrum-runtime`: the datalogger service.
 //!
 //! Polls PLCs and writes changes to the historian. Service events (start,
 //! stop, PLC connected/disconnected, new deployment) go to the audit database
@@ -13,10 +13,12 @@
 //! * `[[plc]]` sections (and CSV) in the TOML: every tag is stored. Handy for a quick start.
 //!
 //! ```text
-//! ferrum-logger --config /etc/ferrum/logger.toml
-//! ferrum-logger --config logger.toml --check     # validate only
+//! ferrum-runtime --config /etc/ferrum/runtime.toml
+//! ferrum-runtime --config runtime.toml --check     # validate only
 //! ```
 
+mod api;
+mod auth;
 mod config;
 
 use anyhow::Result;
@@ -33,16 +35,19 @@ use tracing::{error, info, warn};
 
 #[derive(Parser)]
 #[command(
-    name = "ferrum-logger",
+    name = "ferrum-runtime",
     version,
-    about = "Ferrum datalogger: S7 PLCs to the historian"
+    about = "Ferrum runtime node: S7 drivers, historian, operator API"
 )]
 struct Cli {
+    /// Print an Argon2 hash for a password (for `[[api.user]]`) and exit.
+    #[arg(long, value_name = "PASSWORD")]
+    hash_password: Option<String>,
     #[arg(
         long,
         short,
-        env = "FERRUM_LOGGER_CONFIG",
-        default_value = "/etc/ferrum/logger.toml"
+        env = "FERRUM_RUNTIME_CONFIG",
+        default_value = "/etc/ferrum/runtime.toml"
     )]
     config: PathBuf,
     /// Validate the configuration and exit.
@@ -56,6 +61,7 @@ struct Cli {
 /// What to run: driver configs plus which tags go to the historian (`None` = all).
 struct Plan {
     drivers: Vec<DriverConfig>,
+    tags: Vec<api::TagInfo>,
     historize: Option<Arc<HashSet<Arc<str>>>>,
     deployment: Option<i64>,
     running: Vec<(Kind, String, semver::Version)>,
@@ -83,21 +89,37 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
             .iter()
             .map(|t| (Kind::Template, t.name.clone(), t.version.clone())),
     );
+    let infos = tags
+        .iter()
+        .filter_map(|t| {
+            Some(api::TagInfo {
+                name: t.name.clone(),
+                device: t.device.clone()?,
+                address: t.address.as_ref()?.to_string(),
+                data_type: t.data_type,
+                writable: t.access == ferrum_model::Access::ReadWrite,
+                historize: t.historize,
+                unit: t.unit.clone(),
+                description: t.description.clone(),
+            })
+        })
+        .collect();
     Ok(Plan {
         drivers,
+        tags: infos,
         historize: Some(Arc::new(historize)),
         deployment,
         running,
     })
 }
 
-struct Audit {
+pub struct Audit {
     log: Option<Arc<AuditLog>>,
     station: String,
 }
 
 impl Audit {
-    async fn record(&self, e: AuditEvent) {
+    pub async fn record(&self, e: AuditEvent) {
         if let Some(a) = &self.log {
             if let Err(err) = a.record(&e.station(self.station.clone())).await {
                 warn!(error = %err, "could not write audit event");
@@ -114,6 +136,10 @@ async fn main() -> Result<()> {
         )
         .init();
     let cli = Cli::parse();
+    if let Some(pw) = &cli.hash_password {
+        println!("{}", auth::hash_password(pw).map_err(anyhow::Error::msg)?);
+        return Ok(());
+    }
     let cfg = config::Config::load(&cli.config)?;
     let base = cli.config.parent().map(PathBuf::from).unwrap_or_default();
 
@@ -127,12 +153,34 @@ async fn main() -> Result<()> {
     };
     let mut plan = match &store {
         Some((s, node, _)) => plan_from_db(s, node).await?,
-        None => Plan {
-            drivers: cfg.drivers(&base)?,
-            historize: None,
-            deployment: None,
-            running: Vec::new(),
-        },
+        None => {
+            let drivers = cfg.drivers(&base)?;
+            let tags = drivers
+                .iter()
+                .flat_map(|d| {
+                    d.groups
+                        .iter()
+                        .flat_map(move |g| g.tags.iter().map(move |t| (d.name.clone(), t)))
+                })
+                .map(|(dev, t)| api::TagInfo {
+                    name: t.name.clone(),
+                    device: dev,
+                    address: t.address.to_string(),
+                    data_type: t.address.data_type,
+                    writable: false,
+                    historize: true,
+                    unit: None,
+                    description: String::new(),
+                })
+                .collect();
+            Plan {
+                drivers,
+                tags,
+                historize: None,
+                deployment: None,
+                running: Vec::new(),
+            }
+        }
     };
     let tag_count: usize = plan
         .drivers
@@ -159,31 +207,55 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
-    let historian = Historian::start(HistorianConfig::new(config::expand_env(
-        &cfg.historian.conn,
-    )?));
-    let audit = Arc::new(Audit {
-        log: match &cfg.audit {
-            Some(a) => match AuditLog::connect(&config::expand_env(&a.conn)?).await {
-                Ok(l) => Some(Arc::new(l)),
-                Err(e) => {
-                    error!(error = %e, "audit database unavailable; service events are only logged locally");
-                    None
-                }
-            },
-            None => None,
+    let historian_conn = config::expand_env(&cfg.historian.conn)?;
+    let historian = Historian::start(HistorianConfig::new(historian_conn.clone()));
+    let audit_log = match &cfg.audit {
+        Some(a) => match AuditLog::connect(&config::expand_env(&a.conn)?).await {
+            Ok(l) => Some(Arc::new(l)),
+            Err(e) => {
+                error!(error = %e, "audit database unavailable; service events are only logged locally");
+                None
+            }
         },
+        None => None,
+    };
+    let audit = Arc::new(Audit {
+        log: audit_log.clone(),
         station: std::env::var("HOSTNAME").unwrap_or_else(|_| "ferrum".into()),
     });
     audit
         .record(
-            AuditEvent::new(Category::System, "service_start", "ferrum-logger")
+            AuditEvent::new(Category::System, "service_start", "ferrum-runtime")
                 .details(serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "plcs": plan.drivers.len(), "tags": tag_count, "deployment": plan.deployment })),
         )
         .await;
-    info!(plcs = plan.drivers.len(), tags = tag_count, deployment = ?plan.deployment, "ferrum-logger starting");
+    info!(plcs = plan.drivers.len(), tags = tag_count, deployment = ?plan.deployment, "ferrum-runtime starting");
 
-    let mut handles = start(&plan, &historian, &audit);
+    let live = api::Live::new();
+    let mut handles = start(&plan, &historian, &audit, &live);
+    live.install(plan.tags.clone(), &handles, plan.deployment);
+    if let Some(a) = &cfg.api {
+        if a.users.is_empty() {
+            warn!("[api] has no users; nobody can log in");
+        }
+        let state = Arc::new(api::ApiState {
+            live: live.clone(),
+            auth: auth::Authenticator::new(a.users.clone()),
+            audit: audit.clone(),
+            audit_log: audit_log.clone(),
+            historian_conn: historian_conn.clone(),
+            node: store
+                .as_ref()
+                .map_or_else(|| "local".to_string(), |s| s.1.clone()),
+        });
+        let listener = tokio::net::TcpListener::bind(&a.bind).await?;
+        info!(bind = %a.bind, "operator API listening");
+        tokio::spawn(async move {
+            if let Err(e) = axum::serve(listener, api::router(state)).await {
+                error!(error = %e, "API server stopped");
+            }
+        });
+    }
     if let Some((s, node, _)) = &store {
         if let Err(e) = s.report_running(node, &plan.running).await {
             warn!(error = %e, "could not report running objects");
@@ -219,11 +291,12 @@ async fn main() -> Result<()> {
                                 d.shutdown().await;
                             }
                             plan = p;
-                            handles = start(&plan, &historian, &audit);
+                            handles = start(&plan, &historian, &audit, &live);
+                            live.install(plan.tags.clone(), &handles, plan.deployment);
                             if let Err(e) = s.report_running(node, &plan.running).await {
                                 warn!(error = %e, "could not report running objects");
                             }
-                            audit.record(AuditEvent::new(Category::System, "deployment_applied", "ferrum-logger")
+                            audit.record(AuditEvent::new(Category::System, "deployment_applied", "ferrum-runtime")
                                 .object(node.clone())
                                 .details(serde_json::json!({ "deployment": plan.deployment }))).await;
                         }
@@ -247,14 +320,19 @@ async fn main() -> Result<()> {
         .record(AuditEvent::new(
             Category::System,
             "service_stop",
-            "ferrum-logger",
+            "ferrum-runtime",
         ))
         .await;
     Ok(())
 }
 
 /// Spawn drivers and their forwarding tasks.
-fn start(plan: &Plan, historian: &Historian, audit: &Arc<Audit>) -> Vec<(String, S7Driver)> {
+fn start(
+    plan: &Plan,
+    historian: &Historian,
+    audit: &Arc<Audit>,
+    live: &Arc<api::Live>,
+) -> Vec<(String, S7Driver)> {
     let mut handles = Vec::new();
     for dcfg in &plan.drivers {
         let name = dcfg.name.clone();
@@ -264,10 +342,12 @@ fn start(plan: &Plan, historian: &Historian, audit: &Arc<Audit>) -> Vec<(String,
         let h = historian.clone();
         let dev = name.clone();
         let filter = plan.historize.clone();
+        let live = live.clone();
         tokio::spawn(async move {
             loop {
                 match rx.recv().await {
                     Ok(batch) => {
+                        live.apply(batch.clone());
                         let items = batch
                             .iter()
                             .filter(|u| filter.as_ref().is_none_or(|f| f.contains(&u.tag)))
@@ -291,12 +371,12 @@ fn start(plan: &Plan, historian: &Historian, audit: &Arc<Audit>) -> Vec<(String,
                 let state = st.borrow_and_update().state.clone();
                 let event = match (&state, was_connected) {
                     (LinkState::Connected { pdu_size }, false) => Some(
-                        AuditEvent::new(Category::System, "plc_connected", "ferrum-logger")
+                        AuditEvent::new(Category::System, "plc_connected", "ferrum-runtime")
                             .object(dev.clone())
                             .details(serde_json::json!({ "pdu_size": pdu_size })),
                     ),
                     (LinkState::Disconnected { error, .. }, true) => Some(
-                        AuditEvent::new(Category::System, "plc_disconnected", "ferrum-logger")
+                        AuditEvent::new(Category::System, "plc_disconnected", "ferrum-runtime")
                             .object(dev.clone())
                             .failed(error),
                     ),

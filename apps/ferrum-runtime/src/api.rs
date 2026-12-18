@@ -1,0 +1,421 @@
+//! HTTP/WebSocket API and the built-in HTML5 operator screen.
+//!
+//! | Route                | Role      | What                                              |
+//! |----------------------|-----------|---------------------------------------------------|
+//! | `GET /`              | viewer    | Operator screen (live table, write, trend)        |
+//! | `GET /api/info`      | viewer    | Node, version, deployment                         |
+//! | `GET /api/tags`      | viewer    | All tags with their metadata                      |
+//! | `GET /api/values`    | viewer    | Snapshot of all current values                    |
+//! | `GET /api/ws`        | viewer    | WebSocket: snapshot, then live changes            |
+//! | `POST /api/write`    | operator  | Write a writable tag; always audited              |
+//! | `GET /api/history`   | viewer    | Raw or aggregated history of one tag              |
+//! | `GET /api/audit`     | engineer  | Latest audit events                               |
+
+use crate::auth::{Authenticator, Role};
+use crate::Audit;
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Query, State};
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use chrono::{DateTime, Utc};
+use ferrum_audit::{AuditEvent, AuditLog, AuditQuery, Category};
+use ferrum_core::{DataType, Sample, Value};
+use ferrum_s7::{S7Driver, TagUpdate};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::collections::HashMap;
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
+use tokio::sync::broadcast;
+use tracing::warn;
+
+/// Metadata of a tag as the API shows it.
+#[derive(Debug, Clone, Serialize)]
+pub struct TagInfo {
+    pub name: String,
+    pub device: String,
+    pub address: String,
+    pub data_type: DataType,
+    pub writable: bool,
+    pub historize: bool,
+    pub unit: Option<String>,
+    pub description: String,
+}
+
+/// Live state shared between the drivers and the API.
+pub struct Live {
+    pub values: RwLock<HashMap<Arc<str>, Sample>>,
+    pub tags: RwLock<HashMap<String, TagInfo>>,
+    pub drivers: RwLock<HashMap<String, S7Driver>>,
+    pub deployment: RwLock<Option<i64>>,
+    pub tx: broadcast::Sender<Arc<Vec<TagUpdate>>>,
+}
+
+impl Live {
+    pub fn new() -> Arc<Live> {
+        let (tx, _) = broadcast::channel(4096);
+        Arc::new(Live {
+            values: RwLock::new(HashMap::new()),
+            tags: RwLock::new(HashMap::new()),
+            drivers: RwLock::new(HashMap::new()),
+            deployment: RwLock::new(None),
+            tx,
+        })
+    }
+
+    /// Store a batch of updates and pass it on to WebSocket clients.
+    pub fn apply(&self, batch: Arc<Vec<TagUpdate>>) {
+        if let Ok(mut v) = self.values.write() {
+            for u in batch.iter() {
+                v.insert(u.tag.clone(), u.sample.clone());
+            }
+        }
+        let _ = self.tx.send(batch);
+    }
+
+    /// Replace tags and drivers after a (re)deploy.
+    pub fn install(
+        &self,
+        tags: Vec<TagInfo>,
+        drivers: &[(String, S7Driver)],
+        deployment: Option<i64>,
+    ) {
+        if let Ok(mut t) = self.tags.write() {
+            *t = tags.into_iter().map(|x| (x.name.clone(), x)).collect();
+            if let Ok(mut v) = self.values.write() {
+                v.retain(|k, _| t.contains_key(k.as_ref()));
+            }
+        }
+        if let Ok(mut d) = self.drivers.write() {
+            *d = drivers.iter().cloned().collect();
+        }
+        if let Ok(mut d) = self.deployment.write() {
+            *d = deployment;
+        }
+    }
+}
+
+pub struct ApiState {
+    pub live: Arc<Live>,
+    pub auth: Authenticator,
+    pub audit: Arc<Audit>,
+    pub audit_log: Option<Arc<AuditLog>>,
+    pub historian_conn: String,
+    pub node: String,
+}
+
+type St = Arc<ApiState>;
+
+pub fn router(state: St) -> Router {
+    Router::new()
+        .route("/", get(index))
+        .route("/api/info", get(info))
+        .route("/api/tags", get(tags))
+        .route("/api/values", get(values))
+        .route("/api/ws", get(ws))
+        .route("/api/write", post(write))
+        .route("/api/history", get(history))
+        .route("/api/audit", get(audit))
+        .with_state(state)
+}
+
+fn unauthorized() -> Response {
+    (
+        StatusCode::UNAUTHORIZED,
+        [(
+            header::WWW_AUTHENTICATE,
+            "Basic realm=\"Ferrum\", charset=\"UTF-8\"",
+        )],
+        "login required",
+    )
+        .into_response()
+}
+
+fn require(st: &ApiState, headers: &HeaderMap, role: Role) -> Result<String, Response> {
+    let h = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok());
+    match st.auth.check(h) {
+        Some((user, r)) if r >= role => Ok(user),
+        Some(_) => Err((StatusCode::FORBIDDEN, "not allowed for your role").into_response()),
+        None => Err(unauthorized()),
+    }
+}
+
+/// Plain JSON for the UI: numbers and booleans as such, everything else as text.
+pub fn plain(v: &Value) -> serde_json::Value {
+    match v {
+        Value::Bool(b) => json!(b),
+        Value::Char(_) | Value::String(_) | Value::Date(_) | Value::DateTime(_) => {
+            json!(v.to_string().trim_matches('\''))
+        }
+        other => other
+            .as_f64()
+            .map_or_else(|| json!(other.to_string()), |f| json!(f)),
+    }
+}
+
+fn sample_json(tag: &str, s: &Sample) -> serde_json::Value {
+    json!({ "tag": tag, "v": s.value.as_ref().map(plain), "q": s.quality.to_string(), "good": s.quality.is_good(), "ts": s.timestamp })
+}
+
+async fn index(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    Html(include_str!("../web/index.html")).into_response()
+}
+
+async fn info(State(st): State<St>, headers: HeaderMap) -> Response {
+    let user = match require(&st, &headers, Role::Viewer) {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let role = st
+        .auth
+        .check(
+            headers
+                .get(header::AUTHORIZATION)
+                .and_then(|v| v.to_str().ok()),
+        )
+        .map(|x| x.1);
+    let deployment = st.live.deployment.read().ok().and_then(|d| *d);
+    let tags = st.live.tags.read().map(|t| t.len()).unwrap_or(0);
+    let devices: Vec<serde_json::Value> = st
+        .live
+        .drivers
+        .read()
+        .map(|d| {
+            d.iter()
+                .map(|(n, drv)| json!({ "name": n, "status": drv.status().borrow().clone() }))
+                .collect()
+        })
+        .unwrap_or_default();
+    Json(json!({
+        "node": st.node, "version": env!("CARGO_PKG_VERSION"), "deployment": deployment,
+        "tags": tags, "devices": devices, "user": user,
+        "can_write": role.is_some_and(|r| r >= Role::Operator),
+        "can_audit": role.is_some_and(|r| r >= Role::Engineer),
+    }))
+    .into_response()
+}
+
+async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    let mut list: Vec<TagInfo> = st
+        .live
+        .tags
+        .read()
+        .map(|t| t.values().cloned().collect())
+        .unwrap_or_default();
+    list.sort_by(|a, b| a.name.cmp(&b.name));
+    Json(list).into_response()
+}
+
+fn snapshot(live: &Live) -> Vec<serde_json::Value> {
+    let mut out: Vec<(String, serde_json::Value)> = live
+        .values
+        .read()
+        .map(|v| {
+            v.iter()
+                .map(|(k, s)| (k.to_string(), sample_json(k, s)))
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out.into_iter().map(|x| x.1).collect()
+}
+
+async fn values(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    Json(snapshot(&st.live)).into_response()
+}
+
+async fn ws(State(st): State<St>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    upgrade.on_upgrade(move |socket| live_socket(st, socket))
+}
+
+/// Sends `{"snapshot":[...]}` first, then `{"updates":[...]}` at most every 100 ms.
+async fn live_socket(st: St, mut socket: WebSocket) {
+    let mut rx = st.live.tx.subscribe();
+    let first = json!({ "snapshot": snapshot(&st.live) }).to_string();
+    if socket.send(Message::Text(first.into())).await.is_err() {
+        return;
+    }
+    let mut pending: HashMap<Arc<str>, Sample> = HashMap::new();
+    let mut tick = tokio::time::interval(Duration::from_millis(100));
+    loop {
+        tokio::select! {
+            r = rx.recv() => match r {
+                Ok(batch) => for u in batch.iter() { pending.insert(u.tag.clone(), u.sample.clone()); },
+                Err(broadcast::error::RecvError::Lagged(_)) => {
+                    // Too slow: resend everything.
+                    pending.clear();
+                    let msg = json!({ "snapshot": snapshot(&st.live) }).to_string();
+                    if socket.send(Message::Text(msg.into())).await.is_err() { return; }
+                }
+                Err(_) => return,
+            },
+            _ = tick.tick() => {
+                if !pending.is_empty() {
+                    let ups: Vec<serde_json::Value> = pending.drain().map(|(k, s)| sample_json(&k, &s)).collect();
+                    if socket.send(Message::Text(json!({ "updates": ups }).to_string().into())).await.is_err() { return; }
+                }
+            }
+            m = socket.recv() => match m {
+                Some(Ok(Message::Close(_))) | None | Some(Err(_)) => return,
+                _ => {}
+            },
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct WriteReq {
+    tag: String,
+    value: serde_json::Value,
+    #[serde(default)]
+    comment: Option<String>,
+}
+
+async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteReq>) -> Response {
+    let user = match require(&st, &headers, Role::Operator) {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let info = st
+        .live
+        .tags
+        .read()
+        .ok()
+        .and_then(|t| t.get(&req.tag).cloned());
+    let Some(info) = info else {
+        return (StatusCode::NOT_FOUND, "unknown tag").into_response();
+    };
+    let station = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("web")
+        .to_string();
+    let old = st
+        .live
+        .values
+        .read()
+        .ok()
+        .and_then(|v| v.get(req.tag.as_str()).and_then(|s| s.value.clone()));
+    let text = match &req.value {
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    let base = AuditEvent::new(Category::OperatorAction, "write", &user)
+        .station(station)
+        .object(req.tag.clone())
+        .attribute(info.address.clone())
+        .change(old.as_ref().map(plain), Some(json!(text)));
+    let base = match &req.comment {
+        Some(c) if !c.trim().is_empty() => base.comment(c.clone()),
+        _ => base,
+    };
+    if !info.writable {
+        st.audit.record(base.failed("tag is read-only")).await;
+        return (StatusCode::FORBIDDEN, "tag is read-only").into_response();
+    }
+    let value = match Value::parse_as(&text, info.data_type) {
+        Ok(v) => v,
+        Err(e) => {
+            st.audit.record(base.failed(&e)).await;
+            return (StatusCode::BAD_REQUEST, e.to_string()).into_response();
+        }
+    };
+    let driver = st
+        .live
+        .drivers
+        .read()
+        .ok()
+        .and_then(|d| d.get(&info.device).cloned());
+    let Some(driver) = driver else {
+        st.audit.record(base.failed("device not running")).await;
+        return (StatusCode::SERVICE_UNAVAILABLE, "device not running").into_response();
+    };
+    match driver.write_tag(&req.tag, value.clone()).await {
+        Ok(()) => {
+            st.audit
+                .record(base.change(old.as_ref().map(plain), Some(plain(&value))))
+                .await;
+            Json(json!({ "ok": true })).into_response()
+        }
+        Err(e) => {
+            st.audit.record(base.failed(&e)).await;
+            (StatusCode::BAD_GATEWAY, e.to_string()).into_response()
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct HistQ {
+    tag: String,
+    from: DateTime<Utc>,
+    to: DateTime<Utc>,
+    /// Bucket size in seconds; without it raw samples are returned.
+    bucket: Option<f64>,
+}
+
+async fn history(State(st): State<St>, headers: HeaderMap, Query(q): Query<HistQ>) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    let client = match ferrum_historian::connect(&st.historian_conn).await {
+        Ok(c) => c,
+        Err(e) => return (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response(),
+    };
+    let result = match q.bucket {
+        Some(b) if b > 0.0 => ferrum_historian::reader::aggregate(&client, &q.tag, q.from, q.to, Duration::from_secs_f64(b))
+            .await
+            .map(|rows| rows.iter().map(|a| json!({ "ts": a.bucket, "avg": a.avg, "min": a.min, "max": a.max, "last": a.last })).collect::<Vec<_>>()),
+        _ => ferrum_historian::reader::raw(&client, &q.tag, q.from, q.to, 20_000)
+            .await
+            .map(|rows| rows.iter().map(|p| json!({ "ts": p.ts, "v": p.value_num, "text": p.value_text, "good": p.quality.is_good() })).collect::<Vec<_>>()),
+    };
+    match result {
+        Ok(rows) => Json(rows).into_response(),
+        Err(e) => {
+            warn!(error = %e, "history query failed");
+            (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct AuditQ {
+    limit: Option<i64>,
+    object: Option<String>,
+    user: Option<String>,
+}
+
+async fn audit(State(st): State<St>, headers: HeaderMap, Query(q): Query<AuditQ>) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Engineer) {
+        return r;
+    }
+    let Some(log) = &st.audit_log else {
+        return (StatusCode::SERVICE_UNAVAILABLE, "no audit database").into_response();
+    };
+    let query = AuditQuery {
+        limit: q.limit.unwrap_or(200).min(5000),
+        object: q.object,
+        user: q.user,
+        ..Default::default()
+    };
+    match log.query(&query).await {
+        Ok(ev) => Json(ev).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}

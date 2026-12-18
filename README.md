@@ -18,7 +18,7 @@ bevat de code.
 | `crates/ferrum-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
 | `apps/ferrum-cli`      | Engineering-CLI `ferrum`: importeren, series aanmaken, valideren, deployen, historie |
 | `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
-| `apps/ferrum-logger`   | Datalogger-service: PLC's → historian, systeemgebeurtenissen → audit    |
+| `apps/ferrum-runtime`  | Runtime-node: PLC's → historian, bedien-API (REST/WebSocket) en HTML5-bedienscherm, audit |
 
 ### De S7-driver
 
@@ -77,7 +77,7 @@ cargo run -p ferrum-s7 --example simulator -- 127.0.0.1:10102
 cargo run -p ferrum-s7-cli -- --host 127.0.0.1:10102 poll DB1.DBD0:REAL DB1.DBX4.0
 ```
 
-## Datalogger
+## Runtime: datalogger en bedienscherm
 
 De eerste bruikbare toepassing: alle wijzigingen van de geconfigureerde tags
 gaan naar de historian, en systeemgebeurtenissen (start/stop, PLC verbonden of
@@ -87,17 +87,36 @@ weg) naar de aparte auditdatabase.
 sudo -u postgres createuser -P ferrum
 sudo -u postgres createdb -O ferrum ferrum_history
 sudo -u postgres createdb -O ferrum ferrum_audit
-cp deploy/logger.example.toml logger.toml       # aanpassen
-FERRUM_DB_PASSWORD=... target/release/ferrum-logger -c logger.toml --check
-FERRUM_DB_PASSWORD=... target/release/ferrum-logger -c logger.toml
+cp deploy/runtime.example.toml runtime.toml       # aanpassen
+FERRUM_DB_PASSWORD=... target/release/ferrum-runtime -c runtime.toml --check
+FERRUM_DB_PASSWORD=... target/release/ferrum-runtime -c runtime.toml
 ```
 
 Is TimescaleDB geïnstalleerd, dan maakt de historian er automatisch een
 gecomprimeerde hypertable van; anders werkt het op gewone PostgreSQL.
-Zie `deploy/ferrum-logger.service` voor draaien als systemd-service.
+Zie `deploy/ferrum-runtime.service` voor draaien als systemd-service.
 
 De TOML-configuratie is tijdelijk: in fase 2 komt de configuratie in de database
 en bewerk je die in de engineering-GUI.
+
+### Bedienscherm en API
+
+Met een `[api]`-sectie in `runtime.toml` start de runtime ook een webserver:
+
+```toml
+[api]
+bind = "0.0.0.0:8080"          # zet er een TLS-proxy (nginx/Caddy) voor
+[[api.user]]
+name = "auke"
+password_hash = "..."           # ferrum-runtime --hash-password 'wachtwoord'
+role = "engineer"               # viewer | operator | engineer
+```
+
+Op `http://<server>:8080/` staat een eerste HTML5-bedienscherm: live waarden via
+WebSocket, kwaliteit per tag, trend uit de historian en schrijven naar schrijfbare
+attributen (rol *operator*). Elke bediening, ook een geweigerde, komt met oude en nieuwe
+waarde, gebruiker en opmerking in de audit trail. Engineers zien de audit trail in het scherm.
+Dit is een begin; de echte procesbeelden (SVG, editor) volgen in fase 3.
 
 ## Objecten maken en deployen (fase 2, eerste versie)
 
@@ -112,10 +131,10 @@ ferrum series --name 'P{n}' --template Pomp --from 102 --to 120 \
        --device PLC_ONTVANGST --parent Tank1 --param db=10 --param base=10+10
 ferrum import pompen.csv                            # of uit Excel: name;template;parent;device;db;base
 ferrum validate
-ferrum deploy --node logger1 --dry-run              # wat verandert er, met versies
-ferrum deploy --node logger1 --comment "pompen ontvangst"
+ferrum deploy --node node1 --dry-run              # wat verandert er, met versies
+ferrum deploy --node node1 --comment "pompen ontvangst"
 ferrum history instance P101                        # alle versies, wie, wanneer, wat
-ferrum running --node logger1                       # welke versie draait er echt
+ferrum running --node node1                       # welke versie draait er echt
 ```
 
 - Een template beschrijft attributen met een adrespatroon, bv. `DB{db}.DBD{base+2}`;
@@ -124,7 +143,7 @@ ferrum running --node logger1                       # welke versie draait er ech
   [docs/versioning.md](docs/versioning.md)); een templatewijziging hoogt ook de versie op van
   alle instanties waarvan de tags daardoor veranderen.
 - Elke opslag en deploy komt in de auditdatabase.
-- `ferrum-logger` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
+- `ferrum-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
   pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
 
 ## Ontwikkelen

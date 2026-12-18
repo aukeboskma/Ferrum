@@ -19,6 +19,8 @@ pub struct Config {
     pub audit: Option<DbConfig>,
     /// Take PLCs and tags from what is deployed to `node` in the configuration database.
     pub config_db: Option<ConfigDb>,
+    /// Operator API and HTML5 screens.
+    pub api: Option<ApiConfig>,
     #[serde(default, rename = "plc")]
     pub plcs: Vec<PlcConfig>,
 }
@@ -29,6 +31,15 @@ pub struct DbConfig {
     /// libpq connection string. `${VAR}` is replaced by the environment variable VAR
     /// so passwords need not be in the file.
     pub conn: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ApiConfig {
+    /// e.g. `0.0.0.0:8080`. Put a TLS reverse proxy in front of it.
+    pub bind: String,
+    #[serde(default, rename = "user")]
+    pub users: Vec<crate::auth::User>,
 }
 
 #[derive(Debug, Deserialize)]

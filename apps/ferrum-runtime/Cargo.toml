@@ -1,6 +1,6 @@
 [package]
-name = "ferrum-logger"
-description = "Ferrum datalogger: polls S7 PLCs and stores every change in the historian"
+name = "ferrum-runtime"
+description = "Ferrum runtime node: S7 drivers, historian logging, operator API and HTML5 screens"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,11 @@ repository.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+argon2.workspace = true
+axum.workspace = true
+base64.workspace = true
+chrono.workspace = true
+futures-util = "0.3"
 clap = { workspace = true, features = ["env"] }
 ferrum-audit.workspace = true
 ferrum-config.workspace = true

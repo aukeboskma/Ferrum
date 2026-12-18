@@ -19,6 +19,9 @@ ferrum-model = { path = "crates/ferrum-model", version = "0.1.0" }
 ferrum-config = { path = "crates/ferrum-config", version = "0.1.0" }
 
 anyhow = "1"
+argon2 = { version = "0.5", features = ["std"] }
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.22"
 bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
 clap = { version = "4", features = ["derive"] }

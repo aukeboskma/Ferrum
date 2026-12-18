@@ -1,4 +1,4 @@
-# Ferrum datalogger — voorbeeldconfiguratie.
+# Ferrum runtime — voorbeeldconfiguratie.
 # Tijdelijk formaat voor fase 1; vanaf fase 2 staat dit in de configuratiedatabase
 # en bewerk je het in de engineering-GUI.
 
@@ -44,3 +44,11 @@ slot = 2                    # S7-300: CPU in slot 2
   tags = [
     { name = "ONTV.Tank1.Product", address = "DB11.DBB0:STRING[20]" },
   ]
+
+# Bedien-API en HTML5-scherm (optioneel). Zet er een TLS-proxy voor.
+# [api]
+# bind = "0.0.0.0:8080"
+# [[api.user]]
+# name = "auke"
+# password_hash = "<uitvoer van: ferrum-runtime --hash-password 'wachtwoord'>"
+# role = "engineer"   # viewer | operator | engineer
