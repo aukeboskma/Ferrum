@@ -21,6 +21,7 @@ bevat de code.
 | `crates/ferrum-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
 | `crates/ferrum-events` | Batch-events (ISA-88) in de historian-database, afgeleid uit workid, batchid, product en stap per unit |
 | `crates/ferrum-dwh`    | Datawarehouse: tijdgewogen uur- en minuutwaarden, batches, stappen en KPI-basis in een apart sterschema |
+| `crates/ferrum-mqtt`   | MQTT-publisher: waarden en alarmen in een unified namespace met ISA-95-topics, TLS, alleen bij wijziging |
 | `crates/ferrum-sim`    | Gesimuleerde zuivelinstallatie (pasteur, twee fermentatietanks) met batches, stappen en deadband |
 | `apps/ferrum-cli`      | Engineering-CLI `ferrum`: importeren, series aanmaken, valideren, deployen, historie |
 | `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
@@ -321,6 +322,18 @@ belast een (lege) database zoals de fabriek dat zou doen. Op een kleine testmach
 (4 cores, gewone PostgreSQL, geen tuning) haalde de historian 26.500 samples/s zonder
 achterstand en 104.000 samples/s als stresstest. Zonder compressie kost een sample
 ongeveer 100 bytes; met TimescaleDB-compressie en deadband is dat een fractie daarvan.
+
+### MQTT (camerasysteem, dashboards)
+
+Met een `[mqtt]`-sectie publiceert de actieve runtime-node waarden en alarmen naar een
+MQTT-broker, in topics volgens de objecthiërarchie, bijvoorbeeld
+`zuivelfabriek/Ontvangst/Tank1/Temp` → `{"v":72.1,"q":"good","t":"…","u":"°C"}`.
+Welke attributen meegaan stel je per attribuut in de template in (kolommen **MQTT** en
+**MQTT-db** in het engineeringscherm), per instantie te overschrijven. Alleen bij
+wijziging (met een eigen deadband), retained, TLS en een login per afnemer. Gemeten: 25.000
+tags die elke seconde veranderen, allemaal gepubliceerd, kosten de runtime 9 % van één
+core en Mosquitto 21 %; met 10 % van de tags of met een deadband ongeveer 2 %. Alles over
+topics, payloads, brokerinstellingen en metingen staat in [docs/mqtt.md](docs/mqtt.md).
 
 ### Objectweergave
 
