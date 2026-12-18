@@ -14,7 +14,8 @@
 //! | `POST /api/alarms/ack` | operator | Acknowledge an alarm; audited                    |
 //! | `GET /api/alarms/journal` | viewer | Alarm history                                   |
 //!
-//! The engineering routes (`/eng`, `/api/eng/*`) are in [`crate::eng`].
+//! The engineering routes (`/eng`, `/api/eng/*`) are in [`crate::eng`], the trend
+//! tool (`/trend`, `/api/trend/*`) in [`crate::trend`].
 
 use crate::auth::{Authenticator, Role};
 use crate::Audit;
@@ -50,6 +51,9 @@ pub struct TagInfo {
     pub unit: Option<String>,
     pub description: String,
     pub alarms: Vec<AlarmDef>,
+    /// Kind of signal from the template (drives how the trend tool draws it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<ferrum_model::TagRole>,
 }
 
 /// Live state shared between the drivers and the API.
@@ -240,6 +244,8 @@ pub struct ApiState {
     pub historian_conn: String,
     /// Configuration database, for the engineering screen.
     pub config: Option<Arc<ferrum_config::ConfigStore>>,
+    /// Connection string of the configuration database (step texts, phase views).
+    pub config_conn: Option<String>,
     pub node: String,
 }
 
@@ -261,6 +267,7 @@ pub fn router(state: St) -> Router {
         .route("/api/alarms/ack", post(ack))
         .route("/api/alarms/journal", get(journal))
         .merge(crate::eng::routes())
+        .merge(crate::trend::routes())
         .with_state(state)
 }
 
