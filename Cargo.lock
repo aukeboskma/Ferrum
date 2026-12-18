@@ -625,6 +625,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "ferrum-core",
+ "ferrum-spool",
  "futures-util",
  "serde",
  "serde_json",
@@ -748,6 +749,15 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "ferrum-spool"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

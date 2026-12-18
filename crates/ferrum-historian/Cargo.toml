@@ -16,6 +16,7 @@ thiserror.workspace = true
 tokio.workspace = true
 tokio-postgres.workspace = true
 tracing.workspace = true
+ferrum-spool.workspace = true
 futures-util = "0.3"
 
 [lints]
