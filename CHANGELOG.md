@@ -16,6 +16,9 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   laat binnenkomende data, actief/stand-by via een advisory lock.
 - `ferrum-sim` en `ferrum-sim`-CLI: gesimuleerde zuivelinstallatie met werkorders,
   batches, stappen, holds en deadband-logging, als historie of live.
+- `deploy/install-test-ubuntu.sh`: testmachine op kale Ubuntu 24.04 inrichten
+  (PostgreSQL + TimescaleDB, databases, Rust, bouwen, PLC-netwerkkaart, Claude Code, demo),
+  en `deploy/ferrum-dwh.service`.
 - Historian: tabel `backfill_range` registreert tijdvakken waarin samples te laat zijn
   geschreven (`HistorianConfig::late_after`, standaard 5 minuten).
 - Rust-workspace met `ferrum-core` (waarden, kwaliteit, samples, SemVer-hulpfuncties).

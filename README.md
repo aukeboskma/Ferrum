@@ -321,6 +321,27 @@ ferrum import voorstel.csv
 
 Op het voorbeeldbestand (44 P&ID's, 25 MB): inlezen in 0,2 s, 3.005 voorgestelde objecten.
 
+## Testmachine inrichten
+
+Op een kale Ubuntu 24.04 (minimaal 4 cores, 8 GB RAM, 50 GB SSD):
+
+```bash
+sudo apt install -y git
+git clone https://github.com/aukeboskma/Ferrum.git && cd Ferrum
+sudo deploy/install-test-ubuntu.sh --demo \
+     --plc-nic enp2s0 --plc-ip 192.168.0.100/24 \
+     --with-claude
+```
+
+Het script installeert PostgreSQL 16 met TimescaleDB en maakt de databases
+(`ferrum_history`, `ferrum_audit`, `ferrum_config`, `ferrum_dwh`, `ferrum_test`) met een
+eigen wachtwoord in `/etc/ferrum/ferrum.env`. Daarna installeert het Rust, bouwt Ferrum
+en zet de binaries in `/usr/local/bin` en de systemd-units klaar. Met `--plc-nic`/`--plc-ip`
+krijgt een tweede netwerkkaart een vast adres zonder gateway voor het PLC-testnetwerk.
+`--with-claude` installeert Claude Code, zodat je met `claude remote-control` in de
+repository Claude live laat meetesten. `--demo` vult de historian en het datawarehouse
+met 72 uur gesimuleerde zuivelfabriek. Opnieuw draaien kan altijd; het wachtwoord blijft.
+
 ## Datawarehouse
 
 Het datawarehouse is een aparte PostgreSQL-database (bij voorkeur met TimescaleDB) met
