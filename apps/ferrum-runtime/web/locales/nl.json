@@ -141,6 +141,8 @@
       "template": "Kies een template."
     },
     "every_ms": "elke … ms",
+    "export": "Exporteren",
+    "export_tip": "De objecten van dit tabblad downloaden als Ferrum-bestand (bibliotheek, ander systeem)",
     "f": {
       "description": "Omschrijving",
       "enabled": "Actief",
@@ -169,18 +171,92 @@
       "rack": "S7-300: meestal 0/2. S7-400: kijk in HW Config welke slot de CPU heeft.",
       "tpl_name": "Begint met een letter; letters, cijfers, _ en -."
     },
+    "imp": {
+      "tab_ferrum": "Ferrum-bestand",
+      "tab_aveva": "AVEVA Galaxy dump",
+      "file": "Bestand (.json of .csv)",
+      "aveva_help": "Selecteer in de AVEVA IDE templates of instances en kies Galaxy > Export > Galaxy Dump. Laad de .csv hier: Ferrum bouwt de templates (attributen, PLC-adressen, alarmen, historisering) op uit hun instances en laat zien wat er aangemaakt wordt voordat er iets wordt opgeslagen.",
+      "normalize": "Tagnamen volgens fabrieksconventie (YV_110311 → YV110311)",
+      "create_areas": "Ontbrekende areas aanmaken",
+      "skip_existing": "Bestaande objecten met rust laten",
+      "analysing": "Dump lezen…",
+      "tpl_new": "nieuw 1.0.0",
+      "tpl_same": "ongewijzigd {version}",
+      "use_tip": "Deze template en zijn objecten importeren",
+      "pattern_tip": "PLC-adressen volgen een vaste indeling: één adrespatroon op de template, DB-nummer en basisoffset per object",
+      "used_by": {
+        "one": "{count} bestaand object gebruikt deze template: controleer of het nog past, of geef de template een andere naam",
+        "other": "{count} bestaande objecten gebruiken deze template: controleer of ze nog passen, of geef de template een andere naam"
+      },
+      "dev_exists": "bestaande PLC",
+      "missing_devices": "PLC's die nog niet bestaan: {list}. Vul een IP-adres in om ze aan te maken, of kies een bestaande PLC.",
+      "sum_found": "{templates} templates, {objects} objecten in het bestand",
+      "sum_new": "nieuw: {templates} templates, {objects} objecten, {devices} PLC's",
+      "sum_changed": "nieuwe versie: {templates} templates, {objects} objecten",
+      "sum_skipped": {
+        "one": "{count} bestaand object met rust gelaten",
+        "other": "{count} bestaande objecten met rust gelaten"
+      },
+      "sum_names": "namen: {ok} volgens de tagconventie, {other} niet",
+      "sum_errors": {
+        "one": "{count} fout",
+        "other": "{count} fouten"
+      },
+      "errors": "Fouten",
+      "errors_help": "Los ze op door hierboven een andere naam of ander niveau te kiezen, of na de import in de editor. De import kan pas worden toegevoegd als deze zijn opgelost.",
+      "templates": "Templates",
+      "plcs": "PLC's",
+      "plcs_help": "Elk AVEVA DI-object (PLC-verbinding) wordt een Ferrum-PLC. Kies een bestaande of geef een nieuwe naam en IP-adres.",
+      "col": {
+        "di": "DI-object",
+        "ferrum": "Ferrum-template",
+        "historized": "Gehistoriseerd",
+        "io": "PLC-I/O",
+        "new_plc": "IP / slot (nieuwe PLC)",
+        "objects": "Objecten",
+        "overrides": "Afwijkingen",
+        "overrides_tip": "Attribuutinstellingen op objecten die afwijken van de template (ander adres, grens, eenheid...): per object bewaard",
+        "plc": "Ferrum-PLC",
+        "tags": "I/O-punten",
+        "version": "Versie na opslaan"
+      },
+      "warnings": "Aandachtspunten",
+      "not_imported": "Niet geïmporteerd",
+      "unmapped": "kolommen zonder Ferrum-tegenhanger:",
+      "skipped": "weggelaten attributen:",
+      "feedback": "apart terugmeldadres (alleen de input wordt gebruikt):",
+      "references": {
+        "one": "{count} I/O-veld verwijst naar een ander object in plaats van de PLC",
+        "other": "{count} I/O-velden verwijzen naar een ander object in plaats van de PLC"
+      },
+      "scripts": {
+        "one": "{count} QuickScript niet omgezet",
+        "other": "{count} QuickScripts niet omgezet"
+      },
+      "scripts_help": "Ferrum-scripts zijn Python. De AVEVA-scripts staan hier zodat ze op de template herschreven kunnen worden.",
+      "other_names": {
+        "one": "{count} naam volgt de tagconventie niet",
+        "other": "{count} namen volgen de tagconventie niet"
+      },
+      "renamed": {
+        "one": "{count} naam aangepast",
+        "other": "{count} namen aangepast"
+      },
+      "changed_objects": "Bestaande objecten die een nieuwe versie krijgen"
+    },
     "import": "Import",
     "import_done": {
       "one": "{count} object toegevoegd aan de wijzigingen.",
       "other": "{count} objecten toegevoegd aan de wijzigingen."
     },
     "import_empty": "Geen templates, instances of devices gevonden.",
-    "import_help": "Plak JSON met templates, instances en/of devices (zelfde formaat als ferrum import). Alles komt eerst bij de wijzigingen en wordt pas bij Opslaan vastgelegd.",
+    "import_help": "Laad of plak JSON met templates, instances en/of devices (zelfde formaat als ferrum import en Exporteren), of een CSV met één instance per regel. Alles komt eerst bij de wijzigingen en wordt pas bij Opslaan vastgelegd.",
     "import_no_name": "Een {kind} zonder naam.",
     "import_ok": "Toevoegen aan wijzigingen",
-    "import_tip": "Veel objecten tegelijk plakken (JSON)",
+    "import_tip": "Veel objecten tegelijk: Ferrum-bestand (JSON/CSV) of AVEVA Galaxy dump",
     "import_title": "Objecten importeren",
     "inherited_attrs": "Geërfde attributen",
+    "io_off_tip": "Adres alleen voor dit object. Typ - om dit attribuut hier los te koppelen.",
     "last_deploys": "Laatste deploys",
     "level": {
       "area": "Gebied",
@@ -213,6 +289,16 @@
     "op_tags": {
       "one": "{count} tag",
       "other": "{count} tags"
+    },
+    "ov_alarms_own": {
+      "one": "eigen: {count}",
+      "other": "eigen: {count}"
+    },
+    "ov_alarms_reset": "Alarmen van de template gebruiken",
+    "ov_alarms_tip": "Alarmen alleen voor dit object (andere grenzen), in plaats van die van de template",
+    "ov_alarms_tpl": {
+      "one": "template: {count}",
+      "other": "template: {count}"
     },
     "overrides": "Attributen en afwijkingen per object",
     "overrides_help": "Leeg = zoals in de template.",

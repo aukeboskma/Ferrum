@@ -163,6 +163,19 @@ impl Audit {
             }
         }
     }
+
+    /// Many events in one transaction (bulk saves).
+    pub async fn record_many(&self, events: Vec<AuditEvent>) {
+        if let Some(a) = &self.log {
+            let events: Vec<AuditEvent> = events
+                .into_iter()
+                .map(|e| e.station(self.station.clone()))
+                .collect();
+            if let Err(err) = a.record_many(&events).await {
+                warn!(error = %err, count = events.len(), "could not write audit events");
+            }
+        }
+    }
 }
 
 #[tokio::main]

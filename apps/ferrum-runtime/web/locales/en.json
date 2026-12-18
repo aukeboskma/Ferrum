@@ -141,6 +141,8 @@
       "template": "Choose a template."
     },
     "every_ms": "every … ms",
+    "export": "Export",
+    "export_tip": "Download the objects of this tab as a Ferrum file (library, other system)",
     "f": {
       "description": "Description",
       "enabled": "Enabled",
@@ -169,18 +171,92 @@
       "rack": "S7-300: usually 0/2. S7-400: check the CPU slot in HW Config.",
       "tpl_name": "Starts with a letter; letters, digits, _ and -."
     },
+    "imp": {
+      "tab_ferrum": "Ferrum file",
+      "tab_aveva": "AVEVA Galaxy dump",
+      "file": "File (.json or .csv)",
+      "aveva_help": "In the AVEVA IDE select templates or instances, then Galaxy > Export > Galaxy Dump. Load the .csv here: Ferrum rebuilds the templates (attributes, PLC addresses, alarms, historisation) from their instances and shows what it will create before anything is saved.",
+      "normalize": "Plant tag names (YV_110311 → YV110311)",
+      "create_areas": "Create missing areas",
+      "skip_existing": "Leave existing objects alone",
+      "analysing": "Reading the dump…",
+      "tpl_new": "new 1.0.0",
+      "tpl_same": "unchanged {version}",
+      "use_tip": "Import this template and its objects",
+      "pattern_tip": "PLC addresses follow a regular layout: one address pattern on the template, DB number and base offset per object",
+      "used_by": {
+        "one": "{count} existing object uses this template: check it still fits, or give the template another name",
+        "other": "{count} existing objects use this template: check they still fit, or give the template another name"
+      },
+      "dev_exists": "existing PLC",
+      "missing_devices": "PLCs that do not exist yet: {list}. Fill in an IP address to create them, or pick an existing PLC.",
+      "sum_found": "{templates} templates, {objects} objects in the file",
+      "sum_new": "new: {templates} templates, {objects} objects, {devices} PLCs",
+      "sum_changed": "new version: {templates} templates, {objects} objects",
+      "sum_skipped": {
+        "one": "{count} existing object left alone",
+        "other": "{count} existing objects left alone"
+      },
+      "sum_names": "names: {ok} follow the tag convention, {other} do not",
+      "sum_errors": {
+        "one": "{count} error",
+        "other": "{count} errors"
+      },
+      "errors": "Errors",
+      "errors_help": "Fix them by choosing another name or level above, or after the import in the editor. The import can only be added once these are solved.",
+      "templates": "Templates",
+      "plcs": "PLCs",
+      "plcs_help": "Each AVEVA DI object (PLC connection) becomes a Ferrum PLC. Pick an existing one or give a new name and IP address.",
+      "col": {
+        "di": "DI object",
+        "ferrum": "Ferrum template",
+        "historized": "Historised",
+        "io": "PLC I/O",
+        "new_plc": "IP / slot (new PLC)",
+        "objects": "Objects",
+        "overrides": "Deviations",
+        "overrides_tip": "Attribute settings on objects that differ from the template (other address, limit, unit...): kept per object",
+        "plc": "Ferrum PLC",
+        "tags": "I/O points",
+        "version": "Version after saving"
+      },
+      "warnings": "Points of attention",
+      "not_imported": "Not imported",
+      "unmapped": "columns without a Ferrum equivalent:",
+      "skipped": "attributes left out:",
+      "feedback": "separate feedback address (only the input is used):",
+      "references": {
+        "one": "{count} I/O field refers to another object instead of the PLC",
+        "other": "{count} I/O fields refer to another object instead of the PLC"
+      },
+      "scripts": {
+        "one": "{count} QuickScript not converted",
+        "other": "{count} QuickScripts not converted"
+      },
+      "scripts_help": "Ferrum scripts are Python. The AVEVA scripts are shown here so they can be rewritten on the template.",
+      "other_names": {
+        "one": "{count} name does not follow the tag convention",
+        "other": "{count} names do not follow the tag convention"
+      },
+      "renamed": {
+        "one": "{count} name changed",
+        "other": "{count} names changed"
+      },
+      "changed_objects": "Existing objects that get a new version"
+    },
     "import": "Import",
     "import_done": {
       "one": "{count} object added to the changes.",
       "other": "{count} objects added to the changes."
     },
     "import_empty": "No templates, instances or devices found.",
-    "import_help": "Paste JSON with templates, instances and/or devices (same format as ferrum import). Everything goes to the pending changes first and is only stored on Save.",
+    "import_help": "Load or paste JSON with templates, instances and/or devices (same format as ferrum import and Export), or a CSV with one instance per row. Everything goes to the pending changes first and is only stored on Save.",
     "import_no_name": "A {kind} without a name.",
     "import_ok": "Add to changes",
-    "import_tip": "Paste many objects at once (JSON)",
+    "import_tip": "Many objects at once: Ferrum file (JSON/CSV) or AVEVA Galaxy dump",
     "import_title": "Import objects",
     "inherited_attrs": "Inherited attributes",
+    "io_off_tip": "Address for this object only. Type - to disconnect this attribute here.",
     "last_deploys": "Recent deploys",
     "level": {
       "area": "Area",
@@ -213,6 +289,16 @@
     "op_tags": {
       "one": "{count} tag",
       "other": "{count} tags"
+    },
+    "ov_alarms_own": {
+      "one": "own: {count}",
+      "other": "own: {count}"
+    },
+    "ov_alarms_reset": "Use the template's alarms",
+    "ov_alarms_tip": "Alarms for this object only (other limits), instead of the template's",
+    "ov_alarms_tpl": {
+      "one": "template: {count}",
+      "other": "template: {count}"
     },
     "overrides": "Attributes and per-object deviations",
     "overrides_help": "Empty = as in the template.",

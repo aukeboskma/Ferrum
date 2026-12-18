@@ -55,8 +55,14 @@ modules instead of loose tag lists.
 - **Bulk creation** of objects from CSV, JSON or numbered series.
 - **Browser-based engineering screen** for objects, templates, PLCs and deployments.
 - **Python scripts** on templates (interval or on change), run in a supervised script host.
-- **Imports:** DEXPI 2.0 P&IDs (equipment, instruments and valves as proposed objects) and
-  STEP 7 Classic symbol tables and AWL sources (DB member addresses calculated).
+- **Imports:** DEXPI 2.0 P&IDs (equipment, instruments and valves as proposed objects),
+  STEP 7 Classic symbol tables and AWL sources (DB member addresses calculated), and
+  **AVEVA System Platform** Galaxy dumps: templates rebuilt from their instances (attributes,
+  S7 addresses as `{db}`/`{base}` patterns, alarms, historisation), PLC mapping, preview of
+  every version change, bulk creation of thousands of objects from the browser. See
+  [docs/aveva-import.md](docs/aveva-import.md).
+- **Template library:** export templates (or any objects) as a Ferrum file and import them
+  in another system; per-object alarm limits on top of the template's alarms.
 
 ### Operation
 - **HTML5 operator screen** with live values over WebSocket, quality per tag, writes with
@@ -112,6 +118,7 @@ The user interface is currently in Dutch; English and other languages are on the
 | `crates/ferrum-mqtt` | MQTT publisher (unified namespace) |
 | `crates/ferrum-dexpi` | DEXPI 2.0 import |
 | `crates/ferrum-step7` | STEP 7 Classic symbol table and AWL import |
+| `crates/ferrum-aveva` | AVEVA System Platform (Galaxy dump) import |
 | `crates/ferrum-events` | ISA-88 batch events |
 | `crates/ferrum-dwh` | Data warehouse |
 | `crates/ferrum-sim` | Plant simulator |
