@@ -29,6 +29,9 @@ pub struct Attribute {
     /// Store changes in the historian.
     #[serde(default)]
     pub historize: bool,
+    /// What kind of signal this is, for reporting and the data warehouse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<TagRole>,
     /// Historian deadband in engineering units: a numeric change smaller than this is
     /// not stored (the runtime's maximum interval still stores it eventually).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -55,6 +58,7 @@ impl Attribute {
             access: Access::Read,
             historize: false,
             log_deadband: None,
+            role: None,
             io: None,
             scan_group: None,
             alarms: Vec::new(),
@@ -68,6 +72,11 @@ impl Attribute {
 
     pub fn historize(mut self) -> Self {
         self.historize = true;
+        self
+    }
+
+    pub fn role(mut self, r: TagRole) -> Self {
+        self.role = Some(r);
         self
     }
 
@@ -122,6 +131,69 @@ pub struct Template {
     /// Python scripts every instance runs (inherited; same name replaces).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<Script>,
+    /// For unit templates: which attributes carry the batch context (ISA-88).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub batch: Option<BatchBinding>,
+}
+
+/// Kind of signal of an attribute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TagRole {
+    /// Continuous measurement (temperature, pressure, level).
+    Analog,
+    /// Flow rate.
+    Flow,
+    /// Totaliser / counter that only increases (resets aside).
+    Counter,
+    /// On/off signal (valve open, pump running).
+    Digital,
+    /// Enumerated state or step number.
+    State,
+    /// Identification such as a batch id, work id or product code.
+    Identity,
+}
+
+/// Attributes of a unit that tell which batch it is running (names of attributes of the
+/// same template, inherited ones included). `batch_id` and `step` are required.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BatchBinding {
+    pub batch_id: String,
+    pub step: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipe: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipe_version: Option<String>,
+    /// BOOL attribute that is true while the unit is held.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<String>,
+}
+
+impl BatchBinding {
+    /// (field, attribute) pairs that are set.
+    pub fn fields(&self) -> Vec<(&'static str, &str)> {
+        let mut v = vec![
+            ("batch_id", self.batch_id.as_str()),
+            ("step", self.step.as_str()),
+        ];
+        for (k, a) in [
+            ("work_id", &self.work_id),
+            ("product", &self.product),
+            ("recipe", &self.recipe),
+            ("recipe_version", &self.recipe_version),
+            ("held", &self.held),
+        ] {
+            if let Some(a) = a {
+                v.push((k, a.as_str()));
+            }
+        }
+        v
+    }
 }
 
 /// A Python script on a template, run per instance by the runtime's script host.
@@ -175,6 +247,7 @@ impl Template {
             attributes: Vec::new(),
             parameters: Vec::new(),
             scripts: Vec::new(),
+            batch: None,
         }
     }
 

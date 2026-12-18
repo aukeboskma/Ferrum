@@ -64,4 +64,6 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 - Deadband-logging: `log_deadband` per attribuut, override per instantie, maximaal
   interval `[historian] max_interval_s`; statistiek in het runtime-log.
 - Belastingstest voor de historian (`ferrum-historian` example `load`).
+- `role` per attribuut (analog, flow, counter, digital, state, identity) en `batch` op
+  unit-templates: welke attributen batch-id, work-id, stap, product en recept zijn.
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

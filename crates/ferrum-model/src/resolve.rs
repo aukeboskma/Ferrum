@@ -1,6 +1,6 @@
 //! From templates and instances to concrete tags.
 
-use crate::object::{Access, Attribute, Instance, Script, Template, Trigger};
+use crate::object::{Access, Attribute, Instance, Script, TagRole, Template, Trigger};
 use ferrum_core::DataType;
 use ferrum_s7::S7Address;
 use serde::Serialize;
@@ -40,6 +40,8 @@ pub enum ModelError {
     UnknownOverride { instance: String, attribute: String },
     #[error("invalid name `{0}`: use letters, digits, `_` and `-`, starting with a letter")]
     Name(String),
+    #[error("template `{template}`, batch binding: {msg}")]
+    Batch { template: String, msg: String },
     #[error("template `{template}`, script `{script}`: {msg}")]
     Script {
         template: String,
@@ -75,6 +77,7 @@ pub struct ResolvedTag {
     pub historize: bool,
     /// Historian deadband (absolute, engineering units); `None` = store every change.
     pub log_deadband: Option<f64>,
+    pub role: Option<TagRole>,
     pub access: Access,
     pub scan_group: String,
     pub unit: Option<String>,
@@ -269,6 +272,52 @@ impl<'a> Resolver<'a> {
             .collect()
     }
 
+    /// Batch binding of a unit instance as full tag names, e.g. `("batch_id", "TA-110129.BatchId")`.
+    /// `None` when the template (chain) has no binding; the nearest template's binding wins.
+    pub fn batch_tags(
+        &self,
+        inst: &Instance,
+    ) -> Result<Option<Vec<(&'static str, String)>>, ModelError> {
+        let mut cur = Some(inst.template.as_str());
+        let mut binding = None;
+        let mut guard = 0;
+        while let Some(name) = cur {
+            guard += 1;
+            if guard > 64 {
+                return Err(ModelError::TemplateCycle(inst.template.clone()));
+            }
+            let t = self.template(name)?;
+            if let Some(b) = &t.batch {
+                binding = Some((t.name.clone(), b.clone()));
+                break;
+            }
+            cur = t.parent.as_deref();
+        }
+        let Some((tname, b)) = binding else {
+            return Ok(None);
+        };
+        let (attrs, _) = self.effective(&inst.template)?;
+        b.fields()
+            .into_iter()
+            .map(
+                |(field, attr)| match attrs.iter().find(|a| a.name == attr) {
+                    Some(a) if field == "held" && a.data_type != DataType::Bool => {
+                        Err(ModelError::Batch {
+                            template: tname.clone(),
+                            msg: format!("`held` attribute `{attr}` must be BOOL"),
+                        })
+                    }
+                    Some(_) => Ok((field, format!("{}.{attr}", inst.name))),
+                    None => Err(ModelError::Batch {
+                        template: tname.clone(),
+                        msg: format!("{field}: attribute `{attr}` does not exist"),
+                    }),
+                },
+            )
+            .collect::<Result<Vec<_>, _>>()
+            .map(Some)
+    }
+
     /// All scripts of all instances, sorted by id.
     pub fn all_scripts(&self) -> Result<Vec<ResolvedScript>, ModelError> {
         let mut out = Vec::new();
@@ -293,6 +342,9 @@ impl<'a> Resolver<'a> {
                 Err(e) => errors.push(e),
                 Ok(_) => {
                     if let Err(e) = self.scripts(inst) {
+                        errors.push(e);
+                    }
+                    if let Err(e) = self.batch_tags(inst) {
                         errors.push(e);
                     }
                 }
@@ -439,6 +491,7 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             address,
             historize: ov.and_then(|o| o.historize).unwrap_or(a.historize),
             log_deadband: deadband,
+            role: a.role,
             access: a.access,
             scan_group: ov
                 .and_then(|o| o.scan_group.clone())
@@ -685,6 +738,76 @@ pub(crate) mod tests {
         assert!(matches!(r.validate(), Err(e) if matches!(&e[0], ModelError::Script { .. })));
         t[3].scripts[1].trigger = Trigger::Interval { ms: 10 };
         let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        assert!(r.validate().is_err());
+    }
+
+    #[test]
+    fn batch_binding_resolves_and_validates() {
+        use crate::object::{BatchBinding, TagRole};
+        let unit = Template::new("BatchUnit", L::Unit)
+            .param("db")
+            .attr(
+                Attribute::new("BatchId", DataType::String(20))
+                    .io("DB{db}.DBB0")
+                    .role(TagRole::Identity),
+            )
+            .attr(
+                Attribute::new("Stap", DataType::Int)
+                    .io("DB{db}.DBW22")
+                    .role(TagRole::State),
+            )
+            .attr(Attribute::new("Hold", DataType::Bool).io("DB{db}.DBX24.0"));
+        let mut unit = unit;
+        unit.batch = Some(BatchBinding {
+            batch_id: "BatchId".into(),
+            step: "Stap".into(),
+            work_id: None,
+            product: None,
+            recipe: None,
+            recipe_version: None,
+            held: Some("Hold".into()),
+        });
+        let derived = Template::new("Mixer", L::Unit).derive_from("BatchUnit");
+        let t = vec![unit.clone(), derived];
+        let i = vec![Instance::new("M1", "Mixer")
+            .on_device("PLC1")
+            .param("db", "5")];
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        assert!(r.validate().is_ok());
+        let b = r.batch_tags(&i[0]).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            b,
+            Some(vec![
+                ("batch_id", "M1.BatchId".to_string()),
+                ("step", "M1.Stap".to_string()),
+                ("held", "M1.Hold".to_string()),
+            ])
+        );
+        let tags = r.all_tags().unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            tags.iter()
+                .find(|t| t.name == "M1.Stap")
+                .and_then(|t| t.role),
+            Some(TagRole::State)
+        );
+
+        // Unknown attribute and a non-BOOL `held` are rejected.
+        let mut bad = unit.clone();
+        if let Some(b) = bad.batch.as_mut() {
+            b.step = "Nope".into();
+        }
+        let t2 = vec![bad];
+        let i2 = vec![Instance::new("U1", "BatchUnit")
+            .on_device("PLC1")
+            .param("db", "5")];
+        let r = Resolver::new(&t2, &i2).unwrap_or_else(|e| panic!("{e}"));
+        assert!(matches!(r.validate(), Err(e) if matches!(e[0], ModelError::Batch { .. })));
+        let mut bad = unit;
+        if let Some(b) = bad.batch.as_mut() {
+            b.held = Some("Stap".into());
+        }
+        let t3 = vec![bad];
+        let r = Resolver::new(&t3, &i2).unwrap_or_else(|e| panic!("{e}"));
         assert!(r.validate().is_err());
     }
 }

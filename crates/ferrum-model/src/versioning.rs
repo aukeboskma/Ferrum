@@ -114,6 +114,14 @@ pub fn template_change(old: &Template, new: &Template) -> Option<Change> {
             acc.add(ChangeKind::Minor, format!("script `{}` added", b.name));
         }
     }
+    if old.batch != new.batch {
+        let kind = if old.batch.is_none() {
+            ChangeKind::Minor
+        } else {
+            ChangeKind::Patch
+        };
+        acc.add(kind, "batch binding changed".into());
+    }
     if old.description != new.description {
         acc.add(ChangeKind::Patch, "description changed".into());
     }
@@ -170,6 +178,7 @@ pub fn instance_change(
                 }
                 if a.historize != b.historize
                     || a.log_deadband != b.log_deadband
+                    || a.role != b.role
                     || a.unit != b.unit
                     || a.scan_group != b.scan_group
                     || a.description != b.description
