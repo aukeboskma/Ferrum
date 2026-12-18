@@ -60,11 +60,13 @@ pub struct Inventory {
     pub untagged_components: usize,
 }
 
-/// Whether a P&ID name is a usable tag: letters, `-`, then a number, e.g. `PU-110310`,
-/// `LSHH-494005`, `YV-110311A`. Descriptions and generated placeholders are not.
+/// Whether a P&ID name is a usable tag: letters, optionally `-`, then a number, e.g.
+/// `PU-110310`, `LSHH-494005`, `YV-110311A`, `YV110311`. Descriptions and generated
+/// placeholders are not.
 pub fn looks_like_tag(s: &str) -> bool {
-    let Some((pre, num)) = s.split_once('-') else {
-        return false;
+    let (pre, num) = match s.split_once('-') {
+        Some(x) => x,
+        None => s.split_at(s.find(|c: char| c.is_ascii_digit()).unwrap_or(s.len())),
     };
     !pre.is_empty()
         && pre.chars().all(|c| c.is_ascii_alphabetic())
@@ -261,7 +263,13 @@ mod tests {
 
     #[test]
     fn tags() {
-        for t in ["PU-110310", "LSHH-494005", "YV-110311A", "TA-12.3"] {
+        for t in [
+            "PU-110310",
+            "LSHH-494005",
+            "YV-110311A",
+            "TA-12.3",
+            "YV110311",
+        ] {
             assert!(looks_like_tag(t), "{t}");
         }
         for t in [

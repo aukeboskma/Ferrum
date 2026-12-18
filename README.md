@@ -332,8 +332,11 @@ ferrum import voorstel.csv
 - De mapping zegt welke template een DEXPI-klasse (`Tank`, `CentrifugalPump`,
   `OperatedValve`) of ISA-lettercode (`TT`, `LSHH`) wordt. Wat niet in de mapping staat
   wordt overgeslagen en geteld in het rapport.
-- Gebied en proceslijn (ISA-95) volgen uit het tagnummer met een regex: `PU-110310`
-  wordt gebied `Gebied_11`, lijn `Lijn_1103`.
+- Tags zijn in de hele fabriek gelijk (EPLAN, P&ID, PLC, SCADA): 2 tot 4 letters en
+  6 cijfers, zonder streepje. `YV-110311` op de P&ID wordt dus object `YV110311`
+  (`strip_dashes = true`, de standaard), dezelfde naam als het PLC-symbool.
+- Gebied en sectie (ISA-95) volgen uit het tagnummer met een regex: `PU110310`
+  wordt gebied `Gebied_11`, sectie `Lijn_1103` (de eerste 4 cijfers).
 - Een instrument dat op een nozzle van een tank meet, komt onder die tank te hangen
   (als de templateniveaus dat toelaten), anders onder de proceslijn.
 - Namen die geen tag zijn (`vlinderklep`, `PT (untagged)`) worden niet overgenomen.

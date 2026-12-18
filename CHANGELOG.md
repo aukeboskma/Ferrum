@@ -6,6 +6,11 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Unreleased]
 
+### Gewijzigd
+- DEXPI-import: objectnamen zonder streepje (`YV-110311` wordt `YV110311`), gelijk aan
+  de tags in PLC, EPLAN en SCADA; uit te zetten met `strip_dashes = false`. Het
+  voorbeeldpatroon leest gebied en sectie uit 2-4 letters + 6 cijfers.
+
 ### Toegevoegd
 - Engineeringscherm in de browser (`/eng`, rol `engineer`): objecten, templates
   (attributen, alarmen, scripts, batchkoppeling) en PLC's bewerken, wijzigingen vooraf
