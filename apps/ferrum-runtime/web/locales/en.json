@@ -791,7 +791,8 @@
     "objects": "Objects",
     "operate": "Operate",
     "operator_screen": "Operator screen",
-    "trend": "Trend"
+    "trend": "Trend",
+    "users": "Users"
   },
   "node": {
     "active": "active",
@@ -970,5 +971,54 @@
     "whole_object_tip": "Add all logged tags of the object",
     "zoom_back": "Previous zoom (double-click in the chart)",
     "zoom_out": "Zoom out"
+  },
+  "users": {
+    "title": "Users",
+    "list": "User accounts",
+    "new": "+ New user",
+    "own_password": "Change my password",
+    "file_hint": "Emergency accounts come from the runtime configuration file. They keep working when the configuration database is down and cannot be changed here.",
+    "col": {
+      "name": "User name",
+      "full_name": "Full name",
+      "role": "Role",
+      "language": "Language",
+      "state": "Status",
+      "changed": "Last change"
+    },
+    "role": {
+      "viewer": "Viewer (look only)",
+      "operator": "Operator (operate the plant)",
+      "engineer": "Engineer (everything)"
+    },
+    "role_short": {
+      "viewer": "Viewer",
+      "operator": "Operator",
+      "engineer": "Engineer"
+    },
+    "source": {
+      "file": "emergency account"
+    },
+    "state": {
+      "enabled": "enabled",
+      "disabled": "disabled"
+    },
+    "you": "you",
+    "edit": "Edit",
+    "edit_title": "Edit user {name}",
+    "new_title": "New user",
+    "password": "Password",
+    "password_keep": "leave empty to keep the password",
+    "password_min": "at least {n} characters",
+    "enabled": "Account enabled",
+    "comment": "Reason (audit trail)",
+    "delete": "Delete",
+    "delete_confirm": "Click again to delete",
+    "current_password": "Current password",
+    "new_password": "New password",
+    "repeat_password": "Repeat new password",
+    "mismatch": "The new passwords are not the same.",
+    "password_changed": "Password changed. Your browser will ask you to log in again with the new password.",
+    "lang_default": "Default (browser)"
   }
 }

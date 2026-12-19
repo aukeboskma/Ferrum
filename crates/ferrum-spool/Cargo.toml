@@ -1,0 +1,16 @@
+[package]
+name = "ferrum-spool"
+description = "Ferrum store-and-forward: an append-only queue on local disk for data that must survive a database outage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

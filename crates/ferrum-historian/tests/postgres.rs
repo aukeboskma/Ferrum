@@ -124,3 +124,67 @@ async fn migration_is_idempotent() {
         .get(0);
     assert_eq!(n, 2, "one row per migration, applied once");
 }
+
+/// Store-and-forward: samples recorded while the database is unreachable go to
+/// disk, survive a restart of the writer, and reach the database once it is back.
+#[tokio::test]
+async fn spools_to_disk_and_forwards_after_restart() {
+    let Some(conn) = test_db("spool").await else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("ferrum-hist-spool-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let t0 = Utc
+        .with_ymd_and_hms(2026, 12, 18, 8, 0, 0)
+        .single()
+        .expect("time");
+    let tag: Arc<str> = Arc::from("FT200.PV");
+
+    // 1. Database unreachable, tiny memory buffer: everything ends up in the spool.
+    let mut cfg = HistorianConfig::new("host=127.0.0.1 port=1 user=x dbname=x connect_timeout=1");
+    cfg.buffer_limit = 100;
+    cfg.flush_interval = Duration::from_millis(50);
+    cfg.spool_dir = Some(dir.clone());
+    let h = Historian::start(cfg);
+    let items: Vec<_> = (0..1000)
+        .map(|i| {
+            (
+                tag.clone(),
+                Sample::good(Value::Real(i as f32), t0 + CDuration::seconds(i)),
+            )
+        })
+        .collect();
+    h.record_many(items).await;
+    h.flush().await;
+    let st = h.stats().borrow().clone();
+    assert_eq!(st.dropped, 0, "{st:?}");
+    assert_eq!(st.spooled, 1000, "{st:?}");
+    assert!(st.spool_bytes > 0, "{st:?}");
+    drop(h);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+
+    // 2. New writer (runtime restarted) with a working database: the spool drains.
+    let mut cfg = HistorianConfig::new(conn.clone());
+    cfg.spool_dir = Some(dir.clone());
+    cfg.batch_size = 300;
+    let h = Historian::start(cfg);
+    h.record(
+        tag.clone(),
+        Sample::good(Value::Real(-1.0), t0 + CDuration::seconds(5000)),
+    )
+    .await;
+    for _ in 0..10 {
+        h.flush().await;
+    }
+    let st = h.stats().borrow().clone();
+    assert_eq!(st.forwarded, 1000, "{st:?}");
+    assert_eq!(st.written, 1001, "{st:?}");
+
+    let c = ferrum_historian::connect(&conn).await.expect("connect");
+    let pts = reader::raw(&c, "FT200.PV", t0, t0 + CDuration::hours(2), 10_000)
+        .await
+        .expect("raw");
+    assert_eq!(pts.len(), 1001);
+    assert_eq!(pts[999].value_num, Some(999.0));
+    let _ = std::fs::remove_dir_all(&dir);
+}

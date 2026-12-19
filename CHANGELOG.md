@@ -7,6 +7,8 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 ## [Unreleased]
 
 ### Gewijzigd
+- De audit-database mag bij het starten ontbreken: de runtime blijft opnieuw verbinden en
+  zet events zolang in de spool. Een verbroken verbinding wordt automatisch hersteld.
 - DEXPI-import: objectnamen zonder streepje (`YV-110311` wordt `YV110311`), gelijk aan
   de tags in PLC, EPLAN en SCADA; uit te zetten met `strip_dashes = false`. Het
   voorbeeldpatroon leest gebied en sectie uit 2-4 letters + 6 cijfers.
@@ -14,6 +16,15 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
+- Store-and-forward naar schijf (nieuwe crate `ferrum-spool`, `[storage] spool_dir`):
+  procesdata, alarmovergangen en audit-events die hun database niet bereiken gaan naar
+  de lokale schijf en worden later in volgorde weggeschreven, ook na een herstart.
+  Instelbaar maximum per spool; de systemd-unit maakt `/var/lib/ferrum` schrijfbaar.
+- Gebruikersbeheer in de browser op `/users`: accounts, rollen, taal en uitschakelen in
+  de configuratiedatabase (tabel `app_user`), eigen wachtwoord wijzigen, alles in de
+  audit trail. `[[api.user]]` blijft als noodaccount.
+- Redundantie: de alarmlijst (met bevestigingen) gaat mee naar de node die het overneemt
+  en blijft bewaard over een herstart (tabel `alarm_current`, gevuld uit het journaal).
 - Procesbeelden: tank/lijn-overzichten zoals in PlantMaster. Objectkaarten (`card`:
   status, rijen, niveaubalk, waarde in de kop), xfer-symbolen ▽/△ met volgnummer en
   faceplate *Xfer*, en een generator *Tank/lijn-matrix* in de editor. Faceplates kunnen

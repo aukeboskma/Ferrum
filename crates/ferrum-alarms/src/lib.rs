@@ -22,11 +22,11 @@ pub mod journal;
 use chrono::{DateTime, Utc};
 use ferrum_core::alarm::AlarmDef;
 use ferrum_core::Sample;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
     ActiveUnacked,
@@ -34,7 +34,7 @@ pub enum Phase {
     ReturnedUnacked,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Event {
     /// Condition became true.
@@ -74,7 +74,7 @@ pub struct AlarmState {
     pub acked_by: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Transition {
     pub ts: DateTime<Utc>,
     pub tag: Arc<str>,
@@ -122,6 +122,28 @@ impl AlarmEngine {
             }
         }
         out
+    }
+
+    /// Take over an alarm list (from [`journal::open_alarms`]) when this node
+    /// becomes active, so active alarms are not raised again and keep their
+    /// acknowledgement. Alarms already in the list are kept as they are. Alarms
+    /// without a definition leave the list at the next
+    /// [`set_definitions`](Self::set_definitions).
+    pub fn restore(&mut self, states: impl IntoIterator<Item = AlarmState>) -> usize {
+        let mut n = 0;
+        for s in states {
+            let key = (s.tag.clone(), s.alarm.clone());
+            if let std::collections::hash_map::Entry::Vacant(e) = self.states.entry(key) {
+                e.insert(s);
+                n += 1;
+            }
+        }
+        n
+    }
+
+    /// Forget the alarm list (a node that becomes standby no longer evaluates alarms).
+    pub fn clear_states(&mut self) {
+        self.states.clear();
     }
 
     pub fn has_alarms(&self, tag: &str) -> bool {

@@ -7,11 +7,22 @@
 # Wachtwoord uit een omgevingsvariabele, zodat het niet in dit bestand staat.
 conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_history"
 
+# Store-and-forward: wat niet naar een database kan (die is even weg) gaat naar de
+# lokale schijf en wordt later alsnog weggeschreven, oudste eerst. Geldt voor
+# procesdata, alarmovergangen en de audit trail, en overleeft een herstart.
+# Zonder spool_dir blijft alleen een buffer in geheugen (ongeveer een minuut procesdata).
+[storage]
+spool_dir = "/var/lib/ferrum/spool"
+# historian_spool_max_mb = 20480   # daarboven gaat de oudste procesdata verloren
+# alarm_spool_max_mb = 1024
+# audit_spool_max_mb = 1024
+
 # Aparte database voor de audit trail (bedieningen, systeemgebeurtenissen).
 [audit]
 conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_audit"
 
 # Optie A: PLC's en tags uit de configuratiedatabase (aanbevolen).
+# Met [config_db] beheer je ook de gebruikers in de browser op /users.
 # Alles wat met `ferrum deploy --node logger1` is gedeployd wordt gelogd
 # (alleen attributen met historize = true). Dan zijn de [[plc]]-secties niet nodig.
 # [config_db]
