@@ -209,6 +209,15 @@ met een letter; `object`, `description`, `value`, `unit`, `letters`, `number`, `
 `tag` en `count` zijn gereserveerd. In de editor typ je ze bij het symbool als
 `Status (attr) = Draait`, één per regel.
 
+### Kruisende leidingen
+
+Met `"crossings": "gap"` op het beeld (in de editor: *Kruisende leidingen* bij de
+eigenschappen van het beeld) wordt de horizontale leiding onderbroken waar een verticale hem
+kruist. Een leiding die op een andere eindigt is een aftakking en blijft verbonden. Het geldt
+voor lijnen met `pipe` of `medium`, behalve `signal`.
+
+### Media
+
 `medium` op een leiding kiest de kleur: `product` #ec0000, `cip` #ff00ff, `water` en
 `steam` #7f7fff, `signal` #00ff00 gestippeld. Een eigen `stroke` gaat voor.
 
@@ -228,9 +237,20 @@ Productie / Fasen / Alarmen), `menu` (rechtermuisknop: `text`, `attr`, `value`,
 | `phaselist` | `phases` (`label`, `stateAttr`, `commandAttr`, `interlocks`), `states`, `commands`, `enabledWhen` |
 | `interlocks` | `items`: `{ text, when }`                                            |
 | `routes`   | `pattern`, `items`, `select`, `selectValue`, `deselectValue`, `prio`, `active`, `available`, `confirm` |
+| `batchtable` | `rows` (`label`) en `columns` (`label`, `attrs`: een attribuut per rij, `decimals`, `unit`, `id`) |
+| `unitboard` | `sources`, `destinations`, `phases`, `phaseTemplate`, `planned`         |
+| `parameters` | `object` (standaard `{object}_Par`)                                   |
+| `notes`    | `days`: hoe ver terug (standaard 90)                                    |
+| `synoptic` | `display`: naam van een beeld; leeg = het beeld van de template         |
 | `trend`    | `attrs`, `inline`, `step`, `span_s`, `height`; zie [trend-in-beelden.md](trend-in-beelden.md) |
-| `alarms`, `text` |                                                                  |
+| `alarms`   | `children`: ook alarmen van alles onder het object en van zijn xfers    |
+| `text`     | `text`                                                                  |
 
+`header` is een lijst controls die boven de tabbladen staat en altijd zichtbaar blijft.
+
+- `batchtable`, `unitboard`, `parameters`, `notes` en `synoptic` vormen samen de faceplate
+  *TP Unit* en zijn ook in eigen faceplates te gebruiken; zie
+  [units-and-phases.md](units-and-phases.md) (Engels).
 - `interlocks` toont voorwaarden met ✓ of ⛔ en bovenaan "alle voorwaarden in orde" of
   hoeveel er niet kloppen. Een voorwaarde is in orde als `when` klopt.
 - `phaselist` toont meerdere fasen van één unit (bv. Productie en CIP) met hun toestand;

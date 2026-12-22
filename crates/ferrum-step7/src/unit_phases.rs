@@ -449,7 +449,7 @@ pub fn extend(
         let mut reason = attribute("Reason", Kind::Int)
             .role(TagRole::State)
             .historize();
-        reason.description = "Condition that last stopped the phase (text number)".into();
+        reason.description = "Condition that last changed the state (text number)".into();
         t = t.attr(reason);
         for a in condition_attributes(&phases, PHASE) {
             t = t.attr(a);

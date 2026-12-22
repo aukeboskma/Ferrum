@@ -129,7 +129,7 @@
       const text = L(t, 'description'); if (text) out.push({ tag: t.name, text });
     }
   }
-  // Why a phase last stopped. The catalogue falls back to general step texts; those are not reasons.
+  // What last changed the state of a phase. The catalogue falls back to general step texts; those are not reasons.
   function reasonText(v, ctx) {
     const n = Number(v); if (!n || !ctx.stepText) return '';
     const t = ctx.stepText('TextID', n);

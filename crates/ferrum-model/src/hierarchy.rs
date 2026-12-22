@@ -8,6 +8,7 @@
 //! lines); ISA-88 adds the physical model below it. A child must always be on
 //! a lower level than its parent; levels may be skipped (an equipment module
 //! directly in a process cell is allowed, as is a control module in a unit).
+//! Control modules are the exception: ISA-88 lets one be made up of others.
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -28,7 +29,7 @@ pub enum EquipmentLevel {
 impl EquipmentLevel {
     /// Whether `child` may be placed directly below `self`.
     pub fn may_contain(self, child: EquipmentLevel) -> bool {
-        child > self
+        child > self || (self, child) == (Self::ControlModule, Self::ControlModule)
     }
 
     pub fn as_str(self) -> &'static str {
@@ -77,6 +78,8 @@ mod tests {
         assert!(EquipmentLevel::Unit.may_contain(EquipmentLevel::ControlModule));
         assert!(!EquipmentLevel::Unit.may_contain(EquipmentLevel::Area));
         assert!(!EquipmentLevel::Unit.may_contain(EquipmentLevel::Unit));
+        assert!(EquipmentLevel::ControlModule.may_contain(EquipmentLevel::ControlModule));
+        assert!(!EquipmentLevel::ControlModule.may_contain(EquipmentLevel::Unit));
         assert_eq!("Process Cell".parse(), Ok(EquipmentLevel::ProcessCell));
         assert_eq!("CM".parse(), Ok(EquipmentLevel::ControlModule));
     }

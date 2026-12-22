@@ -811,9 +811,11 @@ window.FerrumHMI = (() => {
         const flowing = e.flowTag && !ctx.editor && test([{ tag: e.flowTag, op: '==', value: e.flowValue ?? true }], null, ctx);
         const md = MEDIA[e.medium];
         const color = flowing && e.flowColor ? e.flowColor : (e.stroke || md?.color || C.line);
-        shape(Object.assign({}, e, { stroke: color, dash: e.dash || md?.dash }), g, { fill: e.fill, inv: C.line });
-        if (flowing) {
-          const pts = e.points.map(p => p.join(',')).join(' ');
+        // Pieces of an interrupted pipe (hmi-pipes.js), or the line as it is.
+        for (const points of ctx.pipeParts?.get(e.points) || [e.points]) {
+          shape(Object.assign({}, e, { points, stroke: color, dash: e.dash || md?.dash }), g, { fill: e.fill, inv: C.line });
+          if (!flowing) continue;
+          const pts = points.map(p => p.join(',')).join(' ');
           el('polyline', { points: pts, fill: 'none', stroke: '#ffffff', 'stroke-width': Math.max(1, (e.sw || 3) / 3), 'stroke-dasharray': '6 10', class: 'hmi-flow', opacity: 0.9 }, g);
         }
         break;
@@ -915,6 +917,7 @@ window.FerrumHMI = (() => {
   function renderDisplay(svg, doc, ctx) {
     svg.textContent = '';
     ctx.symbolStyle = doc.symbolStyle;
+    ctx.pipeParts = doc.crossings === 'gap' ? window.FerrumHMI.pipes?.parts(doc.elements) : null;
     svg.setAttribute('viewBox', `0 0 ${doc.width} ${doc.height}`);
     el('rect', { x: 0, y: 0, width: doc.width, height: doc.height, fill: doc.background || C.bg, class: 'hmi-bg' }, svg);
     const layerG = new Map(), nodes = new Map(), deps = new Map();
@@ -961,6 +964,7 @@ window.FerrumHMI = (() => {
   function renderSymbolPreview(svg, sym, stateIndex) {
     svg.textContent = '';
     const pad = 8;
+    sym = withParams(sym, paramValues(sym));
     svg.setAttribute('viewBox', `${-pad} ${-pad} ${sym.w + 2 * pad} ${sym.h + 2 * pad}`);
     const g = el('g', {}, svg);
     drawSymbol({ symbol: '__preview', w: sym.w, h: sym.h, previewState: stateIndex }, g, { editor: true, lib: { symbols: { __preview: sym } }, value: () => null });

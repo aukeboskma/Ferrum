@@ -30,6 +30,7 @@
 //! | `GET /hmi/faceplates-cm.js` | viewer | Read-only faceplates of control modules       |
 //! | `GET /hmi/unit.js`   | viewer    | Faceplate of production units and its controls   |
 //! | `GET /hmi/symbols.js`     | viewer   | Symbol library (valves, pumps, tanks, ...)    |
+//! | `GET /hmi/pipes.js`       | viewer   | Interrupted pipes at crossings      |
 //! | `GET /hmi/symbols-pm.js`  | viewer   | Symbols in block style              |
 //! | `GET /api/hmi/list`       | viewer   | Documents with released (and latest) version  |
 //! | `GET /api/hmi/doc`        | viewer   | One document; drafts only for engineers       |
@@ -506,6 +507,7 @@ pub fn routes() -> Router<St> {
         .route("/hmi/nav.js", get(nav_js))
         .route("/hmi/edit-shell.js", get(editor_shell_js))
         .route("/hmi/edit", get(editor))
+        .route("/hmi/pipes.js", get(pipes_js))
         .route("/hmi/render.js", get(render_js))
         .route("/hmi/faceplates-cm.js", get(faceplates_cm_js))
         .route("/hmi/unit.js", get(unit_js))
@@ -606,6 +608,17 @@ async fn faceplates_cm_js(State(st): State<St>, headers: HeaderMap) -> Response 
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/hmi-faceplates-cm.js"),
+    )
+        .into_response()
+}
+
+async fn pipes_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-pipes.js"),
     )
         .into_response()
 }

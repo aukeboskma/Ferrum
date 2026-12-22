@@ -95,7 +95,7 @@ impl Conditions {
         }
     }
 
-    /// `EStat : INT  := 2;	//2 Incorrect equipment status`
+    /// `EStat : INT  := 2; //2 Incorrect equipment status`
     fn id_line(&mut self, line: &str) {
         let Some((decl, comment)) = line.split_once("//") else {
             return;
