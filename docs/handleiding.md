@@ -55,6 +55,8 @@ resultaten en geen bit-writes heeft.
 
 ## Testen tegen een S7-300
 
+Stap voor stap, met een lege VM: [test-s7-300.md](test-s7-300.md).
+
 Benodigd: Rust 1.85+ (`curl https://sh.rustup.rs -sSf | sh`) op een Ubuntu-machine
 die de PLC kan bereiken (TCP-poort 102 open in de firewall/VLAN).
 
