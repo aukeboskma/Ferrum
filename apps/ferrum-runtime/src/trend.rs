@@ -4,6 +4,7 @@
 //! |--------------------------|--------|-------------------------------------------------------|
 //! | `GET /trend`             | viewer | Trend screen                                          |
 //! | `GET /trend-embed.js`    | viewer | Compact trend for faceplates and process displays     |
+//! | `GET /trend-objects.js`  | viewer | Object picker of the trend tool                       |
 //! | `GET /api/trend/tags`    | viewer | Every historised tag with its kind (how to draw it)   |
 //! | `GET /api/trend/data`    | viewer | Several pens in one call, sized to the screen width   |
 //! | `GET /api/trend/batches` | viewer | Batches and their steps from `batch_event`            |
@@ -52,6 +53,7 @@ pub fn routes() -> Router<St> {
     Router::new()
         .route("/trend", get(page))
         .route("/trend-embed.js", get(embed_js))
+        .route("/trend-objects.js", get(objects_js))
         .route("/api/trend/tags", get(tags))
         .route("/api/trend/data", get(data))
         .route("/api/trend/batches", get(batches))
@@ -78,6 +80,18 @@ async fn embed_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/trend-embed.js"),
+    )
+        .into_response()
+}
+
+/// Object picker of the trend tool (`window.TrendObjects`).
+async fn objects_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/trend-objects.js"),
     )
         .into_response()
 }
@@ -113,7 +127,7 @@ pub fn guess_kind(name: &str, data_type: Option<&DataType>) -> &'static str {
     }
     let has = |words: &[&str]| words.iter().any(|w| last.contains(w));
     if has(&[
-        "batch", "work", "product", "recipe", "recept", "order", "lot",
+        "batch", "work", "product", "material", "recipe", "recept", "order", "lot",
     ]) {
         return "identity";
     }
@@ -219,10 +233,14 @@ async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
         Ok(client) => match ferrum_historian::reader::catalog(&client).await {
             Ok(list) => {
                 for t in list {
+                    // The historian keeps the type as written by the runtime ("BOOL", "REAL").
+                    let dt = t.data_type.clone().and_then(|d| {
+                        serde_json::from_value::<DataType>(serde_json::Value::String(d)).ok()
+                    });
                     out.insert(
                         t.name.clone(),
                         TrendTag {
-                            kind: guess_kind(&t.name, None),
+                            kind: guess_kind(&t.name, dt.as_ref()),
                             kind_source: "guess",
                             name: t.name,
                             unit: t.unit,
@@ -862,6 +880,11 @@ mod tests {
         assert_eq!(unquote("B1"), "B1");
         assert_eq!(guess_kind("FT01.XV_IN.Open", None), "digital");
         assert_eq!(guess_kind("FT01.Step", None), "state");
+        assert_eq!(guess_kind("WW100100.MaterialID", None), "identity");
+        assert_eq!(
+            guess_kind("WW100100_PL100101_Xfer.Actief", Some(&DataType::Bool)),
+            "digital"
+        );
         assert_eq!(guess_kind("FT01.BatchId", None), "identity");
         assert_eq!(guess_kind("FT01.WorkId", None), "identity");
         assert_eq!(guess_kind("ONTV.P101.Draait", None), "digital");
