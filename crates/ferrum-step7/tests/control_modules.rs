@@ -60,7 +60,8 @@ fn valves_from_the_status_db() {
     assert_eq!(addr(&a, "IsDicht"), "DB402.DBX11.7");
     assert_eq!(addr(&a, "Open"), "DB402.DBX11.3");
     assert_eq!(addr(&a, "Hand"), "DB402.DBX11.2");
-    assert!(a.iter().all(|(.., w)| !w), "control modules are read-only");
+    // PV300622 is not in the command DB: nothing to operate.
+    assert_eq!(addr(&a, "ManMode"), "");
     let i = c
         .instances
         .iter()
@@ -68,6 +69,32 @@ fn valves_from_the_status_db() {
         .expect("present");
     assert_eq!(i.parent, None);
     assert_eq!(i.device.as_deref(), Some("PLC1"));
+}
+
+#[test]
+fn valve_commands_from_the_command_db() {
+    let c = conversion();
+    let a = addresses(&c, "PV300621");
+    assert_eq!(addr(&a, "ManMode"), "DB401.DBX3.2");
+    assert_eq!(addr(&a, "ManMain1"), "DB401.DBX3.3");
+    assert_eq!(addr(&a, "AlarmReset"), "DB401.DBX3.6");
+    let t = c
+        .templates
+        .iter()
+        .find(|t| t.name == "TP_Klep")
+        .expect("present");
+    // The status is read-only, a command works in a simulation only: nothing here may
+    // be writable on the real PLC.
+    for a in &t.attributes {
+        let command = a.io.as_deref().is_some_and(|io| io.contains("{cdb}"));
+        let want = if command {
+            ferrum_model::Access::Simulation
+        } else {
+            ferrum_model::Access::Read
+        };
+        assert_eq!(a.access, want, "{}", a.name);
+        assert_eq!(a.operate.is_some(), command, "{}", a.name);
+    }
 }
 
 #[test]
@@ -140,4 +167,23 @@ fn a_tag_in_two_kinds_gets_a_suffix() {
     assert_eq!(c.object_name("AI_S", "pv300621"), Some("PV300621_AI"));
     assert_eq!(c.object_name("Valve_S", "PV300621"), Some("PV300621"));
     assert_eq!(c.object_name("Valve_S", "PV999999"), None);
+}
+
+#[test]
+fn a_fault_is_one_alarm() {
+    let c = conversion();
+    for t in &c.templates {
+        let alarms: Vec<&str> = t
+            .attributes
+            .iter()
+            .filter(|a| !a.alarms.is_empty())
+            .map(|a| a.name.as_str())
+            .collect();
+        assert_eq!(alarms, ["Storing"], "{}", t.name);
+    }
+    let valve = c.templates.iter().find(|t| t.name == "TP_Klep");
+    let fault = valve.and_then(|t| t.attributes.iter().find(|a| a.name == "Storing"));
+    let alarm = &fault.expect("present").alarms[0];
+    assert_eq!(alarm.message, "Valve fault");
+    assert_eq!(alarm.message_i18n["nl"], "Storing klep");
 }

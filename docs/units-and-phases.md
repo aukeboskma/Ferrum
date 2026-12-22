@@ -31,7 +31,8 @@ an address and the faceplate leaves it out.
 
 **Conditions of transfers**: `TP_Xfer` objects get `IL1`... and `RF1`... too.
 
-All of it is read-only as generated.
+The phase commands (`C`, `Prod_C`) work in a simulation environment only, see
+[operating.md](operating.md). Everything else is read-only.
 
 ## Where the texts come from
 

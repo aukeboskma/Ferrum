@@ -351,7 +351,7 @@ window.FerrumHMI = (() => {
           { id: 'c9', type: 'value', label: 'Empty step', label_i18n: { nl: 'Stap legen' }, attr: 'Empt_StepNo', steptext: true },
         ] },
         { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
-          { id: 'c10', type: 'phaselist', phases: [tpPhase('Fill', 'Vullen', 'Fill'), tpPhase('Empty', 'Legen', 'Empt'), tpPhase('Agitate', 'Roeren', 'Agit')] },
+          { id: 'c10', type: 'phaselist', states: TP_STATES, commands: TP_COMMANDS, phases: [tpPhase('Fill', 'Vullen', 'Fill'), tpPhase('Empty', 'Legen', 'Empt'), tpPhase('Agitate', 'Roeren', 'Agit')] },
         ] },
         { title: 'Graph', title_i18n: { nl: 'Grafiek' }, controls: [{ id: 'c12', type: 'trend', inline: true, attrs: ['Level', 'Temp', 'Empt_StepNo'], step: 'Fill_StepNo', span_s: 28800 }] },
         { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c11', type: 'alarms' }] },
@@ -368,7 +368,7 @@ window.FerrumHMI = (() => {
           { id: 'c5', type: 'routes', label: 'Destination', label_i18n: { nl: 'Bestemming' }, pattern: '{object}_*_Xfer', select: 'Commando', selectValue: 1073741824, deselectValue: 1073741824, checked: 'Acquired', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Interlock', op: '==', value: false }] },
         ] },
         { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
-          { id: 'c6', type: 'phaselist', phases: [tpPhase('Production', 'Productie', 'Prod')] },
+          { id: 'c6', type: 'phaselist', states: TP_STATES, commands: TP_COMMANDS, phases: [tpPhase('Production', 'Productie', 'Prod')] },
         ] },
         { title: 'Graph', title_i18n: { nl: 'Grafiek' }, controls: [{ id: 'c8', type: 'trend', inline: true, attrs: ['MaterialID', 'BatchID'], step: 'Prod_StepNo', span_s: 28800 }] },
         { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c7', type: 'alarms' }] },
@@ -993,6 +993,19 @@ window.FerrumHMI = (() => {
       head.title = '';
       for (const { it, ok } of st) h('div', 'fp-il ' + (ok ? 'ok' : 'bad'), (ok ? '✓ ' : '⛔ ') + L(it, 'text'), box);
     };
+    // Optional in ctx: can(tag, value) and why(tag, value), whether this user may give the command
+    // here and if not, why. `still` in write options: whether the command still makes sense.
+    const can = (tag, v) => ctx.canWrite && (!ctx.can || ctx.can(tag, v));
+    // A line that says why none of the commands of a control work, instead of only grey buttons.
+    const whyNote = (body, tag, attempts) => {
+      const n = h('div', 'fp-note fp-why', '', body);
+      const sec = body.closest('.fp-section');
+      updaters.push(() => {
+        const t = tag(); n.textContent = ctx.why && t && !attempts().some(v => can(t, v)) ? ctx.why(t, attempts()[0]) : '';
+        // Once per section is enough.
+        n.hidden = !n.textContent || [...sec.querySelectorAll('.fp-why')].find(x => x.textContent === n.textContent) !== n;
+      });
+    };
     // `header`: controls above the tabs, always visible.
     if (fp.header?.length) section({ controls: fp.header }, -1);
     (fp.sections || []).forEach(section);
@@ -1006,7 +1019,7 @@ window.FerrumHMI = (() => {
         const label = L(c, 'label');
         if (c.label && c.type !== 'text') h('div', 'fp-label', label, row);
         const body = h('div', 'fp-body', undefined, row);
-        const enabled = () => ctx.canWrite && test(c.enabledWhen, obj, ctx);
+        const enabled = (tag, v) => can(tag, v) && test(c.enabledWhen, obj, ctx);
         switch (c.type) {
           case 'text': h('div', 'fp-note', L(c, 'text'), body); break;
           case 'value': {
@@ -1024,10 +1037,12 @@ window.FerrumHMI = (() => {
           case 'buttons': {
             const btns = (c.buttons || []).map(b => {
               const bt = h('button', 'fp-btn' + (b.danger ? ' danger' : ''), L(b, 'text'), body);
-              bt.onclick = () => ctx.write(tagOf(obj, b.attr), b.value, { text: `${label ? label + ': ' : ''}${L(b, 'text')}`, confirm: !!b.confirm });
-              return [bt, b];
+              const still = () => enabled(tagOf(obj, b.attr), b.value) && test(b.enabledWhen, obj, ctx);
+              bt.onclick = () => ctx.write(tagOf(obj, b.attr), b.value, { text: `${label ? label + ': ' : ''}${L(b, 'text')}`, confirm: !!b.confirm, still });
+              return [bt, b, still];
             });
-            updaters.push(() => { const en = enabled(); for (const [bt, b] of btns) { bt.disabled = !en || !test(b.enabledWhen, obj, ctx); bt.classList.toggle('on', !!b.activeWhen && test(b.activeWhen, obj, ctx)); } });
+            if (btns.length) whyNote(body, () => tagOf(obj, c.buttons[0].attr), () => c.buttons.filter(b => b.attr === c.buttons[0].attr).map(b => b.value));
+            updaters.push(() => { for (const [bt, b, still] of btns) { bt.disabled = !still(); bt.classList.toggle('on', !!b.activeWhen && test(b.activeWhen, obj, ctx)); } });
             break;
           }
           case 'setpoint': {
@@ -1042,7 +1057,7 @@ window.FerrumHMI = (() => {
               inp.setCustomValidity('');
               ctx.write(tag, n, { text: `${label || c.attr} → ${n}`, confirm: c.confirm !== false });
             };
-            updaters.push(() => { const smp = ctx.value(tag); cur.textContent = smp ? fmtValue(smp.v, c) : '–'; inp.disabled = bt.disabled = !enabled(); });
+            updaters.push(() => { const smp = ctx.value(tag); cur.textContent = smp ? fmtValue(smp.v, c) : '–'; inp.disabled = bt.disabled = !enabled(tag); });
             break;
           }
           case 'phase': {
@@ -1050,13 +1065,14 @@ window.FerrumHMI = (() => {
             const stTag = tagOf(obj, c.stateAttr), cmdTag = tagOf(obj, c.commandAttr);
             const st = h('span', 'fp-state', '–', body);
             const bar = h('div', 'fp-phase-cmds', undefined, body);
-            const btns = cmds.map(cm => { const b = h('button', 'fp-btn' + (cm.danger ? ' danger' : ''), L(cm, 'text'), bar); b.onclick = () => ctx.write(cmdTag, cm.value, { text: `${label || T('hmi.fp.phase')}: ${L(cm, 'text')}`, confirm: !!cm.confirm }); return [b, cm]; });
+            const btns = cmds.map(cm => { const b = h('button', 'fp-btn' + (cm.danger ? ' danger' : ''), L(cm, 'text'), bar); const still = () => enabled(cmdTag, cm.value) && (cm.allowedIn || []).some(v => num(v) === num(ctx.value(stTag)?.v)); b.onclick = () => ctx.write(cmdTag, cm.value, { text: `${label || T('hmi.fp.phase')}: ${L(cm, 'text')}`, confirm: !!cm.confirm, still }); return [b, still]; });
+            whyNote(body, () => cmdTag, () => cmds.map(cm => cm.value));
             const missing = !ctx.tags?.has?.(stTag) || !ctx.tags?.has?.(cmdTag);
             if (missing && !ctx.preview) h('div', 'fp-note', T('hmi.fp.tags_missing', { state: c.stateAttr, command: c.commandAttr, object: obj }), body);
             updaters.push(() => {
               const smp = ctx.value(stTag); const cur = smp ? num(smp.v) : NaN;
               const s = states.find(x => num(x.value) === cur); st.textContent = s ? L(s, 'text') : (smp ? String(smp.v) : '–');
-              for (const [b, cm] of btns) b.disabled = !enabled() || !(cm.allowedIn || []).some(v => num(v) === cur);
+              for (const [b, still] of btns) b.disabled = !still();
             });
             break;
           }
@@ -1102,7 +1118,7 @@ window.FerrumHMI = (() => {
                 const p = c.prio ? ctx.value(tagOf(x.it.object, c.prio))?.v : null;
                 x.prio.textContent = p && num(p) !== 0 ? String(p) : '';
                 const avail = !c.available?.length || test(c.available, x.it.object, ctx);
-                x.blk.hidden = avail; x.cb.disabled = !ctx.canWrite || (!avail && !on);
+                x.blk.hidden = avail; x.cb.disabled = !can(x.sel, on ? (c.deselectValue ?? false) : (c.selectValue ?? true)) || (!avail && !on);
                 const act = c.active ? ctx.value(tagOf(x.it.object, c.active))?.v : null;
                 x.r.classList.toggle('active', act === true || (typeof act === 'number' && act !== 0));
               }
@@ -1127,23 +1143,24 @@ window.FerrumHMI = (() => {
             const ils = h('div', 'fp-ils', undefined, body);
             const btns = cmds.map(cm => {
               const b = h('button', 'fp-btn' + (cm.danger ? ' danger' : ''), L(cm, 'text'), bar);
-              b.onclick = () => { const ph = c.phases[cur]; if (ph) ctx.write(tagOf(obj, ph.commandAttr), cm.value, { text: `${L(ph, 'label') || T('hmi.fp.phase')}: ${L(cm, 'text')}`, confirm: !!cm.confirm }); };
-              return [b, cm];
+              const still = ph => !!ph && enabled(tagOf(obj, ph.commandAttr), cm.value) && (cm.allowedIn || []).some(x => num(x) === num(ctx.value(tagOf(obj, ph.stateAttr))?.v))
+                && (!cm.interlocked || ilState(ph.interlocks).every(y => y.ok));
+              b.onclick = () => { const ph = c.phases[cur]; if (ph) ctx.write(tagOf(obj, ph.commandAttr), cm.value, { text: `${L(ph, 'label') || T('hmi.fp.phase')}: ${L(cm, 'text')}`, confirm: !!cm.confirm, still: () => still(ph) }); };
+              return [b, still];
             });
+            whyNote(body, () => c.phases?.[cur] && tagOf(obj, c.phases[cur].commandAttr), () => cmds.map(cm => cm.value));
             updaters.push(() => {
               rows.forEach((x, i) => {
                 const smp = ctx.value(tagOf(obj, x.ph.stateAttr)); const v = smp ? num(smp.v) : NaN;
                 const s = states.find(y => num(y.value) === v);
                 x.st.textContent = s ? L(s, 'text') : (smp ? String(smp.v) : '–');
-                x.ic.textContent = v === 1 ? '▶' : (v === 4 || v === 6) ? '❚❚' : (v === 10 || v === 11) ? '✕' : '';
-                x.r.classList.toggle('run', v === 1);
+                x.ic.textContent = v === 1 || v === 1152 ? '▶' : (v === 4 || v === 6 || v === 4224) ? '❚❚' : (v === 10 || v === 11 || v === 8192 || v === 16384) ? '✕' : '';
+                x.r.classList.toggle('run', v === 1 || v === 1152);
                 x.r.classList.toggle('sel', i === cur);
                 x.blk.hidden = ilState(x.ph.interlocks).every(y => y.ok);
               });
               const ph = c.phases?.[cur];
-              const smp = ph ? ctx.value(tagOf(obj, ph.stateAttr)) : null; const v = smp ? num(smp.v) : NaN;
-              const ok = ph ? ilState(ph.interlocks).every(y => y.ok) : false;
-              for (const [b, cm] of btns) b.disabled = !ph || !enabled() || !(cm.allowedIn || []).some(x => num(x) === v) || (cm.interlocked && !ok);
+              for (const [b, still] of btns) b.disabled = !still(ph);
               if (ph?.interlocks?.length) renderInterlocks(ils, ph.interlocks); else ils.textContent = '';
             });
             break;

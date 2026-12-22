@@ -111,11 +111,15 @@ pub fn alarm_state(tag: &str, alarm: &str, s: Option<&AlarmState>, now: DateTime
     let j = match s {
         Some(s) => {
             let (state, active, acked) = phase(s.phase);
-            json!({
+            let mut j = json!({
                 "tag": tag, "alarm": alarm, "state": state, "active": active, "acked": acked,
                 "prio": s.priority, "msg": s.message, "value": s.value,
                 "raised": time(s.raised_at), "t": time(s.changed_at), "by": s.acked_by,
-            })
+            });
+            if let Some(u) = s.shelved_until {
+                j["shelved_until"] = json!(time(u));
+            }
+            j
         }
         None => json!({
             "tag": tag, "alarm": alarm, "state": "normal", "active": false, "acked": true,
@@ -130,13 +134,16 @@ pub fn alarm_event(t: &Transition, topic: &str) -> Vec<u8> {
     json!({
         "tag": t.tag.as_ref(), "alarm": t.alarm, "event": t.event.as_str(), "prio": t.priority,
         "msg": t.message, "value": t.value, "by": t.user, "t": time(t.ts), "topic": topic,
+        "reason": t.reason, "until": t.until.map(time),
     })
     .to_string()
     .into_bytes()
 }
 
 /// Retained overview: counts and the most urgent alarms, for a simple status tile.
-pub fn alarm_summary(list: &[AlarmState], now: DateTime<Utc>, max: usize) -> Vec<u8> {
+/// Shelved alarms only count under `shelved`.
+pub fn alarm_summary(all: &[AlarmState], now: DateTime<Utc>, max: usize) -> Vec<u8> {
+    let list: Vec<&AlarmState> = all.iter().filter(|a| a.shelved_until.is_none()).collect();
     let active = list
         .iter()
         .filter(|a| a.phase != Phase::ReturnedUnacked)
@@ -146,7 +153,7 @@ pub fn alarm_summary(list: &[AlarmState], now: DateTime<Utc>, max: usize) -> Vec
         .filter(|a| a.phase != Phase::ActiveAcked)
         .count();
     let mut by_prio = [0usize; 4];
-    for a in list {
+    for a in &list {
         let i = usize::from(a.priority.clamp(1, 4)) - 1;
         by_prio[i] += 1;
     }
@@ -160,6 +167,7 @@ pub fn alarm_summary(list: &[AlarmState], now: DateTime<Utc>, max: usize) -> Vec
         .collect();
     json!({
         "count": list.len(), "active": active, "unacked": unacked,
+        "shelved": all.len() - list.len(),
         "prio": { "1": by_prio[0], "2": by_prio[1], "3": by_prio[2], "4": by_prio[3] },
         "top": top, "t": time(now),
     })

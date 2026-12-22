@@ -222,7 +222,7 @@ pub fn spawn_alarm_journal(live: &Arc<api::Live>, conn: String, spool: Option<Ar
     });
 }
 
-async fn connect_journal(conn: &str) -> Option<tokio_postgres::Client> {
+pub async fn connect_journal(conn: &str) -> Option<tokio_postgres::Client> {
     match ferrum_historian::connect(conn).await {
         Ok(mut c) => match ferrum_alarms::journal::migrate(&mut c).await {
             Ok(()) => Some(c),
@@ -292,6 +292,14 @@ pub async fn restore_alarms(live: &api::Live, conn: &str) {
             info!(alarms = n, "alarm list restored from the journal");
         }
         Err(e) => warn!(error = %e, "alarm list not restored"),
+    }
+    match ferrum_alarms::journal::shelves(&c).await {
+        Ok(shelves) => {
+            if let Ok(mut e) = live.alarms.lock() {
+                e.restore_shelves(shelves);
+            }
+        }
+        Err(e) => warn!(error = %e, "shelved alarms not restored"),
     }
 }
 

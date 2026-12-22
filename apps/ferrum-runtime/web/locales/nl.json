@@ -4,11 +4,109 @@
     "format_locale": "nl-NL"
   },
   "alarm": {
+    "ack": "Bevestigen",
+    "ack_many": {
+      "one": "{count} alarm bevestigen",
+      "other": "{count} alarmen bevestigen"
+    },
+    "ack_selected": "Selectie bevestigen ({count})",
+    "ack_shown": "Alle getoonde bevestigen ({count})",
+    "acked": {
+      "one": "{count} alarm bevestigd",
+      "other": "{count} alarmen bevestigd"
+    },
+    "and_more": "en nog {count}",
+    "by_area": "Gebied",
+    "by_section": "Sectie",
+    "by_section_tip": "Op de eerste vier cijfers van het tagnummer",
+    "col": {
+      "area": "Gebied",
+      "by": "Door",
+      "event": "Gebeurtenis",
+      "message": "Melding",
+      "object": "Object",
+      "prio": "Prio",
+      "since": "Sinds",
+      "state": "Toestand",
+      "time": "Tijd",
+      "until": "Tot",
+      "value": "Waarde"
+    },
+    "current_count": "Actueel ({count})",
+    "event": {
+      "raised": "opgekomen",
+      "cleared": "hersteld",
+      "acked": "bevestigd",
+      "normal": "normaal",
+      "shelved": "onderdrukt",
+      "unshelved": "teruggezet"
+    },
+    "event_all": "Alle gebeurtenissen",
+    "everything": "Hele fabriek",
+    "history": "Historie",
+    "history_all": {
+      "one": "{count} regel",
+      "other": "{count} regels"
+    },
+    "history_more": "Eerste {count} regels; scroll verder voor meer",
+    "hours": "{count} uur",
+    "list": "Alarmlijst",
+    "minutes": "{count} minuten",
+    "next": "Volgend alarm",
+    "no_connection": "Geen verbinding: de alarmlijst is niet actueel.",
+    "no_history": "Niets in deze periode met deze filters.",
+    "none": "Geen alarmen",
+    "none_shelved": "Geen onderdrukte alarmen",
+    "open_page": "Alarmpagina openen",
+    "open_trend": "Trend van {tag}",
+    "period": {
+      "1h": "Laatste uur",
+      "8h": "Laatste 8 uur",
+      "24h": "Laatste 24 uur",
+      "7d": "Laatste 7 dagen",
+      "30d": "Laatste 30 dagen",
+      "custom": "Van – tot"
+    },
     "phase": {
       "active_acked": "actief, bevestigd",
       "active_unacked": "actief, niet bevestigd",
+      "normal": "normaal",
       "returned_unacked": "hersteld, niet bevestigd"
-    }
+    },
+    "previous": "Vorig alarm",
+    "prio": "Prioriteit {prio}",
+    "prio_count": "Prioriteit {prio}: {count} alarmen, {unacked} niet bevestigd",
+    "reason": "Reden",
+    "reset": "Filters wissen",
+    "search": "Zoek op tag of tekst",
+    "select_all": "Alles selecteren",
+    "shelve": "Onderdrukken…",
+    "shelve_custom": "Tot een datum en tijd…",
+    "shelve_for": "Hoe lang",
+    "shelve_help": "Het alarm blijft tot dan uit de lijst. Het komt wel in de historie, en het onderdrukken komt in de audit trail.",
+    "shelve_selected": "Selectie onderdrukken ({count})…",
+    "shelve_title": {
+      "one": "{count} alarm onderdrukken",
+      "other": "{count} alarmen onderdrukken"
+    },
+    "shelve_until": "Tot (hoogstens 7 dagen)",
+    "shelved_count": "Onderdrukt ({count})",
+    "shelved_done": {
+      "one": "{count} alarm onderdrukt",
+      "other": "{count} alarmen onderdrukt"
+    },
+    "shown": "{count} van {total} getoond",
+    "state_active": "Actief",
+    "state_all": "Alle toestanden",
+    "state_returned": "Hersteld",
+    "state_unacked": "Niet bevestigd",
+    "unshelve": "Terugzetten",
+    "unshelve_selected": "Selectie terugzetten ({count})",
+    "unshelved_done": {
+      "one": "{count} alarm staat weer in de lijst",
+      "other": "{count} alarmen staan weer in de lijst"
+    },
+    "until": "tot {time}"
   },
   "audit": {
     "col": {
@@ -42,6 +140,7 @@
   "eng": {
     "access_r": "L",
     "access_rw": "L/S",
+    "access_sim": "Sim",
     "add": "Toevoegen",
     "add_attr": "+ Attribuut",
     "add_group": "+ Groep",
@@ -313,6 +412,22 @@
       "one": "{count} tag",
       "other": "{count} tags"
     },
+    "operate": {
+      "bad_function": "Een functienaam heeft kleine letters, cijfers, punt, streepje of underscore.",
+      "bad_value": "Elke toegestane waarde heeft een waarde nodig.",
+      "button": "Beveiliging",
+      "confirm": "Bevestiging",
+      "function": "Functie (recht)",
+      "help": "Wie de functie heeft, staat op de pagina Rechten. Daar kan ook een strengere bevestiging verplicht worden.",
+      "release": "{attr} wordt na opslaan en uitrollen van dit template ook naar een echte PLC geschreven. Weet je zeker dat het commando tegen het PLC-programma is gecontroleerd?",
+      "status": "Attribuut dat het resultaat toont (audit trail)",
+      "text": "Naam",
+      "tip": "Recht, bevestiging en toegestane waarden",
+      "title": "Bediening van {attr}",
+      "value": "Waarde",
+      "values": "Toegestane waarden",
+      "values_help": "Leeg: elke waarde. Anders kunnen alleen deze geschreven worden, elk met een eigen bevestiging."
+    },
     "ov_alarms_own": {
       "one": "eigen: {count}",
       "other": "eigen: {count}"
@@ -343,6 +458,7 @@
     "raw_help": "Ruwe definitie. Versienummers worden bij opslaan berekend.",
     "read": "lezen",
     "read_write": "lezen/schrijven",
+    "read_write_sim": "lezen/schrijven, alleen simulatie",
     "remove_attr": "Attribuut verwijderen",
     "remove_script": "Script verwijderen",
     "running_v": "draait v{version}",
@@ -1440,15 +1556,8 @@
     "unit": "unit"
   },
   "live": {
-    "ack": "Bevestigen",
-    "alarms": "Alarmen",
     "col": {
-      "alarm": "Alarm",
-      "message": "Melding",
-      "prio": "Prio",
       "quality": "Kwaliteit",
-      "since": "Sinds",
-      "state": "Toestand",
       "tag": "Tag",
       "time": "Tijd",
       "unit": "Eenheid",
@@ -1462,7 +1571,6 @@
     "meta": "node {node}{role} · v{version} · deployment {deployment} · {tags} tags",
     "mqtt": "MQTT ({topics} topics, {published} berichten)",
     "new_value": "Nieuwe waarde",
-    "no_alarms": "Geen alarmen.",
     "no_history": "Geen historie: {msg}",
     "no_history_range": "Geen historie in deze periode (wordt deze tag gelogd?)",
     "pick_tag": "(kies een tag)",
@@ -1485,6 +1593,7 @@
     "write_value": "Waarde schrijven…"
   },
   "nav": {
+    "alarms": "Alarmen",
     "audit": "Audit",
     "displays": "Procesbeelden",
     "edit_displays": "Procesbeelden bewerken",
@@ -1495,6 +1604,7 @@
     "operate": "Bedienen",
     "operator_screen": "Bedienscherm",
     "parameters": "Parameters",
+    "rights": "Rechten",
     "trend": "Trend",
     "users": "Gebruikers"
   },
@@ -1517,6 +1627,27 @@
     "scripts": "Scripts",
     "search": "Zoeken",
     "title": "Objecten"
+  },
+  "operate": {
+    "execute": "Uitvoeren",
+    "info_password": "Kritieke actie: voer je wachtwoord opnieuw in.",
+    "info_second": "Kritieke actie: voer je eigen wachtwoord in en laat een tweede persoon bevestigen.",
+    "level": {
+      "confirm": "bevestigen in een venster",
+      "none": "geen bevestiging",
+      "password": "eigen wachtwoord",
+      "second": "eigen wachtwoord en een tweede persoon"
+    },
+    "no_right": "Je hebt hier geen recht voor ({function}).",
+    "no_tag": "Dit commando is niet verbonden met de PLC.",
+    "not_allowed": "Deze waarde is geen toegestaan commando.",
+    "own_password": "Wachtwoord van {user}",
+    "password": "Wachtwoord",
+    "read_only": "Deze waarde is alleen-lezen.",
+    "second": "Tweede persoon",
+    "sim_only": "Bedienen werkt alleen in een simulatie-omgeving. Voor de echte PLC is het geblokkeerd.",
+    "state_changed": "De toestand is intussen veranderd; het commando is niet verstuurd.",
+    "user": "Gebruikersnaam"
   },
   "params": {
     "title": "Parameters",
@@ -1569,6 +1700,38 @@
       "address": "Adres",
       "description": "Omschrijving"
     }
+  },
+  "rights": {
+    "add_user": "Uitzondering voor gebruiker toevoegen",
+    "as_role": "als rol",
+    "col": {
+      "confirm": "Bevestiging minimaal",
+      "confirm_tip": "Een commando kan zelf meer vragen, nooit minder dan dit.",
+      "function": "Functie",
+      "tags": "Tags"
+    },
+    "comment": "Reden (audit trail)",
+    "env_real": "Deze omgeving praat met echte PLC's. Commando's die alleen voor simulatie zijn vrijgegeven, worden hier geweigerd, wat de rechten ook zeggen.",
+    "env_simulation": "Simulatie-omgeving: commando's gaan naar de gesimuleerde PLC, nooit naar een echte.",
+    "fn": {
+      "alarm_ack": "Alarmen bevestigen",
+      "alarm_shelve": "Alarmen tijdelijk wegzetten",
+      "fault_reset": "Storingen resetten",
+      "mode_manual": "Automaat / hand",
+      "mode_service": "Alarmen onderdrukken, terugmelding simuleren",
+      "motor_operate": "Motoren en pompen bedienen",
+      "phase_command": "Fases: start, hold, stop",
+      "valve_operate": "Kleppen bedienen",
+      "value_write": "Overige waarden en setpunten",
+      "xfer_command": "Transfers: aanvragen, starten, stoppen"
+    },
+    "gone": "geen actief account",
+    "help": "Een rol heeft een functie wel of niet. Een gebruiker kan een uitzondering krijgen; die wint van de rol. Kijkers bedienen nooit.",
+    "matrix": "Wie mag wat bedienen",
+    "no": "nee",
+    "title": "Rechten",
+    "undo": "Ongedaan maken",
+    "yes": "ja"
   },
   "session": {
     "title": "Log in om verder te gaan",

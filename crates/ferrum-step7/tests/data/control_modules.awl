@@ -90,3 +90,32 @@ DATA_BLOCK "AI_S"
   END_STRUCT ;
 BEGIN
 END_DATA_BLOCK
+
+TYPE "_USR_Valve_Ctrl"
+  STRUCT
+   Spare_0_0 : BOOL ;
+   Spare_0_1 : BOOL ;
+   Spare_0_2 : BOOL ;
+   Spare_0_3 : BOOL ;
+   Spare_0_4 : BOOL ;
+   Spare_0_5 : BOOL ;
+   Spare_0_6 : BOOL ;
+   Reserved : BOOL ;
+   SimMode : BOOL ;
+   AlarmSupressMode : BOOL ;
+   ManMode : BOOL ;
+   ManMain1 : BOOL ;
+   ManMain2UppSeat : BOOL ;
+   ManLowSeat : BOOL ;
+   AlarmReset : BOOL ;
+   SimulateHWFault : BOOL ;
+  END_STRUCT ;
+END_TYPE
+
+DATA_BLOCK "Valve_C"
+  STRUCT
+   Spare1 : "_USR_Valve_Ctrl";
+   PV300621 : "_USR_Valve_Ctrl";
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK

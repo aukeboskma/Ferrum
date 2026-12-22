@@ -4,11 +4,112 @@
     "format_locale": "en-GB"
   },
   "alarm": {
+    "ack": "Acknowledge",
+    "ack_many": {
+      "one": "Acknowledge {count} alarm",
+      "other": "Acknowledge {count} alarms"
+    },
+    "ack_selected": "Acknowledge selected ({count})",
+    "ack_shown": "Acknowledge all shown ({count})",
+    "acked": {
+      "one": "{count} alarm acknowledged",
+      "other": "{count} alarms acknowledged"
+    },
+    "and_more": "and {count} more",
+    "by_area": "Area",
+    "by_section": "Section",
+    "by_section_tip": "By the first four digits of the tag number",
+    "col": {
+      "area": "Area",
+      "by": "By",
+      "event": "Event",
+      "message": "Message",
+      "object": "Object",
+      "prio": "Prio",
+      "since": "Since",
+      "state": "State",
+      "time": "Time",
+      "until": "Until",
+      "value": "Value"
+    },
+    "current_count": "Current ({count})",
+    "event": {
+      "raised": "raised",
+      "cleared": "returned",
+      "acked": "acknowledged",
+      "normal": "normal",
+      "shelved": "shelved",
+      "unshelved": "unshelved"
+    },
+    "event_all": "All events",
+    "everything": "Whole plant",
+    "history": "History",
+    "history_all": {
+      "one": "{count} entry",
+      "other": "{count} entries"
+    },
+    "history_more": "First {count} entries; scroll down for more",
+    "hours": {
+      "one": "{count} hour",
+      "other": "{count} hours"
+    },
+    "list": "Alarm list",
+    "minutes": "{count} minutes",
+    "next": "Next alarm",
+    "no_connection": "No connection: the alarm list is not up to date.",
+    "no_history": "Nothing in this period with these filters.",
+    "none": "No alarms",
+    "none_shelved": "No shelved alarms",
+    "open_page": "Open the alarm page",
+    "open_trend": "Trend of {tag}",
+    "period": {
+      "1h": "Last hour",
+      "8h": "Last 8 hours",
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "custom": "From – to"
+    },
     "phase": {
       "active_acked": "active, acknowledged",
       "active_unacked": "active, unacknowledged",
+      "normal": "normal",
       "returned_unacked": "returned, unacknowledged"
-    }
+    },
+    "previous": "Previous alarm",
+    "prio": "Priority {prio}",
+    "prio_count": "Priority {prio}: {count} alarms, {unacked} not acknowledged",
+    "reason": "Reason",
+    "reset": "Clear filters",
+    "search": "Search tag or text",
+    "select_all": "Select all",
+    "shelve": "Shelve…",
+    "shelve_custom": "Until a date and time…",
+    "shelve_for": "For how long",
+    "shelve_help": "The alarm stays out of the list until then. It is still recorded in the history, and shelving goes into the audit trail.",
+    "shelve_selected": "Shelve selected ({count})…",
+    "shelve_title": {
+      "one": "Shelve {count} alarm",
+      "other": "Shelve {count} alarms"
+    },
+    "shelve_until": "Until (at most 7 days)",
+    "shelved_count": "Shelved ({count})",
+    "shelved_done": {
+      "one": "{count} alarm shelved",
+      "other": "{count} alarms shelved"
+    },
+    "shown": "{count} of {total} shown",
+    "state_active": "Active",
+    "state_all": "All states",
+    "state_returned": "Returned",
+    "state_unacked": "Not acknowledged",
+    "unshelve": "Unshelve",
+    "unshelve_selected": "Unshelve selected ({count})",
+    "unshelved_done": {
+      "one": "{count} alarm is back in the list",
+      "other": "{count} alarms are back in the list"
+    },
+    "until": "until {time}"
   },
   "audit": {
     "col": {
@@ -42,6 +143,7 @@
   "eng": {
     "access_r": "R",
     "access_rw": "R/W",
+    "access_sim": "Sim",
     "add": "Add",
     "add_attr": "+ Attribute",
     "add_group": "+ Group",
@@ -313,6 +415,22 @@
       "one": "{count} tag",
       "other": "{count} tags"
     },
+    "operate": {
+      "bad_function": "A function name has lower case letters, digits, dot, dash or underscore.",
+      "bad_value": "Every allowed value needs a value.",
+      "button": "Security",
+      "confirm": "Confirmation",
+      "function": "Function (right)",
+      "help": "Who has the function is set on the page Rights. There a stricter confirmation can be required too.",
+      "release": "{attr} will also be written to a real PLC once this template is saved and deployed. Are you sure the command has been checked against the PLC program?",
+      "status": "Attribute that shows the result (audit trail)",
+      "text": "Name",
+      "tip": "Right, confirmation and allowed values",
+      "title": "Operating {attr}",
+      "value": "Value",
+      "values": "Allowed values",
+      "values_help": "Empty: every value. Otherwise only these can be written, each with its own confirmation."
+    },
     "ov_alarms_own": {
       "one": "own: {count}",
       "other": "own: {count}"
@@ -343,6 +461,7 @@
     "raw_help": "Raw definition. Version numbers are calculated on save.",
     "read": "read",
     "read_write": "read/write",
+    "read_write_sim": "read/write, simulation only",
     "remove_attr": "Remove attribute",
     "remove_script": "Remove script",
     "running_v": "running v{version}",
@@ -1440,15 +1559,8 @@
     "unit": "unit"
   },
   "live": {
-    "ack": "Acknowledge",
-    "alarms": "Alarms",
     "col": {
-      "alarm": "Alarm",
-      "message": "Message",
-      "prio": "Prio",
       "quality": "Quality",
-      "since": "Since",
-      "state": "State",
       "tag": "Tag",
       "time": "Time",
       "unit": "Unit",
@@ -1462,7 +1574,6 @@
     "meta": "node {node}{role} · v{version} · deployment {deployment} · {tags} tags",
     "mqtt": "MQTT ({topics} topics, {published} messages)",
     "new_value": "New value",
-    "no_alarms": "No alarms.",
     "no_history": "No history: {msg}",
     "no_history_range": "No history in this period (is this tag logged?)",
     "pick_tag": "(pick a tag)",
@@ -1485,6 +1596,7 @@
     "write_value": "Write value…"
   },
   "nav": {
+    "alarms": "Alarms",
     "audit": "Audit",
     "displays": "Process displays",
     "edit_displays": "Edit process displays",
@@ -1495,6 +1607,7 @@
     "operate": "Operate",
     "operator_screen": "Operator screen",
     "parameters": "Parameters",
+    "rights": "Rights",
     "trend": "Trend",
     "users": "Users"
   },
@@ -1517,6 +1630,27 @@
     "scripts": "Scripts",
     "search": "Search",
     "title": "Objects"
+  },
+  "operate": {
+    "execute": "Execute",
+    "info_password": "Critical command: enter your password again.",
+    "info_second": "Critical command: enter your own password and have a second person confirm.",
+    "level": {
+      "confirm": "confirm in a dialog",
+      "none": "no confirmation",
+      "password": "own password",
+      "second": "own password and a second person"
+    },
+    "no_right": "You do not have the right for this ({function}).",
+    "no_tag": "This command is not connected to the PLC.",
+    "not_allowed": "This value is not an allowed command.",
+    "own_password": "Password of {user}",
+    "password": "Password",
+    "read_only": "This value is read-only.",
+    "second": "Second person",
+    "sim_only": "Operating works in a simulation environment only. For the real PLC it is blocked.",
+    "state_changed": "The state has changed in the meantime; the command was not sent.",
+    "user": "User name"
   },
   "params": {
     "title": "Parameters",
@@ -1569,6 +1703,38 @@
       "address": "Address",
       "description": "Description"
     }
+  },
+  "rights": {
+    "add_user": "Add exception for user",
+    "as_role": "as role",
+    "col": {
+      "confirm": "Confirmation at least",
+      "confirm_tip": "A command can ask for more by itself, never for less than this.",
+      "function": "Function",
+      "tags": "Tags"
+    },
+    "comment": "Reason (audit trail)",
+    "env_real": "This environment talks to real PLCs. Commands that are released for simulation only are refused here, whatever the rights say.",
+    "env_simulation": "Simulation environment: commands go to the simulated PLC, never to a real one.",
+    "fn": {
+      "alarm_ack": "Acknowledge alarms",
+      "alarm_shelve": "Shelve alarms",
+      "fault_reset": "Reset faults",
+      "mode_manual": "Automatic / manual",
+      "mode_service": "Suppress alarms, simulate feedback",
+      "motor_operate": "Operate motors and pumps",
+      "phase_command": "Phases: start, hold, stop",
+      "valve_operate": "Operate valves",
+      "value_write": "Other values and setpoints",
+      "xfer_command": "Transfers: request, start, stop"
+    },
+    "gone": "no active account",
+    "help": "A role has a function or not. A user can get an exception, which wins from the role. Viewers never operate.",
+    "matrix": "Who may operate what",
+    "no": "no",
+    "title": "Rights",
+    "undo": "Undo",
+    "yes": "yes"
   },
   "session": {
     "title": "Log in to continue",

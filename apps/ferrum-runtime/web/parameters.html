@@ -90,6 +90,7 @@
 </main>
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/alarms.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -189,5 +190,6 @@ let typing; $('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(
 
 (async () => { await I18n.init(); $('#lang').appendChild(I18n.picker()); load(); })();
 </script>
+<script src="/alarm-line.js"></script>
 </body>
 </html>

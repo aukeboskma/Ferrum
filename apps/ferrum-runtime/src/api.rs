@@ -7,12 +7,12 @@
 //! | `GET /api/tags`      | viewer    | All tags with their metadata                      |
 //! | `GET /api/values`    | viewer    | Snapshot of all current values                    |
 //! | `GET /api/ws`        | viewer    | WebSocket: snapshot, then live changes            |
-//! | `POST /api/write`    | operator  | Write a writable tag; always audited              |
+//! | `POST /api/write`    | operator  | Write a writable tag, see [`crate::operate`]      |
 //! | `GET /api/history`   | viewer    | Raw or aggregated history of one tag              |
 //! | `GET /api/audit`     | engineer  | Latest audit events                               |
-//! | `GET /api/alarms`    | viewer    | Current alarm list                                |
-//! | `POST /api/alarms/ack` | operator | Acknowledge an alarm; audited                    |
 //! | `GET /api/alarms/journal` | viewer | Alarm history                                   |
+//!
+//! The alarm page and `/api/alarms*` are in [`crate::alarms`].
 //!
 //! Process displays, symbols and faceplates (`/hmi`, `/api/hmi/*`) are in [`crate::hmi`].
 //!
@@ -25,11 +25,11 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::get;
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use ferrum_alarms::{AlarmEngine, Transition};
-use ferrum_audit::{AuditEvent, AuditLog, AuditQuery, Category};
+use ferrum_audit::{AuditLog, AuditQuery};
 use ferrum_core::alarm::AlarmDef;
 use ferrum_core::{DataType, Sample, Value};
 use ferrum_s7::{S7Driver, TagUpdate};
@@ -48,7 +48,14 @@ pub struct TagInfo {
     pub device: String,
     pub address: String,
     pub data_type: DataType,
+    /// Whether it can be written in this environment.
     pub writable: bool,
+    /// Meant for simulation only: refused in every other environment.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sim_only: bool,
+    /// Right, confirmation and allowed values.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub operate: Option<ferrum_model::Operate>,
     pub historize: bool,
     /// Published via MQTT.
     #[serde(default)]
@@ -67,8 +74,22 @@ pub struct TagInfo {
     pub role: Option<ferrum_model::TagRole>,
 }
 
+impl TagInfo {
+    /// The right ([`crate::rights`]) that operating this tag needs. `None`: never written.
+    pub fn function(&self) -> Option<&str> {
+        match &self.operate {
+            Some(o) => Some(&o.function),
+            None => self
+                .writable
+                .then_some(ferrum_model::operate::DEFAULT_FUNCTION),
+        }
+    }
+}
+
 /// Live state shared between the drivers and the API.
 pub struct Live {
+    /// Every driver of this process talks to a simulated PLC. Fixed at start.
+    pub simulation: bool,
     pub values: RwLock<HashMap<Arc<str>, Sample>>,
     pub tags: RwLock<HashMap<String, TagInfo>>,
     pub drivers: RwLock<HashMap<String, S7Driver>>,
@@ -81,6 +102,8 @@ pub struct Live {
         std::sync::OnceLock<tokio::sync::mpsc::UnboundedSender<crate::parameters::Write>>,
     pub alarms: std::sync::Mutex<AlarmEngine>,
     pub alarm_tx: broadcast::Sender<Arc<Vec<Transition>>>,
+    /// Changes of the alarm list for the screens.
+    pub alarm_feed: crate::alarms::feed::Feed,
     pub scripts: RwLock<std::collections::BTreeMap<String, crate::scripts::ScriptStatus>>,
     /// Deployed objects (instances) for the object view.
     pub objects: RwLock<Vec<ObjectInfo>>,
@@ -110,6 +133,7 @@ pub enum WriteError {
     Standby,
     UnknownTag,
     ReadOnly,
+    SimulationOnly,
     Parse(String),
     NotRunning,
     Device(String),
@@ -120,7 +144,7 @@ impl WriteError {
         match self {
             WriteError::Standby | WriteError::NotRunning => StatusCode::SERVICE_UNAVAILABLE,
             WriteError::UnknownTag => StatusCode::NOT_FOUND,
-            WriteError::ReadOnly => StatusCode::FORBIDDEN,
+            WriteError::ReadOnly | WriteError::SimulationOnly => StatusCode::FORBIDDEN,
             WriteError::Parse(_) => StatusCode::BAD_REQUEST,
             WriteError::Device(_) => StatusCode::BAD_GATEWAY,
         }
@@ -133,6 +157,9 @@ impl std::fmt::Display for WriteError {
             WriteError::Standby => f.write_str("this node is standby; write via the active node"),
             WriteError::UnknownTag => f.write_str("unknown tag"),
             WriteError::ReadOnly => f.write_str("tag is read-only"),
+            WriteError::SimulationOnly => {
+                f.write_str("this command only works in a simulation environment")
+            }
             WriteError::Parse(e) => f.write_str(e),
             WriteError::NotRunning => f.write_str("device not running"),
             WriteError::Device(e) => f.write_str(e),
@@ -141,12 +168,15 @@ impl std::fmt::Display for WriteError {
 }
 
 impl Live {
-    pub fn new() -> Arc<Live> {
+    /// `simulation`: whether this runtime only knows simulated PLCs.
+    pub fn new(simulation: bool) -> Arc<Live> {
         let (tx, _) = broadcast::channel(4096);
         let (alarm_tx, _) = broadcast::channel(1024);
         Arc::new(Live {
+            simulation,
             alarms: std::sync::Mutex::new(AlarmEngine::new()),
             alarm_tx,
+            alarm_feed: Default::default(),
             values: RwLock::new(HashMap::new()),
             tags: RwLock::new(HashMap::new()),
             drivers: RwLock::new(HashMap::new()),
@@ -160,6 +190,20 @@ impl Live {
         })
     }
 
+    /// Whether this node may write the tag at all, apart from who asks.
+    pub fn may_write(&self, info: &TagInfo) -> Result<(), WriteError> {
+        if self.role.read().is_ok_and(|r| *r == "standby") {
+            return Err(WriteError::Standby);
+        }
+        if info.sim_only && !self.simulation {
+            return Err(WriteError::SimulationOnly);
+        }
+        if !info.writable {
+            return Err(WriteError::ReadOnly);
+        }
+        Ok(())
+    }
+
     /// Write a value given as text to a tag. Returns the previous and the written value.
     /// Used by the operator API and by scripts (`by`); auditing is up to the caller.
     pub async fn write_text(
@@ -168,18 +212,13 @@ impl Live {
         text: &str,
         by: &str,
     ) -> Result<(Option<Value>, Value), WriteError> {
-        if self.role.read().is_ok_and(|r| *r == "standby") {
-            return Err(WriteError::Standby);
-        }
         let info = self
             .tags
             .read()
             .ok()
             .and_then(|t| t.get(tag).cloned())
             .ok_or(WriteError::UnknownTag)?;
-        if !info.writable {
-            return Err(WriteError::ReadOnly);
-        }
+        self.may_write(&info)?;
         let value =
             Value::parse_as(text, info.data_type).map_err(|e| WriteError::Parse(e.to_string()))?;
         let old = self
@@ -235,6 +274,11 @@ impl Live {
         self.alarms.lock().map(|e| e.list()).unwrap_or_default()
     }
 
+    /// With the shelved alarms.
+    pub fn alarm_list_all(&self) -> Vec<ferrum_alarms::AlarmState> {
+        self.alarms.lock().map(|e| e.list_all()).unwrap_or_default()
+    }
+
     /// Replace tags and drivers after a (re)deploy.
     pub fn install(
         &self,
@@ -271,6 +315,8 @@ pub struct ApiState {
     pub live: Arc<Live>,
     pub auth: Authenticator,
     pub sessions: Arc<crate::session::Sessions>,
+    /// Who may operate which function.
+    pub rights: crate::rights::Rights,
     pub audit: Arc<Audit>,
     pub audit_log: Option<Arc<AuditLog>>,
     pub historian_conn: String,
@@ -296,14 +342,12 @@ pub fn router(state: St) -> Router {
         .route("/api/tags", get(tags))
         .route("/api/values", get(values))
         .route("/api/ws", get(ws))
-        .route("/api/write", post(write))
         .route("/api/history", get(history))
         .route("/api/audit", get(audit))
-        .route("/api/alarms", get(alarms))
         .route("/api/scripts", get(scripts))
         .route("/api/objects", get(objects))
-        .route("/api/alarms/ack", post(ack))
         .route("/api/alarms/journal", get(journal))
+        .merge(crate::alarms::routes())
         .merge(crate::eng::routes())
         .merge(crate::environments::routes())
         .merge(crate::trend::routes())
@@ -313,7 +357,9 @@ pub fn router(state: St) -> Router {
         .merge(crate::hmi_manage::routes())
         .merge(crate::hmi_object::routes())
         .merge(crate::ide::routes())
+        .merge(crate::operate::routes())
         .merge(crate::parameters::routes())
+        .merge(crate::rights::routes())
         .merge(crate::session::routes())
         .merge(crate::users::routes())
         .layer(axum::middleware::from_fn_with_state(
@@ -447,24 +493,43 @@ async fn values(State(st): State<St>, headers: HeaderMap) -> Response {
     Json(snapshot(&st.live)).into_response()
 }
 
-async fn ws(State(st): State<St>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
+#[derive(Deserialize)]
+struct WsQ {
+    /// `alarms=false`: without the alarm list, for screens that follow `/api/alarms/ws`.
+    alarms: Option<bool>,
+}
+
+async fn ws(
+    State(st): State<St>,
+    headers: HeaderMap,
+    Query(q): Query<WsQ>,
+    upgrade: WebSocketUpgrade,
+) -> Response {
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
-    upgrade.on_upgrade(move |socket| live_socket(st, socket))
+    upgrade.on_upgrade(move |socket| live_socket(st, socket, q.alarms.unwrap_or(true)))
 }
 
-/// Sends `{"snapshot":[...]}` first, then `{"updates":[...]}` at most every 100 ms.
-async fn live_socket(st: St, mut socket: WebSocket) {
+/// Sends `{"snapshot":[...]}` first, then `{"updates":[...]}` at most every 100 ms and
+/// (with `alarms`) the whole alarm list at most every second.
+async fn live_socket(st: St, mut socket: WebSocket, alarms: bool) {
     let mut rx = st.live.tx.subscribe();
     let mut arx = st.live.alarm_tx.subscribe();
-    let first =
-        json!({ "snapshot": snapshot(&st.live), "alarms": st.live.alarm_list() }).to_string();
-    if socket.send(Message::Text(first.into())).await.is_err() {
+    let mut first = json!({ "snapshot": snapshot(&st.live) });
+    if alarms {
+        first["alarms"] = json!(st.live.alarm_list());
+    }
+    if socket
+        .send(Message::Text(first.to_string().into()))
+        .await
+        .is_err()
+    {
         return;
     }
     let mut pending: HashMap<Arc<str>, Sample> = HashMap::new();
     let mut tick = tokio::time::interval(Duration::from_millis(100));
+    let (mut alarms_changed, mut alarms_sent) = (false, tokio::time::Instant::now());
     loop {
         tokio::select! {
             r = rx.recv() => match r {
@@ -477,14 +542,16 @@ async fn live_socket(st: St, mut socket: WebSocket) {
                 }
                 Err(_) => return,
             },
-            a = arx.recv() => match a {
-                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {
-                    let msg = json!({ "alarms": st.live.alarm_list() }).to_string();
-                    if socket.send(Message::Text(msg.into())).await.is_err() { return; }
-                }
+            a = arx.recv(), if alarms => match a {
+                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => alarms_changed = true,
                 Err(_) => return,
             },
             _ = tick.tick() => {
+                if alarms_changed && alarms_sent.elapsed() >= Duration::from_secs(1) {
+                    (alarms_changed, alarms_sent) = (false, tokio::time::Instant::now());
+                    let msg = json!({ "alarms": st.live.alarm_list() }).to_string();
+                    if socket.send(Message::Text(msg.into())).await.is_err() { return; }
+                }
                 if !pending.is_empty() {
                     let ups: Vec<serde_json::Value> = pending.drain().map(|(k, s)| sample_json(&k, &s)).collect();
                     if socket.send(Message::Text(json!({ "updates": ups }).to_string().into())).await.is_err() { return; }
@@ -494,72 +561,6 @@ async fn live_socket(st: St, mut socket: WebSocket) {
                 Some(Ok(Message::Close(_))) | None | Some(Err(_)) => return,
                 _ => {}
             },
-        }
-    }
-}
-
-#[derive(Deserialize)]
-struct WriteReq {
-    tag: String,
-    value: serde_json::Value,
-    #[serde(default)]
-    comment: Option<String>,
-    /// Where the operator gave the command, e.g. `faceplate Klep · display Ontvangst`.
-    #[serde(default)]
-    via: Option<String>,
-}
-
-async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteReq>) -> Response {
-    let user = match require(&st, &headers, Role::Operator) {
-        Ok(u) => u,
-        Err(r) => return r,
-    };
-    let address = st
-        .live
-        .tags
-        .read()
-        .ok()
-        .and_then(|t| t.get(&req.tag).map(|i| i.address.clone()));
-    let Some(address) = address else {
-        return (StatusCode::NOT_FOUND, "unknown tag").into_response();
-    };
-    let station = headers
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("web")
-        .to_string();
-    let old = st
-        .live
-        .values
-        .read()
-        .ok()
-        .and_then(|v| v.get(req.tag.as_str()).and_then(|s| s.value.clone()));
-    let text = crate::scripts::value_text(&req.value);
-    let base = AuditEvent::new(Category::OperatorAction, "write", &user)
-        .station(station)
-        .object(req.tag.clone())
-        .attribute(address)
-        .change(old.as_ref().map(plain), Some(json!(text)));
-    let base = match &req.comment {
-        Some(c) if !c.trim().is_empty() => base.comment(c.clone()),
-        _ => base,
-    };
-    let base = match &req.via {
-        Some(v) if !v.trim().is_empty() => {
-            base.details(json!({ "via": v.chars().take(200).collect::<String>() }))
-        }
-        _ => base,
-    };
-    match st.live.write_text(&req.tag, &text, &user).await {
-        Ok((old, value)) => {
-            st.audit
-                .record(base.change(old.as_ref().map(plain), Some(plain(&value))))
-                .await;
-            Json(json!({ "ok": true })).into_response()
-        }
-        Err(e) => {
-            st.audit.record(base.failed(&e)).await;
-            (e.status(), e.to_string()).into_response()
         }
     }
 }
@@ -648,53 +649,6 @@ async fn audit(State(st): State<St>, headers: HeaderMap, Query(q): Query<AuditQ>
         Ok(ev) => Json(ev).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
-}
-
-async fn alarms(State(st): State<St>, headers: HeaderMap) -> Response {
-    if let Err(r) = require(&st, &headers, Role::Viewer) {
-        return r;
-    }
-    Json(st.live.alarm_list()).into_response()
-}
-
-#[derive(Deserialize)]
-struct AckReq {
-    tag: String,
-    alarm: String,
-    #[serde(default)]
-    comment: Option<String>,
-}
-
-async fn ack(State(st): State<St>, headers: HeaderMap, Json(req): Json<AckReq>) -> Response {
-    let user = match require(&st, &headers, Role::Operator) {
-        Ok(u) => u,
-        Err(r) => return r,
-    };
-    let t = st
-        .live
-        .alarms
-        .lock()
-        .map(|mut e| e.ack(&req.tag, &req.alarm, &user))
-        .unwrap_or_default();
-    if t.is_empty() {
-        return (StatusCode::NOT_FOUND, "no unacknowledged alarm").into_response();
-    }
-    let station = headers
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("web")
-        .to_string();
-    let mut e = AuditEvent::new(Category::Alarm, "ack", &user)
-        .station(station)
-        .object(req.tag.clone())
-        .attribute(req.alarm.clone())
-        .details(json!({ "message": t[0].message, "priority": t[0].priority }));
-    if let Some(c) = req.comment.filter(|c| !c.trim().is_empty()) {
-        e = e.comment(c);
-    }
-    st.audit.record(e).await;
-    st.live.emit(t);
-    Json(json!({ "ok": true })).into_response()
 }
 
 #[derive(Deserialize)]

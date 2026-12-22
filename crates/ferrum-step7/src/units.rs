@@ -28,6 +28,7 @@ use ferrum_s7::S7Address;
 use serde::Serialize;
 
 use crate::awl::DbLayout;
+use crate::commands;
 use crate::symbols::{Symbol, Target};
 
 pub const TANK: &str = "TP_Tank";
@@ -346,6 +347,13 @@ pub(crate) fn finish(
         a = a.deadband(d);
     }
     a.description = desc.to_string();
+    // The command word of a phase: `<phase>_C`, or `C` when the phase is an object itself.
+    if let Some(p) = a.name.strip_suffix('C') {
+        if p.is_empty() || p.ends_with('_') {
+            let command = commands::phase(&format!("{p}State"));
+            a = a.simulated_command(command);
+        }
+    }
     a
 }
 
@@ -628,8 +636,9 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
     let mut line = Template::new(LINE, EquipmentLevel::Unit).param("db");
     line.description = "Line or production unit (unit DB)".into();
     for s in LINE_UNIT {
+        let a = attribute(s.name, s.kind);
         line = line.attr(finish(
-            attribute(s.name, s.kind),
+            a,
             s.unit,
             s.role,
             s.historize,
@@ -666,8 +675,11 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
         .param("byte");
     xfer.description = "Transfer (struct of UDT _USR_Xfer in the tank DB)".into();
     for (name, off, bit, kind, role, desc) in XFER_ATTRS {
-        let a =
+        let mut a =
             attribute(name, *kind).io(io(*kind, &offset("byte", i64::from(*off)), *bit, "{db}"));
+        if *name == "Commando" {
+            a = a.simulated_command(commands::transfer("Status"));
+        }
         let hist = !matches!(*name, "Commando" | "Doel");
         xfer = xfer.attr(finish(a, "", *role, hist, None, desc));
     }

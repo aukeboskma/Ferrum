@@ -3,6 +3,7 @@
 //!
 //! * Valves switch now and then; the end-position feedback follows after a second. A few
 //!   valves are in manual mode, simulation or fault.
+//! * Now and then a valve, motor or measurement fails for a minute or so, for the alarm list.
 //! * Motors run or stand still; a few have a fault.
 //! * Analog values and PID process values drift around a value per object; the PID output
 //!   follows the difference with its setpoint.
@@ -20,6 +21,8 @@ pub struct Cm {
     mid: f64,
     /// Feedback follows the command after this many seconds.
     travel: f64,
+    /// A temporary fault is over after this many seconds.
+    fault: f64,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -110,6 +113,7 @@ pub fn start(p: &Plc, instances: &[Instance]) -> Vec<Cm> {
             next: 5.0 + (h % 120) as f64,
             mid,
             travel: -1.0,
+            fault: -1.0,
         });
     }
     out
@@ -125,6 +129,27 @@ pub fn tick(p: &Plc, cms: &mut [Cm], dt: f64, t: f64) {
         let change = c.next <= 0.0;
         if change {
             c.next = 20.0 + ((h ^ t as u64) % 160) as f64;
+        }
+        let cause = match c.kind {
+            Kind::Valve => "Main_Fault",
+            Kind::Motor => "Fwd_Fault",
+            Kind::Analog => "OutOfRange",
+            _ => "",
+        };
+        if c.fault >= 0.0 {
+            c.fault -= dt;
+            if c.fault < 0.0 {
+                p.flag(n, "Storing", false);
+                p.flag(n, cause, false);
+            }
+        } else if change && !cause.is_empty() && p.get(n, "Storing") == 0.0 {
+            // One in 60 changes, different ones every time.
+            let r = hash(&format!("{n}{}", t as u64));
+            if r % 60 == 0 {
+                p.flag(n, "Storing", true);
+                p.flag(n, cause, true);
+                c.fault = 30.0 + (r % 90) as f64;
+            }
         }
         match c.kind {
             Kind::Valve => {

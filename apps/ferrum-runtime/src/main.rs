@@ -17,6 +17,7 @@
 //! ferrum-runtime --config runtime.toml --check     # validate only
 //! ```
 
+mod alarms;
 mod api;
 mod auth;
 mod batch;
@@ -32,7 +33,9 @@ mod io;
 mod io_import;
 mod logfilter;
 mod mqtt;
+mod operate;
 mod parameters;
+mod rights;
 mod scripts;
 mod session;
 mod simplc;
@@ -96,7 +99,7 @@ struct Plan {
     batch: Vec<ferrum_model::runtime::BatchUnit>,
 }
 
-async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
+async fn plan_from_db(store: &ConfigStore, node: &str, simulation: bool) -> Result<Plan> {
     let deployment = store.latest_deployment(node).await?;
     let model = store.deployed(node).await?;
     let (drivers, tags) = ferrum_model::runtime::driver_configs(&model)?;
@@ -147,7 +150,13 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
                 device: t.device.clone()?,
                 address: t.address.as_ref()?.to_string(),
                 data_type: t.data_type,
-                writable: t.access == ferrum_model::Access::ReadWrite,
+                writable: match t.access {
+                    ferrum_model::Access::Read => false,
+                    ferrum_model::Access::ReadWrite => true,
+                    ferrum_model::Access::Simulation => simulation,
+                },
+                sim_only: t.access == ferrum_model::Access::Simulation,
+                operate: t.operate.clone(),
                 historize: t.historize,
                 publish: t.publish,
                 parameter: t.parameter,
@@ -195,8 +204,9 @@ async fn main() -> Result<()> {
         )),
         None => None,
     };
+    let environments = environments::Environments::new(&cfg);
     let mut plan = match &store {
-        Some((s, node, _)) => plan_from_db(s, node).await?,
+        Some((s, node, _)) => plan_from_db(s, node, environments.simulation()).await?,
         None => {
             let drivers = cfg.drivers(&base)?;
             let tags = drivers
@@ -212,6 +222,8 @@ async fn main() -> Result<()> {
                     address: t.address.to_string(),
                     data_type: t.address.data_type,
                     writable: false,
+                    sim_only: false,
+                    operate: None,
                     historize: true,
                     publish: cfg.mqtt.as_ref().is_some_and(|m| m.publish_all_tags),
                     parameter: false,
@@ -300,15 +312,15 @@ async fn main() -> Result<()> {
         .await;
     info!(plcs = plan.drivers.len(), tags = tag_count, deployment = ?plan.deployment, "ferrum-runtime starting");
 
-    let environments = environments::Environments::new(&cfg);
     session::set_environment(environments.id());
     let simulator = environments.simulation().then(simplc::Simulator::default);
-    let live = api::Live::new();
+    let live = api::Live::new(environments.simulation());
     storage::spawn_alarm_journal(
         &live,
         historian_conn.clone(),
         storage::open_spool(spool_dir, "alarms", cfg.storage.alarm_spool_max_mb),
     );
+    alarms::feed::spawn(live.clone());
     // Redundancy: only the node holding the lease runs drivers.
     let redundancy = match (&cfg.redundancy, &store) {
         (Some(r), Some(_)) => Some((
@@ -370,6 +382,7 @@ async fn main() -> Result<()> {
                 },
                 a.tls,
             )),
+            rights: rights::Rights::new(cfg.config_db.is_some()),
             audit: audit.clone(),
             audit_log: audit_log.clone(),
             historian_conn: historian_conn.clone(),
@@ -393,6 +406,7 @@ async fn main() -> Result<()> {
             environments: environments.clone(),
         });
         users::spawn_refresh(state.clone());
+        rights::spawn_refresh(state.clone());
         tls::serve(a, api::router(state)).await?;
         // After this one listens, so a shared self-signed certificate exists.
         environments.start_all().await;
@@ -497,7 +511,7 @@ async fn main() -> Result<()> {
                     Err(_) => Err("configuration database does not answer".to_string()),
                 };
                 match latest {
-                    Ok(id) if id != plan.deployment => match plan_from_db(s, node).await {
+                    Ok(id) if id != plan.deployment => match plan_from_db(s, node, live.simulation).await {
                         Ok(p) => {
                             info!(from = ?plan.deployment, to = ?p.deployment, "new deployment, restarting drivers");
                             stop_scripts(&mut host).await;

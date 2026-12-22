@@ -13,11 +13,14 @@
 //! interlock texts of production units; [`params`] lists its parameters.
 
 pub mod awl;
+pub mod commands;
 pub mod control_modules;
 pub mod params;
 pub mod symbols;
 pub mod unit_phases;
 pub mod units;
+
+mod cm_alarms;
 
 pub use awl::{layouts, AwlError, DbLayout, Member, Source};
 pub use symbols::{Symbol, Target};

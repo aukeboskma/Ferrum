@@ -454,6 +454,9 @@ async fn delete(State(st): State<St>, headers: HeaderMap, Json(req): Json<Delete
     st.audit.record(ev).await;
     reload(&st, &c).await;
     st.sessions.remove_user(&req.name, None).await;
+    if let Err(e) = crate::rights::forget_user(&st, &req.name).await {
+        warn!(user = %req.name, error = %e, "rights of the deleted user not removed");
+    }
     Json(json!({ "ok": true })).into_response()
 }
 

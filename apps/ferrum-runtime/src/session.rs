@@ -299,7 +299,7 @@ impl Sessions {
     }
 
     /// `Some(wait)` while logging in as `user` is blocked.
-    fn locked(&self, user: &str) -> Option<Duration> {
+    pub(crate) fn locked(&self, user: &str) -> Option<Duration> {
         let f = self.failures.lock().ok()?;
         let (n, since) = f.get(user)?;
         if *n >= MAX_FAILURES && since.elapsed() < LOCKOUT {
@@ -309,7 +309,7 @@ impl Sessions {
         }
     }
 
-    fn failed(&self, user: &str) {
+    pub(crate) fn failed(&self, user: &str) {
         if let Ok(mut f) = self.failures.lock() {
             let e = f.entry(user.to_string()).or_insert((0, Instant::now()));
             if e.1.elapsed() > FAILURE_WINDOW || (e.0 >= MAX_FAILURES && e.1.elapsed() >= LOCKOUT) {
@@ -323,7 +323,7 @@ impl Sessions {
         }
     }
 
-    fn succeeded(&self, user: &str) {
+    pub(crate) fn succeeded(&self, user: &str) {
         if let Ok(mut f) = self.failures.lock() {
             f.remove(user);
         }
