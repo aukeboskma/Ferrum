@@ -209,6 +209,15 @@ met een letter; `object`, `description`, `value`, `unit`, `letters`, `number`, `
 `tag` en `count` zijn gereserveerd. In de editor typ je ze bij het symbool als
 `Status (attr) = Draait`, één per regel.
 
+### Kruisende leidingen
+
+Met `"crossings": "gap"` op het beeld (in de editor: *Kruisende leidingen* bij de
+eigenschappen van het beeld) wordt de horizontale leiding onderbroken waar een verticale hem
+kruist. Een leiding die op een andere eindigt is een aftakking en blijft verbonden. Het geldt
+voor lijnen met `pipe` of `medium`, behalve `signal`.
+
+### Media
+
 `medium` op een leiding kiest de kleur: `product` #ec0000, `cip` #ff00ff, `water` en
 `steam` #7f7fff, `signal` #00ff00 gestippeld. Een eigen `stroke` gaat voor.
 

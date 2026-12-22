@@ -552,6 +552,10 @@
     "copy_kind": "Kopiëren kan alleen tussen documenten van dezelfde soort.",
     "copy_of": "kopie van {name}",
     "create": "Maken",
+    "crossings": "Kruisende leidingen",
+    "crossings_gap": "Horizontale leiding onderbreken",
+    "crossings_help": "Waar twee leidingen elkaar kruisen zonder verbinding. Een leiding die op een andere eindigt, blijft verbonden.",
+    "crossings_through": "Allebei doortekenen",
     "ct": {
       "buttons": "Knoppen",
       "phase": "Fase (ISA-88)",
