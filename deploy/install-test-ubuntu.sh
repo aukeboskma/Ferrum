@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Ferrum testmachine inrichten op een kale Ubuntu 24.04.
+# Ferrum testmachine inrichten op een kale Ubuntu 24.04 of 26.04.
 #
 # Wat het doet (elke stap is veilig om opnieuw te draaien):
-#   1. Pakketten: PostgreSQL 16, TimescaleDB, Python 3, bouwgereedschap.
+#   1. Pakketten: PostgreSQL (de versie van Ubuntu zelf), TimescaleDB als dat er voor deze
+#      Ubuntu is, Python 3, bouwgereedschap.
 #   2. Databasegebruiker `ferrum` met een willekeurig wachtwoord en de databases
 #      ferrum_history, ferrum_audit, ferrum_config en ferrum_dwh.
 #      Verbindingen staan daarna in /etc/ferrum/ferrum.env (alleen leesbaar voor root en ferrum).
-#   3. Rust (rustup) voor de gebruiker die sudo aanroept, en Ferrum bouwen uit deze map.
+#   3. Rust (van Ubuntu, of rustup als die te oud is) voor de gebruiker die sudo aanroept, en Ferrum bouwen uit deze map.
 #      Binaries naar /usr/local/bin, systemd-units naar /etc/systemd/system (niet gestart).
 #   4. Optioneel: een tweede netwerkkaart met een vast adres voor het PLC-testnetwerk
 #      (geen gateway, dus geen route van het PLC-netwerk naar buiten).
@@ -40,7 +41,7 @@ while [[ $# -gt 0 ]]; do
         --demo) DEMO=1; shift ;;
         --no-timescale) TIMESCALE=0; shift ;;
         --skip-build) BUILD=0; shift ;;
-        -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
         *) echo "Onbekende optie: $1" >&2; exit 2 ;;
     esac
 done
@@ -54,7 +55,10 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 USER_NAME="${SUDO_USER:-root}"
 USER_HOME="$(getent passwd "$USER_NAME" | cut -d: -f6)"
 . /etc/os-release
-[[ "${VERSION_ID:-}" == "24.04" ]] || echo "Let op: getest op Ubuntu 24.04, dit is ${PRETTY_NAME:-onbekend}."
+case "${VERSION_ID:-}" in
+    24.04|26.04) ;;
+    *) echo "Let op: gemaakt voor Ubuntu 24.04 en 26.04, dit is ${PRETTY_NAME:-onbekend}." ;;
+esac
 if [[ -n "$PLC_NIC" && -z "$PLC_IP" ]] || [[ -z "$PLC_NIC" && -n "$PLC_IP" ]]; then
     die "--plc-nic en --plc-ip horen bij elkaar"
 fi
@@ -63,20 +67,31 @@ say "1. Pakketten"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q build-essential pkg-config git curl ca-certificates gnupg lsb-release \
-    postgresql-16 postgresql-client-16 python3
+    postgresql postgresql-client python3
+# Het pakket `postgresql` haalt de versie van deze Ubuntu binnen (24.04: 16, 26.04: 18).
+PG="$(dpkg-query -W -f='${Depends}' postgresql | grep -oE 'postgresql-[0-9]+' | head -1 | cut -d- -f2)"
+[[ -n "$PG" ]] || die "kan de PostgreSQL-versie niet bepalen"
+TS_LIST=/etc/apt/sources.list.d/timescaledb.list
 if [[ $TIMESCALE -eq 1 ]]; then
-    if [[ ! -s /etc/apt/trusted.gpg.d/timescaledb.gpg || ! -f /etc/apt/sources.list.d/timescaledb.list ]]; then
+    TS_CODENAME="$(lsb_release -c -s)"
+    TS_REPO=https://packagecloud.io/timescale/timescaledb
+    if [[ ! -s /etc/apt/trusted.gpg.d/timescaledb.gpg || ! -f "$TS_LIST" ]]; then
+        # Niet elke Ubuntu-versie heeft (al) pakketten; Ferrum werkt ook met gewone PostgreSQL.
         # Eerst de sleutel, dan pas de bron: zo blijft er nooit een bron zonder sleutel achter.
-        curl -fsSL https://packagecloud.io/timescale/timescaledb/gpgkey -o /tmp/timescaledb.key \
-            || die "TimescaleDB-sleutel niet te downloaden (geen internet? gebruik --no-timescale)"
-        gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/timescaledb.gpg /tmp/timescaledb.key
-        rm -f /tmp/timescaledb.key
-        echo "deb https://packagecloud.io/timescale/timescaledb/ubuntu/ $(lsb_release -c -s) main" \
-            > /etc/apt/sources.list.d/timescaledb.list
-        apt-get update -q
+        if curl -fsSL -o /dev/null "$TS_REPO/ubuntu/dists/$TS_CODENAME/Release" \
+            && curl -fsSL "$TS_REPO/gpgkey" -o /tmp/timescaledb.key; then
+            gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/timescaledb.gpg /tmp/timescaledb.key
+            rm -f /tmp/timescaledb.key
+            echo "deb $TS_REPO/ubuntu/ $TS_CODENAME main" > "$TS_LIST"
+            apt-get update -q || { rm -f "$TS_LIST"; apt-get update -q; }
+        fi
     fi
-    apt-get install -y -q timescaledb-2-postgresql-16 timescaledb-tools
-    timescaledb-tune --quiet --yes --pg-config=/usr/lib/postgresql/16/bin/pg_config >/dev/null
+    if [[ -f "$TS_LIST" ]] && apt-get install -y -q "timescaledb-2-postgresql-$PG" timescaledb-tools; then
+        timescaledb-tune --quiet --yes --pg-config="/usr/lib/postgresql/$PG/bin/pg_config" >/dev/null
+    else
+        echo "Geen TimescaleDB voor deze Ubuntu met PostgreSQL $PG: verder met gewone PostgreSQL (zonder compressie)."
+        TIMESCALE=0
+    fi
 fi
 systemctl enable -q postgresql
 systemctl restart postgresql
@@ -122,12 +137,31 @@ fi
 
 say "3. Rust en Ferrum bouwen"
 if [[ $BUILD -eq 1 ]]; then
-    if ! sudo -u "$USER_NAME" bash -lc 'command -v cargo' &>/dev/null \
-        && [[ ! -x "$USER_HOME/.cargo/bin/cargo" ]]; then
-        sudo -u "$USER_NAME" bash -c 'curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal'
+    # Compileren vraagt ongeveer 4 GB werkgeheugen; vul een kleine machine aan met swap.
+    MEM_MB="$(awk '/^(MemTotal|SwapTotal):/ { kb += $2 } END { print int(kb / 1024) }' /proc/meminfo)"
+    if [[ $MEM_MB -lt 5500 && ! -e /swapfile ]]; then
+        echo "Weinig werkgeheugen ($MEM_MB MB): 4 GB swap toevoegen in /swapfile."
+        fallocate -l 4G /swapfile
+        chmod 600 /swapfile
+        mkswap /swapfile >/dev/null
+        swapon /swapfile
+        grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
     fi
-    CARGO="$USER_HOME/.cargo/bin/cargo"
-    [[ -x "$CARGO" ]] || CARGO="$(sudo -u "$USER_NAME" bash -lc 'command -v cargo')"
+    # Ferrum vraagt minstens deze Rust-versie (rust-version in Cargo.toml).
+    MSRV="$(sed -n 's/^rust-version = "\(.*\)"/\1/p' "$REPO/Cargo.toml")"
+    find_cargo() {
+        if [[ -x "$USER_HOME/.cargo/bin/cargo" ]]; then echo "$USER_HOME/.cargo/bin/cargo"
+        else sudo -u "$USER_NAME" bash -lc 'command -v cargo'; fi
+    }
+    if ! find_cargo >/dev/null; then
+        APT_RUST="$(apt-cache policy cargo | sed -n 's/^ *Candidate: //p')"
+        if dpkg --compare-versions "${APT_RUST:-0}" ge "$MSRV"; then
+            apt-get install -y -q cargo rustc
+        else
+            sudo -u "$USER_NAME" bash -c 'curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal'
+        fi
+    fi
+    CARGO="$(find_cargo)"
     sudo -u "$USER_NAME" bash -c "cd '$REPO' && '$CARGO' build --release --workspace"
     for b in ferrum ferrum-runtime ferrum-s7 ferrum-dwh ferrum-sim; do
         [[ -x "$REPO/target/release/$b" ]] && install -m 755 "$REPO/target/release/$b" /usr/local/bin/
@@ -198,6 +232,7 @@ cat <<DONE
 Databaseverbindingen:   /etc/ferrum/ferrum.env  (log opnieuw in voor de groep ferrum)
 Runtime-configuratie:   /etc/ferrum/runtime.toml  (PLC-adres invullen, daarna:
                         sudo systemctl enable --now ferrum-runtime)
+Demo-PLC en scherm:     sudo deploy/setup-demo-screen.sh <plc.json>  (zie docs/installatie-ubuntu.md)
 Datawarehouse laden:    sudo systemctl enable --now ferrum-dwh
 Tests met database:     set -a; . /etc/ferrum/ferrum.env; set +a; cargo test --workspace
 DONE
