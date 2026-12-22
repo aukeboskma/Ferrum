@@ -7,6 +7,7 @@
 //! `<phase>_Seq` (`_STD_SeqType` with `StepNo`). For every line it is connected to,
 //! the tank DB also holds the status of the transfer phase as a struct of UDT
 //! `"_USR_Xfer"`: `<line>_XferIn` (tank -> line) or `<line>_XferOut` (line -> tank).
+//! Other units (WW units, some lines) can hold the same structs for their own lines.
 //! The transfer itself is an FB named `<from>_<to>_Xfer`; Ferrum uses the same name.
 //!
 //! [`convert`] turns the DB layouts calculated from the AWL source into three
@@ -123,6 +124,7 @@ impl Spec {
 /// Unit data of a tank DB (same member names as in the PLC).
 const TANK_UNIT: &[Spec] = &[
     spec("Level", "Level", Kind::Real)
+        .unit("%")
         .deadband(0.5)
         .role(TagRole::Analog)
         .desc("Tank level"),
@@ -365,6 +367,59 @@ fn set_io(inst: &mut Instance, attr: &str, io: String) {
 }
 
 /// Build templates and instances from DB layouts and the symbol table.
+/// Adds a TP_Xfer for every `<line>_XferIn` / `<line>_XferOut` struct in `db`.
+/// Returns how many were added.
+fn scan_xfers(
+    db: &DbLayout,
+    num: u16,
+    fbs: &std::collections::HashSet<String>,
+    opts: &Options,
+    xfers: &mut Vec<Instance>,
+    lines_seen: &mut BTreeMap<String, ()>,
+    report: &mut Report,
+) -> usize {
+    let mut added = 0;
+    for mb in &db.members {
+        let Some(rest) = mb.path.strip_suffix(".C") else {
+            continue;
+        };
+        let Some((line, dir)) = rest.rsplit_once("_Xfer") else {
+            continue;
+        };
+        if !is_tag(line) || !(dir == "In" || dir == "Out") {
+            continue;
+        }
+        let name = if dir == "In" {
+            format!("{}_{line}_Xfer", db.name)
+        } else {
+            format!("{line}_{}_Xfer", db.name)
+        };
+        // A struct without its FB is a spare: the transfer does not exist.
+        if !fbs.is_empty() && !fbs.contains(&name) {
+            report.xfers_without_fb.push(name);
+            continue;
+        }
+        if xfers.iter().any(|x| x.name == name) {
+            continue;
+        }
+        let mut x = Instance::new(name, XFER)
+            .on_device(&opts.device)
+            .in_parent(db.name.clone())
+            .param("db", num)
+            .param("byte", mb.address.start);
+        x.description = if dir == "In" {
+            format!("{} -> {line}", db.name)
+        } else {
+            format!("{line} -> {}", db.name)
+        };
+        xfers.push(x);
+        lines_seen.insert(line.to_string(), ());
+        report.xfers += 1;
+        added += 1;
+    }
+    added
+}
+
 pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversion {
     let mut report = Report::default();
     let fbs: std::collections::HashSet<String> = symbols
@@ -517,40 +572,38 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
         instances.push(inst);
         report.tanks += 1;
 
-        // Transfers in this tank DB.
-        for mb in &db.members {
-            let Some(rest) = mb.path.strip_suffix(".C") else {
-                continue;
-            };
-            let Some((line, dir)) = rest.rsplit_once("_Xfer") else {
-                continue;
-            };
-            if !is_tag(line) || !(dir == "In" || dir == "Out") {
-                continue;
-            }
-            let name = if dir == "In" {
-                format!("{}_{line}_Xfer", db.name)
-            } else {
-                format!("{line}_{}_Xfer", db.name)
-            };
-            // A struct without its FB is a spare: the transfer does not exist.
-            if !fbs.is_empty() && !fbs.contains(&name) {
-                report.xfers_without_fb.push(name);
-                continue;
-            }
-            let mut x = Instance::new(name, XFER)
-                .on_device(&opts.device)
-                .in_parent(db.name.clone())
-                .param("db", num)
-                .param("byte", mb.address.start);
-            x.description = if dir == "In" {
-                format!("{} -> {line}", db.name)
-            } else {
-                format!("{line} -> {}", db.name)
-            };
-            xfers.push(x);
-            lines_seen.insert(line.to_string(), ());
-            report.xfers += 1;
+        scan_xfers(
+            db,
+            num,
+            &fbs,
+            opts,
+            &mut xfers,
+            &mut lines_seen,
+            &mut report,
+        );
+    }
+
+    // Units that are not tanks (separators, WW units) can also hold `_USR_Xfer` structs
+    // for the lines connected to them, e.g. `"WW123500".PL123100_XferIn`. Such a unit
+    // is itself a line (TP_Lijn) for the tanks it is connected to.
+    let tank_names: std::collections::HashSet<&str> =
+        tanks.iter().map(|(d, _)| d.name.as_str()).collect();
+    for db in dbs
+        .iter()
+        .filter(|d| is_tag(&d.name) && !tank_names.contains(d.name.as_str()))
+    {
+        let Some(num) = db.number else { continue };
+        if scan_xfers(
+            db,
+            num,
+            &fbs,
+            opts,
+            &mut xfers,
+            &mut lines_seen,
+            &mut report,
+        ) > 0
+        {
+            lines_seen.insert(db.name.clone(), ());
         }
     }
 

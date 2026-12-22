@@ -42,7 +42,7 @@ fn addr(list: &[(String, Option<String>)], attr: &str) -> Option<String> {
 fn xfer_from_tank_db_struct() {
     let c = conversion();
     // PL110200_XferOut has no FB: a spare struct, not a transfer.
-    assert_eq!(c.report.xfers, 1);
+    assert_eq!(c.report.xfers, 2);
     assert_eq!(
         c.report.xfers_without_fb,
         vec!["PL110200_TA111100_Xfer".to_string()]
@@ -92,6 +92,33 @@ fn deviating_layout_gets_overrides() {
 #[test]
 fn line_without_layout_has_no_addresses() {
     let c = conversion();
-    assert_eq!((c.report.lines, c.report.lines_with_layout), (1, 0));
+    // PL110100 and PL123100 have no DB in the source; WW123500 has.
+    assert_eq!((c.report.lines, c.report.lines_with_layout), (3, 1));
     assert!(addresses("PL110100").iter().all(|(_, a)| a.is_none()));
+}
+
+#[test]
+fn xfer_in_a_unit_that_is_not_a_tank() {
+    // "WW123500".PL123100_XferIn: the WW unit holds the status of its transfer to
+    // PL123100, so both become lines and the transfer hangs under the WW unit.
+    let c = conversion();
+    let x = c
+        .instances
+        .iter()
+        .find(|i| i.name == "WW123500_PL123100_Xfer")
+        .unwrap_or_else(|| panic!("{:?}", c.report));
+    assert_eq!(x.parent.as_deref(), Some("WW123500"));
+    for l in ["WW123500", "PL123100"] {
+        assert!(
+            c.instances
+                .iter()
+                .any(|i| i.name == l && i.template == "TP_Lijn"),
+            "{l}"
+        );
+    }
+    let a = addresses("WW123500_PL123100_Xfer");
+    assert_eq!(addr(&a, "Commando").as_deref(), Some("DB5501.DBD8:DINT"));
+    assert_eq!(addr(&a, "Status").as_deref(), Some("DB5501.DBW12:INT"));
+    let w = addresses("WW123500");
+    assert_eq!(addr(&w, "WorkID").as_deref(), Some("DB5501.DBD4:DINT"));
 }
