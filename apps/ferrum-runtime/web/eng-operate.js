@@ -12,7 +12,7 @@
 
   /** The button in the access column of an attribute. */
   window.operateButton = (a, i) => a.access === 'read' || !a.access ? '' :
-    `<button class="btn small sec" data-operate="${i}" title="${esc(T('eng.operate.tip'))}">${esc(a.operate?.function || T('eng.operate.button'))}</button>`;
+    `<button class="btn small sec" style="display:block;width:100%;margin-top:3px" data-operate="${i}" title="${esc(T('eng.operate.tip'))}">${esc(a.operate?.function || T('eng.operate.button'))}</button>`;
 
   const dlg = document.createElement('dialog');
   dlg.style.width = '620px';

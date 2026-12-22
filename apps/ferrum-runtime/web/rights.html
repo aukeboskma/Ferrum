@@ -46,7 +46,7 @@
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
 <main>
-  <div class="note" id="env"></div>
+  <div class="note" id="kind"></div>
   <section>
     <h2 data-i18n="rights.matrix">Who may operate what</h2>
     <p class="pad muted" data-i18n="rights.help">A role has a function or not. A user can get an exception, which wins from the role. Viewers never operate.</p>
@@ -80,7 +80,7 @@ async function load() {
     D = await api('/api/rights');
     changes.clear(); shown = new Set(Object.keys(D.exceptions));
     $('#err').textContent = '';
-    $('#env').textContent = D.simulation ? T('rights.env_simulation') : T('rights.env_real');
+    $('#kind').textContent = D.simulation ? T('rights.env_simulation') : T('rights.env_real');
     render();
   } catch (e) { $('#err').textContent = T('common.error', { msg: e.message }); }
 }

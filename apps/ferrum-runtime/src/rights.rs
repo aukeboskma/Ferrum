@@ -506,7 +506,7 @@ async fn store(st: &ApiState, me: &str, req: &SaveReq) -> Result<Vec<AuditEvent>
         .map_err(err)?;
         events.push(
             AuditEvent::new(Category::Security, "confirmation_changed", me)
-                .attribute(f.function.clone())
+                .object(f.function.clone())
                 .change(Some(json!(before)), Some(json!(f.confirm))),
         );
     }

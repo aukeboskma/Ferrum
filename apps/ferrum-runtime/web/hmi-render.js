@@ -351,7 +351,7 @@ window.FerrumHMI = (() => {
           { id: 'c9', type: 'value', label: 'Empty step', label_i18n: { nl: 'Stap legen' }, attr: 'Empt_StepNo', steptext: true },
         ] },
         { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
-          { id: 'c10', type: 'phaselist', phases: [tpPhase('Fill', 'Vullen', 'Fill'), tpPhase('Empty', 'Legen', 'Empt'), tpPhase('Agitate', 'Roeren', 'Agit')] },
+          { id: 'c10', type: 'phaselist', states: TP_STATES, commands: TP_COMMANDS, phases: [tpPhase('Fill', 'Vullen', 'Fill'), tpPhase('Empty', 'Legen', 'Empt'), tpPhase('Agitate', 'Roeren', 'Agit')] },
         ] },
         { title: 'Graph', title_i18n: { nl: 'Grafiek' }, controls: [{ id: 'c12', type: 'trend', inline: true, attrs: ['Level', 'Temp', 'Empt_StepNo'], step: 'Fill_StepNo', span_s: 28800 }] },
         { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c11', type: 'alarms' }] },
@@ -368,7 +368,7 @@ window.FerrumHMI = (() => {
           { id: 'c5', type: 'routes', label: 'Destination', label_i18n: { nl: 'Bestemming' }, pattern: '{object}_*_Xfer', select: 'Commando', selectValue: 1073741824, deselectValue: 1073741824, checked: 'Acquired', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Interlock', op: '==', value: false }] },
         ] },
         { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
-          { id: 'c6', type: 'phaselist', phases: [tpPhase('Production', 'Productie', 'Prod')] },
+          { id: 'c6', type: 'phaselist', states: TP_STATES, commands: TP_COMMANDS, phases: [tpPhase('Production', 'Productie', 'Prod')] },
         ] },
         { title: 'Graph', title_i18n: { nl: 'Grafiek' }, controls: [{ id: 'c8', type: 'trend', inline: true, attrs: ['MaterialID', 'BatchID'], step: 'Prod_StepNo', span_s: 28800 }] },
         { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c7', type: 'alarms' }] },
@@ -981,8 +981,13 @@ window.FerrumHMI = (() => {
     const can = (tag, v) => ctx.canWrite && (!ctx.can || ctx.can(tag, v));
     // A line that says why none of the commands of a control work, instead of only grey buttons.
     const whyNote = (body, tag, attempts) => {
-      const n = h('div', 'fp-note', '', body);
-      updaters.push(() => { const t = tag(); n.textContent = ctx.why && t && !attempts().some(v => can(t, v)) ? ctx.why(t, attempts()[0]) : ''; n.hidden = !n.textContent; });
+      const n = h('div', 'fp-note fp-why', '', body);
+      const sec = body.closest('.fp-section');
+      updaters.push(() => {
+        const t = tag(); n.textContent = ctx.why && t && !attempts().some(v => can(t, v)) ? ctx.why(t, attempts()[0]) : '';
+        // Once per section is enough.
+        n.hidden = !n.textContent || [...sec.querySelectorAll('.fp-why')].find(x => x.textContent === n.textContent) !== n;
+      });
     };
     // Sections as tabs (like Production / Phases / Parameters / Alarms) or one below the other.
     const tabs = fp.tabs && (fp.sections || []).length > 1;
@@ -1143,8 +1148,8 @@ window.FerrumHMI = (() => {
                 const smp = ctx.value(tagOf(obj, x.ph.stateAttr)); const v = smp ? num(smp.v) : NaN;
                 const s = states.find(y => num(y.value) === v);
                 x.st.textContent = s ? L(s, 'text') : (smp ? String(smp.v) : '–');
-                x.ic.textContent = v === 1 ? '▶' : (v === 4 || v === 6) ? '❚❚' : (v === 10 || v === 11) ? '✕' : '';
-                x.r.classList.toggle('run', v === 1);
+                x.ic.textContent = v === 1 || v === 1152 ? '▶' : (v === 4 || v === 6 || v === 4224) ? '❚❚' : (v === 10 || v === 11 || v === 8192 || v === 16384) ? '✕' : '';
+                x.r.classList.toggle('run', v === 1 || v === 1152);
                 x.r.classList.toggle('sel', i === cur);
                 x.blk.hidden = ilState(x.ph.interlocks).every(y => y.ok);
               });
