@@ -16,12 +16,6 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
-- Procesbeelden-editor als ontwikkelomgeving: animaties per element (kleur op conditie of
-  waarde, knipperen, vullen, verplaatsen, draaien, tekst bij aanwijzen, klikbaar-als),
-  klikacties op elk element (beeld, faceplate, schrijven, bit omzetten), groepen met
-  eigen zichtbaarheid, elementenlijst per laag, zoeken en vervangen van objectnamen en
-  tags, kopiëren en plakken tussen beelden en tabbladen, verdelen en gelijke maten,
-  `/hmi/edit?d=<beeld>`.
 - `ferrum step7 --plantmaster`: Tetra Pak PlantMaster-programma's (TPM6) worden
   templates `TP_Tank`, `TP_Lijn` en `TP_Xfer` met objecten op de echte adressen uit de
   AWL (xfer-status uit de `_USR_Xfer`-structs in het tank-DB, fasestatus als woord,

@@ -310,7 +310,12 @@ audit trail.
   element kan een beeld of faceplate openen, een waarde schrijven of een bit omzetten.
 - **Ontwikkelen.** Groeperen (Ctrl+G), een elementenlijst per laag, zoeken en vervangen
   van objectnamen en tags (Ctrl+H, handig om een stuk beeld voor een andere tank te
-  hergebruiken), kopiëren en plakken tussen beelden, verdelen en gelijke maten.
+  hergebruiken), kopiëren en plakken tussen beelden, verdelen en gelijke maten. De
+  editor heeft een menubalk en werkbalken zoals een klassieke SCADA-grafische editor
+  (uitlijnen, volgorde, draaien, spiegelen, opmaak op de selectie), een
+  eigenschappenraster, een taalkeuze voor vertalingen en een statusbalk. Symbolen
+  kunnen parameters hebben (`{Status}`), met een eigen waarde per element. Leidingen
+  krijgen een medium (product, CIP, water, stoom, regelsignaal) met vaste kleur.
 - **Tanks, lijnen en xfers.** Objectkaarten tonen een tank of lijn als blok met
   status, product, temperatuur, gewicht en niveaubalk. De knop *Tank/lijn-matrix…* tekent
   tanks als kolommen en lijnen als rijen met een xfer-blokje (▽ naar de tank, △ uit de

@@ -48,7 +48,7 @@ Lagen worden in volgorde getekend (eerste = onderop). `visible` = standaard zich
 | Type      | Velden (naast `id`, `type`, `layer`, `x`, `y`, `w`, `h`, `rot`, `flip`, `visibleWhen`) |
 |-----------|-------------------------------------------------------------------------|
 | `rect`, `ellipse` | `fill`, `stroke`, `sw`, `rx`, `dash`                            |
-| `line`    | `points`, `stroke`, `sw`, `dash`, `closed`, `fill`, `pipe`, `flowTag`, `flowValue`, `flowColor` |
+| `line`    | `points`, `stroke`, `sw`, `dash`, `closed`, `fill`, `pipe`, `medium`, `flowTag`, `flowValue`, `flowColor` |
 | `text`    | `text`, `size`, `color`, `anchor`, `bold`, `object` (voor `{object}`, `{description}`) |
 | `image`   | `href` (alleen `data:image/png|jpeg|svg+xml;base64,…`), `opacity`, `keepAspect` |
 | `symbol`  | `symbol`, `object`, `faceplate`, `label`, `manualAttr`, `manualValue`, `attrMap`, `menu` |
@@ -104,6 +104,26 @@ groepen mee.
 
 ### Werken in de editor
 
+De editor is ingedeeld zoals een klassieke SCADA-grafische editor:
+
+- **Menubalk**: *Scherm* (nieuw, opslaan, vrijgeven, versies, voorbeeld), *Bewerken*
+  (ongedaan maken, knippen/kopiëren/plakken, dupliceren, alles selecteren, zoeken en
+  vervangen), *Beeld* (raster tonen, uitlijnen op raster, zoom, tabbladen), *Schikken*
+  (groeperen, volgorde, uitlijnen, verdelen, zelfde maat, 90° draaien, spiegelen),
+  *Opmaak* (vet, lettergrootte, lijnpatroon), *Extra* (tank/lijn-matrix, elementen
+  zonder naam benoemen, verwijzingen controleren) en *Help* (sneltoetsen met F1).
+- **Werkbalken**: lettergrootte, vet, tekst-, vul- en lijnkleur, lijndikte en -patroon
+  werken op de hele selectie; daaronder uitlijnen, verdelen, volgorde, groeperen, draaien,
+  spiegelen, zoom, raster en uitlijnen op raster.
+- **Links** het gereedschap als iconen en daaronder de elementenlijst.
+- **Rechts** de taalkeuze en de tabbladen *Eigenschappen* (raster met inklapbare
+  categorieën), *Toolbox* (symbolen en de matrix), *Objecten* en *Lagen*. Kies je een
+  andere taal dan *Basistekst*, dan voer je bij teksten de vertaling in (`text_i18n`);
+  de basistekst staat er grijs in.
+- **Statusbalk**: wat geselecteerd is, taal, zoom, muispositie en positie/maat/hoek.
+- Nieuwe elementen krijgen een naam zoals `Pipe3` of `Rectangle2`; *Extra → Elementen
+  zonder naam benoemen* doet dat voor bestaande elementen.
+
 - **Elementen** (tab links): alle elementen per laag met hun naam (`name`, of type en
   object/tag), groepen ingesprongen, met filter. Klik selecteert, Shift+klik voegt toe.
 - **Zoeken en vervangen** (Ctrl+H): vervangt objectnamen, tags en teksten in het hele beeld
@@ -152,6 +172,20 @@ coördinatenstelsel), `states` (`name`, `when`, `fill`, `blink`; de eerste die k
 optioneel `level` (`attr`, `min`, `max`, `inset`, `fill`) en `faceplate`. Een vorm met
 `fill: "state"` krijgt de kleur van de toestand, `state-inv` de contrastkleur. Een
 symbool met dezelfde naam als een ingebouwd symbool vervangt dat.
+
+### Parameters
+
+Een symbool kan `params` hebben: `[{ "name": "Status", "type": "attr", "default": "Draait" }]`
+met type `attr`, `tag`, `text`, `number` of `color`. In vormen, toestanden en `level`
+staat dan `{Status}`; elk element op een beeld geeft in `params` zijn eigen waarde
+(leeg = de standaard). Zo gebruik je één symbool voor objecten met andere
+attribuutnamen of kleuren. In de standaardwaarde mag `{object}` staan. Namen beginnen
+met een letter; `object`, `description`, `value`, `unit`, `letters`, `number`, `label`,
+`tag` en `count` zijn gereserveerd. In de editor typ je ze bij het symbool als
+`Status (attr) = Draait`, één per regel.
+
+`medium` op een leiding kiest de kleur: `product` #ec0000, `cip` #ff00ff, `water` en
+`steam` #7f7fff, `signal` #00ff00 gestippeld. Een eigen `stroke` gaat voor.
 
 ## Faceplate (`kind = faceplate`)
 

@@ -19,6 +19,11 @@ window.FerrumHMI = (() => {
     text: '#1d2329', muted: '#5c6670', alarm1: '#d4202a', alarm2: '#e8780c', alarm3: '#e6c700', alarm4: '#2f6fb5',
     bad: '#c040c0', manual: '#2f6fb5', select: '#2a7de1',
   };
+  // Pipe media: colour (and pattern) of a line with `medium`, unless it has its own stroke.
+  const MEDIA = {
+    product: { color: '#ec0000' }, cip: { color: '#ff00ff' }, water: { color: '#7f7fff' },
+    steam: { color: '#7f7fff' }, signal: { color: '#00ff00', dash: '4 3' },
+  };
 
   // Translated text of a document field (see the header), base text without I18n.
   const L = (o, f) => !o ? '' : window.I18n ? I18n.text(o, f) : (o[f] ?? '');
@@ -746,8 +751,9 @@ window.FerrumHMI = (() => {
       }
       case 'line': {
         const flowing = e.flowTag && !ctx.editor && test([{ tag: e.flowTag, op: '==', value: e.flowValue ?? true }], null, ctx);
-        const color = flowing && e.flowColor ? e.flowColor : (e.stroke || C.line);
-        shape(Object.assign({}, e, { stroke: color }), g, { fill: e.fill, inv: C.line });
+        const md = MEDIA[e.medium];
+        const color = flowing && e.flowColor ? e.flowColor : (e.stroke || md?.color || C.line);
+        shape(Object.assign({}, e, { stroke: color, dash: e.dash || md?.dash }), g, { fill: e.fill, inv: C.line });
         if (flowing) {
           const pts = e.points.map(p => p.join(',')).join(' ');
           el('polyline', { points: pts, fill: 'none', stroke: '#ffffff', 'stroke-width': Math.max(1, (e.sw || 3) / 3), 'stroke-dasharray': '6 10', class: 'hmi-flow', opacity: 0.9 }, g);
@@ -1095,5 +1101,5 @@ window.FerrumHMI = (() => {
     return { update };
   }
 
-  return { L, ANIM_TYPES, animate, PARAM_RESERVED, paramValues, withParams, resolvedSymbol, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
+  return { L, MEDIA, ANIM_TYPES, animate, PARAM_RESERVED, paramValues, withParams, resolvedSymbol, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
 })();

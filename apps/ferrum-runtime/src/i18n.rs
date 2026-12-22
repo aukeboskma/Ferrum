@@ -313,6 +313,10 @@ mod tests {
             ("trend.html", include_str!("../web/trend.html")),
             ("hmi.html", include_str!("../web/hmi.html")),
             ("hmi-edit.html", include_str!("../web/hmi-edit.html")),
+            (
+                "hmi-edit-shell.js",
+                include_str!("../web/hmi-edit-shell.js"),
+            ),
             ("hmi-render.js", include_str!("../web/hmi-render.js")),
             ("login.html", include_str!("../web/login.html")),
             ("session.js", include_str!("../web/session.js")),

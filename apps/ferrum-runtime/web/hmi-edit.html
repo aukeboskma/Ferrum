@@ -1099,6 +1099,7 @@ function renderProps() {
       add(['stroke', T('hmie.color'), 'color', H.C.line]); add(['sw', T('hmie.thickness'), 'num']); add(['dash', T('hmie.dash'), 'text', { placeholder: T('hmie.eg_dash') }]);
       add(['closed', T('hmie.closed'), 'check']); add(['fill', T('hmie.fill'), 'color']);
       if (kind === 'display') {
+        box.append(...field(e, ['medium', T('hmie.medium.title'), 'select', [['', '—']].concat(Object.keys(H.MEDIA).map(m => [m, T('hmie.medium.' + m)]))], () => { if (e.medium) delete e.stroke; draw(); renderProps(); }, T('hmie.medium.help')));
         add(['pipe', T('hmie.t.pipe'), 'check']);
         box.append(h('h4', {}, 'Stroming'));
         add(['flowTag', T('hmie.flow_tag'), 'text', { list: 'dl-tag', placeholder: T('hmie.eg_flow') }], T('hmie.flow_help'));
@@ -1648,5 +1649,6 @@ async function start() {
 }
 I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
+<script src="/hmi/edit-shell.js"></script>
 </body>
 </html>
