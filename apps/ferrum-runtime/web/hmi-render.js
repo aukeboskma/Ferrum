@@ -971,24 +971,11 @@ window.FerrumHMI = (() => {
   }
 
   // ---- faceplates (HTML) ----
-  // ctx: { value(tag), tags, alarms(obj), canWrite, write(tag, value, {text, confirm, still}), trend(tags),
-  //        can(tag, value), why(tag, value) }
-  // can/why (optional): whether this user may give the command here, and if not, why.
+  // ctx: { value(tag), tags, alarms(obj), canWrite, write(tag, value, {text, confirm}), trend(tags) }
   function renderFaceplate(root, fp, obj, ctx) {
     root.textContent = '';
     const h = (name, cls, text, parent) => { const n = document.createElement(name); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; if (parent) parent.appendChild(n); return n; };
     const updaters = [];
-    const can = (tag, v) => ctx.canWrite && (!ctx.can || ctx.can(tag, v));
-    // A line that says why none of the commands of a control work, instead of only grey buttons.
-    const whyNote = (body, tag, attempts) => {
-      const n = h('div', 'fp-note fp-why', '', body);
-      const sec = body.closest('.fp-section');
-      updaters.push(() => {
-        const t = tag(); n.textContent = ctx.why && t && !attempts().some(v => can(t, v)) ? ctx.why(t, attempts()[0]) : '';
-        // Once per section is enough.
-        n.hidden = !n.textContent || [...sec.querySelectorAll('.fp-why')].find(x => x.textContent === n.textContent) !== n;
-      });
-    };
     // Sections as tabs (like Production / Phases / Parameters / Alarms) or one below the other.
     const tabs = fp.tabs && (fp.sections || []).length > 1;
     const tabBar = tabs ? h('div', 'fp-tabs', undefined, root) : null;
@@ -1002,6 +989,19 @@ window.FerrumHMI = (() => {
       const head = h('div', 'fp-il-head ' + (bad.length ? 'bad' : 'ok'), bad.length ? T('hmi.fp.il_blocked', { count: bad.length }) : T('hmi.fp.il_all_ok'), box);
       head.title = '';
       for (const { it, ok } of st) h('div', 'fp-il ' + (ok ? 'ok' : 'bad'), (ok ? '✓ ' : '⛔ ') + L(it, 'text'), box);
+    };
+    // Optional in ctx: can(tag, value) and why(tag, value), whether this user may give the command
+    // here and if not, why. `still` in write options: whether the command still makes sense.
+    const can = (tag, v) => ctx.canWrite && (!ctx.can || ctx.can(tag, v));
+    // A line that says why none of the commands of a control work, instead of only grey buttons.
+    const whyNote = (body, tag, attempts) => {
+      const n = h('div', 'fp-note fp-why', '', body);
+      const sec = body.closest('.fp-section');
+      updaters.push(() => {
+        const t = tag(); n.textContent = ctx.why && t && !attempts().some(v => can(t, v)) ? ctx.why(t, attempts()[0]) : '';
+        // Once per section is enough.
+        n.hidden = !n.textContent || [...sec.querySelectorAll('.fp-why')].find(x => x.textContent === n.textContent) !== n;
+      });
     };
     (fp.sections || []).forEach((sec, si) => {
       const s = h('div', 'fp-section', undefined, root);
