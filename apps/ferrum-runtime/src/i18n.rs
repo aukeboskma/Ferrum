@@ -208,11 +208,7 @@ async fn script() -> Response {
 /// Languages on offer, the runtime default and (when logged in) the user's language.
 /// Needs no login: the screens call it before anything else.
 async fn languages(State(st): State<St>, headers: HeaderMap) -> Response {
-    let who = st.auth.check(
-        headers
-            .get(header::AUTHORIZATION)
-            .and_then(|v| v.to_str().ok()),
-    );
+    let who = crate::api::identify(&st, &headers);
     let (user, user_language) = match who {
         Some((name, _)) => {
             let l = st.auth.language(&name);
@@ -318,6 +314,8 @@ mod tests {
             ("hmi.html", include_str!("../web/hmi.html")),
             ("hmi-edit.html", include_str!("../web/hmi-edit.html")),
             ("hmi-render.js", include_str!("../web/hmi-render.js")),
+            ("login.html", include_str!("../web/login.html")),
+            ("session.js", include_str!("../web/session.js")),
             ("users.html", include_str!("../web/users.html")),
             ("i18n.js", JS),
         ];

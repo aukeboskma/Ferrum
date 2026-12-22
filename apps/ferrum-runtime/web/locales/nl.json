@@ -816,6 +816,15 @@
     "search": "Zoeken",
     "title": "Objecten"
   },
+  "session": {
+    "title": "Log in om verder te gaan",
+    "user": "Gebruikersnaam",
+    "password": "Wachtwoord",
+    "login": "Inloggen",
+    "logout": "Uitloggen",
+    "wrong": "Onjuiste gebruikersnaam of wachtwoord.",
+    "locked": "Te vaak een verkeerd wachtwoord. Probeer het over {s} seconden opnieuw."
+  },
   "trend": {
     "add_analog_first": "Voeg eerst een analoge pen toe",
     "after_start": "+{dur} na start",
@@ -1020,7 +1029,7 @@
     "new_password": "Nieuw wachtwoord",
     "repeat_password": "Herhaal nieuw wachtwoord",
     "mismatch": "De nieuwe wachtwoorden zijn niet gelijk.",
-    "password_changed": "Wachtwoord gewijzigd. Je browser vraagt je opnieuw in te loggen met het nieuwe wachtwoord.",
+    "password_changed": "Wachtwoord gewijzigd. Je andere sessies zijn uitgelogd.",
     "lang_default": "Standaard (browser)"
   }
 }

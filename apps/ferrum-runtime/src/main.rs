@@ -27,6 +27,7 @@ mod i18n;
 mod logfilter;
 mod mqtt;
 mod scripts;
+mod session;
 mod steptext;
 mod storage;
 mod tls;
@@ -335,6 +336,15 @@ async fn main() -> Result<()> {
         let state = Arc::new(api::ApiState {
             live: live.clone(),
             auth: auth::Authenticator::new(a.users.clone()),
+            sessions: Arc::new(session::Sessions::new(
+                Duration::from_secs(a.session_idle_minutes.max(1) * 60),
+                Duration::from_secs(a.session_max_hours.max(1) * 3600),
+                match &cfg.config_db {
+                    Some(c) => Some(config::expand_env(&c.conn)?),
+                    None => None,
+                },
+                a.tls,
+            )),
             audit: audit.clone(),
             audit_log: audit_log.clone(),
             historian_conn: historian_conn.clone(),

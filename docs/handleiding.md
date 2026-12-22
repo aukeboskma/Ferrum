@@ -138,7 +138,7 @@ Dit is een begin; de echte procesbeelden (SVG, editor) volgen in fase 3.
 ### HTTPS
 
 Met `tls = true` in `[api]` spreekt de runtime zelf HTTPS; een nginx- of Caddy-proxy is
-niet meer nodig. Wachtwoorden (Basic auth) en live waarden (WebSocket, dan `wss://`)
+niet meer nodig. Wachtwoorden, sessiecookies en live waarden (WebSocket, dan `wss://`)
 gaan dan versleuteld over het netwerk.
 
 ```toml
@@ -185,6 +185,33 @@ nieuw wachtwoord werkt direct.
 De gebruikers in `[[api.user]]` blijven bestaan als **noodaccounts**: ze werken ook als
 de configuratiedatabase niet bereikbaar is. De pagina toont ze, maar je wijzigt ze
 alleen in `runtime.toml`. Houd er minstens één engineer-noodaccount in.
+
+### Inloggen en uitloggen
+
+De schermen sturen je naar het inlogscherm `/login` als je niet ingelogd bent; na het
+inloggen kom je terug op de pagina die je opende. Rechtsboven naast je naam staat op elk
+scherm de knop *Uitloggen*. De runtime onthoudt het inloggen met een sessiecookie
+(`HttpOnly`, `SameSite=Strict`, met HTTPS ook `Secure`); uitloggen beëindigt de sessie op
+de server, dus een gekopieerde cookie is daarna niets meer waard.
+
+```toml
+[api]
+session_idle_minutes = 720   # sessie vervalt na 12 uur niet gebruiken (standaard)
+session_max_hours = 168      # en uiterlijk 7 dagen na inloggen (standaard)
+```
+
+- Met een `[config_db]` staan de sessies ook in de tabel `app_session` (alleen een
+  SHA-256 van de sessiesleutel). Neemt de andere node het over of herstart de runtime,
+  dan blijven de bedienaars ingelogd.
+- De rol wordt bij elk verzoek opnieuw opgezocht: een andere rol of een uitgeschakeld
+  account werkt direct. Een nieuw wachtwoord of een uitgeschakeld of verwijderd account
+  beëindigt de sessies van die gebruiker; wie zijn eigen wachtwoord wijzigt, blijft op dat
+  scherm ingelogd en wordt overal anders uitgelogd.
+- Na 5 verkeerde wachtwoorden binnen 10 minuten is inloggen met die gebruikersnaam 5
+  minuten geblokkeerd.
+- Elke inlogpoging (gelukt, mislukt of geblokkeerd) en elk uitloggen komt in de audit
+  trail (categorie *security*), met het station (browser of proxy-adres).
+- Scripts en tools blijven HTTP Basic auth gebruiken (`curl -u naam:wachtwoord ...`).
 
 ### Store-and-forward
 

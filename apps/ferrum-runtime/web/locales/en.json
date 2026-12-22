@@ -816,6 +816,15 @@
     "search": "Search",
     "title": "Objects"
   },
+  "session": {
+    "title": "Log in to continue",
+    "user": "User name",
+    "password": "Password",
+    "login": "Log in",
+    "logout": "Log out",
+    "wrong": "Wrong user name or password.",
+    "locked": "Too many wrong attempts. Try again in {s} seconds."
+  },
   "trend": {
     "add_analog_first": "Add an analog pen first",
     "after_start": "+{dur} after start",
@@ -1020,7 +1029,7 @@
     "new_password": "New password",
     "repeat_password": "Repeat new password",
     "mismatch": "The new passwords are not the same.",
-    "password_changed": "Password changed. Your browser will ask you to log in again with the new password.",
+    "password_changed": "Password changed. Your other sessions have been logged out.",
     "lang_default": "Default (browser)"
   }
 }
