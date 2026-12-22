@@ -93,12 +93,34 @@ pub struct Report {
     pub tag_convention_other_count: usize,
     /// Area objects created because instances refer to them.
     pub created_areas: Vec<String>,
+    /// Contained objects (`Container` set); named `<container>_<contained name>` in AVEVA,
+    /// so they are not counted against the tag convention.
+    pub contained: usize,
+    /// Containers objects refer to that are not in the dump (with how many objects).
+    pub missing_containers: Vec<(String, usize)>,
+    /// AVEVA templates with exactly the same attributes, that could be one Ferrum template.
+    pub merge_suggestions: Vec<MergeSuggestion>,
+    /// Step texts found in string arrays (`StepNum_Steps`); scope is a Ferrum template
+    /// or, where an instance has other texts, that instance.
+    pub step_texts: Vec<StepTextHint>,
     pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct StepTextHint {
+    pub scope: String,
+    /// The AVEVA attribute it came from.
+    pub attribute: String,
+    pub step_no: i32,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct TemplateReport {
+    /// AVEVA template(s), comma separated.
     pub aveva: String,
+    /// The AVEVA templates merged into this Ferrum template (usually one).
+    pub members: Vec<String>,
     /// Ferrum template(s) made from it (area templates can split by level).
     pub ferrum: String,
     pub level: Option<EquipmentLevel>,
@@ -113,6 +135,16 @@ pub struct TemplateReport {
     pub historized: usize,
     /// Scripts are QuickScript in AVEVA and Python in Ferrum: listed, not converted.
     pub scripts: Vec<ScriptInfo>,
+    /// Scripts whose code the dump does not contain (locked in a parent template).
+    pub scripts_without_code: Vec<String>,
+    /// String arrays that were read as step texts (see [`Report::step_texts`]).
+    pub step_text_arrays: Vec<String>,
+    /// Number of DBs in the address pattern (`db`/`base`, `db2`/`base2`, ...).
+    pub db_groups: usize,
+    /// Attributes without a PLC address (memory or script attributes).
+    pub memory_attributes: usize,
+    /// Settings Ferrum does not have, with how often they are used.
+    pub notes: Vec<String>,
     /// Attributes left out, with the reason.
     pub skipped_attributes: Vec<String>,
     /// Columns nothing was done with.
@@ -141,6 +173,13 @@ pub struct DiObject {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct MergeSuggestion {
+    pub templates: Vec<String>,
+    /// Proposed name of the common Ferrum template.
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct Rename {
     pub from: String,
     pub to: String,
@@ -149,8 +188,10 @@ pub struct Rename {
 /// Name of the template made for Area objects that are not in the dump.
 pub const AREA_TEMPLATE: &str = "Area";
 
-const FIXED_COLUMNS: [&str; 15] = [
+const FIXED_COLUMNS: [&str; 17] = [
     "tagname",
+    "aliasname",
+    "iodevice",
     "area",
     "container",
     "containedname",
@@ -166,6 +207,233 @@ const FIXED_COLUMNS: [&str; 15] = [
     "derivedfrom",
     "basedon",
 ];
+
+/// Typed top-level columns that are object settings, not attributes.
+const NOT_ATTRIBUTES: [&str; 4] = ["udas", "extensions", "cmddata", "userattrdata"];
+
+/// Properties that make a name a script rather than an attribute.
+const SCRIPT_PROPS: [&str; 11] = [
+    "ExecuteText",
+    "DeclarationsText",
+    "Expression",
+    "TriggerType",
+    "StartupText",
+    "ShutdownText",
+    "OnScanText",
+    "OffScanText",
+    "ScriptExecutionGroup",
+    "TriggerPeriod",
+    "ExecuteTimeout.Limit",
+];
+
+/// Settings that only historised attributes have.
+const HISTORY_PROPS: [&str; 9] = [
+    "ValueDeadBand",
+    "ForceStoragePeriod",
+    "TrendHi",
+    "TrendLo",
+    "InterpolationType",
+    "RolloverValue",
+    "EnableSwingingDoor",
+    "RateDeadBand",
+    "HistoryEnabled",
+];
+
+/// DBs per object that get their own `db`/`base` parameters.
+const MAX_DB_GROUPS: usize = 3;
+
+/// Settings Ferrum has no equivalent for. Most are defaults; [`Notes`] counts the ones
+/// that are switched on.
+const IGNORED_PROPS: [&str; 33] = [
+    "HasStatistics",
+    "AlarmShelveCmd",
+    "Alarm.TimeDeadband",
+    "AlarmSourceAttr",
+    "DiffOutputDest",
+    "OutputEveryScan",
+    "Hist.DescAttrName",
+    "SampleCount",
+    "Category",
+    "DataChangeDeadband",
+    "LevelAlarmed",
+    "ROCAlarmed",
+    "DeviationAlarmed",
+    "Bad.Alarmed",
+    "AccessMode",
+    "LogDataChangeEvent",
+    "Input.DataType",
+    "Output.DataType",
+    "Output.DiffAddr",
+    "ClampEnabled",
+    "ConversionMode",
+    "EngUnitsMax",
+    "EngUnitsMin",
+    "EngUnitsRangeMax",
+    "EngUnitsRangeMin",
+    "RawMax",
+    "RawMin",
+    "Deadband",
+    "InvertValue",
+    "Acked.OutputDest",
+    "Acked.OutputEveryScan",
+    "Acked.InvertValue",
+    "UseOffOnMsg",
+];
+
+/// Counts of AVEVA settings that are in use but have no Ferrum equivalent.
+#[derive(Default)]
+struct Notes {
+    inverted: BTreeSet<String>,
+    other_alarms: BTreeSet<String>,
+    ack_writeback: usize,
+    scaled: BTreeSet<String>,
+    state_texts: BTreeSet<String>,
+}
+
+impl Notes {
+    fn look(&mut self, cols: &Cols, row: &Row, a: &str) {
+        let on = |p: &str| cols.find(a, &[p]).is_some_and(|i| truthy(row.get(Some(i))));
+        if on("InvertValue") {
+            self.inverted.insert(a.to_string());
+        }
+        if on("ROCAlarmed") || on("DeviationAlarmed") || on("Bad.Alarmed") {
+            self.other_alarms.insert(a.to_string());
+        }
+        if matches!(
+            item::parse_source(cols.get(row, a, &["Acked.OutputDest"])),
+            Source::Io(_)
+        ) {
+            self.ack_writeback += 1;
+        }
+        let conv = cols.get(row, a, &["ConversionMode"]).to_ascii_lowercase();
+        let raw = (
+            number(cols.get(row, a, &["RawMin"])),
+            number(cols.get(row, a, &["RawMax"])),
+        );
+        let eng = (
+            number(cols.get(row, a, &["EngUnitsMin"])),
+            number(cols.get(row, a, &["EngUnitsMax"])),
+        );
+        // Scaled when raw and engineering ranges differ (with a conversion mode or a raw range).
+        if raw != eng && ((!conv.is_empty() && conv != "none") || raw.0.is_some()) {
+            self.scaled.insert(a.to_string());
+        }
+        if on("UseOffOnMsg") {
+            self.state_texts.insert(a.to_string());
+        }
+        for p in IGNORED_PROPS.iter().chain(["OnMsg", "OffMsg"].iter()) {
+            cols.find(a, &[p]);
+        }
+    }
+
+    fn into_lines(self) -> Vec<String> {
+        let list = |s: &BTreeSet<String>| s.iter().take(12).cloned().collect::<Vec<_>>().join(", ");
+        let mut out = Vec::new();
+        if !self.inverted.is_empty() {
+            out.push(format!(
+                "inverted value (not supported): {}",
+                list(&self.inverted)
+            ));
+        }
+        if !self.other_alarms.is_empty() {
+            out.push(format!(
+                "rate-of-change, deviation or bad-value alarms (not supported): {}",
+                list(&self.other_alarms)
+            ));
+        }
+        if self.ack_writeback > 0 {
+            out.push(format!(
+                "{} alarm acknowledge write-backs to the PLC (`Acked.OutputDest`) not imported",
+                self.ack_writeback
+            ));
+        }
+        if !self.scaled.is_empty() {
+            out.push(format!(
+                "raw to engineering scaling (not imported): {}",
+                list(&self.scaled)
+            ));
+        }
+        if !self.state_texts.is_empty() {
+            out.push(format!(
+                "on/off texts (not imported): {}",
+                list(&self.state_texts)
+            ));
+        }
+        out
+    }
+}
+
+/// Group single-template results with the same attributes and propose a common name:
+/// the part their names share once the leading tag is taken off (`PL123100xferIn`,
+/// `TA120100xferOut` -> `xfer`).
+fn merge_suggestions(sigs: &[(String, String, String)]) -> Vec<MergeSuggestion> {
+    let mut by_sig: BTreeMap<&str, Vec<(&str, &str)>> = BTreeMap::new();
+    for (sig, aveva, ferrum) in sigs {
+        by_sig
+            .entry(sig.as_str())
+            .or_default()
+            .push((aveva.as_str(), ferrum.as_str()));
+    }
+    let mut out = Vec::new();
+    for group in by_sig.values().filter(|g| g.len() > 1) {
+        let last = |a: &str| a.rsplit('.').next().unwrap_or(a).to_string();
+        let parent = |a: &str| {
+            a.rsplit_once('.')
+                .map(|(p, _)| clean_name(p))
+                .unwrap_or_default()
+        };
+        let reduced: Vec<String> = group
+            .iter()
+            .map(|(a, _)| {
+                let l = last(a);
+                let letters = l.chars().take_while(|c| c.is_ascii_uppercase()).count();
+                let digits = l[letters..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .count();
+                if (2..=4).contains(&letters) && digits >= 4 && l.len() > letters + digits {
+                    l[letters + digits..].to_string()
+                } else {
+                    l
+                }
+            })
+            .collect();
+        let prefix = reduced.iter().skip(1).fold(reduced[0].clone(), |acc, r| {
+            acc.chars()
+                .zip(r.chars())
+                .take_while(|(a, b)| a == b)
+                .map(|(a, _)| a)
+                .collect()
+        });
+        let core = if prefix.len() >= 3 {
+            prefix
+        } else {
+            let joined = reduced
+                .iter()
+                .cloned()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>()
+                .join("_");
+            if joined.len() <= 40 {
+                joined
+            } else {
+                format!("{}_group", reduced[0])
+            }
+        };
+        let p = parent(group[0].0);
+        let name = clean_name(&if p.is_empty() {
+            core
+        } else {
+            format!("{p}_{core}")
+        });
+        out.push(MergeSuggestion {
+            templates: group.iter().map(|(a, _)| a.to_string()).collect(),
+            name,
+        });
+    }
+    out
+}
 
 /// Plant tag convention: 2-4 letters + 6 digits, no separator.
 pub fn is_plant_tag(s: &str) -> bool {
@@ -346,8 +614,21 @@ impl Cols {
         })
     }
 
+    /// Mark the top-level column `attr` (the attribute's value) as used.
+    fn find_top(&self, attr: &str) {
+        if let Some(i) = self.index.get(&attr.to_ascii_lowercase()) {
+            self.used.borrow_mut().insert(*i);
+        }
+    }
+
     fn get<'r>(&self, row: &'r Row, attr: &str, suffixes: &[&str]) -> &'r str {
         row.get(self.find(attr, suffixes))
+    }
+
+    /// The top-level value of `attr` (marked as used).
+    fn top<'r>(&self, row: &'r Row, attr: &str) -> &'r str {
+        self.find_top(attr);
+        row.get(self.index.get(&attr.to_ascii_lowercase()).copied())
     }
 }
 
@@ -419,9 +700,18 @@ fn alarms_for(cols: &Cols, row: &Row, attr: &str, def: Option<&AttrDef>) -> Vec<
     }
     // Discrete (state) alarm.
     let alarmed_col = cols.find(attr, &["Alarmed", "State.Alarmed"]);
+    // Without an `Alarmed` column, an alarm extension shows by its settings.
     let discrete = match alarmed_col {
         Some(i) => truthy(row.get(Some(i))),
-        None => ext("alarmextension"),
+        None => {
+            ext("alarmextension")
+                || cols
+                    .find(attr, &["ActiveAlarmState", "State.ActiveAlarmState"])
+                    .is_some()
+                || cols
+                    .get(row, attr, &["Category"])
+                    .eq_ignore_ascii_case("discrete")
+        }
     };
     if discrete && out.is_empty() {
         let state = cols.find(attr, &["ActiveAlarmState", "State.ActiveAlarmState"]);
@@ -484,7 +774,12 @@ fn mode<'a, T: 'a>(
 #[derive(Debug, Clone, PartialEq)]
 enum IoShape {
     None,
-    Rel { size: char, rel: i64, bit: u8 },
+    Rel {
+        group: usize,
+        size: char,
+        rel: i64,
+        bit: u8,
+    },
     Abs(String),
 }
 
@@ -497,18 +792,32 @@ impl IoShape {
         match self {
             IoShape::None => None,
             IoShape::Abs(s) => Some(s.clone()),
-            IoShape::Rel { size, rel, bit } => {
+            IoShape::Rel {
+                group,
+                size,
+                rel,
+                bit,
+            } => {
+                let (db, b) = Self::param_names(*group);
                 let base = match rel {
-                    0 => "{base}".to_string(),
-                    r if *r > 0 => format!("{{base+{r}}}"),
-                    r => format!("{{base-{}}}", -r),
+                    0 => format!("{{{b}}}"),
+                    r if *r > 0 => format!("{{{b}+{r}}}"),
+                    r => format!("{{{b}-{}}}", -r),
                 };
                 Some(if *size == 'X' {
-                    format!("DB{{db}}.DBX{base}.{bit}")
+                    format!("DB{{{db}}}.DBX{base}.{bit}")
                 } else {
-                    format!("DB{{db}}.DB{size}{base}")
+                    format!("DB{{{db}}}.DB{size}{base}")
                 })
             }
+        }
+    }
+
+    /// Parameter names of the n-th DB of an object: `db`/`base`, `db2`/`base2`, ...
+    fn param_names(group: usize) -> (String, String) {
+        match group {
+            0 => ("db".into(), "base".into()),
+            g => (format!("db{}", g + 1), format!("base{}", g + 1)),
         }
     }
 }
@@ -623,14 +932,33 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
         rep.created_areas.push(n);
     }
     let known = |n: &str| in_dump.contains(n) || missing_areas.iter().any(|m| m == n);
+    // The container when it is in the dump, else the area.
     let parent_of = |r: &RawInst| -> Option<String> {
-        let p = if !r.container.is_empty() {
-            &r.container
-        } else {
-            &r.area
-        };
-        (!p.is_empty() && p != &r.aveva_name && known(p)).then(|| p.clone())
+        [&r.container, &r.area]
+            .into_iter()
+            .find(|p| !p.is_empty() && **p != r.aveva_name && known(p))
+            .cloned()
     };
+    let mut missing_containers: BTreeMap<String, usize> = BTreeMap::new();
+    for r in &raw {
+        if !r.container.is_empty() {
+            rep.contained += 1;
+            if !known(&r.container) {
+                *missing_containers.entry(r.container.clone()).or_default() += 1;
+            }
+        }
+    }
+    rep.missing_containers = missing_containers.into_iter().collect();
+    for (c, k) in &rep.missing_containers {
+        rep.warnings.push(format!(
+            "container `{c}` of {k} object(s) is not in the dump: they are placed in their area. Load the container's dump together with this one (several files at once)"
+        ));
+    }
+    let contained_names: BTreeSet<String> = raw
+        .iter()
+        .filter(|r| !r.container.is_empty())
+        .map(|r| r.name.clone())
+        .collect();
 
     // Depth of areas (area in area) and containment height of objects.
     let by_name: HashMap<&str, &RawInst> = raw.iter().map(|r| (r.aveva_name.as_str(), r)).collect();
@@ -691,7 +1019,7 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
         }
     }
 
-    // 4. Per AVEVA template.
+    // 4. Per Ferrum template: one AVEVA template, or several mapped to the same name.
     let area_levels = [
         EquipmentLevel::Area,
         EquipmentLevel::ProcessCell,
@@ -705,82 +1033,147 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
     ];
     let mut di: BTreeMap<String, DiObject> = BTreeMap::new();
     let mut di_insts: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
     for (si, sec) in dump.sections.iter().enumerate() {
         if opts.skip.contains(&sec.template) {
             continue;
         }
-        let insts: Vec<&RawInst> = raw.iter().filter(|r| r.section == si).collect();
         let tname = opts
             .template_names
             .get(&sec.template)
             .cloned()
             .unwrap_or_else(|| clean_name(&sec.template));
+        match groups.iter_mut().find(|(n, _)| *n == tname) {
+            Some((_, v)) => v.push(si),
+            None => groups.push((tname, vec![si])),
+        }
+    }
+    let mut signatures: Vec<(String, String, String)> = Vec::new(); // (signature, aveva, ferrum)
+    for (tname, sec_ids) in &groups {
+        let secs: Vec<&Section> = sec_ids.iter().map(|i| &dump.sections[*i]).collect();
+        let all_cols: Vec<Cols> = secs.iter().map(|s| Cols::new(s)).collect();
+        // (instance, index of its section in this group)
+        let insts: Vec<(&RawInst, usize)> = raw
+            .iter()
+            .filter_map(|r| sec_ids.iter().position(|s| *s == r.section).map(|k| (r, k)))
+            .collect();
+        let members: Vec<String> = secs.iter().map(|s| s.template.clone()).collect();
         let mut tr = TemplateReport {
-            aveva: sec.template.clone(),
+            aveva: members.join(", "),
+            members: members.clone(),
             ferrum: tname.clone(),
             instances: insts.len(),
             ..Default::default()
         };
-        let cols = Cols::new(sec);
-        let defs = read_defs(sec);
+        let mut defs: BTreeMap<String, AttrDef> = BTreeMap::new();
+        for s in &secs {
+            for (k, d) in read_defs(s) {
+                defs.entry(k).or_insert(d);
+            }
+        }
 
-        // Attribute names: definitions plus anything with an I/O column.
-        let mut attr_names: BTreeSet<String> = defs.keys().cloned().collect();
-        for c in &sec.columns {
-            for suf in IO_IN.iter().chain(IO_OUT.iter()) {
-                let s = format!(".{}", suf.to_ascii_lowercase());
-                if c.to_ascii_lowercase().ends_with(&s) {
-                    let a = &c[..c.len() - s.len()];
-                    // `X.Input.InputSource` must not also yield `X.Input`.
-                    if !a.is_empty()
-                        && !(suf == &"InputSource" && a.to_ascii_lowercase().ends_with(".input"))
-                        && !(suf == &"OutputDest" && a.to_ascii_lowercase().ends_with(".output"))
-                    {
-                        attr_names.insert(a.to_string());
+        // Attribute names: definitions, typed top-level columns (`CMD(MxInteger)`:
+        // the value of a UDA, also an inherited one) and anything with an I/O column.
+        let mut script_names: BTreeSet<String> = defs
+            .iter()
+            .filter(|(_, d)| d.extensions.contains("scriptextension"))
+            .map(|(n, _)| n.clone())
+            .collect();
+        let mut attr_names: BTreeSet<String> = defs
+            .keys()
+            .filter(|n| !script_names.contains(*n))
+            .cloned()
+            .collect();
+        let mut col_types: BTreeMap<String, String> = BTreeMap::new();
+        for s in &secs {
+            for (i, c) in s.columns.iter().enumerate() {
+                let lc = c.to_ascii_lowercase();
+                if !c.contains('.')
+                    && !FIXED_COLUMNS.contains(&lc.as_str())
+                    && !NOT_ATTRIBUTES.contains(&lc.as_str())
+                    && !c.starts_with("_AA_")
+                {
+                    if let Some(t) = s.types.get(i).cloned().flatten() {
+                        attr_names.insert(c.clone());
+                        if let Some(base) = t.strip_suffix("[]") {
+                            let d = defs.entry(c.clone()).or_default();
+                            d.is_array = true;
+                            d.mx_type.get_or_insert_with(|| base.to_string());
+                        }
+                        col_types.entry(c.clone()).or_insert(t);
+                    }
+                }
+                for suf in IO_IN.iter().chain(IO_OUT.iter()) {
+                    let sl = format!(".{}", suf.to_ascii_lowercase());
+                    if lc.ends_with(&sl) {
+                        let a = &c[..c.len() - sl.len()];
+                        let al = a.to_ascii_lowercase();
+                        // `X.Input.InputSource` must not also yield `X.Input`; an alarm's
+                        // acknowledge write-back (`X.Acked.OutputDest`) is no attribute.
+                        if !a.is_empty()
+                            && !(suf == &"InputSource" && al.ends_with(".input"))
+                            && !(suf == &"OutputDest" && al.ends_with(".output"))
+                            && !al.ends_with(".acked")
+                        {
+                            attr_names.insert(a.to_string());
+                        }
                     }
                 }
             }
         }
         // Scripts: `<name>.ExecuteText` etc.
-        let mut script_names = BTreeSet::new();
-        for c in &sec.columns {
-            for suf in [".executetext", ".declarationstext", ".expression"] {
-                if c.to_ascii_lowercase().ends_with(suf) {
-                    let n = &c[..c.len() - suf.len()];
-                    if !attr_names.contains(n) {
-                        script_names.insert(n.to_string());
+        for s in &secs {
+            for c in &s.columns {
+                let lc = c.to_ascii_lowercase();
+                for suf in SCRIPT_PROPS {
+                    let sl = format!(".{}", suf.to_ascii_lowercase());
+                    if lc.ends_with(&sl) {
+                        let n = &c[..c.len() - sl.len()];
+                        if !attr_names.contains(n) && !n.contains('.') {
+                            script_names.insert(n.to_string());
+                        }
                     }
                 }
             }
         }
-        if let Some(first) = insts.first() {
-            for s in &script_names {
-                let text = cols.get(first.row, s, &["ExecuteText"]).to_string();
-                let trig = cols.get(first.row, s, &["TriggerType"]).to_string();
-                let expr = cols.get(first.row, s, &["Expression"]);
-                if text.is_empty() {
-                    continue;
-                }
-                tr.scripts.push(ScriptInfo {
-                    name: s.clone(),
-                    trigger: if expr.is_empty() {
-                        trig
-                    } else {
-                        format!("{trig} {expr}").trim().to_string()
-                    },
-                    text,
-                });
+        for sname in &script_names {
+            let Some((first, k)) = insts.first() else {
+                break;
+            };
+            let cols = &all_cols[*k];
+            let text = cols.get(first.row, sname, &["ExecuteText"]).to_string();
+            let trig = cols.get(first.row, sname, &["TriggerType"]).to_string();
+            let expr = cols.get(first.row, sname, &["Expression"]);
+            if text.is_empty() {
+                // Locked in the template: AVEVA does not export the code.
+                tr.scripts_without_code.push(sname.clone());
+                continue;
             }
+            tr.scripts.push(ScriptInfo {
+                name: sname.clone(),
+                trigger: if expr.is_empty() {
+                    trig
+                } else {
+                    format!("{trig} {expr}").trim().to_string()
+                },
+                text,
+            });
         }
-        // Mark every column of a script as handled (it is reported).
-        for (i, c) in sec.columns.iter().enumerate() {
-            let lc = c.to_ascii_lowercase();
-            if script_names
-                .iter()
-                .any(|s| lc.starts_with(&format!("{}.", s.to_ascii_lowercase())))
-                || FIXED_COLUMNS.contains(&lc.as_str())
-            {
-                cols.used.borrow_mut().insert(i);
+        // Columns that are handled as a whole: fixed ones, scripts, alias lists.
+        for (s, cols) in secs.iter().zip(&all_cols) {
+            for (i, c) in s.columns.iter().enumerate() {
+                let lc = c.to_ascii_lowercase();
+                if FIXED_COLUMNS.contains(&lc.as_str())
+                    || NOT_ATTRIBUTES.contains(&lc.as_str())
+                    || c.starts_with("_AA_")
+                    || lc.ends_with(".aliasreferences")
+                    || lc.ends_with(".aliases")
+                    || script_names
+                        .iter()
+                        .any(|n| lc.starts_with(&format!("{}.", n.to_ascii_lowercase())))
+                {
+                    cols.used.borrow_mut().insert(i);
+                }
             }
         }
 
@@ -788,16 +1181,36 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
         struct AttrData {
             ferrum: String,
             def: Option<AttrDef>,
+            mx: Option<String>,
             vals: Vec<Vals>,
         }
+        let mut notes = Notes::default();
         let mut attrs: Vec<AttrData> = Vec::new();
         let mut ferrum_names = BTreeSet::new();
         for a in &attr_names {
             let def = defs.get(a).cloned();
+            let mx = def
+                .as_ref()
+                .and_then(|d| d.mx_type.clone())
+                .or_else(|| col_types.get(a).cloned());
             if def.as_ref().is_some_and(|d| d.is_array) {
-                tr.skipped_attributes
-                    .push(format!("{a}: arrays are not supported"));
-                mark_prefix(&cols, a);
+                for c in &all_cols {
+                    mark_prefix(c, a);
+                }
+                let texts = step_texts(a, mx.as_deref(), &insts, &all_cols, tname);
+                if !texts.is_empty() && !tr.step_text_arrays.is_empty() {
+                    // One list of step texts per template.
+                    tr.skipped_attributes.push(format!(
+                        "{a}: second list of step texts (used: {})",
+                        tr.step_text_arrays.join(", ")
+                    ));
+                } else if texts.is_empty() {
+                    tr.skipped_attributes
+                        .push(format!("{a}: arrays are not supported"));
+                } else {
+                    tr.step_text_arrays.push(a.clone());
+                    rep.step_texts.extend(texts);
+                }
                 continue;
             }
             let fname = clean_name(&a.replace('.', "_"));
@@ -807,8 +1220,10 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                 continue;
             }
             let mut vals = Vec::with_capacity(insts.len());
-            for r in &insts {
-                let row = r.row;
+            for (r, k) in &insts {
+                let (cols, row) = (&all_cols[*k], r.row);
+                // The top-level value column itself is the attribute.
+                cols.find_top(a);
                 let input = item::parse_source(cols.get(row, a, &IO_IN));
                 let output = item::parse_source(cols.get(row, a, &IO_OUT));
                 let mut v = Vals::default();
@@ -824,46 +1239,51 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                     (_, Source::Io(o)) => Some(o),
                     _ => None,
                 };
+                // I/O without DI object: the object's own IODevice.
+                if let Some(io) = v.io.as_mut() {
+                    if io.di_object.is_none() {
+                        let dev = row.get(cols.index.get("iodevice").copied());
+                        let mut parts = dev.splitn(2, '.');
+                        io.di_object = parts.next().filter(|s| !s.is_empty()).map(String::from);
+                        io.scan_group = io
+                            .scan_group
+                            .take()
+                            .or_else(|| parts.next().map(String::from));
+                    }
+                }
                 let ext_hist = def
                     .as_ref()
                     .is_some_and(|d| d.extensions.iter().any(|e| e.contains("history")));
+                // History settings only exist on historised attributes.
+                let hist_cols = cols.find(a, &HISTORY_PROPS).is_some();
+                for p in HISTORY_PROPS {
+                    cols.find(a, &[p]);
+                }
                 v.historize = match cols.find(a, &["Historized"]) {
                     Some(i) => truthy(row.get(Some(i))),
-                    None => ext_hist,
+                    None => ext_hist || hist_cols,
                 };
                 v.deadband = number(cols.get(row, a, &["ValueDeadBand", "ValueDeadband"]))
                     .filter(|d| *d > 0.0);
                 let u = cols.get(row, a, &["EngUnits"]);
-                v.unit = (!u.is_empty()).then(|| u.to_string());
+                v.unit = (!u.is_empty() && u != "-").then(|| u.to_string());
                 let d = cols.get(row, a, &["Description", "Desc"]);
                 v.description = (!d.is_empty()).then(|| d.to_string());
-                v.alarms = alarms_for(&cols, row, a, def.as_ref());
-                // Other history settings are AVEVA historian specifics.
-                for s in [
-                    "ForceStoragePeriod",
-                    "TrendHi",
-                    "TrendLo",
-                    "InterpolationType",
-                    "RolloverValue",
-                    "SampleCount",
-                    "EnableSwingingDoor",
-                    "RateDeadBand",
-                    "HistoryEnabled",
-                ] {
-                    cols.find(a, &[s]);
-                }
+                v.alarms = alarms_for(cols, row, a, def.as_ref());
+                notes.look(cols, row, a);
                 vals.push(v);
             }
             attrs.push(AttrData {
                 ferrum: fname,
                 def,
+                mx,
                 vals,
             });
         }
 
         // Data types: the PLC item's type wins over the AVEVA type.
         let mut template = Template::new(tname.clone(), EquipmentLevel::ControlModule);
-        template.description = format!("Imported from AVEVA template {}", sec.template);
+        template.description = format!("Imported from AVEVA template {}", members.join(", "));
         let mut dtypes = Vec::new();
         let mut keep = Vec::new();
         for (k, a) in attrs.iter().enumerate() {
@@ -876,7 +1296,7 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                         .map(|i| i.address.data_type)
                 })
                 .collect();
-            let from_mx = a.def.as_ref().and_then(|d| d.mx_type.as_deref());
+            let from_mx = a.mx.as_deref();
             let dt = match mode(typed.iter(), |t| t.to_string()) {
                 Some(t) => Some(*t),
                 None => match from_mx {
@@ -913,7 +1333,7 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                     if typed.iter().any(|x| *x != t) {
                         rep.warnings.push(format!(
                             "{}.{}: instances use different PLC data types; {t} is used",
-                            sec.template, a.ferrum
+                            tname, a.ferrum
                         ));
                     }
                 }
@@ -930,29 +1350,32 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
             .filter_map(|(k, a)| keep.iter().position(|x| *x == k).map(|p| (a, dtypes[p])))
             .collect();
 
-        // Per instance: db/base and device.
+        // Per instance: the DBs it uses (most used first) with their lowest offset, and device.
         let n = insts.len();
-        let mut inst_db: Vec<Option<(u16, u32)>> = vec![None; n];
+        let mut inst_dbs: Vec<Vec<(u16, u32)>> = vec![Vec::new(); n];
         let mut inst_dev: Vec<Option<String>> = vec![None; n];
-        for (j, r) in insts.iter().enumerate() {
+        for (j, (r, _)) in insts.iter().enumerate() {
             let ios: Vec<&IoRef> = attrs
                 .iter()
                 .filter_map(|(a, _)| a.vals[j].io.as_ref())
                 .collect();
-            let dbs: Vec<u16> = ios
+            let mut per_db: BTreeMap<u16, (usize, u32)> = BTreeMap::new();
+            for i in ios
                 .iter()
                 .filter(|i| i.address.area == ferrum_s7::Area::DataBlock)
-                .map(|i| i.address.db)
-                .collect();
-            if let Some(db) = mode(dbs.iter(), |d| d.to_string()).copied() {
-                let base = ios
-                    .iter()
-                    .filter(|i| i.address.area == ferrum_s7::Area::DataBlock && i.address.db == db)
-                    .map(|i| i.address.start)
-                    .min()
-                    .unwrap_or(0);
-                inst_db[j] = Some((db, base));
+            {
+                let e = per_db.entry(i.address.db).or_insert((0, u32::MAX));
+                e.0 += 1;
+                e.1 = e.1.min(i.address.start);
             }
+            let mut ranked: Vec<(u16, usize, u32)> =
+                per_db.into_iter().map(|(db, (c, b))| (db, c, b)).collect();
+            ranked.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+            inst_dbs[j] = ranked
+                .into_iter()
+                .take(MAX_DB_GROUPS)
+                .map(|(db, _, b)| (db, b))
+                .collect();
             let dis: Vec<String> = ios
                 .iter()
                 .map(|i| i.di_object.clone().unwrap_or_default())
@@ -1014,7 +1437,8 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
         }
 
         let mut overrides: Vec<BTreeMap<String, AttributeOverride>> = vec![BTreeMap::new(); n];
-        let mut uses_params = false;
+        let mut groups_used = 0usize;
+        let mut memory = 0usize;
         for (a, dt) in &attrs {
             let mut attr = Attribute::new(a.ferrum.clone(), *dt);
             let writable = a.vals.iter().any(|v| v.has_output)
@@ -1039,17 +1463,17 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                     None => IoShape::None,
                     Some(io) => {
                         let ad = &io.address;
-                        match inst_db[j] {
-                            Some((db, base))
-                                if ad.area == ferrum_s7::Area::DataBlock && ad.db == db =>
-                            {
-                                IoShape::Rel {
-                                    size: item::size_letter(*dt),
-                                    rel: ad.start as i64 - base as i64,
-                                    bit: ad.bit,
-                                }
-                            }
-                            _ => IoShape::Abs(item::step7(ad, *dt)),
+                        let group = inst_dbs[j].iter().position(|(db, _)| {
+                            ad.area == ferrum_s7::Area::DataBlock && ad.db == *db
+                        });
+                        match group {
+                            Some(g) => IoShape::Rel {
+                                group: g,
+                                size: item::size_letter(*dt),
+                                rel: ad.start as i64 - inst_dbs[j][g].1 as i64,
+                                bit: ad.bit,
+                            },
+                            None => IoShape::Abs(item::step7(ad, *dt)),
                         }
                     }
                 })
@@ -1066,10 +1490,12 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                 _ => IoShape::None,
             };
             attr.io = tpl_shape.pattern();
-            if matches!(tpl_shape, IoShape::Rel { .. }) {
-                uses_params = true;
+            if let IoShape::Rel { group, .. } = tpl_shape {
+                groups_used = groups_used.max(group + 1);
             }
-            if !connected.is_empty() {
+            if connected.is_empty() {
+                memory += 1;
+            } else {
                 tr.io_attributes += 1;
             }
             for (j, s) in shapes.iter().enumerate() {
@@ -1080,8 +1506,13 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                 ov.io = Some(match s {
                     IoShape::None => String::new(),
                     IoShape::Abs(x) => x.clone(),
-                    IoShape::Rel { size, rel, bit } => {
-                        let (db, base) = inst_db[j].unwrap_or((0, 0));
+                    IoShape::Rel {
+                        group,
+                        size,
+                        rel,
+                        bit,
+                    } => {
+                        let (db, base) = inst_dbs[j][*group];
                         let start = base as i64 + rel;
                         if *size == 'X' {
                             format!("DB{db}.DBX{start}.{bit}")
@@ -1093,16 +1524,16 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
             }
 
             // Scan group.
-            let groups: Vec<Option<String>> = a
+            let sgroups: Vec<Option<String>> = a
                 .vals
                 .iter()
                 .map(|v| v.io.as_ref().and_then(|i| i.scan_group.clone()))
                 .collect();
-            let g_conn: Vec<&Option<String>> = groups.iter().filter(|g| g.is_some()).collect();
+            let g_conn: Vec<&Option<String>> = sgroups.iter().filter(|g| g.is_some()).collect();
             attr.scan_group = mode(g_conn.iter().copied(), |g| format!("{g:?}"))
                 .cloned()
                 .flatten();
-            for (j, g) in groups.iter().enumerate() {
+            for (j, g) in sgroups.iter().enumerate() {
                 if g.is_some() && *g != attr.scan_group {
                     overrides[j].entry(a.ferrum.clone()).or_default().scan_group = g.clone();
                 }
@@ -1166,38 +1597,44 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
             }
             template.attributes.push(attr);
         }
-        if uses_params {
-            template.parameters = vec!["db".into(), "base".into()];
+        for g in 0..groups_used {
+            let (db, base) = IoShape::param_names(g);
+            template.parameters.push(db);
+            template.parameters.push(base);
         }
-        tr.io_pattern = uses_params;
+        tr.io_pattern = groups_used > 0;
+        tr.db_groups = groups_used;
+        tr.memory_attributes = memory;
         tr.attributes = template.attributes.len();
+        tr.notes = notes.into_lines();
 
         // Unused columns.
-        let used = cols.used.borrow();
-        tr.unmapped_columns = sec
-            .columns
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| !used.contains(i))
-            .map(|(_, c)| c.clone())
-            .take(300)
-            .collect();
-        drop(used);
+        for (s, cols) in secs.iter().zip(&all_cols) {
+            let used = cols.used.borrow();
+            for (i, c) in s.columns.iter().enumerate() {
+                if !used.contains(&i)
+                    && !tr.unmapped_columns.contains(c)
+                    && tr.unmapped_columns.len() < 300
+                {
+                    tr.unmapped_columns.push(c.clone());
+                }
+            }
+        }
 
         // Levels: areas by depth, objects by how deep their containment goes.
         let is_area = |r: &RawInst| area_names.contains(&r.aveva_name);
         let mut levels_used: BTreeMap<EquipmentLevel, Vec<usize>> = BTreeMap::new();
-        let forced = opts.levels.get(&tname).copied();
+        let forced = opts.levels.get(tname).copied();
         let obj_level = forced.unwrap_or_else(|| {
             let h = insts
                 .iter()
-                .filter(|r| !is_area(r))
-                .map(|r| height(&r.aveva_name, &children, 0))
+                .filter(|(r, _)| !is_area(r))
+                .map(|(r, _)| height(&r.aveva_name, &children, 0))
                 .max()
                 .unwrap_or(0);
             obj_levels[h.min(obj_levels.len() - 1)]
         });
-        for (j, r) in insts.iter().enumerate() {
+        for (j, (r, _)) in insts.iter().enumerate() {
             let lvl = match forced {
                 Some(l) => l,
                 None if is_area(r) => {
@@ -1230,17 +1667,28 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
             }
             tr.ferrum.push_str(&format!(", {dn}"));
         }
+        if members.len() == 1 {
+            let sig: Vec<String> = template
+                .attributes
+                .iter()
+                .map(|a| format!("{}:{}", a.name, a.data_type))
+                .collect();
+            if !sig.is_empty() {
+                signatures.push((sig.join(","), members[0].clone(), tname.clone()));
+            }
+        }
         conv.templates.push(template);
         conv.templates.extend(extra);
 
-        for (j, r) in insts.iter().enumerate() {
+        for (j, (r, _)) in insts.iter().enumerate() {
             let mut inst = Instance::new(r.name.clone(), tpl_of[j].clone());
             inst.description = r.desc.clone();
             inst.parent = parent_of(r).map(|p| names[&p].clone());
             inst.device = inst_dev[j].clone();
-            if uses_params {
-                let (db, base) = inst_db[j].unwrap_or((0, 0));
-                inst = inst.param("db", db).param("base", base);
+            for g in 0..groups_used {
+                let (pdb, pbase) = IoShape::param_names(g);
+                let (db, base) = inst_dbs[j].get(g).copied().unwrap_or((0, 0));
+                inst = inst.param(pdb, db).param(pbase, base);
             }
             tr.overrides += overrides[j].len();
             inst.overrides = std::mem::take(&mut overrides[j]);
@@ -1248,6 +1696,7 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
         }
         rep.templates.push(tr);
     }
+    rep.merge_suggestions = merge_suggestions(&signatures);
 
     // 5. PLCs.
     for (k, d) in di.iter_mut() {
@@ -1274,8 +1723,22 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
     }
     rep.di_objects = di.into_values().collect();
 
-    // 6. Tag convention.
+    // 6. Tag convention: equipment only, not areas or contained objects.
+    let area_like: BTreeSet<&str> = conv
+        .templates
+        .iter()
+        .filter(|t| {
+            matches!(
+                t.level,
+                EquipmentLevel::Enterprise | EquipmentLevel::Site | EquipmentLevel::Area
+            )
+        })
+        .map(|t| t.name.as_str())
+        .collect();
     for i in &conv.instances {
+        if contained_names.contains(&i.name) || area_like.contains(i.template.as_str()) {
+            continue;
+        }
         if is_plant_tag(&i.name) {
             rep.tag_convention_ok += 1;
         } else {
@@ -1288,6 +1751,50 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
     conv
 }
 
+/// A string array named `...Steps` (`StepNum_Steps(MxString[])`) holds a text per PLC
+/// step number: element *n* is the text of step *n*. They become step texts for the
+/// Ferrum template; an instance with other texts gets its own.
+fn step_texts(
+    attr: &str,
+    mx: Option<&str>,
+    insts: &[(&RawInst, usize)],
+    all_cols: &[Cols],
+    template: &str,
+) -> Vec<StepTextHint> {
+    let is_string = mx.is_some_and(|t| t.to_ascii_lowercase().contains("string"));
+    if !is_string || !attr.to_ascii_lowercase().ends_with("steps") {
+        return Vec::new();
+    }
+    let mut out: Vec<StepTextHint> = Vec::new();
+    let mut first: Option<&str> = None;
+    for (r, k) in insts {
+        let v = all_cols[*k].top(r.row, attr);
+        if v.trim().is_empty() {
+            continue;
+        }
+        let scope = match first {
+            None => {
+                first = Some(v);
+                template.to_string()
+            }
+            Some(f) if f == v => continue,
+            Some(_) => r.name.clone(),
+        };
+        for (n, text) in v.split(',').enumerate() {
+            let text = text.trim();
+            if !text.is_empty() {
+                out.push(StepTextHint {
+                    scope: scope.clone(),
+                    attribute: attr.to_string(),
+                    step_no: n as i32,
+                    text: text.to_string(),
+                });
+            }
+        }
+    }
+    out
+}
+
 fn mark_prefix(cols: &Cols, attr: &str) {
     let p = format!("{}.", attr.to_ascii_lowercase());
     for (c, i) in &cols.index {
@@ -1297,5 +1804,7 @@ fn mark_prefix(cols: &Cols, attr: &str) {
     }
 }
 
+#[cfg(test)]
+mod galaxy_tests;
 #[cfg(test)]
 mod tests;

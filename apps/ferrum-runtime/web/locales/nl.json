@@ -185,6 +185,7 @@
       "tpl_same": "ongewijzigd {version}",
       "use_tip": "Deze template en zijn objecten importeren",
       "pattern_tip": "PLC-adressen volgen een vaste indeling: één adrespatroon op de template, DB-nummer en basisoffset per object",
+      "db_groups": "{count} DB's",
       "used_by": {
         "one": "{count} bestaand object gebruikt deze template: controleer of het nog past, of geef de template een andere naam",
         "other": "{count} bestaande objecten gebruiken deze template: controleer of ze nog passen, of geef de template een andere naam"
@@ -199,6 +200,10 @@
         "other": "{count} bestaande objecten met rust gelaten"
       },
       "sum_names": "namen: {ok} volgens de tagconventie, {other} niet",
+      "sum_contained": {
+        "one": "{count} contained object",
+        "other": "{count} contained objecten"
+      },
       "sum_errors": {
         "one": "{count} fout",
         "other": "{count} fouten"
@@ -206,6 +211,9 @@
       "errors": "Fouten",
       "errors_help": "Los ze op door hierboven een andere naam of ander niveau te kiezen, of na de import in de editor. De import kan pas worden toegevoegd als deze zijn opgelost.",
       "templates": "Templates",
+      "merge": "Templates die één kunnen worden",
+      "merge_help": "Deze AVEVA-templates hebben precies dezelfde attributen (bijvoorbeeld één per transfer). Voeg ze samen tot één Ferrum-template; de objecten houden hun eigen adressen.",
+      "merge_btn": "Samenvoegen als {name}",
       "plcs": "PLC's",
       "plcs_help": "Elk AVEVA DI-object (PLC-verbinding) wordt een Ferrum-PLC. Kies een bestaande of geef een nieuwe naam en IP-adres.",
       "col": {
@@ -218,7 +226,10 @@
         "overrides": "Afwijkingen",
         "overrides_tip": "Attribuutinstellingen op objecten die afwijken van de template (ander adres, grens, eenheid...): per object bewaard",
         "plc": "Ferrum-PLC",
+        "scope": "Template / object",
+        "step": "Stap",
         "tags": "I/O-punten",
+        "text": "Tekst",
         "version": "Versie na opslaan"
       },
       "warnings": "Aandachtspunten",
@@ -235,6 +246,17 @@
         "other": "{count} QuickScripts niet omgezet"
       },
       "scripts_help": "Ferrum-scripts zijn Python. De AVEVA-scripts staan hier zodat ze op de template herschreven kunnen worden.",
+      "scripts_no_code": "scripts waarvan de code niet in de dump staat (vergrendeld in een bovenliggende template):",
+      "step_texts": {
+        "one": "{count} stap-tekst gevonden",
+        "other": "{count} stap-teksten gevonden"
+      },
+      "step_texts_help": "Tekstarrays zoals StepNum_Steps bevatten een tekst per PLC-stapnummer (element n = stap n). Ze worden opgeslagen als stap-teksten voor de template, in de basistaal, en overschrijven een bestaande tekst voor dezelfde stap.",
+      "step_texts_save": "Stap-teksten nu opslaan",
+      "step_texts_done": {
+        "one": "{count} stap-tekst opgeslagen",
+        "other": "{count} stap-teksten opgeslagen"
+      },
       "other_names": {
         "one": "{count} naam volgt de tagconventie niet",
         "other": "{count} namen volgen de tagconventie niet"
