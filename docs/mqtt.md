@@ -154,10 +154,13 @@ Alarmtoestand (ISA-18.2):
 `state` is `active_unacked`, `active_acked`, `returned_unacked` of `normal`. Een
 alarm dat weer normaal is, blijft als `normal` staan (zo kan een camera groen tonen).
 
+Een tijdelijk onderdrukt alarm houdt zijn echte toestand en krijgt er `shelved_until` bij.
+In `_alarms/events` zie je dan `shelved` (met `reason` en `until`) en later `unshelved`.
+
 Overzicht (`_alarms/summary`):
 
 ```json
-{"count":3,"active":2,"unacked":1,"prio":{"1":0,"2":2,"3":1,"4":0},"top":[…],"t":"…"}
+{"count":3,"active":2,"unacked":1,"shelved":0,"prio":{"1":0,"2":2,"3":1,"4":0},"top":[…],"t":"…"}
 ```
 
 ## Belasting

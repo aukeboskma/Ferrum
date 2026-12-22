@@ -36,11 +36,8 @@
   .pad { padding:12px; }
   .muted { color:var(--muted); }
   svg { display:block; width:100%; height:220px; }
-  #alarms { margin:16px 16px 0; }
-  #alarms td { white-space:normal; }
   .prio { display:inline-block; min-width:22px; text-align:center; border-radius:4px; color:#fff; font-weight:600; font-size:12px; padding:1px 4px; }
   .p1 { background:#c0262d; } .p2 { background:#d9730d; } .p3 { background:#b8930b; } .p4 { background:#2f6fb5; }
-  tr.unacked td { font-weight:600; }
   .btn.small { padding:2px 8px; font-size:12px; }
   dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); min-width:340px; }
   dialog label { display:block; margin:8px 0 4px; color:var(--muted); font-size:12px; }
@@ -75,13 +72,9 @@
   <h1>Ferrum</h1>
   <span class="meta" id="meta" data-i18n="live.connecting">connecting…</span>
   <span class="spacer"></span>
-  <nav><button class="on" data-view="live" data-i18n="nav.live">Live</button><button data-view="objects" id="tab-objects" hidden data-i18n="nav.objects">Objects</button><button data-view="audit" id="tab-audit" hidden data-i18n="nav.audit">Audit</button><a href="/hmi" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.displays">Process displays</a><a href="/trend" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.trend">Trend</a><a href="/ide" id="tab-eng" hidden style="padding:6px 10px; color:var(--accent); text-decoration:none" data-i18n="nav.engineering">Engineering</a></nav>
+  <nav><button class="on" data-view="live" data-i18n="nav.live">Live</button><button data-view="objects" id="tab-objects" hidden data-i18n="nav.objects">Objects</button><button data-view="audit" id="tab-audit" hidden data-i18n="nav.audit">Audit</button><a href="/hmi" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.displays">Process displays</a><a href="/alarms" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.alarms">Alarms</a><a href="/trend" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.trend">Trend</a><a href="/ide" id="tab-eng" hidden style="padding:6px 10px; color:var(--accent); text-decoration:none" data-i18n="nav.engineering">Engineering</a></nav>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
-<section id="alarms"><h2><span data-i18n="live.alarms">Alarms</span> <span class="pill" id="alarm-count">0</span></h2>
-  <div class="scroll" style="max-height:220px"><table><thead><tr><th data-i18n="live.col.prio">Prio</th><th data-i18n="live.col.since">Since</th><th data-i18n="live.col.tag">Tag</th><th data-i18n="live.col.alarm">Alarm</th><th data-i18n="live.col.message">Message</th><th data-i18n="live.col.state">State</th><th></th></tr></thead><tbody id="alarm-rows"></tbody></table>
-  <div class="pad muted" id="alarm-empty" data-i18n="live.no_alarms">No alarms.</div></div>
-</section>
 <main id="view-live">
   <section>
     <h2><span data-i18n="live.tags">Tags</span> <input id="filter" data-i18n-ph="live.filter" placeholder="Filter, e.g. P101" style="margin-left:auto;width:220px"></h2>
@@ -122,12 +115,13 @@
 </dialog>
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/alarms.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tags = new Map(), values = new Map(), rowEls = new Map();
 let info = {}, selected = null;
-let objects = new Map(), children = new Map(), openNodes = new Set(), currentObj = null, lastAlarms = [];
+let objects = new Map(), children = new Map(), openNodes = new Set(), currentObj = null, lastAlarms = [], alarmTags = new Set();
 const tileEls = new Map();
 
 function fmt(v) { if (v === null || v === undefined) return '–'; if (typeof v === 'number') return I18n.num(v); if (typeof v === 'boolean') return T(v ? 'common.on' : 'common.off'); return String(v); }
@@ -202,30 +196,17 @@ async function loadAudit() {
 }
 const phaseLabel = p => I18n.has('alarm.phase.' + p) ? T('alarm.phase.' + p) : p;
 const alarmMsg = a => I18n.text(a, 'message');
-function renderAlarms(list) {
-  lastAlarms = list; if (currentObj) renderFpAlarms(); markTree();
-  const b = $('#alarm-rows'); b.textContent = '';
-  $('#alarm-count').textContent = list.length; $('#alarm-empty').hidden = list.length > 0;
-  for (const a of list) {
-    const tr = document.createElement('tr'); const unacked = a.phase !== 'active_acked';
-    if (unacked) tr.className = 'unacked';
-    tr.innerHTML = `<td><span class="prio p${esc(a.priority)}">${esc(a.priority)}</span></td><td>${I18n.time(a.raised_at)}</td><td>${esc(a.tag)}</td><td>${esc(a.alarm)}</td><td>${esc(alarmMsg(a))}</td><td>${esc(phaseLabel(a.phase))}${a.acked_by ? ' (' + esc(a.acked_by) + ')' : ''}</td><td></td>`;
-    if (unacked && info.can_write) {
-      const btn = document.createElement('button'); btn.className = 'btn small'; btn.textContent = T('live.ack');
-      btn.onclick = async ev => { ev.stopPropagation(); try { await api('/api/alarms/ack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tag: a.tag, alarm: a.alarm }) }); } catch (e) { alert(e.message); } };
-      tr.lastChild.appendChild(btn);
-    }
-    tr.onclick = () => { if (tags.has(a.tag)) select(a.tag); };
-    b.appendChild(tr);
-  }
-}
+FerrumAlarms.onChange(() => {
+  lastAlarms = FerrumAlarms.active(); alarmTags = new Set(lastAlarms.map(a => a.tag));
+  if (currentObj) renderFpAlarms(); markTree();
+});
+window.onAlarmObject = obj => { if (objects.has(obj)) { showView('objects'); showObject(obj); } };
 function connect() {
-  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws');
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws?alarms=false');
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.snapshot) { values.clear(); m.snapshot.forEach(s => values.set(s.tag, s)); render(); }
     if (m.updates) m.updates.forEach(s => { values.set(s.tag, s); update(s.tag); });
-    if (m.alarms) renderAlarms(m.alarms);
   };
   ws.onclose = () => { $('#meta').textContent = T('live.reconnecting'); setTimeout(start, 2000); };
 }
@@ -297,7 +278,7 @@ function updateTile(tag) {
   const d = tileEls.get(tag); if (!d) return; const s = values.get(tag);
   const v = d.querySelector('.val'); v.textContent = s ? (typeof s.v === 'boolean' ? T(s.v ? 'common.on' : 'common.off') : fmt(s.v)) : '–'; v.className = 'val ' + qclass(s);
   d.querySelector('.q').textContent = s ? `${s.q} · ${time(s.ts)}` : T('common.no_value');
-  d.classList.toggle('alarm', lastAlarms.some(a => a.tag === tag));
+  d.classList.toggle('alarm', alarmTags.has(tag));
 }
 function renderFpAlarms() {
   const el = $('#fp-alarms'); if (!el || !currentObj) return;
@@ -335,5 +316,6 @@ setInterval(() => { if (selected) trend(); }, 30000);
 setInterval(() => { if (currentObj && !$('#view-objects').hidden) loadFpScripts(); }, 10000);
 I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
+<script src="/alarm-line.js"></script>
 </body>
 </html>

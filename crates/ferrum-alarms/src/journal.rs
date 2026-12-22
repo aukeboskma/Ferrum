@@ -4,9 +4,10 @@
 //! holds one row per alarm that is in the alarm list. It is updated in the same
 //! transaction as the journal, so a node that takes over (redundancy) or
 //! restarts can rebuild the alarm list with [`open_alarms`] instead of raising
-//! every active alarm again and losing the acknowledgements.
+//! every active alarm again and losing the acknowledgements. `alarm_shelf` does the
+//! same for the shelved alarms ([`shelves`]).
 
-use crate::{AlarmState, Event, Phase, Transition};
+use crate::{AlarmState, Event, Phase, Shelf, Transition};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use std::sync::Arc;
@@ -58,6 +59,23 @@ const MIGRATIONS: &[(i32, &str)] = &[
      WHERE l.event <> 'normal';
     "#,
     ),
+    (
+        3,
+        r#"
+    ALTER TABLE alarm_event ADD COLUMN reason text, ADD COLUMN until timestamptz;
+    CREATE TABLE alarm_shelf (
+        tag       text NOT NULL,
+        alarm     text NOT NULL,
+        priority  smallint NOT NULL,
+        message   text NOT NULL,
+        user_name text NOT NULL,
+        reason    text NOT NULL,
+        since     timestamptz NOT NULL,
+        until     timestamptz NOT NULL,
+        PRIMARY KEY (tag, alarm)
+    );
+    "#,
+    ),
 ];
 
 pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
@@ -88,7 +106,8 @@ pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
     tx.commit().await
 }
 
-/// Store transitions (in order) in the journal and update `alarm_current`, in one transaction.
+/// Store transitions (in order) in the journal and update `alarm_current` and
+/// `alarm_shelf`, in one transaction.
 pub async fn write(client: &mut Client, items: &[Transition]) -> Result<(), tokio_postgres::Error> {
     if items.is_empty() {
         return Ok(());
@@ -102,10 +121,12 @@ pub async fn write(client: &mut Client, items: &[Transition]) -> Result<(), toki
     let msg: Vec<String> = items.iter().map(|t| t.message.clone()).collect();
     let val: Vec<Option<String>> = items.iter().map(|t| t.value.clone()).collect();
     let user: Vec<Option<String>> = items.iter().map(|t| t.user.clone()).collect();
+    let reason: Vec<Option<String>> = items.iter().map(|t| t.reason.clone()).collect();
+    let until: Vec<Option<DateTime<Utc>>> = items.iter().map(|t| t.until).collect();
     tx.execute(
-            "INSERT INTO alarm_event (ts, tag, alarm, event, priority, message, value, user_name)
-             SELECT * FROM unnest($1::timestamptz[], $2::text[], $3::text[], $4::text[], $5::int2[], $6::text[], $7::text[], $8::text[])",
-            &[&ts, &tag, &alarm, &event, &prio, &msg, &val, &user],
+            "INSERT INTO alarm_event (ts, tag, alarm, event, priority, message, value, user_name, reason, until)
+             SELECT * FROM unnest($1::timestamptz[], $2::text[], $3::text[], $4::text[], $5::int2[], $6::text[], $7::text[], $8::text[], $9::text[], $10::timestamptz[])",
+            &[&ts, &tag, &alarm, &event, &prio, &msg, &val, &user, &reason, &until],
         )
         .await?;
     for t in items {
@@ -149,6 +170,26 @@ pub async fn write(client: &mut Client, items: &[Transition]) -> Result<(), toki
                 )
                 .await?;
             }
+            Event::Shelved => {
+                let user = t.user.as_deref().unwrap_or_default();
+                let reason = t.reason.as_deref().unwrap_or_default();
+                let until = t.until.unwrap_or(t.ts);
+                tx.execute(
+                    "INSERT INTO alarm_shelf (tag, alarm, priority, message, user_name, reason, since, until)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                     ON CONFLICT (tag, alarm) DO UPDATE
+                        SET priority = $3, message = $4, user_name = $5, reason = $6, since = $7, until = $8",
+                    &[&tag, &t.alarm, &prio, &t.message, &user, &reason, &t.ts, &until],
+                )
+                .await?;
+            }
+            Event::Unshelved => {
+                tx.execute(
+                    "DELETE FROM alarm_shelf WHERE tag = $1 AND alarm = $2",
+                    &[&tag, &t.alarm],
+                )
+                .await?;
+            }
         }
     }
     tx.commit().await
@@ -184,7 +225,32 @@ pub async fn open_alarms(client: &Client) -> Result<Vec<AlarmState>, tokio_postg
                 raised_at: r.get(6),
                 changed_at: r.get(7),
                 acked_by: r.get(8),
+                shelved_until: None,
             })
+        })
+        .collect())
+}
+
+/// The shelved alarms as stored by [`write`], for [`crate::AlarmEngine::restore_shelves`].
+/// Those whose time is over are included; the engine ends them, so the journal shows it.
+pub async fn shelves(client: &Client) -> Result<Vec<Shelf>, tokio_postgres::Error> {
+    let rows = client
+        .query(
+            "SELECT tag, alarm, priority, message, user_name, reason, since, until FROM alarm_shelf",
+            &[],
+        )
+        .await?;
+    Ok(rows
+        .iter()
+        .map(|r| Shelf {
+            tag: Arc::from(r.get::<_, &str>(0)),
+            alarm: r.get(1),
+            priority: u8::try_from(r.get::<_, i16>(2)).unwrap_or(u8::MAX),
+            message: r.get(3),
+            by: r.get(4),
+            reason: r.get(5),
+            since: r.get(6),
+            until: r.get(7),
         })
         .collect())
 }
@@ -200,6 +266,91 @@ pub struct JournalEntry {
     pub message: String,
     pub value: Option<String>,
     pub user: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub until: Option<DateTime<Utc>>,
+}
+
+const ENTRY: &str = "id, ts, tag, alarm, event, priority, message, value, user_name, reason, until";
+
+fn entry(r: &tokio_postgres::Row) -> JournalEntry {
+    JournalEntry {
+        id: r.get(0),
+        ts: r.get(1),
+        tag: r.get(2),
+        alarm: r.get(3),
+        event: r.get(4),
+        priority: r.get(5),
+        message: r.get(6),
+        value: r.get(7),
+        user: r.get(8),
+        reason: r.get(9),
+        until: r.get(10),
+    }
+}
+
+/// What to show of the journal. Every field that is `None` does not filter.
+#[derive(Debug, Clone, Default)]
+pub struct Filter {
+    pub from: Option<DateTime<Utc>>,
+    pub to: Option<DateTime<Utc>>,
+    /// Only these tags.
+    pub tags: Option<Vec<String>>,
+    /// Regular expression on the tag.
+    pub tag_regex: Option<String>,
+    pub priorities: Option<Vec<i16>>,
+    pub events: Option<Vec<String>>,
+    /// Text in the tag, the alarm name, the message, the user or the reason.
+    pub text: Option<String>,
+    /// Tags that match `text` in another way, e.g. by a translated message.
+    pub text_tags: Vec<String>,
+    /// Continue after this entry (its time and id).
+    pub before: Option<(DateTime<Utc>, i64)>,
+    pub limit: i64,
+}
+
+/// Filtered journal, newest first.
+pub async fn history(
+    client: &Client,
+    f: &Filter,
+) -> Result<Vec<JournalEntry>, tokio_postgres::Error> {
+    let like = f.text.as_deref().map(|t| {
+        let t = t
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        format!("%{t}%")
+    });
+    let (before_ts, before_id) = (f.before.map(|b| b.0), f.before.map_or(0, |b| b.1));
+    let rows = client
+        .query(
+            &format!(
+                "SELECT {ENTRY} FROM alarm_event
+                  WHERE ($1::timestamptz IS NULL OR ts >= $1) AND ($2::timestamptz IS NULL OR ts < $2)
+                    AND ($3::text[] IS NULL OR tag = ANY($3)) AND ($4::text IS NULL OR tag ~ $4)
+                    AND ($5::int2[] IS NULL OR priority = ANY($5)) AND ($6::text[] IS NULL OR event = ANY($6))
+                    AND ($7::text IS NULL OR tag ILIKE $7 OR alarm ILIKE $7 OR message ILIKE $7
+                         OR user_name ILIKE $7 OR reason ILIKE $7 OR tag = ANY($8))
+                    AND ($9::timestamptz IS NULL OR (ts, id) < ($9, $10::int8))
+                  ORDER BY ts DESC, id DESC LIMIT $11"
+            ),
+            &[
+                &f.from,
+                &f.to,
+                &f.tags,
+                &f.tag_regex,
+                &f.priorities,
+                &f.events,
+                &like,
+                &f.text_tags,
+                &before_ts,
+                &before_id,
+                &f.limit,
+            ],
+        )
+        .await?;
+    Ok(rows.iter().map(entry).collect())
 }
 
 /// Newest first.
@@ -212,25 +363,14 @@ pub async fn query(
 ) -> Result<Vec<JournalEntry>, tokio_postgres::Error> {
     let rows = client
         .query(
-            "SELECT id, ts, tag, alarm, event, priority, message, value, user_name FROM alarm_event
+            &format!(
+                "SELECT {ENTRY} FROM alarm_event
               WHERE ($1::timestamptz IS NULL OR ts >= $1) AND ($2::timestamptz IS NULL OR ts < $2)
                 AND ($3::text IS NULL OR tag = $3)
-              ORDER BY id DESC LIMIT $4",
+              ORDER BY id DESC LIMIT $4"
+            ),
             &[&from, &to, &tag, &limit],
         )
         .await?;
-    Ok(rows
-        .iter()
-        .map(|r| JournalEntry {
-            id: r.get(0),
-            ts: r.get(1),
-            tag: r.get(2),
-            alarm: r.get(3),
-            event: r.get(4),
-            priority: r.get(5),
-            message: r.get(6),
-            value: r.get(7),
-            user: r.get(8),
-        })
-        .collect())
+    Ok(rows.iter().map(entry).collect())
 }

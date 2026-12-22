@@ -18,6 +18,9 @@
 //! Every transition is a [`Transition`]; [`journal`] stores them in PostgreSQL.
 
 pub mod journal;
+pub mod shelf;
+
+pub use shelf::Shelf;
 
 use chrono::{DateTime, Utc};
 use ferrum_core::alarm::AlarmDef;
@@ -44,6 +47,10 @@ pub enum Event {
     Acked,
     /// Alarm left the list (cleared and acknowledged).
     Normal,
+    /// Hidden from the alarm list for a while, see [`shelf`].
+    Shelved,
+    /// Back from the shelf: by a user, or because the time is over (no user).
+    Unshelved,
 }
 
 impl Event {
@@ -53,6 +60,8 @@ impl Event {
             Event::Cleared => "cleared",
             Event::Acked => "acked",
             Event::Normal => "normal",
+            Event::Shelved => "shelved",
+            Event::Unshelved => "unshelved",
         }
     }
 }
@@ -72,6 +81,9 @@ pub struct AlarmState {
     pub raised_at: DateTime<Utc>,
     pub changed_at: DateTime<Utc>,
     pub acked_by: Option<String>,
+    /// Set by [`AlarmEngine::list_all`] for a shelved alarm.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shelved_until: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -84,12 +96,23 @@ pub struct Transition {
     pub message: String,
     pub value: Option<String>,
     pub user: Option<String>,
+    /// Why it was shelved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Until when it is shelved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<DateTime<Utc>>,
 }
+
+/// An alarm: its tag and its name.
+pub type Key = (Arc<str>, String);
 
 #[derive(Default)]
 pub struct AlarmEngine {
     defs: HashMap<Arc<str>, Vec<AlarmDef>>,
-    states: HashMap<(Arc<str>, String), AlarmState>,
+    states: HashMap<Key, AlarmState>,
+    shelves: HashMap<Key, Shelf>,
+    epoch: u64,
 }
 
 impl AlarmEngine {
@@ -103,6 +126,7 @@ impl AlarmEngine {
         &mut self,
         defs: impl IntoIterator<Item = (Arc<str>, Vec<AlarmDef>)>,
     ) -> Vec<Transition> {
+        self.epoch += 1;
         self.defs = defs.into_iter().filter(|(_, d)| !d.is_empty()).collect();
         let mut out = Vec::new();
         let gone: Vec<(Arc<str>, String)> = self
@@ -121,6 +145,21 @@ impl AlarmEngine {
                 out.push(transition(&s, Event::Normal, Utc::now(), None));
             }
         }
+        out.extend(self.prune_shelves());
+        // The journal does not store translations: give restored alarms theirs back.
+        for s in self
+            .states
+            .values_mut()
+            .filter(|s| s.message_i18n.is_empty())
+        {
+            let def = self
+                .defs
+                .get(&s.tag)
+                .and_then(|d| d.iter().find(|d| d.name == s.alarm));
+            if let Some(def) = def {
+                s.message_i18n = def.translate(&s.message);
+            }
+        }
         out
     }
 
@@ -130,6 +169,7 @@ impl AlarmEngine {
     /// without a definition leave the list at the next
     /// [`set_definitions`](Self::set_definitions).
     pub fn restore(&mut self, states: impl IntoIterator<Item = AlarmState>) -> usize {
+        self.epoch += 1;
         let mut n = 0;
         for s in states {
             let key = (s.tag.clone(), s.alarm.clone());
@@ -143,7 +183,24 @@ impl AlarmEngine {
 
     /// Forget the alarm list (a node that becomes standby no longer evaluates alarms).
     pub fn clear_states(&mut self) {
+        self.epoch += 1;
         self.states.clear();
+        self.shelves.clear();
+    }
+
+    /// Changes whenever the list was replaced without transitions (restore, clear, deploy):
+    /// whoever follows the transitions must then read the whole list again.
+    pub fn epoch(&self) -> u64 {
+        self.epoch
+    }
+
+    pub fn state(&self, key: &Key) -> Option<&AlarmState> {
+        self.states.get(key)
+    }
+
+    /// Every alarm that is not normal, shelved ones included, in no particular order.
+    pub fn states(&self) -> impl Iterator<Item = &AlarmState> {
+        self.states.values()
     }
 
     pub fn has_alarms(&self, tag: &str) -> bool {
@@ -182,6 +239,7 @@ impl AlarmEngine {
                         raised_at: ts,
                         changed_at: ts,
                         acked_by: None,
+                        shelved_until: None,
                     };
                     out.push(transition(&s, Event::Raised, ts, None));
                     self.states.insert(key, s);
@@ -216,12 +274,7 @@ impl AlarmEngine {
     /// Acknowledge one alarm. Returns the transitions (empty if there was nothing to acknowledge).
     pub fn ack(&mut self, tag: &str, alarm: &str, user: &str) -> Vec<Transition> {
         let ts = Utc::now();
-        let key = self
-            .states
-            .keys()
-            .find(|(t, a)| t.as_ref() == tag && a == alarm)
-            .cloned();
-        let Some(key) = key else { return Vec::new() };
+        let key: Key = (Arc::from(tag), alarm.to_string());
         let mut out = Vec::new();
         let remove = match self.states.get_mut(&key) {
             Some(s) if s.phase == Phase::ActiveUnacked => {
@@ -244,9 +297,23 @@ impl AlarmEngine {
         out
     }
 
-    /// The alarm list: most urgent first, then newest first.
+    /// The alarm list without the shelved alarms: most urgent first, then newest first.
     pub fn list(&self) -> Vec<AlarmState> {
-        let mut v: Vec<AlarmState> = self.states.values().cloned().collect();
+        let mut v = self.list_all();
+        v.retain(|s| s.shelved_until.is_none());
+        v
+    }
+
+    /// As [`list`](Self::list), with the shelved alarms (that are not normal).
+    pub fn list_all(&self) -> Vec<AlarmState> {
+        let mut v: Vec<AlarmState> = self
+            .states
+            .iter()
+            .map(|(k, s)| AlarmState {
+                shelved_until: self.shelves.get(k).map(|s| s.until),
+                ..s.clone()
+            })
+            .collect();
         v.sort_by(|a, b| {
             a.priority
                 .cmp(&b.priority)
@@ -266,6 +333,8 @@ fn transition(s: &AlarmState, event: Event, ts: DateTime<Utc>, user: Option<&str
         message: s.message.clone(),
         value: s.value.clone(),
         user: user.map(str::to_string),
+        reason: None,
+        until: None,
     }
 }
 

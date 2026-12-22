@@ -86,6 +86,26 @@ impl AlarmDef {
             .collect()
     }
 
+    /// The translations of a message made by [`render`](Self::render) earlier, with the
+    /// same value. Empty when the message does not come from this definition (any more).
+    pub fn translate(&self, message: &str) -> crate::i18n::Translations {
+        let value = match self.message.split_once("{value}") {
+            None if self.message == message => "",
+            Some((before, after)) => {
+                let rest = message.strip_prefix(before);
+                match rest.and_then(|r| r.strip_suffix(after)) {
+                    Some(v) => v,
+                    None => return Default::default(),
+                }
+            }
+            None => return Default::default(),
+        };
+        self.message_i18n
+            .iter()
+            .map(|(l, m)| (l.clone(), m.replace("{value}", value)))
+            .collect()
+    }
+
     fn value_text(value: &Value) -> String {
         match value {
             // Floats: at most 2 decimals, without trailing zeros (71.65093 -> 71.65).
@@ -149,5 +169,23 @@ mod tests {
         };
         assert_eq!(a.render(&Value::Real(71.65093)), "hoog: 71.65");
         assert_eq!(a.render(&Value::Real(80.0)), "hoog: 80");
+    }
+
+    #[test]
+    fn translates_a_rendered_message() {
+        let mut a = AlarmDef {
+            name: "HI".into(),
+            condition: Condition::Above { limit: 1.0 },
+            priority: 2,
+            message: "High: {value} °C".into(),
+            message_i18n: [("nl".to_string(), "Te hoog: {value} °C".to_string())].into(),
+            deadband: 0.0,
+        };
+        let m = a.render(&Value::Real(71.65093));
+        assert_eq!(a.translate(&m)["nl"], "Te hoog: 71.65 °C");
+        assert!(a.translate("Something else").is_empty());
+        a.message = "Fault".into();
+        assert_eq!(a.translate("Fault").len(), 1);
+        assert!(a.translate("Old text").is_empty());
     }
 }

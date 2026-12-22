@@ -76,7 +76,11 @@
     return { prio, unacked };
   }
   const PRIO = { 1: '#d4202a', 2: '#e8780c', 3: '#e6c700', 4: '#2f6fb5' };
+  const marked = []; // [button, displays]
   function mark(btn, names) {
+    marked.push([btn, names]); remark(btn, names);
+  }
+  function remark(btn, names) {
     const { prio, unacked } = alarmOf(names);
     btn.classList.toggle('alarm', !!prio); btn.classList.toggle('unacked', unacked);
     if (prio) btn.style.setProperty('--pc', PRIO[prio] || PRIO[1]);
@@ -101,7 +105,7 @@
   $('.wrap').before(bar);
   let pickedArea = null;
   function renderBar() {
-    bar.textContent = '';
+    bar.textContent = ''; marked.length = 0;
     const a = areas();
     const curArea = meta.get(docName)?.area || '';
     const shown = pickedArea && a.has(pickedArea) ? pickedArea : curArea;
@@ -122,7 +126,8 @@
     pickedArea = null;
   }
   const origSetAlarms = window.setAlarms;
-  window.setAlarms = function (list) { origSetAlarms.call(this, list); renderBar(); };
+  // Only the marks: rebuilding the tabs on every alarm would swallow clicks.
+  window.setAlarms = function (...args) { origSetAlarms.apply(this, args); for (const m of marked) remark(...m); };
 
   // ---------------------------------------------------------------- popups
   async function openPopup(a, ev) {

@@ -109,7 +109,7 @@ impl Mqtt {
                     .map(|v| v.iter().map(|(k, s)| (k.clone(), s.clone())).collect())
                     .unwrap_or_default()
             }),
-            alarm_list: Arc::new(move || l2.alarm_list()),
+            alarm_list: Arc::new(move || l2.alarm_list_all()),
         };
         let broker = format!("{}:{}", cfg.host, cfg.port());
         match Publisher::spawn(

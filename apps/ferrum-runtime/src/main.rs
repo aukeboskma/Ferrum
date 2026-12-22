@@ -17,6 +17,7 @@
 //! ferrum-runtime --config runtime.toml --check     # validate only
 //! ```
 
+mod alarms;
 mod api;
 mod auth;
 mod batch;
@@ -309,6 +310,7 @@ async fn main() -> Result<()> {
         historian_conn.clone(),
         storage::open_spool(spool_dir, "alarms", cfg.storage.alarm_spool_max_mb),
     );
+    alarms::feed::spawn(live.clone());
     // Redundancy: only the node holding the lease runs drivers.
     let redundancy = match (&cfg.redundancy, &store) {
         (Some(r), Some(_)) => Some((

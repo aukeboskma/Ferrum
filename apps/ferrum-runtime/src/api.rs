@@ -10,9 +10,9 @@
 //! | `POST /api/write`    | operator  | Write a writable tag; always audited              |
 //! | `GET /api/history`   | viewer    | Raw or aggregated history of one tag              |
 //! | `GET /api/audit`     | engineer  | Latest audit events                               |
-//! | `GET /api/alarms`    | viewer    | Current alarm list                                |
-//! | `POST /api/alarms/ack` | operator | Acknowledge an alarm; audited                    |
 //! | `GET /api/alarms/journal` | viewer | Alarm history                                   |
+//!
+//! The alarm page and `/api/alarms*` are in [`crate::alarms`].
 //!
 //! Process displays, symbols and faceplates (`/hmi`, `/api/hmi/*`) are in [`crate::hmi`].
 //!
@@ -81,6 +81,8 @@ pub struct Live {
         std::sync::OnceLock<tokio::sync::mpsc::UnboundedSender<crate::parameters::Write>>,
     pub alarms: std::sync::Mutex<AlarmEngine>,
     pub alarm_tx: broadcast::Sender<Arc<Vec<Transition>>>,
+    /// Changes of the alarm list for the screens.
+    pub alarm_feed: crate::alarms::feed::Feed,
     pub scripts: RwLock<std::collections::BTreeMap<String, crate::scripts::ScriptStatus>>,
     /// Deployed objects (instances) for the object view.
     pub objects: RwLock<Vec<ObjectInfo>>,
@@ -147,6 +149,7 @@ impl Live {
         Arc::new(Live {
             alarms: std::sync::Mutex::new(AlarmEngine::new()),
             alarm_tx,
+            alarm_feed: Default::default(),
             values: RwLock::new(HashMap::new()),
             tags: RwLock::new(HashMap::new()),
             drivers: RwLock::new(HashMap::new()),
@@ -235,6 +238,11 @@ impl Live {
         self.alarms.lock().map(|e| e.list()).unwrap_or_default()
     }
 
+    /// With the shelved alarms.
+    pub fn alarm_list_all(&self) -> Vec<ferrum_alarms::AlarmState> {
+        self.alarms.lock().map(|e| e.list_all()).unwrap_or_default()
+    }
+
     /// Replace tags and drivers after a (re)deploy.
     pub fn install(
         &self,
@@ -299,11 +307,10 @@ pub fn router(state: St) -> Router {
         .route("/api/write", post(write))
         .route("/api/history", get(history))
         .route("/api/audit", get(audit))
-        .route("/api/alarms", get(alarms))
         .route("/api/scripts", get(scripts))
         .route("/api/objects", get(objects))
-        .route("/api/alarms/ack", post(ack))
         .route("/api/alarms/journal", get(journal))
+        .merge(crate::alarms::routes())
         .merge(crate::eng::routes())
         .merge(crate::environments::routes())
         .merge(crate::trend::routes())
@@ -447,24 +454,43 @@ async fn values(State(st): State<St>, headers: HeaderMap) -> Response {
     Json(snapshot(&st.live)).into_response()
 }
 
-async fn ws(State(st): State<St>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
+#[derive(Deserialize)]
+struct WsQ {
+    /// `alarms=false`: without the alarm list, for screens that follow `/api/alarms/ws`.
+    alarms: Option<bool>,
+}
+
+async fn ws(
+    State(st): State<St>,
+    headers: HeaderMap,
+    Query(q): Query<WsQ>,
+    upgrade: WebSocketUpgrade,
+) -> Response {
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
-    upgrade.on_upgrade(move |socket| live_socket(st, socket))
+    upgrade.on_upgrade(move |socket| live_socket(st, socket, q.alarms.unwrap_or(true)))
 }
 
-/// Sends `{"snapshot":[...]}` first, then `{"updates":[...]}` at most every 100 ms.
-async fn live_socket(st: St, mut socket: WebSocket) {
+/// Sends `{"snapshot":[...]}` first, then `{"updates":[...]}` at most every 100 ms and
+/// (with `alarms`) the whole alarm list at most every second.
+async fn live_socket(st: St, mut socket: WebSocket, alarms: bool) {
     let mut rx = st.live.tx.subscribe();
     let mut arx = st.live.alarm_tx.subscribe();
-    let first =
-        json!({ "snapshot": snapshot(&st.live), "alarms": st.live.alarm_list() }).to_string();
-    if socket.send(Message::Text(first.into())).await.is_err() {
+    let mut first = json!({ "snapshot": snapshot(&st.live) });
+    if alarms {
+        first["alarms"] = json!(st.live.alarm_list());
+    }
+    if socket
+        .send(Message::Text(first.to_string().into()))
+        .await
+        .is_err()
+    {
         return;
     }
     let mut pending: HashMap<Arc<str>, Sample> = HashMap::new();
     let mut tick = tokio::time::interval(Duration::from_millis(100));
+    let (mut alarms_changed, mut alarms_sent) = (false, tokio::time::Instant::now());
     loop {
         tokio::select! {
             r = rx.recv() => match r {
@@ -477,14 +503,16 @@ async fn live_socket(st: St, mut socket: WebSocket) {
                 }
                 Err(_) => return,
             },
-            a = arx.recv() => match a {
-                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {
-                    let msg = json!({ "alarms": st.live.alarm_list() }).to_string();
-                    if socket.send(Message::Text(msg.into())).await.is_err() { return; }
-                }
+            a = arx.recv(), if alarms => match a {
+                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => alarms_changed = true,
                 Err(_) => return,
             },
             _ = tick.tick() => {
+                if alarms_changed && alarms_sent.elapsed() >= Duration::from_secs(1) {
+                    (alarms_changed, alarms_sent) = (false, tokio::time::Instant::now());
+                    let msg = json!({ "alarms": st.live.alarm_list() }).to_string();
+                    if socket.send(Message::Text(msg.into())).await.is_err() { return; }
+                }
                 if !pending.is_empty() {
                     let ups: Vec<serde_json::Value> = pending.drain().map(|(k, s)| sample_json(&k, &s)).collect();
                     if socket.send(Message::Text(json!({ "updates": ups }).to_string().into())).await.is_err() { return; }
@@ -648,53 +676,6 @@ async fn audit(State(st): State<St>, headers: HeaderMap, Query(q): Query<AuditQ>
         Ok(ev) => Json(ev).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
-}
-
-async fn alarms(State(st): State<St>, headers: HeaderMap) -> Response {
-    if let Err(r) = require(&st, &headers, Role::Viewer) {
-        return r;
-    }
-    Json(st.live.alarm_list()).into_response()
-}
-
-#[derive(Deserialize)]
-struct AckReq {
-    tag: String,
-    alarm: String,
-    #[serde(default)]
-    comment: Option<String>,
-}
-
-async fn ack(State(st): State<St>, headers: HeaderMap, Json(req): Json<AckReq>) -> Response {
-    let user = match require(&st, &headers, Role::Operator) {
-        Ok(u) => u,
-        Err(r) => return r,
-    };
-    let t = st
-        .live
-        .alarms
-        .lock()
-        .map(|mut e| e.ack(&req.tag, &req.alarm, &user))
-        .unwrap_or_default();
-    if t.is_empty() {
-        return (StatusCode::NOT_FOUND, "no unacknowledged alarm").into_response();
-    }
-    let station = headers
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("web")
-        .to_string();
-    let mut e = AuditEvent::new(Category::Alarm, "ack", &user)
-        .station(station)
-        .object(req.tag.clone())
-        .attribute(req.alarm.clone())
-        .details(json!({ "message": t[0].message, "priority": t[0].priority }));
-    if let Some(c) = req.comment.filter(|c| !c.trim().is_empty()) {
-        e = e.comment(c);
-    }
-    st.audit.record(e).await;
-    st.live.emit(t);
-    Json(json!({ "ok": true })).into_response()
 }
 
 #[derive(Deserialize)]

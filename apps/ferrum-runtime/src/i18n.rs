@@ -308,6 +308,9 @@ mod tests {
         let mut known = BTreeSet::new();
         keys(&en, "", &mut known);
         let pages = [
+            ("alarm-line.js", include_str!("../web/alarm-line.js")),
+            ("alarms.html", include_str!("../web/alarms.html")),
+            ("alarms.js", include_str!("../web/alarms.js")),
             ("index.html", include_str!("../web/index.html")),
             ("eng.html", include_str!("../web/eng.html")),
             (

@@ -564,12 +564,16 @@ impl Worker {
         }
         if !self.alarm_dirty.is_empty() || self.summary_dirty {
             let list = (src.alarm_list)();
+            let by_key: HashMap<(&str, &str), &AlarmState> = list
+                .iter()
+                .map(|a| ((a.tag.as_ref(), a.alarm.as_str()), a))
+                .collect();
             let now = Utc::now();
             for (tag, alarm) in std::mem::take(&mut self.alarm_dirty) {
                 let Some(topic) = self.alarm_topic(&tag, &alarm) else {
                     continue;
                 };
-                let state = list.iter().find(|a| a.tag == tag && a.alarm == alarm);
+                let state = by_key.get(&(tag.as_ref(), alarm.as_str())).copied();
                 self.send(
                     topic,
                     QoS::AtLeastOnce,

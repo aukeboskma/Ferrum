@@ -74,7 +74,9 @@ modules instead of loose tag lists.
   role-based access (viewer, operator, engineer) and an object view with an ISA-95 tree
   and faceplates.
 - **Alarms according to ISA-18.2:** limit and discrete alarms with priorities, deadband,
-  acknowledgement and an alarm journal.
+  acknowledgement and an alarm journal. A banner on every operator screen, an alarm page with
+  filters, counts per area and history, and shelving with a reason and an end time. See
+  [docs/alarms.md](docs/alarms.md).
 - **Environments:** fully separate installations on one server (production, test, simulation), each with its own process and databases; a simulation never reaches a PLC ([docs](docs/omgevingen.md)).
 - **Development environment** (`/ide`): templates and visuals in your own folders, objects by model, deployment and derivation, and every editor in a tab ([docs](docs/ontwikkelomgeving.md)).
 - **Daily parameter backup:** settings read from the PLC every day, with a table of what

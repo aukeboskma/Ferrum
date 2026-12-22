@@ -106,7 +106,7 @@
   <h1>Ferrum</h1>
   <span class="meta" id="meta" data-i18n="common.loading">Loading…</span>
   <span class="spacer"></span>
-  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" class="on" data-i18n="nav.displays">Process displays</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/hmi/edit" id="nav-edit" hidden data-i18n="hmi.edit_displays">Edit displays</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" class="on" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/hmi/edit" id="nav-edit" hidden data-i18n="hmi.edit_displays">Edit displays</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
 <div class="banner" id="banner" hidden></div>
@@ -135,6 +135,7 @@
 </dialog>
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/alarms.js"></script>
 <script src="/trend-embed.js"></script>
 <script src="/hmi/render.js"></script>
 <script src="/hmi/symbols.js"></script>
@@ -368,26 +369,29 @@ function write(tag, value, o) {
 }
 
 // ---- live data ----
-function setAlarms(list) {
+// `objs`: the objects whose alarms changed.
+function setAlarms(list, objs) {
   const before = new Set(alarmsByObj.keys());
   alarms = list; alarmsByObj = new Map();
   for (const a of list) { const o = a.tag.slice(0, a.tag.lastIndexOf('.')); if (!alarmsByObj.has(o)) alarmsByObj.set(o, []); alarmsByObj.get(o).push(a); }
-  const changed = new Set([...before, ...alarmsByObj.keys()]);
+  const changed = objs || new Set([...before, ...alarmsByObj.keys()]);
   view?.redrawObjects(changed);
   openFps.forEach(f => f.view.update());
 }
 function connect() {
-  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws');
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws?alarms=false');
   let pending = new Set(), timer = null;
   const flush = () => { timer = null; const t = pending; pending = new Set(); view?.redraw(t); openFps.forEach(f => f.view.update()); };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.snapshot) { values.clear(); m.snapshot.forEach(s => values.set(s.tag, s)); view?.redrawAll(); openFps.forEach(f => f.view.update()); }
     if (m.updates) { m.updates.forEach(s => { values.set(s.tag, s); pending.add(s.tag); }); if (!timer) timer = setTimeout(flush, 100); }
-    if (m.alarms) setAlarms(m.alarms);
   };
   ws.onclose = () => { $('#meta').textContent = T('live.reconnecting'); setTimeout(() => { connect(); }, 2000); };
 }
+
+FerrumAlarms.onChange(ev => setAlarms(FerrumAlarms.active(), ev.objects));
+window.onAlarmObject = obj => openFaceplate(obj);
 
 async function start() {
   try {
@@ -409,5 +413,6 @@ I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
 <script src="/hmi/template.js"></script>
 <script src="/hmi/nav.js"></script>
+<script src="/alarm-line.js"></script>
 </body>
 </html>

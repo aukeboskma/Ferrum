@@ -557,7 +557,7 @@ pub fn convert(dbs: &[DbLayout], opts: &Options) -> Conversion {
                 a = a.historize();
             }
             a.description = (*desc).into();
-            t = t.attr(a);
+            t = t.attr(crate::cm_alarms::with_alarm(kind.template, a));
         }
         out.templates.push(t);
 

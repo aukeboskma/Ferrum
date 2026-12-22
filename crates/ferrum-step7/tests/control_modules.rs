@@ -141,3 +141,22 @@ fn a_tag_in_two_kinds_gets_a_suffix() {
     assert_eq!(c.object_name("Valve_S", "PV300621"), Some("PV300621"));
     assert_eq!(c.object_name("Valve_S", "PV999999"), None);
 }
+
+#[test]
+fn a_fault_is_one_alarm() {
+    let c = conversion();
+    for t in &c.templates {
+        let alarms: Vec<&str> = t
+            .attributes
+            .iter()
+            .filter(|a| !a.alarms.is_empty())
+            .map(|a| a.name.as_str())
+            .collect();
+        assert_eq!(alarms, ["Storing"], "{}", t.name);
+    }
+    let valve = c.templates.iter().find(|t| t.name == "TP_Klep");
+    let fault = valve.and_then(|t| t.attributes.iter().find(|a| a.name == "Storing"));
+    let alarm = &fault.expect("present").alarms[0];
+    assert_eq!(alarm.message, "Valve fault");
+    assert_eq!(alarm.message_i18n["nl"], "Storing klep");
+}

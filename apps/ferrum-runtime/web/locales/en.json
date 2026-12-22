@@ -4,11 +4,112 @@
     "format_locale": "en-GB"
   },
   "alarm": {
+    "ack": "Acknowledge",
+    "ack_many": {
+      "one": "Acknowledge {count} alarm",
+      "other": "Acknowledge {count} alarms"
+    },
+    "ack_selected": "Acknowledge selected ({count})",
+    "ack_shown": "Acknowledge all shown ({count})",
+    "acked": {
+      "one": "{count} alarm acknowledged",
+      "other": "{count} alarms acknowledged"
+    },
+    "and_more": "and {count} more",
+    "by_area": "Area",
+    "by_section": "Section",
+    "by_section_tip": "By the first four digits of the tag number",
+    "col": {
+      "area": "Area",
+      "by": "By",
+      "event": "Event",
+      "message": "Message",
+      "object": "Object",
+      "prio": "Prio",
+      "since": "Since",
+      "state": "State",
+      "time": "Time",
+      "until": "Until",
+      "value": "Value"
+    },
+    "current_count": "Current ({count})",
+    "event": {
+      "raised": "raised",
+      "cleared": "returned",
+      "acked": "acknowledged",
+      "normal": "normal",
+      "shelved": "shelved",
+      "unshelved": "unshelved"
+    },
+    "event_all": "All events",
+    "everything": "Whole plant",
+    "history": "History",
+    "history_all": {
+      "one": "{count} entry",
+      "other": "{count} entries"
+    },
+    "history_more": "First {count} entries; scroll down for more",
+    "hours": {
+      "one": "{count} hour",
+      "other": "{count} hours"
+    },
+    "list": "Alarm list",
+    "minutes": "{count} minutes",
+    "next": "Next alarm",
+    "no_connection": "No connection: the alarm list is not up to date.",
+    "no_history": "Nothing in this period with these filters.",
+    "none": "No alarms",
+    "none_shelved": "No shelved alarms",
+    "open_page": "Open the alarm page",
+    "open_trend": "Trend of {tag}",
+    "period": {
+      "1h": "Last hour",
+      "8h": "Last 8 hours",
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "custom": "From – to"
+    },
     "phase": {
       "active_acked": "active, acknowledged",
       "active_unacked": "active, unacknowledged",
+      "normal": "normal",
       "returned_unacked": "returned, unacknowledged"
-    }
+    },
+    "previous": "Previous alarm",
+    "prio": "Priority {prio}",
+    "prio_count": "Priority {prio}: {count} alarms, {unacked} not acknowledged",
+    "reason": "Reason",
+    "reset": "Clear filters",
+    "search": "Search tag or text",
+    "select_all": "Select all",
+    "shelve": "Shelve…",
+    "shelve_custom": "Until a date and time…",
+    "shelve_for": "For how long",
+    "shelve_help": "The alarm stays out of the list until then. It is still recorded in the history, and shelving goes into the audit trail.",
+    "shelve_selected": "Shelve selected ({count})…",
+    "shelve_title": {
+      "one": "Shelve {count} alarm",
+      "other": "Shelve {count} alarms"
+    },
+    "shelve_until": "Until (at most 7 days)",
+    "shelved_count": "Shelved ({count})",
+    "shelved_done": {
+      "one": "{count} alarm shelved",
+      "other": "{count} alarms shelved"
+    },
+    "shown": "{count} of {total} shown",
+    "state_active": "Active",
+    "state_all": "All states",
+    "state_returned": "Returned",
+    "state_unacked": "Not acknowledged",
+    "unshelve": "Unshelve",
+    "unshelve_selected": "Unshelve selected ({count})",
+    "unshelved_done": {
+      "one": "{count} alarm is back in the list",
+      "other": "{count} alarms are back in the list"
+    },
+    "until": "until {time}"
   },
   "audit": {
     "col": {
@@ -1393,15 +1494,8 @@
     "unit": "unit"
   },
   "live": {
-    "ack": "Acknowledge",
-    "alarms": "Alarms",
     "col": {
-      "alarm": "Alarm",
-      "message": "Message",
-      "prio": "Prio",
       "quality": "Quality",
-      "since": "Since",
-      "state": "State",
       "tag": "Tag",
       "time": "Time",
       "unit": "Unit",
@@ -1415,7 +1509,6 @@
     "meta": "node {node}{role} · v{version} · deployment {deployment} · {tags} tags",
     "mqtt": "MQTT ({topics} topics, {published} messages)",
     "new_value": "New value",
-    "no_alarms": "No alarms.",
     "no_history": "No history: {msg}",
     "no_history_range": "No history in this period (is this tag logged?)",
     "pick_tag": "(pick a tag)",
@@ -1438,6 +1531,7 @@
     "write_value": "Write value…"
   },
   "nav": {
+    "alarms": "Alarms",
     "audit": "Audit",
     "displays": "Process displays",
     "edit_displays": "Edit process displays",

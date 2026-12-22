@@ -4,11 +4,109 @@
     "format_locale": "nl-NL"
   },
   "alarm": {
+    "ack": "Bevestigen",
+    "ack_many": {
+      "one": "{count} alarm bevestigen",
+      "other": "{count} alarmen bevestigen"
+    },
+    "ack_selected": "Selectie bevestigen ({count})",
+    "ack_shown": "Alle getoonde bevestigen ({count})",
+    "acked": {
+      "one": "{count} alarm bevestigd",
+      "other": "{count} alarmen bevestigd"
+    },
+    "and_more": "en nog {count}",
+    "by_area": "Gebied",
+    "by_section": "Sectie",
+    "by_section_tip": "Op de eerste vier cijfers van het tagnummer",
+    "col": {
+      "area": "Gebied",
+      "by": "Door",
+      "event": "Gebeurtenis",
+      "message": "Melding",
+      "object": "Object",
+      "prio": "Prio",
+      "since": "Sinds",
+      "state": "Toestand",
+      "time": "Tijd",
+      "until": "Tot",
+      "value": "Waarde"
+    },
+    "current_count": "Actueel ({count})",
+    "event": {
+      "raised": "opgekomen",
+      "cleared": "hersteld",
+      "acked": "bevestigd",
+      "normal": "normaal",
+      "shelved": "onderdrukt",
+      "unshelved": "teruggezet"
+    },
+    "event_all": "Alle gebeurtenissen",
+    "everything": "Hele fabriek",
+    "history": "Historie",
+    "history_all": {
+      "one": "{count} regel",
+      "other": "{count} regels"
+    },
+    "history_more": "Eerste {count} regels; scroll verder voor meer",
+    "hours": "{count} uur",
+    "list": "Alarmlijst",
+    "minutes": "{count} minuten",
+    "next": "Volgend alarm",
+    "no_connection": "Geen verbinding: de alarmlijst is niet actueel.",
+    "no_history": "Niets in deze periode met deze filters.",
+    "none": "Geen alarmen",
+    "none_shelved": "Geen onderdrukte alarmen",
+    "open_page": "Alarmpagina openen",
+    "open_trend": "Trend van {tag}",
+    "period": {
+      "1h": "Laatste uur",
+      "8h": "Laatste 8 uur",
+      "24h": "Laatste 24 uur",
+      "7d": "Laatste 7 dagen",
+      "30d": "Laatste 30 dagen",
+      "custom": "Van – tot"
+    },
     "phase": {
       "active_acked": "actief, bevestigd",
       "active_unacked": "actief, niet bevestigd",
+      "normal": "normaal",
       "returned_unacked": "hersteld, niet bevestigd"
-    }
+    },
+    "previous": "Vorig alarm",
+    "prio": "Prioriteit {prio}",
+    "prio_count": "Prioriteit {prio}: {count} alarmen, {unacked} niet bevestigd",
+    "reason": "Reden",
+    "reset": "Filters wissen",
+    "search": "Zoek op tag of tekst",
+    "select_all": "Alles selecteren",
+    "shelve": "Onderdrukken…",
+    "shelve_custom": "Tot een datum en tijd…",
+    "shelve_for": "Hoe lang",
+    "shelve_help": "Het alarm blijft tot dan uit de lijst. Het komt wel in de historie, en het onderdrukken komt in de audit trail.",
+    "shelve_selected": "Selectie onderdrukken ({count})…",
+    "shelve_title": {
+      "one": "{count} alarm onderdrukken",
+      "other": "{count} alarmen onderdrukken"
+    },
+    "shelve_until": "Tot (hoogstens 7 dagen)",
+    "shelved_count": "Onderdrukt ({count})",
+    "shelved_done": {
+      "one": "{count} alarm onderdrukt",
+      "other": "{count} alarmen onderdrukt"
+    },
+    "shown": "{count} van {total} getoond",
+    "state_active": "Actief",
+    "state_all": "Alle toestanden",
+    "state_returned": "Hersteld",
+    "state_unacked": "Niet bevestigd",
+    "unshelve": "Terugzetten",
+    "unshelve_selected": "Selectie terugzetten ({count})",
+    "unshelved_done": {
+      "one": "{count} alarm staat weer in de lijst",
+      "other": "{count} alarmen staan weer in de lijst"
+    },
+    "until": "tot {time}"
   },
   "audit": {
     "col": {
@@ -1393,15 +1491,8 @@
     "unit": "unit"
   },
   "live": {
-    "ack": "Bevestigen",
-    "alarms": "Alarmen",
     "col": {
-      "alarm": "Alarm",
-      "message": "Melding",
-      "prio": "Prio",
       "quality": "Kwaliteit",
-      "since": "Sinds",
-      "state": "Toestand",
       "tag": "Tag",
       "time": "Tijd",
       "unit": "Eenheid",
@@ -1415,7 +1506,6 @@
     "meta": "node {node}{role} · v{version} · deployment {deployment} · {tags} tags",
     "mqtt": "MQTT ({topics} topics, {published} berichten)",
     "new_value": "Nieuwe waarde",
-    "no_alarms": "Geen alarmen.",
     "no_history": "Geen historie: {msg}",
     "no_history_range": "Geen historie in deze periode (wordt deze tag gelogd?)",
     "pick_tag": "(kies een tag)",
@@ -1438,6 +1528,7 @@
     "write_value": "Waarde schrijven…"
   },
   "nav": {
+    "alarms": "Alarmen",
     "audit": "Audit",
     "displays": "Procesbeelden",
     "edit_displays": "Procesbeelden bewerken",

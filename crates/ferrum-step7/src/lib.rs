@@ -12,6 +12,7 @@
 //! valves, motors, I/O and controllers; [`params`] lists its parameters.
 
 pub mod awl;
+mod cm_alarms;
 pub mod control_modules;
 pub mod params;
 pub mod symbols;
