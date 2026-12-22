@@ -12,11 +12,12 @@
 //! valves, motors, I/O and controllers; [`params`] lists its parameters.
 
 pub mod awl;
-mod cm_alarms;
 pub mod control_modules;
 pub mod params;
 pub mod symbols;
 pub mod units;
+
+mod cm_alarms;
 
 pub use awl::{layouts, AwlError, DbLayout, Member, Source};
 pub use symbols::{Symbol, Target};
