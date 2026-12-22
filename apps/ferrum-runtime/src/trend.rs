@@ -58,6 +58,7 @@ pub fn routes() -> Router<St> {
         .route("/api/trend/steptext", put(put_steptext))
         .route("/api/trend/phaseview", put(put_phaseview))
         .route("/api/trend/missing", get(missing))
+        .merge(crate::trendlib::routes())
 }
 
 async fn page(State(st): State<St>, headers: HeaderMap) -> Response {
@@ -159,6 +160,39 @@ struct TrendTag {
     kind_source: &'static str,
     /// Currently deployed on this node (live values available).
     live: bool,
+    /// Analog alarm limits, drawn as dashed lines on the pen.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    limits: Vec<Limit>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Limit {
+    pub name: String,
+    pub value: f64,
+    /// `above` or `below`.
+    pub side: &'static str,
+    pub priority: u8,
+}
+
+/// The analog limits of a tag's alarms (discrete alarms have no line).
+pub fn limits(alarms: &[ferrum_core::alarm::AlarmDef]) -> Vec<Limit> {
+    use ferrum_core::alarm::Condition;
+    alarms
+        .iter()
+        .filter_map(|a| {
+            let (value, side) = match a.condition {
+                Condition::Above { limit } => (limit, "above"),
+                Condition::Below { limit } => (limit, "below"),
+                Condition::Equals { .. } => return None,
+            };
+            Some(Limit {
+                name: a.name.clone(),
+                value,
+                side,
+                priority: a.priority,
+            })
+        })
+        .collect()
 }
 
 async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
@@ -181,6 +215,7 @@ async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
                             description: t.description,
                             description_i18n: Default::default(),
                             live: false,
+                            limits: Vec::new(),
                         },
                     );
                 }
@@ -204,6 +239,7 @@ async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
                 kind,
                 kind_source,
                 live: true,
+                limits: limits(&t.alarms),
             },
         );
     }
