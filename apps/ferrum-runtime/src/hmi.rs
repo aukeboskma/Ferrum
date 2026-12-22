@@ -28,6 +28,7 @@
 //! | `GET /hmi/edit-shell.js`  | engineer | Editor workbench: menus, toolbars, panels     |
 //! | `GET /hmi/render.js`      | viewer   | Shared drawing code of viewer and editor      |
 //! | `GET /hmi/faceplates-cm.js` | viewer | Read-only faceplates of control modules       |
+//! | `GET /hmi/unit.js`   | viewer    | Faceplate of production units and its controls   |
 //! | `GET /hmi/symbols.js`     | viewer   | Symbol library (valves, pumps, tanks, ...)    |
 //! | `GET /hmi/pipes.js`       | viewer   | Interrupted pipes at crossings      |
 //! | `GET /hmi/symbols-pm.js`  | viewer   | Symbols in block style              |
@@ -155,12 +156,17 @@ const SYMBOL_SHAPES: &[&str] = &["rect", "ellipse", "line", "text"];
 const CONTROL_TYPES: &[&str] = &[
     "value",
     "state",
+    "batchtable",
     "buttons",
     "setpoint",
     "phase",
     "phaselist",
     "interlocks",
+    "notes",
+    "parameters",
     "routes",
+    "synoptic",
+    "unitboard",
     "alarms",
     "trend",
     "text",
@@ -378,11 +384,19 @@ pub fn validate(kind: DocKind, doc: &Value) -> Result<(), Vec<String>> {
             }
         }
         DocKind::Faceplate => {
-            for (i, s) in array(doc, "sections", &mut errs).iter().enumerate() {
-                let controls = array(s, "controls", &mut errs);
+            // `header`: controls above the tabs.
+            let header = doc
+                .get("header")
+                .and_then(Value::as_array)
+                .map_or(&[][..], Vec::as_slice);
+            let sections = array(doc, "sections", &mut errs)
+                .iter()
+                .map(|s| array(s, "controls", &mut errs))
+                .collect::<Vec<_>>();
+            for (i, controls) in std::iter::once(header).chain(sections).enumerate() {
                 for c in controls {
                     let Some(id) = str_of(c, "id").filter(|s| !s.is_empty()) else {
-                        errs.push(format!("sectie {}: bediening zonder id", i + 1));
+                        errs.push(format!("sectie {i}: bediening zonder id"));
                         continue;
                     };
                     if !ids.insert(id.to_string()) {
@@ -496,6 +510,7 @@ pub fn routes() -> Router<St> {
         .route("/hmi/pipes.js", get(pipes_js))
         .route("/hmi/render.js", get(render_js))
         .route("/hmi/faceplates-cm.js", get(faceplates_cm_js))
+        .route("/hmi/unit.js", get(unit_js))
         .route("/hmi/symbols.js", get(symbols_js))
         .route("/hmi/symbols-pm.js", get(symbols_pm_js))
         .route("/api/hmi/list", get(list))
@@ -604,6 +619,17 @@ async fn pipes_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/hmi-pipes.js"),
+    )
+        .into_response()
+}
+
+async fn unit_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-unit.js"),
     )
         .into_response()
 }

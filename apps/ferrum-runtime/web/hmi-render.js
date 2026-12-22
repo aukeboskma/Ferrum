@@ -971,16 +971,19 @@ window.FerrumHMI = (() => {
   }
 
   // ---- faceplates (HTML) ----
+  // Control types from other files (hmi-unit.js): name -> (body, control, obj, ctx, tools).
+  const CONTROLS = {};
   // ctx: { value(tag), tags, alarms(obj), canWrite, write(tag, value, {text, confirm}), trend(tags) }
   function renderFaceplate(root, fp, obj, ctx) {
     root.textContent = '';
     const h = (name, cls, text, parent) => { const n = document.createElement(name); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; if (parent) parent.appendChild(n); return n; };
-    const updaters = [];
+    const updaters = [], closers = [];
+    root.classList.toggle('fp-wide', (fp.width || 0) > 640);
     // Sections as tabs (like Production / Phases / Parameters / Alarms) or one below the other.
     const tabs = fp.tabs && (fp.sections || []).length > 1;
     const tabBar = tabs ? h('div', 'fp-tabs', undefined, root) : null;
     const panes = [];
-    const showTab = i => { panes.forEach((p, j) => { p.hidden = i !== j; }); tabBar?.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', i === j)); if (ctx.onTab) ctx.onTab(i); };
+    const showTab = i => { panes.forEach((p, j) => { p.hidden = i !== j; }); tabBar?.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', i === j)); if (ctx.onTab) ctx.onTab(i); update(); };
     // Interlocks: [{ text, when }] — a condition that holds is "ok".
     const ilState = list => (list || []).map(it => ({ it, ok: test(it.when, obj, ctx) }));
     const renderInterlocks = (box, list) => {
@@ -1003,10 +1006,13 @@ window.FerrumHMI = (() => {
         n.hidden = !n.textContent || [...sec.querySelectorAll('.fp-why')].find(x => x.textContent === n.textContent) !== n;
       });
     };
-    (fp.sections || []).forEach((sec, si) => {
+    // `header`: controls above the tabs, always visible.
+    if (fp.header?.length) section({ controls: fp.header }, -1);
+    (fp.sections || []).forEach(section);
+    function section(sec, si) {
       const s = h('div', 'fp-section', undefined, root);
-      panes.push(s);
-      if (tabs) { const b = h('button', 'fp-tab', L(sec, 'title') || String(si + 1), tabBar); b.onclick = () => showTab(si); }
+      if (si < 0) { if (tabBar) root.insertBefore(s, tabBar); } else panes.push(s);
+      if (tabs && si >= 0) { const b = h('button', 'fp-tab', L(sec, 'title') || String(si + 1), tabBar); b.onclick = () => showTab(si); }
       else if (sec.title) h('div', 'fp-section-title', L(sec, 'title'), s);
       for (const c of sec.controls || []) {
         const row = h('div', 'fp-row fp-ctl-' + c.type, undefined, s);
@@ -1160,6 +1166,7 @@ window.FerrumHMI = (() => {
             break;
           }
           case 'alarms': {
+            if (c.children && CONTROLS.alarmtree) { CONTROLS.alarmtree(body, c, obj, ctx, { h, updaters, closers }); break; }
             const list = h('div', 'fp-alarms', undefined, body);
             updaters.push(() => {
               list.textContent = '';
@@ -1175,14 +1182,15 @@ window.FerrumHMI = (() => {
             bt.onclick = () => ctx.trend((c.attrs || []).map(a => tagOf(obj, a)).filter(t => ctx.tags?.has?.(t)));
             break;
           }
+          default: CONTROLS[c.type]?.(body, c, obj, ctx, { h, updaters, closers });
         }
       }
-    });
+    }
     if (tabs) showTab(Math.min(ctx.tab || 0, panes.length - 1));
     function update() { updaters.forEach(f => f()); }
     update();
-    return { update };
+    return { update, destroy: () => closers.forEach(f => f()) };
   }
 
-  return { L, MEDIA, ANIM_TYPES, animate, PARAM_RESERVED, paramValues, withParams, resolvedSymbol, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
+  return { L, MEDIA, ANIM_TYPES, animate, PARAM_RESERVED, paramValues, withParams, resolvedSymbol, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, CONTROLS, TP_STATES, TP_COMMANDS, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
 })();

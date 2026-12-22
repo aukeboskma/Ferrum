@@ -486,6 +486,9 @@ impl Behaviour {
             .collect();
         let mut b = Behaviour::default();
         let mut own = HashSet::new();
+        // A phase can also have an object of its own (`<unit>_<phase>`) on the same addresses.
+        // The unit sorts first and moves it; the state may not be worked out twice.
+        let mut handled: Vec<S7Address> = Vec::new();
         for (name, a) in objects {
             let of = |function: &str| -> Vec<(&str, &str)> {
                 commands
@@ -531,15 +534,23 @@ impl Behaviour {
             }
             let phases: Vec<Phase> = of("phase.command")
                 .into_iter()
+                .filter(|(c, _)| match a.0.get(*c) {
+                    Some(at) if !handled.contains(at) => {
+                        handled.push(at.clone());
+                        true
+                    }
+                    _ => false,
+                })
                 .map(|(c, st)| {
-                    let p = st.strip_suffix("_State").unwrap_or(st);
+                    // `Fill_State` with `Fill_StepNo`, or `State` with `StepNo`.
+                    let p = st.strip_suffix("State").unwrap_or(st);
                     Phase {
                         names: [
                             c.to_string(),
                             st.to_string(),
-                            format!("{p}_StepNo"),
-                            format!("{p}_IL"),
-                            format!("{p}_RF"),
+                            format!("{p}StepNo"),
+                            format!("{p}IL"),
+                            format!("{p}RF"),
                         ],
                         machine: Machine::default(),
                     }
@@ -743,6 +754,41 @@ mod tests {
         ("TA100100.Fill_RF", "DB1.DBX12.0", None),
         ("TA100100.Fill_IL", "DB1.DBX12.1", None),
     ];
+
+    #[test]
+    fn phase_objects_move_too() {
+        let mut p = Bench::new(&[
+            (
+                "WW100100.Prod_C",
+                "DB1.DBD0:DINT",
+                Some(("phase.command", "Prod_State")),
+            ),
+            ("WW100100.Prod_State", "DB1.DBW4:INT", None),
+            // The same phase as an object, and one that only has an object.
+            (
+                "WW100100_Prod.C",
+                "DB1.DBD0:DINT",
+                Some(("phase.command", "State")),
+            ),
+            ("WW100100_Prod.State", "DB1.DBW4:INT", None),
+            (
+                "WW100100_Ster.C",
+                "DB1.DBD8:DINT",
+                Some(("phase.command", "State")),
+            ),
+            ("WW100100_Ster.State", "DB1.DBW12:INT", None),
+            ("WW100100_Ster.StepNo", "DB1.DBW14:INT", None),
+            ("WW100100_Ster.IL", "DB1.DBX16.0", None),
+        ]);
+        assert_eq!(p.b.units.iter().map(|u| u.phases.len()).sum::<usize>(), 2);
+        p.wait(0.2);
+        p.command("WW100100_Prod.C", command::START);
+        p.command("WW100100_Ster.C", command::START);
+        p.wait(0.2);
+        assert_eq!(p.num("WW100100.Prod_State") as i32, state::RUNNING);
+        assert_eq!(p.num("WW100100_Ster.State") as i32, state::RUNNING);
+        assert_eq!(p.num("WW100100_Ster.StepNo"), 1.0);
+    }
 
     #[test]
     fn phase_follows_the_state_model() {

@@ -9,8 +9,8 @@
     get(k, d) { try { return JSON.parse(localStorage.getItem('ferrum.ide.' + k)) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem('ferrum.ide.' + k, JSON.stringify(v)); } catch { /* not kept */ } },
   };
-  async function api(path, body) {
-    const r = await fetch(path, body === undefined ? undefined : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  async function api(path, body, method = 'POST') {
+    const r = await fetch(path, body === undefined ? undefined : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const text = await r.text();
     let j = null; try { j = JSON.parse(text); } catch { /* plain text */ }
     if (!r.ok) throw new Error(j?.code && I18n.has('ide.err.' + j.code) ? T('ide.err.' + j.code) : j?.errors?.join('\n') || text || String(r.status));
@@ -522,11 +522,13 @@
 
   // ------------------------------------------------------------------ importing a file
   async function importFiles(files) {
-    const all = { templates: [], instances: [], devices: [], visuals: [] };
+    const all = { templates: [], instances: [], devices: [], visuals: [] }, steps = [];
     for (const f of files) {
       let j; try { j = JSON.parse(await f.text()); } catch { throw new Error(T('ide.imp.bad', { file: f.name })); }
       let n = 0;
       for (const k in all) if (Array.isArray(j?.[k])) for (const o of j[k]) if (o && typeof o.name === 'string' && (k !== 'visuals' || VISUALS.includes(o.kind) && o.doc)) { all[k].push(o); n++; }
+      // Step and condition texts from `ferrum step7 --units`.
+      if (Array.isArray(j?.step_texts)) for (const s of j.step_texts) if (s?.scope && Number.isInteger(s.step_no) && typeof s.text === 'string') { steps.push(s); n++; }
       if (!n) throw new Error(T('ide.imp.bad', { file: f.name }));
     }
     const rows = Object.entries(all).flatMap(([k, l]) => l.map(o => {
@@ -538,9 +540,11 @@
       name.oninput = show; show();
       return { k, o, kind, use, name, tr: el('tr', {}, el('td', {}, use), el('td', {}, icon(kind)), el('td', {}, name), el('td', {}, state)) };
     }));
+    const useSteps = el('input', { type: 'checkbox', checked: true });
+    const stepRow = steps.length ? [el('tr', {}, el('td', {}, useSteps), el('td', {}), el('td', { colSpan: 2 }, T('ide.imp.steps', { count: steps.length })))] : [];
     const done = await ask({
       title: T('ide.imp.title'), text: T('ide.imp.text'), ok: T('ide.import'),
-      body: el('div', { className: 'scroll' }, el('table', {}, el('tbody', {}, ...rows.map(r => r.tr)))),
+      body: el('div', { className: 'scroll' }, el('table', {}, el('tbody', {}, ...stepRow, ...rows.map(r => r.tr)))),
       check: async () => {
         const chosen = rows.filter(r => r.use.checked);
         const changes = Object.fromEntries(ENG.map(k => [k, chosen.filter(r => r.k === k).map(r => r.o)]));
@@ -552,6 +556,10 @@
           try { await api('/api/hmi/save', { kind: r.kind, name, doc: r.o.doc, comment: T('ide.imp.comment') }); }
           catch (e) { const now = exists({ kind: r.kind, name }) && await api(`/api/hmi/doc?kind=${r.kind}&name=${encodeURIComponent(name)}&version=latest`); if (!now || canon(now.doc) !== canon(r.o.doc)) throw new Error(`${name}: ${e.message}`); }
           r.use.checked = false; r.use.disabled = true;   // a second try goes on with the rest
+        }
+        while (useSteps.checked && steps.length) {
+          await Promise.all(steps.slice(0, 8).map(s => api('/api/trend/steptext', { scope: s.scope, step_no: s.step_no, lang: '', text: s.text }, 'PUT')));
+          steps.splice(0, 8);
         }
       },
     });

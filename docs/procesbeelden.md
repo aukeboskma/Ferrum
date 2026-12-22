@@ -237,9 +237,20 @@ Productie / Fasen / Alarmen), `menu` (rechtermuisknop: `text`, `attr`, `value`,
 | `phaselist` | `phases` (`label`, `stateAttr`, `commandAttr`, `interlocks`), `states`, `commands`, `enabledWhen` |
 | `interlocks` | `items`: `{ text, when }`                                            |
 | `routes`   | `pattern`, `items`, `select`, `selectValue`, `deselectValue`, `prio`, `active`, `available`, `confirm` |
+| `batchtable` | `rows` (`label`) en `columns` (`label`, `attrs`: een attribuut per rij, `decimals`, `unit`, `id`) |
+| `unitboard` | `sources`, `destinations`, `phases`, `phaseTemplate`, `planned`         |
+| `parameters` | `object` (standaard `{object}_Par`)                                   |
+| `notes`    | `days`: hoe ver terug (standaard 90)                                    |
+| `synoptic` | `display`: naam van een beeld; leeg = het beeld van de template         |
 | `trend`    | `attrs`, `inline`, `step`, `span_s`, `height`; zie [trend-in-beelden.md](trend-in-beelden.md) |
-| `alarms`, `text` |                                                                  |
+| `alarms`   | `children`: ook alarmen van alles onder het object en van zijn xfers    |
+| `text`     | `text`                                                                  |
 
+`header` is een lijst controls die boven de tabbladen staat en altijd zichtbaar blijft.
+
+- `batchtable`, `unitboard`, `parameters`, `notes` en `synoptic` vormen samen de faceplate
+  *TP Unit* en zijn ook in eigen faceplates te gebruiken; zie
+  [units-and-phases.md](units-and-phases.md) (Engels).
 - `interlocks` toont voorwaarden met ✓ of ⛔ en bovenaan "alle voorwaarden in orde" of
   hoeveel er niet kloppen. Een voorwaarde is in orde als `when` klopt.
 - `phaselist` toont meerdere fasen van één unit (bv. Productie en CIP) met hun toestand;
