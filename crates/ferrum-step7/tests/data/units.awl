@@ -72,7 +72,7 @@ TYPE "_USR_Xfer"
   END_STRUCT ;
 END_TYPE
 
-DATA_BLOCK "TA111100"
+DATA_BLOCK "TA100100"
 TITLE =Don't care
   STRUCT
    MaterialID : DINT ;
@@ -84,7 +84,7 @@ TITLE =Don't care
    Fill_PL : "_STD_PLI_Stat";
    Fill_HMI : "_STD_PhaseHMIStatus";
    Fill_Seq : "_STD_SeqType";
-   PL110100_XferOut : "_USR_Xfer";
+   PL100100_XferOut : "_USR_Xfer";
    PL110200_XferOut : "_USR_Xfer";
    RemainTimeCleaned : REAL ;
    ActualProductTime : DINT ;
@@ -92,7 +92,7 @@ TITLE =Don't care
 BEGIN
 END_DATA_BLOCK
 
-DATA_BLOCK "LP110101"
+DATA_BLOCK "LP100101"
   STRUCT
    Spare : ARRAY  [1 .. 4 ] OF INT ;
    MaterialID : DINT ;
@@ -104,11 +104,11 @@ DATA_BLOCK "LP110101"
 BEGIN
 END_DATA_BLOCK
 
-DATA_BLOCK "WW123500"
+DATA_BLOCK "WW200500"
   STRUCT
    MaterialID : DINT ;
    WorkID : DINT ;
-   PL123100_XferIn : "_USR_Xfer";
+   PL200100_XferIn : "_USR_Xfer";
   END_STRUCT ;
 BEGIN
 END_DATA_BLOCK

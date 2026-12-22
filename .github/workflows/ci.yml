@@ -25,6 +25,23 @@ jobs:
             exit 1
           fi
 
+  names:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/names.py
+      # The title and text of the pull request and its commit messages are public too.
+      - if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          { printf '%s\n' "$TITLE" "$BRANCH" "$BODY"; git log --format=%B HEAD^1..HEAD^2; } |
+            python3 scripts/names.py --stdin
+
   check:
     runs-on: ubuntu-24.04
     services:

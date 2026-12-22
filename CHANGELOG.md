@@ -16,16 +16,16 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
-- `ferrum step7 --plantmaster`: Tetra Pak PlantMaster-programma's (TPM6) worden
+- `ferrum step7 --units`: PLC-programma's met standaardblokken voor units worden
   templates `TP_Tank`, `TP_Lijn` en `TP_Xfer` met objecten op de echte adressen uit de
   AWL (xfer-status uit de `_USR_Xfer`-structs in het tank-DB, fasestatus als woord,
   stap, WorkID, BatchID). Afwijkende DB's krijgen I/O-overrides. Ingebouwde faceplates
   *TP Tank*, *TP Lijn* en *TP Xfer*; `routes` kan met `checked` een ander attribuut voor
-  het vinkje lezen dan het schrijft. Zie `docs/plantmaster.md`.
-- `ferrum step7 --plantmaster` leest ook xfer-structs in units die geen tank zijn
-  (WW-units, lijnen), zoals `"WW123500".PL123100_XferIn`. Zo komen lijnen die alleen op
+  het vinkje lezen dan het schrijft. Zie `docs/plc-units.md`.
+- `ferrum step7 --units` leest ook xfer-structs in units die geen tank zijn
+  (WW-units, lijnen), zoals `"WW200500".PL200100_XferIn`. Zo komen lijnen die alleen op
   een WW-unit aangesloten zijn ook in het importbestand.
-- Voorbeeld `plantmaster_demo_plc`: een gesimuleerde S7 voor een PlantMaster-importbestand
+- Voorbeeld `units_demo_plc`: een gesimuleerde S7 voor een importbestand met units
   (tanks vullen en legen, lijnen produceren, xfers in de wachtrij of actief), om de
   processchermen zonder PLC te proberen. `TP_Tank.Level` heeft eenheid `%` en kaarten van
   `TP_Tank`/`TP_Lijn` tonen standaard de zinvolle waarden (materiaal, temperatuur,
@@ -39,7 +39,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   audit trail. `[[api.user]]` blijft als noodaccount.
 - Redundantie: de alarmlijst (met bevestigingen) gaat mee naar de node die het overneemt
   en blijft bewaard over een herstart (tabel `alarm_current`, gevuld uit het journaal).
-- Procesbeelden: tank/lijn-overzichten zoals in PlantMaster. Objectkaarten (`card`:
+- Procesbeelden: tank/lijn-overzichten. Objectkaarten (`card`:
   status, rijen, niveaubalk, waarde in de kop), xfer-symbolen ▽/△ met volgnummer en
   faceplate *Xfer*, en een generator *Tank/lijn-matrix* in de editor. Faceplates kunnen
   tabbladen hebben en nieuwe bedienelementen: `routes` (bron/bestemming = xfers aanvragen),

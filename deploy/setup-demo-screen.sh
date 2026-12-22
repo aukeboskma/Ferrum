@@ -17,7 +17,7 @@
 # Met --empty krijg je een lege Ferrum: geen gesimuleerde PLC en geen objecten (stap 2 en 3
 # vervallen). Bedoeld voor een test met een echte PLC, zie docs/test-s7-300.md.
 #
-# <import.json> komt van `ferrum step7 --plantmaster` (zie docs/plantmaster.md). Het PLC-adres
+# <import.json> komt van `ferrum step7 --units` (zie docs/plc-units.md). Het PLC-adres
 # in dat bestand moet 127.0.0.1:10103 zijn. De gebruikersnaam is standaard wie sudo aanroept.
 
 set -euo pipefail
@@ -101,9 +101,9 @@ if [[ $EMPTY -eq 0 ]]; then
 say "2. Gesimuleerde PLC"
 CARGO="$USER_HOME/.cargo/bin/cargo"
 [[ -x "$CARGO" ]] || CARGO="$(sudo -u "$USER_NAME" bash -lc 'command -v cargo')"
-sudo -u "$USER_NAME" bash -c "cd '$REPO' && '$CARGO' build --release -p ferrum-runtime --example plantmaster_demo_plc"
+sudo -u "$USER_NAME" bash -c "cd '$REPO' && '$CARGO' build --release -p ferrum-runtime --example units_demo_plc"
 systemctl stop ferrum-demo-plc 2>/dev/null || true
-install -m 755 "$REPO/target/release/examples/plantmaster_demo_plc" /usr/local/bin/ferrum-demo-plc
+install -m 755 "$REPO/target/release/examples/units_demo_plc" /usr/local/bin/ferrum-demo-plc
 install -m 640 -g ferrum "$JSON" /etc/ferrum/demo-plc.json
 install -m 644 "$REPO/deploy/ferrum-demo-plc.service" /etc/systemd/system/
 systemctl daemon-reload

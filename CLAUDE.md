@@ -17,3 +17,11 @@ Several pull requests are usually open at once. Keep them mergeable in any order
 - Before asking for a merge, merge the latest `origin/main` into the branch and check
   against the other open pull requests:
   `git merge-tree --write-tree origin/<other-branch> HEAD`.
+
+## No company names
+
+This repository is public. Do not write names of suppliers, customers, plants or their
+products (other than Siemens, AVEVA and open standards) in code, docs, screenshots, branch
+names, commit messages or pull requests. Use made-up tags in examples and tests (`PLC1`,
+`TA100100`), not tags from a real plant. CI runs `scripts/names.py`; it cannot read images,
+so check screenshots yourself.

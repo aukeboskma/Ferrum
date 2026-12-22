@@ -28,7 +28,7 @@
 //! | `GET /hmi/edit-shell.js`  | engineer | Editor workbench: menus, toolbars, panels     |
 //! | `GET /hmi/render.js`      | viewer   | Shared drawing code of viewer and editor      |
 //! | `GET /hmi/symbols.js`     | viewer   | Symbol library (valves, pumps, tanks, ...)    |
-//! | `GET /hmi/symbols-pm.js`  | viewer   | Symbols in the PlantMaster style              |
+//! | `GET /hmi/symbols-pm.js`  | viewer   | Symbols in block style              |
 //! | `GET /api/hmi/list`       | viewer   | Documents with released (and latest) version  |
 //! | `GET /api/hmi/doc`        | viewer   | One document; drafts only for engineers       |
 //! | `GET /api/hmi/library`    | viewer   | All released symbols and faceplates           |

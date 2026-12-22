@@ -601,12 +601,12 @@ function addSymbol(sym, obj, x, y) {
 // ISA-88 colours for a status square fed by a phase state: running green, paused and
 // held blue, stopped/aborted red, the rest grey.
 const CARD_STATUS = [{ value: 1, text: '', color: '#5cb85c' }, { value: 4, text: '', color: '#2f6fb5' }, { value: 6, text: '', color: '#2f6fb5' }, { value: 9, text: '', color: '#d4202a' }, { value: 11, text: '', color: '#d4202a' }];
-// Tetra Pak PlantMaster phase status word (_STD_PLI_Stat as WORD): Running, Held, Aborted, Stopped.
+// Phase status word (_STD_PLI_Stat as WORD): Running, Held, Aborted, Stopped.
 const CARD_STATUS_TP = [{ value: 1152, text: '', color: '#5cb85c' }, { value: 4224, text: '', color: '#2f6fb5' }, { value: 8192, text: '', color: '#d4202a' }, { value: 16384, text: '', color: '#d4202a' }];
 // A card in the style of a tank overview: status square from the state attribute,
 // level bar from a percentage, then the text attribute (product) and a few values
 // with their unit and without a label.
-// Tetra Pak PlantMaster objects: the values a tank or line card shows, in this order
+// Objects of `ferrum step7 --units`: the values a tank or line card shows, in this order
 // (the first one is also the value in a line's header row of the tank/line matrix).
 // Extra row settings (label, duration) are copied into the card row.
 const CARD_ROWS_TP = {
@@ -651,7 +651,7 @@ $('#canvas').addEventListener('drop', ev => {
   if (d.symbol) addSymbol(d.symbol, null, x, y);
   else if (d.object && ev.shiftKey) addCard(d.object, x, y);
   else if (d.object) {
-    // PlantMaster shows a measurement as a framed value under its tag name.
+    // In block style a measurement is a framed value under its tag name.
     const pv = doc.symbolStyle !== 'isa101' && /^(Instrument|.*[Ff]lowmeter)/.test(H.symbolLibrary.forTag(d.object) || '') && ['PV', 'Value', 'Waarde'].map(a => d.object + '.' + a).find(t => tags.has(t));
     if (pv) { const e = addValue(pv, x, y); e.label = { show: true, text: '{object}', pos: 'above', size: 12 }; draw(); renderProps(); }
     else addSymbol(symbolForObject(d.object), d.object, x, y);
@@ -996,7 +996,7 @@ function renderProps() {
   if (!sel.size) {
     box.append(h('h4', {}, T('hmie.display')));
     for (const f of [['title', T('hmie.title'), 'text'], ['width', 'Breedte', 'num'], ['height', 'Hoogte', 'num'], ['background', 'Achtergrond', 'color', H.C.bg]]) box.append(...field(doc, f, () => { draw(); fit(); }));
-    box.append(...field(doc, ['symbolStyle', T('hmis.style'), 'select', [['', 'PlantMaster'], ['isa101', 'ISA-101']]], () => draw(), T('hmis.style_help')));
+    box.append(...field(doc, ['symbolStyle', T('hmis.style'), 'select', [['', T('hmis.cat.pm')], ['isa101', 'ISA-101']]], () => draw(), T('hmis.style_help')));
     box.append(h('p', { class: 'hint', style: 'padding:0' }, T('hmie.select_hint')));
     if (kind === 'display') { box.append(h('h4', {}, T('hmie.nav.title'))); for (const f of [['area', T('hmie.nav.area'), 'text'], ['order', T('hmie.nav.order'), 'num'], ['home', T('hmie.nav.home'), 'check']]) box.append(...field(doc, f, () => {})); box.append(h('div', { class: 'help' }, T('hmie.nav.help'))); }
     box.append(h('h4', {}, T('hmie.stats')), h('div', { class: 'meta' }, T('hmie.stats_text', { elements: doc.elements.length, symbols: doc.elements.filter(e => e.type === 'symbol').length, objects: new Set(doc.elements.map(e => e.object || (e.tag || '').split('.')[0]).filter(Boolean)).size })));
@@ -1146,7 +1146,7 @@ function renderProps() {
     case 'trend': {
       box.append(h('h4', {}, T('hmie.trend.pens')));
       add(['object', T('eng.col.object'), 'text', { list: 'dl-obj' }], T('hmie.trend.object_help'));
-      const t = h('input', { value: (e.tags || []).join(', '), list: e.object ? attrList(e.object) : 'dl-tag', placeholder: e.object ? 'Level, Temp' : 'TA111100.Level' });
+      const t = h('input', { value: (e.tags || []).join(', '), list: e.object ? attrList(e.object) : 'dl-tag', placeholder: e.object ? 'Level, Temp' : 'TA100100.Level' });
       t.onchange = () => { checkpoint(); e.tags = t.value.split(',').map(s => s.trim()).filter(Boolean); draw(); updateState(); };
       box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.trend.tags')), t));
       add(['step', T('hmie.trend.step'), 'text', { list: e.object ? attrList(e.object) : 'dl-tag', placeholder: 'Prod_StepNo' }], T('hmie.trend.step_help'));

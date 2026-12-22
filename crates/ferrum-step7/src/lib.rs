@@ -7,13 +7,13 @@
 //! * AWL sources of UDTs, DBs and FBs (Generate Source), see [`awl`], from which every DB
 //!   member gets its absolute address.
 //!
-//! [`plantmaster`] turns the layouts of a Tetra Pak PlantMaster program into Ferrum
+//! [`units`] turns the layouts of a program with standard unit blocks into Ferrum
 //! templates and instances for tanks, lines and transfers; [`params`] lists its parameters.
 
 pub mod awl;
 pub mod params;
-pub mod plantmaster;
 pub mod symbols;
+pub mod units;
 
 pub use awl::{layouts, AwlError, DbLayout, Member, Source};
 pub use symbols::{Symbol, Target};

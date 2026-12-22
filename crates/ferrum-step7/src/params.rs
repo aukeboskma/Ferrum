@@ -1,5 +1,5 @@
-//! Parameter list of a Tetra Pak PlantMaster program: every member of the parameter DBs
-//! (`Valve_Par_110xxx`, `Motor_Par`, `TA111100_Par`, ...) with its address and the value
+//! Parameter list of a PLC program with standard unit blocks: every member of the parameter DBs
+//! (`Valve_Par_110xxx`, `Motor_Par`, `TA100100_Par`, ...) with its address and the value
 //! it has in the AWL source.
 //!
 //! [`library`] turns the list into templates and objects whose attributes are marked as
@@ -15,13 +15,13 @@ use ferrum_s7::S7Address;
 use serde::Serialize;
 
 use crate::awl::DbLayout;
-use crate::plantmaster::{Conversion, Options};
+use crate::units::{Conversion, Options};
 
 /// One parameter of one object.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Parameter {
     pub db: String,
-    /// `PV110204` in a DB shared by many devices, `TA111100` for `TA111100_Par`.
+    /// `PV110204` in a DB shared by many devices, `TA100100` for `TA100100_Par`.
     pub object: String,
     pub name: String,
     pub address: String,
@@ -37,7 +37,7 @@ pub struct Parameter {
     pub at: S7Address,
 }
 
-/// Is this a parameter or recipe DB by the PlantMaster naming? `CipRecipe` is not one:
+/// Is this a parameter or recipe DB by its name? `CipRecipe` is not one:
 /// its slots also hold results of the running CIP.
 pub fn is_parameter_db(name: &str) -> bool {
     name.ends_with("Par") || name.contains("_Par_") || name.ends_with("_Recipes")
@@ -115,7 +115,7 @@ pub fn list(
 /// Templates and objects for the parameters; counters are left out.
 ///
 /// Objects with the same members at the same offsets share a template (`TP_Valve_Par`,
-/// `TP_TA_Par`, ...). An object is called `<device>_Par`, so that `PV174621` itself stays
+/// `TP_TA_Par`, ...). An object is called `<device>_Par`, so that `PV300621` itself stays
 /// free for the valve.
 pub fn library(params: &[Parameter], opts: &Options) -> Conversion {
     let mut objects: BTreeMap<(&str, &str), Vec<&Parameter>> = BTreeMap::new();
@@ -169,7 +169,7 @@ pub fn library(params: &[Parameter], opts: &Options) -> Conversion {
                 EquipmentLevel::ControlModule
             };
             let mut t = Template::new(name.clone(), level).param("db").param("base");
-            t.description = format!("PlantMaster parameters, layout as in {db}");
+            t.description = format!("PLC parameters, layout as in {db}");
             t.attributes.clone_from(&attributes);
             out.templates.push(t);
             known.push((family, attributes, name.clone()));
@@ -193,7 +193,7 @@ pub fn library(params: &[Parameter], opts: &Options) -> Conversion {
     out
 }
 
-/// `Valve_Par_110xxx` -> `Valve_Par`, `TA111100_Par` -> `TA_Par`.
+/// `Valve_Par_110xxx` -> `Valve_Par`, `TA100100_Par` -> `TA_Par`.
 fn family(db: &str) -> String {
     let f = match db.split_once('_') {
         Some((unit, rest)) if is_tag(unit) => {
@@ -244,7 +244,7 @@ fn io(a: &S7Address, base: u32) -> String {
     }
 }
 
-/// `TA111100_Par` belongs to one unit, `Valve_Par_110xxx` to many devices.
+/// `TA100100_Par` belongs to one unit, `Valve_Par_110xxx` to many devices.
 fn is_unit_db(name: &str) -> bool {
     name.split('_').next().is_some_and(is_tag)
 }
@@ -308,20 +308,20 @@ TYPE "_STD_Valve_Par"
    SpareInt1 : INT ;
   END_STRUCT ;
 END_TYPE
-DATA_BLOCK "Valve_Par_174-176"
+DATA_BLOCK "Valve_Par_300-302"
   STRUCT
-   PV174621 : "_STD_Valve_Par";
+   PV300621 : "_STD_Valve_Par";
    Reset_227K1 : "_STD_Valve_Par";
    Spare1 : "_STD_Valve_Par";
   END_STRUCT ;
 BEGIN
-   PV174621.SMP := TRUE;
-   PV174621.Main_op_count := 141;
-   PV174621.Act_Del := 10;
-   PV174621.SpareInt1 := 0;
+   PV300621.SMP := TRUE;
+   PV300621.Main_op_count := 141;
+   PV300621.Act_Del := 10;
+   PV300621.SpareInt1 := 0;
    Spare1.Act_Del := 2;
 END_DATA_BLOCK
-DATA_BLOCK "TA111100_Par"
+DATA_BLOCK "TA100100_Par"
   STRUCT
    Level : REAL  := 1.0e+00;	//High level limit [l]
    Lim : ARRAY  [1 .. 2 ] OF DINT ;
@@ -330,7 +330,7 @@ BEGIN
    Level := 4.000000e+04;
    Lim[1] := L#-7;
 END_DATA_BLOCK
-DATA_BLOCK "WW123500_Recipes"
+DATA_BLOCK "WW200500_Recipes"
   STRUCT
    ActiveRecipe : STRUCT
     Temp : REAL ;	//Setpoint [C]
@@ -353,9 +353,9 @@ END_DATA_BLOCK
 
     fn params(wanted: fn(&DbLayout) -> bool) -> Vec<Parameter> {
         let syms = symbols::parse(
-            "126,Valve_Par_174-176       DB    414   DB    414\n\
-             126,TA111100_Par            DB   1202   DB   1202\n\
-             126,WW123500_Recipes        DB   5504   DB   5504\n\
+            "126,Valve_Par_300-302       DB    414   DB    414\n\
+             126,TA100100_Par            DB   1202   DB   1202\n\
+             126,WW200500_Recipes        DB   5504   DB   5504\n\
              126,Other                   DB      9   DB      9\n",
         );
         let (dbs, problems) = layouts(&Source::parse(AWL).expect("valid AWL"), &syms);
@@ -383,13 +383,13 @@ END_DATA_BLOCK
         assert_eq!(
             short,
             [
-                ("PV174621", "SMP", Some("TRUE"), ""),
-                ("PV174621", "Main_op_count", Some("141"), ""),
-                ("PV174621", "Act_Del", Some("10"), "s"),
-                ("TA111100", "Level", Some("40000"), "l"),
-                ("TA111100", "Lim[1]", Some("-7"), ""),
+                ("PV300621", "SMP", Some("TRUE"), ""),
+                ("PV300621", "Main_op_count", Some("141"), ""),
+                ("PV300621", "Act_Del", Some("10"), "s"),
+                ("TA100100", "Level", Some("40000"), "l"),
+                ("TA100100", "Lim[1]", Some("-7"), ""),
                 // Not in the BEGIN part: no value rather than a guess.
-                ("TA111100", "Lim[2]", None, ""),
+                ("TA100100", "Lim[2]", None, ""),
             ]
         );
         assert_eq!(p[2].address, "DB414.DBW4:INT");
@@ -411,7 +411,7 @@ END_DATA_BLOCK
         // Recipes of a unit stay under the unit.
         assert_eq!(
             first(|d| d.name.ends_with("Recipes"), "Recipe01.Temp").as_deref(),
-            Some("WW123500_Recipes")
+            Some("WW200500_Recipes")
         );
     }
 
@@ -421,7 +421,7 @@ END_DATA_BLOCK
         let lib = library(
             &list,
             &Options {
-                device: "PLC1100".into(),
+                device: "PLC1".into(),
                 area: None,
             },
         );
@@ -439,16 +439,16 @@ END_DATA_BLOCK
             .collect();
         let want = list.iter().filter(|p| !p.counter);
         assert_eq!(got, want.map(|p| p.address.clone()).collect());
-        assert!(tags.iter().any(|t| t.name == "TA111100_Par.Lim_2"));
+        assert!(tags.iter().any(|t| t.name == "TA100100_Par.Lim_2"));
         assert!(!tags.iter().any(|t| t.name.contains("op_count")));
     }
 
     #[test]
     fn recognises_plant_tags() {
-        for t in ["PV174621", "LIC123407B", "PU110110"] {
+        for t in ["PV300621", "LIC123407B", "PU110110"] {
             assert!(is_tag(t), "{t}");
         }
-        for t in ["Recipe00", "Tank", "PV1746", "PV1746211", "pv174621"] {
+        for t in ["Recipe00", "Tank", "PV1746", "PV3006211", "pv174621"] {
             assert!(!is_tag(t), "{t}");
         }
     }

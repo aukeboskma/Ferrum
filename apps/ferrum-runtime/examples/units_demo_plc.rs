@@ -1,17 +1,17 @@
-//! A simulated S7 PLC for a Tetra Pak PlantMaster import file made by
-//! `ferrum step7 --plantmaster` (templates `TP_Tank`, `TP_Lijn`, `TP_Xfer`). It serves
+//! A simulated S7 PLC for an import file made by
+//! `ferrum step7 --units` (templates `TP_Tank`, `TP_Lijn`, `TP_Xfer`). It serves
 //! every address of that file, so the process displays and faceplates can be tried with
 //! the real PLC layout but without the PLC:
 //!
 //! ```text
-//! cargo run -p ferrum-runtime --example plantmaster_demo_plc -- plc1100.json
-//! cargo run -p ferrum-runtime --example plantmaster_demo_plc -- plc1100.json 0.0.0.0:10103
+//! cargo run -p ferrum-runtime --example units_demo_plc -- plc1.json
+//! cargo run -p ferrum-runtime --example units_demo_plc -- plc1.json 0.0.0.0:10103
 //! ```
 //!
-//! Point the device of the import file at this address (`ferrum step7 --plantmaster ...
+//! Point the device of the import file at this address (`ferrum step7 --units ...
 //! --address 127.0.0.1:10103 --slot 2`). All values are simulated:
 //!
-//! * Phases (`<phase>_State`, `_C`, `_StepNo`) follow the PlantMaster commands
+//! * Phases (`<phase>_State`, `_C`, `_StepNo`) follow the phase commands
 //!   (`CtrlID << 16`): Start, Reset, Hold, Restart, Abort, Finalize and Stop. The PLC
 //!   clears the command once handled, like the real phase logic.
 //! * Tanks fill while their fill phase or an incoming transfer runs and empty while the
@@ -171,7 +171,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let file = args
         .next()
-        .ok_or("usage: plantmaster_demo_plc <import.json> [bind address]")?;
+        .ok_or("usage: units_demo_plc <import.json> [bind address]")?;
     let bind = args.next().unwrap_or_else(|| "127.0.0.1:10103".into());
     let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file)?)?;
     let templates: Vec<Template> = serde_json::from_value(v["templates"].clone())?;
@@ -279,7 +279,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     })
     .await?;
     println!(
-        "simulated PlantMaster PLC on {}: {} tanks, {} lines, {} transfers, {} addresses",
+        "simulated PLC on {}: {} tanks, {} lines, {} transfers, {} addresses",
         server.local_addr()?,
         tanks.len(),
         lines.len(),

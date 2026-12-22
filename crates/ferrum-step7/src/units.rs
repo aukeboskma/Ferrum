@@ -1,7 +1,7 @@
-//! Ferrum objects for a Tetra Pak PlantMaster PLC program (TPM6 standard blocks).
+//! Ferrum objects for a PLC program built from standard unit blocks.
 //!
 //! In these programs every tank (or truck bay) has a global DB named after its tag,
-//! e.g. `"TA111100"` (DB 1201). Next to the unit data it holds, per phase, a command
+//! e.g. `"TA100100"` (DB 1201). Next to the unit data it holds, per phase, a command
 //! DINT `<phase>_C`, the phase logic status `<phase>_PL` (`_STD_PLI_Stat`), the UI
 //! status `<phase>_HMI` (`_STD_PhaseHMIStatus`) and, for phases with a sequence,
 //! `<phase>_Seq` (`_STD_SeqType` with `StepNo`). For every line it is connected to,
@@ -157,7 +157,7 @@ const TANK_UNIT: &[Spec] = &[
     spec("AnyPhaseHeld", "AnyPhaseHeld", Kind::Bool),
     spec("CIP_Tank", "CIP_Tank", Kind::Bool),
     // Unit timers (M_UnitTimer): the clean timer counts down in minutes and is shown in
-    // hours; the product time counts up in minutes (Par_Type_Day false in PLC1100).
+    // hours; the product time counts up in minutes (Par_Type_Day false in PLC1).
     spec("RemainTimeCleaned", "RemainTimeCleaned", Kind::Real)
         .unit("h")
         .deadband(0.1)
@@ -461,7 +461,7 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
 
     // Tank template: unit offsets of the most common layout, phases relative to `<p>_C`.
     let mut tank = Template::new(TANK, EquipmentLevel::Unit).param("db");
-    tank.description = "Tetra Pak PlantMaster tank or truck bay (unit DB)".into();
+    tank.description = "Tank or truck bay (unit DB)".into();
     let mut tank_patterns: Vec<(&'static str, Option<String>, Kind, &'static str)> = Vec::new();
     for s in TANK_UNIT {
         let start = most_common(
@@ -598,7 +598,7 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
     }
 
     // Units that are not tanks (separators, WW units) can also hold `_USR_Xfer` structs
-    // for the lines connected to them, e.g. `"WW123500".PL123100_XferIn`. Such a unit
+    // for the lines connected to them, e.g. `"WW200500".PL200100_XferIn`. Such a unit
     // is itself a line (TP_Lijn) for the tanks it is connected to.
     let tank_names: std::collections::HashSet<&str> =
         tanks.iter().map(|(d, _)| d.name.as_str()).collect();
@@ -623,7 +623,7 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
 
     // Lines: every line a tank is connected to, with a DB symbol.
     let mut line = Template::new(LINE, EquipmentLevel::Unit).param("db");
-    line.description = "Tetra Pak PlantMaster line or production unit (unit DB)".into();
+    line.description = "Line or production unit (unit DB)".into();
     for s in LINE_UNIT {
         line = line.attr(finish(
             attribute(s.name, s.kind),
@@ -661,7 +661,7 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
     let mut xfer = Template::new(XFER, EquipmentLevel::EquipmentModule)
         .param("db")
         .param("byte");
-    xfer.description = "Tetra Pak transfer (struct of UDT _USR_Xfer in the tank DB)".into();
+    xfer.description = "Transfer (struct of UDT _USR_Xfer in the tank DB)".into();
     for (name, off, bit, kind, role, desc) in XFER_ATTRS {
         let a =
             attribute(name, *kind).io(io(*kind, &offset("byte", i64::from(*off)), *bit, "{db}"));

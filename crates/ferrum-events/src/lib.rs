@@ -121,7 +121,7 @@ pub struct BatchEvent {
     pub product: Option<String>,
     pub recipe: Option<String>,
     pub recipe_version: Option<String>,
-    /// Where the event came from: `plc-tag`, `batch-engine`, `plantmaster`, `simulator`.
+    /// Where the event came from: `plc-tag`, `batch-engine`, `import`, `simulator`.
     pub source: String,
 }
 

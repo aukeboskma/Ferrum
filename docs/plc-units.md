@@ -1,14 +1,14 @@
-# Tetra Pak PlantMaster programs
+# PLC programs with standard unit blocks
 
-Most process cells in the plant run on S7-400 programs built from the Tetra Pak
-PlantMaster (TPM6) standard blocks. `ferrum step7 --plantmaster` turns such a program
+Some S7-400 programs are built from a library of standard blocks for units, with fixed
+data types such as `_STD_PLI_Stat` and `_USR_Xfer`. `ferrum step7 --units` turns such a program
 into Ferrum templates and objects for **tanks**, **lines** and **transfers (xfers)**, with
 the PLC addresses calculated from the AWL source.
 
 ```text
-ferrum step7 --symbols PLC1100.ASC --plantmaster plc1100.json \
-       --device PLC1100 --area PLC1100 [--address 10.1.1.10 --slot 3] PLC1100.AWL
-ferrum import plc1100.json
+ferrum step7 --symbols PLC1.ASC --units plc1.json \
+       --device PLC1 --area PLC1 [--address 10.1.1.10 --slot 3] PLC1.AWL
+ferrum import plc1.json
 ```
 
 Export the symbol table (Symbol Editor > Export, `.ASC`/`.SDF`) and the AWL source of the
@@ -18,15 +18,15 @@ whole block folder (Generate Source, including the unit DBs) from the SIMATIC Ma
 
 | What | Where |
 |---|---|
-| Tank unit data | Global DB named after the tank, e.g. `"TA111100"` = DB 1201 |
+| Tank unit data | Global DB named after the tank, e.g. `"TA100100"` = DB 1201 |
 | Phase of a tank | In that DB: `<phase>_C` (command), `<phase>_PL` (`_STD_PLI_Stat`), `<phase>_HMI` (`_STD_PhaseHMIStatus`), `<phase>_Seq` (`_STD_SeqType`, `StepNo`) |
 | Transfer status | In the **tank** DB, a struct of UDT `"_USR_Xfer"` per connected line: `<line>_XferIn` (tank → line) or `<line>_XferOut` (line → tank) |
-| Transfer logic | FB `<from>_<to>_Xfer` (e.g. `PL110100_TA111100_Xfer`, FB/DB 3030); Ferrum uses the same name for the object |
+| Transfer logic | FB `<from>_<to>_Xfer` (e.g. `PL100100_TA100100_Xfer`, FB/DB 3030); Ferrum uses the same name for the object |
 | WorkID, BatchID, MaterialID | Unit DB: `WorkID`, `BatchID` (= allocation by the batch engine, > 10), `MaterialID` |
 
 A `_USR_Xfer` struct without its FB is a spare and is skipped. Units that are not tanks
 (WW units, separators, some lines) can hold the same structs for the lines connected to
-them, e.g. `"WW123500".PL123100_XferIn`; those transfers hang under that unit, and the
+them, e.g. `"WW200500".PL200100_XferIn`; those transfers hang under that unit, and the
 unit becomes a `TP_Lijn` object. A transfer between two units that has no `_USR_Xfer`
 struct in either DB (e.g. a line-to-line FB) is not created.
 
@@ -69,11 +69,11 @@ running PLC.
 
 The settings of valves, motors, analog inputs, PID loops and units are in the PLC, in
 DBs named `..._Par`: one DB per kind of device with a struct per tag (`Valve_Par_110xxx`,
-`Motor_Par`, `AI_Par`, `PID_Par`, ...) and one per unit (`TA111100_Par`). List them with:
+`Motor_Par`, `AI_Par`, `PID_Par`, ...) and one per unit (`TA100100_Par`). List them with:
 
 ```text
-ferrum step7 --symbols PLC1100.ASC --parameters parameters.csv \
-       PLC1100.AWL "PLC1100 DBs 1800.AWL"
+ferrum step7 --symbols PLC1.ASC --parameters parameters.csv \
+       PLC1.AWL "PLC1 DBs 2.AWL"
 ```
 
 The CSV has one line per parameter: object, name, value, unit, kind, type, address, DB and
@@ -90,12 +90,12 @@ attribute marked as a parameter, so that Ferrum backs them up daily and records 
 changed ([parameters.md](parameters.md)):
 
 ```text
-ferrum step7 --symbols PLC1100.ASC --parameters parameters.json --device PLC1100 \
-       PLC1100.AWL "PLC1100 DBs 1800.AWL"
+ferrum step7 --symbols PLC1.ASC --parameters parameters.json --device PLC1 \
+       PLC1.AWL "PLC1 DBs 2.AWL"
 ```
 
-`PV174621` in `Valve_Par_174-176` becomes object `PV174621_Par` of template
-`TP_Valve_Par`, `TA111100_Par` keeps its name. Counters are left out and all attributes
+`PV300621` in `Valve_Par_300-302` becomes object `PV300621_Par` of template
+`TP_Valve_Par`, `TA100100_Par` keeps its name. Counters are left out and all attributes
 are read-only. Add `--area` for a parent object that exists in Ferrum, and `--address` to
 write the PLC as well.
 
@@ -108,14 +108,14 @@ same xfer names; tank cards of `TP_` objects get the status colours of the table
 
 ## Trying it without the PLC
 
-`plantmaster_demo_plc` serves every address of an import file from a simulated S7, so the
+`units_demo_plc` serves every address of an import file from a simulated S7, so the
 process displays and faceplates can be tried with the real DB layout:
 
 ```text
-ferrum step7 --symbols PLC1100.ASC --plantmaster plc1100.json --device PLC1100 \
-  --area PLC1100 --address 127.0.0.1:10103 --slot 2 PLC1100.AWL "PLC1100 DBs 1800.AWL"
-ferrum import plc1100.json && ferrum deploy --node demo
-cargo run -p ferrum-runtime --example plantmaster_demo_plc -- plc1100.json
+ferrum step7 --symbols PLC1.ASC --units plc1.json --device PLC1 \
+  --area PLC1 --address 127.0.0.1:10103 --slot 2 PLC1.AWL "PLC1 DBs 2.AWL"
+ferrum import plc1.json && ferrum deploy --node demo
+cargo run -p ferrum-runtime --example units_demo_plc -- plc1.json
 ```
 
 Tanks fill and empty with their phases and transfers, lines run production, and a

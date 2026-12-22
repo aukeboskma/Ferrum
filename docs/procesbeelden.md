@@ -58,8 +58,7 @@ Lagen worden in volgorde getekend (eerste = onderop). `visible` = standaard zich
 | `button`  | `text`, `action` (`{type: display, target}`, `{type: faceplate, object}`, `{type: write, tag, value, confirm}`) |
 | `card`    | `object`, `title`, `size`, `rowH`, `faceplate`, `statusAttr`, `statusMap`, `level`, `headValue`, `rows`, `bg` |
 
-Een **objectkaart** (`card`) toont een object als blok, zoals de tankoverzichten in
-PlantMaster: een statusvierkantje (kleur uit `statusMap`: lijst `{ value, text, color }`
+Een **objectkaart** (`card`) toont een object als blok, voor tankoverzichten: een statusvierkantje (kleur uit `statusMap`: lijst `{ value, text, color }`
 op `statusAttr`; niet genoemde waarden blijven grijs), de titel, optioneel een
 niveaubalk (`level`: `attr`, `min`, `max`, `fill`), een waarde in de kop (`headValue`:
 `attr`, `unit`, `decimals`) en rijen (`rows`: `label`, `attr`, `unit`, `decimals`, `map`,
@@ -158,11 +157,11 @@ Een xfer is de koppeling tussen een tank en een lijn. De ingebouwde symbolen
 `Storing` en `Volgorde` (het nummertje rechtsonder) en openen de faceplate *Xfer*
 (aanvragen/vrijgeven op `Gevraagd`). Kleuren: actief groen, gevraagd lichtgroen
 knipperend, storing oranje knipperend, anders grijs. Andere attribuutnamen gaan via
-`attrMap`. Die vijf namen zijn een voorstel; in het Tetra Pak-standaardblok
+`attrMap`. Die vijf namen zijn een voorstel; in het standaardblok
 `_STD_PhaseXfer` horen ze vermoedelijk bij `SL_StatChar` = Q (gevraagd), `PL_StatChar` =
 R (actief), `RF` (storing), geen `IL` en `AllocationStatus` = 0 (vrij) en `QueIndex`
-(volgorde). Voor de echte PLC's maakt `ferrum step7 --plantmaster` objecten van template
-`TP_Xfer` die deze namen gebruiken, met de faceplate *TP Xfer*; zie `docs/plantmaster.md`.
+(volgorde). Voor de echte PLC's maakt `ferrum step7 --units` objecten van template
+`TP_Xfer` die deze namen gebruiken, met de faceplate *TP Xfer*; zie `docs/plc-units.md`.
 
 In de editor tekent **Tank/lijn-matrix…** (tab *Toevoegen*) zo'n overzicht in één keer:
 tanks als kolommen met een kaart, per lijn een horizontale leiding met een xfer op elk
