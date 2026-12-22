@@ -71,11 +71,12 @@ modules instead of loose tag lists.
   and faceplates.
 - **Alarms according to ISA-18.2:** limit and discrete alarms with priorities, deadband,
   acknowledgement and an alarm journal.
+- **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
+  and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
+  strips and pens shifted back in time to compare with yesterday or last week.
 - **Trend tool** with step-line rendering, steps shown as background, batch and phase
-  bands, alarms, alarm limit lines, operator actions and notes on the time axis, stacked
-  strips, time-shifted pens (compare with yesterday), batch comparison (up to 8 batches),
-  a step-text catalogue and a shared trend library. Min/max per pixel column keeps short
-  peaks visible over long periods.
+  bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
+  pixel column keeps short peaks visible over long periods.
 - **Process displays** with layers, SVG symbols and faceplates: an editor for displays,
   symbols and faceplates (per template, with ISA-88 phase commands), each versioned with
   SemVer and released to operators. Tank/line overviews with object cards and transfer
