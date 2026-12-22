@@ -20,6 +20,8 @@
 //! * Transfers: the request/release command (1073741824) toggles `Acquired`. An acquired
 //!   transfer is queued (`Gevraagd`) until its line runs production, then active, and
 //!   counts up its amount. A few transfers are interlocked.
+//! * Unit timers: the cleaned time left counts down (hours), the product time counts
+//!   up in minutes while the tank holds product.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -216,6 +218,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         p.set(t, "MaterialID", 1000.0 + (h % 40) as f64);
         p.set(t, "Estat", 1.0);
         p.set(t, "Cstat", 1.0);
+        p.set(t, "RemainTimeCleaned", 4.0 + (h % 68) as f64);
+        p.set(t, "ActualProductTime", (h % 3000) as f64);
         for prefix in ["Fill", "Empt", "Agit"] {
             phases.push(Phase {
                 unit: t.clone(),
@@ -286,6 +290,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let dt = 0.5;
     let mut rest: HashMap<String, f64> = HashMap::new();
+    // Seconds towards the next minute of product time, per tank.
+    let mut product_s: HashMap<String, f64> = HashMap::new();
     loop {
         tokio::time::sleep(Duration::from_millis(500)).await;
         for ph in &mut phases {
@@ -365,6 +371,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "Temp",
                 temp + (target - temp) * 0.05 + ((level * 7.0).sin() * 0.02),
             );
+            // Unit timers: cleaned time counts down in hours, product time up in minutes
+            // while there is product in the tank (reset when empty).
+            let clean = (p.get(t, "RemainTimeCleaned") - dt / 3600.0).max(0.0);
+            p.set(t, "RemainTimeCleaned", clean);
+            p.flag(t, "CleanedTimeWarning", clean < 2.0);
+            let minutes = product_s.entry(t.clone()).or_insert(0.0);
+            *minutes += dt;
+            if level < 2.0 {
+                p.set(t, "ActualProductTime", 0.0);
+                *minutes = 0.0;
+            } else if *minutes >= 60.0 {
+                *minutes -= 60.0;
+                p.set(t, "ActualProductTime", p.get(t, "ActualProductTime") + 1.0);
+            }
+            let product = p.get(t, "ActualProductTime");
+            p.flag(t, "ProductTimeWarning", product > 2400.0);
+            p.flag(t, "ProductTimeFault", product > 2880.0);
             p.flag(t, "LowLevel", level < 10.0);
             p.flag(t, "HighLevel", level > 90.0);
             p.flag(t, "Empty", level < 2.0);

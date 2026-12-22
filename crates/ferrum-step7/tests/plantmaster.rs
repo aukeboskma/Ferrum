@@ -67,6 +67,15 @@ fn tank_unit_and_phase() {
     assert_eq!(addr(&t, "Fill_State").as_deref(), Some("DB1201.DBW22:INT"));
     assert_eq!(addr(&t, "Fill_IL").as_deref(), Some("DB1201.DBX27.0"));
     assert_eq!(addr(&t, "Fill_StepNo").as_deref(), Some("DB1201.DBW30:INT"));
+    // Unit timers after the two transfer structs (34 + 2 * 60).
+    assert_eq!(
+        addr(&t, "RemainTimeCleaned").as_deref(),
+        Some("DB1201.DBD154:REAL")
+    );
+    assert_eq!(
+        addr(&t, "ActualProductTime").as_deref(),
+        Some("DB1201.DBD158:DINT")
+    );
     // No empty or agitate phase in this DB: disconnected.
     assert_eq!(addr(&t, "Empt_State"), None);
     assert_eq!(addr(&t, "Agit_C"), None);

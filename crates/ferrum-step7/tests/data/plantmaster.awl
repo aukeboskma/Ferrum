@@ -86,6 +86,8 @@ TITLE =Don't care
    Fill_Seq : "_STD_SeqType";
    PL110100_XferOut : "_USR_Xfer";
    PL110200_XferOut : "_USR_Xfer";
+   RemainTimeCleaned : REAL ;
+   ActualProductTime : DINT ;
   END_STRUCT ;
 BEGIN
 END_DATA_BLOCK
