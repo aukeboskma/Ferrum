@@ -13,7 +13,6 @@
 //! interlock texts of production units; [`params`] lists its parameters.
 
 pub mod awl;
-pub mod conditions;
 pub mod control_modules;
 pub mod params;
 pub mod symbols;

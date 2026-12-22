@@ -8,7 +8,7 @@
 //!   `<unit>_Recipes`: running and queued recipe, material, amounts and planned tanks;
 //! * attributes `IL1`, `IL2`, ... (interlocks) and `RF1`, ... (running faults) on phases
 //!   and transfers, for the conditions the program uses. The description of the attribute
-//!   is the text of the condition, see [`crate::conditions`];
+//!   is the text of the condition, see [`conditions`];
 //! * the step texts, from the comments of the step bits (`Prod_Step103 : BOOL; //Fill`).
 
 use std::collections::{BTreeMap, HashMap};
@@ -18,11 +18,13 @@ use ferrum_s7::S7Address;
 use serde::Serialize;
 
 use crate::awl::DbLayout;
-use crate::conditions::{Conditions, Path};
 use crate::units::{
     absolute, attribute, finish, io, members, most_common, offset, set_io, spec, Conversion, Kind,
     Options, Spec, LINE, XFER,
 };
+
+pub mod conditions;
+use conditions::{Conditions, Path};
 
 pub const UNIT: &str = "TP_Unit";
 pub const PHASE: &str = "TP_Fase";

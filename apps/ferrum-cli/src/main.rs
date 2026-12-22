@@ -871,7 +871,7 @@ fn step7_units(
     };
     let symbols = sym::parse(&read_text(symbols)?);
     let mut src = Source::default();
-    let mut conditions = ferrum_step7::conditions::Conditions::default();
+    let mut conditions = ferrum_step7::unit_phases::conditions::Conditions::default();
     for p in sources {
         let text = read_text(p)?;
         src.add(&text).with_context(|| format!("{}", p.display()))?;

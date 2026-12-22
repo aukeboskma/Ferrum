@@ -1,7 +1,7 @@
 //! Phases, recipe and conditions of a production unit. All tags are made up.
 
 use ferrum_model::{resolve_instance, Instance, Resolver};
-use ferrum_step7::conditions::Conditions;
+use ferrum_step7::unit_phases::conditions::Conditions;
 use ferrum_step7::unit_phases::{extend, Report};
 use ferrum_step7::units::{convert, Conversion, Options};
 use ferrum_step7::{layouts, symbols, Source};
