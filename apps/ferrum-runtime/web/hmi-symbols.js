@@ -259,7 +259,7 @@
     }
     return [...out].filter(([, l]) => l.length);
   }
-  // State shown in the palette: the PlantMaster valves only show their flow path when open.
+  // State shown in the palette: the block-style valves only show their flow path when open.
   function previewState(sym) {
     const i = sym.category === 'pm' ? (sym.states || []).findIndex(s => /^(open|draait|aan|actief)$/.test(s.name)) : -1;
     return i < 0 ? undefined : i;

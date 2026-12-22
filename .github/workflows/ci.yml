@@ -16,14 +16,33 @@ jobs:
         with:
           fetch-depth: 2
       - run: python3 scripts/changelog.py check
-      # Pull requests write in changelog.d/; only a release edits CHANGELOG.md.
+      # Pull requests write in changelog.d/; only a release edits CHANGELOG.md. Rewording
+      # existing lines (as many removed as added) is allowed, a new entry is not.
       - if: github.event_name == 'pull_request'
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- CHANGELOG.md &&
+          read -r added removed _ <<< "$(git diff --numstat HEAD^1 HEAD -- CHANGELOG.md)" || true
+          if [ "${added:-0}" != "${removed:-0}" ] &&
              ! git diff HEAD^1 HEAD -- Cargo.toml | grep -q '^+version = '; then
             echo "::error file=CHANGELOG.md::Put this entry in its own file in changelog.d/ (see changelog.d/README.md)"
             exit 1
           fi
+
+  names:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/names.py
+      # The title and text of the pull request and its commit messages are public too.
+      - if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          { printf '%s\n' "$TITLE" "$BRANCH" "$BODY"; git log --format=%B HEAD^1..HEAD^2; } |
+            python3 scripts/names.py --stdin
 
   check:
     runs-on: ubuntu-24.04

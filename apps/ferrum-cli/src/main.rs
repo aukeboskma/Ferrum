@@ -154,24 +154,24 @@ enum Cmd {
         /// Output file (default: standard output).
         #[arg(long)]
         csv: Option<PathBuf>,
-        /// Tetra Pak PlantMaster program: write templates and instances for tanks, lines
+        /// Program with standard unit blocks: write templates and instances for tanks, lines
         /// and transfers to this JSON file (for `ferrum import`) instead of a tag CSV.
         #[arg(long)]
-        plantmaster: Option<PathBuf>,
-        /// Tetra Pak PlantMaster program: write the parameters of valves, motors, units,
+        units: Option<PathBuf>,
+        /// Program with standard unit blocks: write the parameters of valves, motors, units,
         /// ... with address and source value to this CSV instead of a tag CSV. A name
         /// ending in `.json` gives templates and objects for `ferrum import` instead,
         /// with every attribute marked as a parameter (daily backup in the runtime).
         /// `--db` picks other DBs than those named `..._Par`.
-        #[arg(long, conflicts_with = "plantmaster")]
+        #[arg(long, conflicts_with = "units")]
         parameters: Option<PathBuf>,
-        /// PLC name for the instances (with --plantmaster or --parameters).
+        /// PLC name for the instances (with --units or --parameters).
         #[arg(long, default_value = "PLC1")]
         device: String,
-        /// Area instance to put the objects in (with --plantmaster or --parameters).
+        /// Area instance to put the objects in (with --units or --parameters).
         #[arg(long)]
         area: Option<String>,
-        /// PLC IP address: also write the device (with --plantmaster or --parameters).
+        /// PLC IP address: also write the device (with --units or --parameters).
         #[arg(long)]
         address: Option<String>,
         /// PLC rack and slot (S7-400 CPUs are usually in slot 3).
@@ -202,7 +202,7 @@ async fn main() -> Result<()> {
         operands,
         group,
         csv,
-        plantmaster,
+        units,
         parameters,
         device,
         area,
@@ -222,8 +222,8 @@ async fn main() -> Result<()> {
             scan_groups: [("default".to_string(), 1000)].into(),
             enabled: true,
         });
-        if let Some(out) = plantmaster {
-            return step7_plantmaster(
+        if let Some(out) = units {
+            return step7_units(
                 sources,
                 symbols.as_deref(),
                 out,
@@ -233,7 +233,7 @@ async fn main() -> Result<()> {
             );
         }
         if let Some(out) = parameters {
-            let opts = ferrum_step7::plantmaster::Options {
+            let opts = ferrum_step7::units::Options {
                 device: device.clone(),
                 area: area.clone(),
             };
@@ -721,7 +721,7 @@ fn step7_parameters(
     symbols: Option<&std::path::Path>,
     only: &[String],
     out: &std::path::Path,
-    opts: &ferrum_step7::plantmaster::Options,
+    opts: &ferrum_step7::units::Options,
     plc: Option<ferrum_model::Device>,
 ) -> Result<()> {
     use ferrum_step7::{params, symbols as sym, Source};
@@ -800,8 +800,8 @@ fn step7_parameters(
     Ok(())
 }
 
-/// `ferrum step7 --plantmaster`: Tetra Pak tanks, lines and transfers as a library JSON.
-fn step7_plantmaster(
+/// `ferrum step7 --units`: tanks, lines and transfers as a library JSON.
+fn step7_units(
     sources: &[PathBuf],
     symbols: Option<&std::path::Path>,
     out: &std::path::Path,
@@ -809,9 +809,9 @@ fn step7_plantmaster(
     area: Option<&str>,
     plc: Option<ferrum_model::Device>,
 ) -> Result<()> {
-    use ferrum_step7::{plantmaster, symbols as sym, Source};
+    use ferrum_step7::{symbols as sym, units, Source};
     let Some(symbols) = symbols else {
-        bail!("--plantmaster needs --symbols (DB numbers and xfer FB names)");
+        bail!("--units needs --symbols (DB numbers and xfer FB names)");
     };
     let symbols = sym::parse(&read_text(symbols)?);
     let mut src = Source::default();
@@ -823,11 +823,11 @@ fn step7_plantmaster(
     for p in &problems {
         eprintln!("warning: {p}");
     }
-    let opts = plantmaster::Options {
+    let opts = units::Options {
         device: device.to_string(),
         area: area.map(str::to_string),
     };
-    let mut conv = plantmaster::convert(&dbs, &symbols, &opts);
+    let mut conv = units::convert(&dbs, &symbols, &opts);
     conv.devices.extend(plc);
     let r = &conv.report;
     println!(

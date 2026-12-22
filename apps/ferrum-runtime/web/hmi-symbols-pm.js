@@ -1,6 +1,6 @@
-// Symbols in the style of Tetra Pak PlantMaster, loaded after hmi-symbols.js.
+// Symbols in block style, loaded after hmi-symbols.js.
 //
-// Drawn after a screen of the plant (Thermiser 1235) so operators recognise them. A valve is
+// Drawn like the screens operators already know, so they recognise them. A valve is
 // a small block with the flow path inside it: the path changes with the state (`showIn` on a
 // shape) and the block turns green when the valve is activated. Pipe connections are on a
 // 10-pixel grid: block 20x30, side ports at y = 10 and y = 20, top and bottom at x = 10.
@@ -17,7 +17,7 @@
   const ring = (x, y, d, o) => oval(x, y, d, d, Object.assign({ stroke: K, sw: 1.2, fill: 'none' }, o));
   const label = (x, y, t, size, o) => text(x, y, t, size, Object.assign({ color: K }, o));
 
-  // Dots of the PlantMaster legend; an object without these attributes shows none.
+  // Dots of the legend; an object without these attributes shows none.
   const markers = { sup: 'Onderdrukt', man: 'Hand', sim: 'Simulatie', flt: 'Fout' };
   const V = { faceplate: 'Klep', states: states.VALVE, markers }, M = { faceplate: 'Motor', states: states.MOTOR, markers };
   const SW = { states: states.SWITCH };
@@ -106,7 +106,7 @@
   link('Link to another display (out)', 'Naar beeld', 'PM verwijzing uit', true);
   link('Link from another display (in)', 'Van beeld', 'PM verwijzing in', false);
 
-  // Tags on the plant's screens: letters -> symbol in this style. `value` = a framed value.
+  // Tags on a display: letters -> symbol in this style. `value` = a framed value.
   H.symbolLibrary.PM_LETTERS = {
     PV: 'PM klep', HV: 'PM handklep', CV: 'PM regelklep NC', YV: 'PM ventiel', PU: 'PM pomp', TA: 'PM tank', WW: 'PM platensectie', HE: 'PM platensectie',
   };

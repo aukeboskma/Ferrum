@@ -40,12 +40,12 @@ en gebruikt Ferrum gewone PostgreSQL, zonder compressie. Voor een test maakt dat
 
 ## 3. Gesimuleerde PLC en eerste gebruiker
 
-Je hebt een importbestand nodig van `ferrum step7 --plantmaster` met PLC-adres
-`127.0.0.1:10103` (zie [plantmaster.md](plantmaster.md)). Zet het in je thuismap, vanaf
-Windows bijvoorbeeld met `scp plc1100-plantmaster.json naam@adres:`.
+Je hebt een importbestand nodig van `ferrum step7 --units` met PLC-adres
+`127.0.0.1:10103` (zie [plc-units.md](plc-units.md)). Zet het in je thuismap, vanaf
+Windows bijvoorbeeld met `scp plc1-units.json naam@adres:`.
 
 ```bash
-sudo deploy/setup-demo-screen.sh ~/plc1100-plantmaster.json
+sudo deploy/setup-demo-screen.sh ~/plc1-units.json
 ```
 
 Het script vraagt een wachtwoord voor het Ferrum-scherm, zet de objecten in Ferrum en start
@@ -61,7 +61,7 @@ Op *Live* staan de waarden van de gesimuleerde PLC, op *Objecten* de tanks, lijn
 Een procesbeeld maak je zo:
 
 1. *Procesbeelden* > *Beelden bewerken* > **Nieuw…**, geef een naam en klik *Maken*.
-2. Klik links op *Toevoegen* en dan op **Tank/lijn-matrix…** Vul bij *Tanks* in: `TA111100, TA111200, TA111300`. Laat de rest
+2. Klik links op *Toevoegen* en dan op **Tank/lijn-matrix…** Vul bij *Tanks* in: `TA100100, TA100200, TA100300` (of de tanks uit je eigen importbestand). Laat de rest
    staan en klik op *Tekenen*.
 3. **Opslaan…** met *meteen vrijgeven aan operators* aangevinkt.
 

@@ -1,5 +1,5 @@
 //! Drawing settings of an object that hold on every display, such as the lines inside a
-//! PlantMaster-style valve and the place of its tag name (see `web/hmi-valve.js`).
+//! block-style valve and the place of its tag name (see `web/hmi-valve.js`).
 //!
 //! | Route                    | Role     | Purpose                                         |
 //! |--------------------------|----------|-------------------------------------------------|
@@ -68,7 +68,7 @@ pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
     tx.commit().await
 }
 
-/// Settings of one valve, with the bit values of the PlantMaster faceplate.
+/// Settings of one valve, with the bit values of the valve faceplate.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ObjectConfig {

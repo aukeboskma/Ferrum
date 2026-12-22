@@ -9,8 +9,8 @@ each value that differs from the previous backup. It never writes a backup to th
 ## Which attributes are parameters
 
 Tick **Param.** for the attribute in its template (Engineering > Templates), save and
-deploy. For a Tetra Pak PlantMaster program, `ferrum step7 --parameters parameters.json`
-makes the objects for every parameter DB at once, see [plantmaster.md](plantmaster.md#parameters).
+deploy. For a program with standard unit blocks, `ferrum step7 --parameters parameters.json`
+makes the objects for every parameter DB at once, see [plc-units.md](plc-units.md#parameters).
 
 Use scan group `parameters` for them (the import does): a PLC that has no interval set
 for that group reads it once a minute. Set another interval on the PLC in Engineering if

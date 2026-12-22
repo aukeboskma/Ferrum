@@ -1,8 +1,8 @@
-// Configurable valve in the style of PlantMaster: which lines are drawn inside the block,
+// Configurable valve in block style: which lines are drawn inside the block,
 // with one value for "activated" and one for "deactivated", and where the tag name stands.
 //
 // The settings belong to the object, not to a display, and use the bit values of the
-// PlantMaster faceplate (tab Config), so existing settings can be taken over as they are:
+// valve faceplate (tab Config) of the existing system, so existing settings can be taken over as they are:
 //
 //   ports 1..512:  1 top, 2/4/8 right (high, middle, low), 16 bottom, 32/64/128 left (low,
 //                  middle, high), 256 centre line, 512 circle. Lying valve = turned 90 degrees.

@@ -2,16 +2,16 @@
 
 De editor (`/hmi/edit`, tab *Toevoegen*) heeft ruim honderd ingebouwde symbolen, in groepen
 en met een zoekveld. Ze staan in
-`apps/ferrum-runtime/web/hmi-symbols.js` en, voor de PlantMaster-stijl, `hmi-symbols-pm.js`.
+`apps/ferrum-runtime/web/hmi-symbols.js` en, voor de blokstijl, `hmi-symbols-pm.js`.
 
 ![Alle symbolen, met bij veel symbolen links de rusttoestand en rechts aan/open](images/symbol-library.png)
 
 ## Uitgangspunten
 
-- **Symboolstijl** (eigenschap van een beeld, `symbolStyle`). Standaard is *PlantMaster*:
+- **Symboolstijl** (eigenschap van een beeld, `symbolStyle`). Standaard is *blokstijl*:
   open of draait is groen, rust lichtgrijs, een klep- of pompfout geel. *ISA-101*
   (`isa101`): open of draait is donker, rust wit, kleur alleen bij een storing. Een
-  object op het beeld slepen kiest in de eerste stijl ook de PlantMaster-symbolen.
+  object op het beeld slepen kiest in de eerste stijl ook de bloksymbolen.
 - **ISA-5.1** is de basis voor de instrumentbollen en kleppen; waar een andere tekening op
   het scherm duidelijker is, wijkt de bibliotheek af. Instrumenten tonen de letters en het
   nummer van hun tag.
@@ -53,7 +53,7 @@ template gaat altijd voor.
 Overige meetletters (`TE`, `PT`, `LT`, `PI`, …) worden een instrument in het veld. De
 indeling volgt de tags op de P&ID's; hij staat in `BY_LETTERS` in `hmi-symbols.js`.
 
-In de PlantMaster-stijl geldt: `PV` een instelbaar klepblokje, `HV` handklep, `CV` regelklep
+In de blokstijl geldt: `PV` een instelbaar klepblokje, `HV` handklep, `CV` regelklep
 (NC), `YV` ventiel, `PU` pomp, `TA` tank, `WW` en `HE` platensectie, schakelaars een
 vierkantje met cirkel, en een meting met `PV`, `Value` of `Waarde` een waarde in een kader.
 
@@ -65,7 +65,7 @@ de tab *Config* van de faceplate en in de editor bij de eigenschappen van het sy
 op een lijntje, of typ de waarde. De instelling hoort bij het object: ze geldt op elk beeld,
 staat in tabel `hmi_object` en elke wijziging komt in de audit trail.
 
-De getallen zijn die van de tab Config in PlantMaster:
+De getallen zijn die van de tab Config in het bestaande bedieningssysteem:
 
 | Waarde | Poort (staand) | Utility type |
 |---|---|---|
@@ -80,7 +80,7 @@ Een liggende klep is dezelfde klep, 90 graden gedraaid. Veel kleppen tegelijk in
 met `POST /api/hmi/objects` (rol `engineer`, hoogstens 5000 per keer):
 
 ```json
-{ "objects": { "PV174621": { "open": 426, "closed": 170, "utility": 0, "h": 5, "v": 33 } } }
+{ "objects": { "PV300621": { "open": 426, "closed": 170, "utility": 0, "h": 5, "v": 33 } } }
 ```
 
 Merktekens bij kleppen en pompen: blauwe driehoek = faceplate open, gele driehoek =

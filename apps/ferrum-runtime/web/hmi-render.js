@@ -196,8 +196,8 @@ window.FerrumHMI = (() => {
     { text: 'Reset', value: 8, allowedIn: [2, 9, 11] },
   ];
 
-  // ---- Tetra Pak PlantMaster (TPM6): the phase status word is _STD_PLI_Stat read as WORD,
-  // the command is CtrlID << 16 (operator id in the low word). See ferrum-step7 plantmaster.
+  // ---- PLC programs with unit blocks (docs/plc-units.md): the phase status word is _STD_PLI_Stat read as WORD,
+  // the command is CtrlID << 16 (operator id in the low word). See ferrum-step7 units.
   const TP_STATES = [
     { value: 512, text: 'Idle' }, { value: 1152, text: 'Running' }, { value: 2048, text: 'Complete' },
     { value: 4224, text: 'Held' }, { value: 8192, text: 'Aborted' }, { value: 16384, text: 'Stopped' },
@@ -306,7 +306,7 @@ window.FerrumHMI = (() => {
         ] },
       ],
     },
-    // Tetra Pak transfer: status from the _USR_Xfer struct in the tank DB. Requesting is
+    // Transfer: status from the _USR_Xfer struct in the tank DB. Requesting is
     // the Acquire command (toggle, 16384 << 16) on Commando, which is read-only until
     // the template allows writing.
     'TP Xfer': {
@@ -510,14 +510,14 @@ window.FerrumHMI = (() => {
 
   // ---- symbol instance ----
   let clipSeq = 0;
-  // A display is drawn in PlantMaster colours (open/running green, rest light grey) unless its
+  // A display is drawn in block-style colours (open/running green, rest light grey) unless its
   // `symbolStyle` is 'isa101' (open/running dark, rest white).
   function styleFill(c, style, sym, state) {
     if (style === 'isa101') return c;
     if (sym?.markers && /^(storing|beide eindstanden)$/.test(state?.name)) return '#ffff00';
     return c === C.on ? '#00ff00' : c === C.off ? '#e6e6e6' : c;
   }
-  // PlantMaster marks: dots on the corners (alarm suppressed, manual, simulation, fault bit).
+  // Block-style marks: dots on the corners (alarm suppressed, manual, simulation, fault bit).
   const MARKS = { sup: ['#ff8000', 0, 0], man: ['#0000ff', 1, 0], sim: ['#ffffff', 0, 1], flt: ['#ffff00', 1, 1] };
   function drawMarks(e, g, sym, ctx, w, h) {
     if (ctx.editor || !e.object) return;
