@@ -16,10 +16,6 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
-- HTTPS in de runtime (`[api] tls = true`, rustls): eigen certificaat (`tls_cert`,
-  `tls_key`, herladen bij vervanging zonder herstart) of een zelfgemaakt certificaat in
-  `tls_dir` met de vingerafdruk in de log; `http_redirect` stuurt http door naar https.
-  Beveiligingsheaders op elke pagina, HSTS met HTTPS.
 - Store-and-forward naar schijf (nieuwe crate `ferrum-spool`, `[storage] spool_dir`):
   procesdata, alarmovergangen en audit-events die hun database niet bereiken gaan naar
   de lokale schijf en worden later in volgorde weggeschreven, ook na een herstart.
