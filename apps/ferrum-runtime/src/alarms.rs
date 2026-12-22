@@ -66,14 +66,23 @@ async fn script(text: &'static str) -> Response {
     (headers, text).into_response()
 }
 
+/// The user, when they have the right `function`.
+fn may(st: &ApiState, headers: &HeaderMap, function: &str) -> Result<String, Response> {
+    let user = require(st, headers, Role::Viewer)?;
+    match identify(st, headers) {
+        Some((_, role)) if crate::rights::allowed(st, &user, role, function) => Ok(user),
+        _ => Err((StatusCode::FORBIDDEN, format!("no right for `{function}`")).into_response()),
+    }
+}
+
 /// Right to acknowledge alarms (function `alarm.ack`).
 fn may_ack(st: &ApiState, headers: &HeaderMap) -> Result<String, Response> {
-    require(st, headers, Role::Operator)
+    may(st, headers, "alarm.ack")
 }
 
 /// Right to shelve alarms and to end it (function `alarm.shelve`).
 fn may_shelve(st: &ApiState, headers: &HeaderMap) -> Result<String, Response> {
-    require(st, headers, Role::Operator)
+    may(st, headers, "alarm.shelve")
 }
 
 async fn page(State(st): State<St>, headers: HeaderMap) -> Response {

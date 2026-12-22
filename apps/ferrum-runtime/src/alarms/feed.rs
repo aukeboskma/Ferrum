@@ -262,7 +262,7 @@ mod tests {
 
     #[tokio::test]
     async fn sends_changes_and_ends_shelving() {
-        let live = Live::new();
+        let live = Live::new(false);
         if let Ok(mut o) = live.objects.write() {
             *o = plant();
         }
