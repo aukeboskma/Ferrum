@@ -162,6 +162,7 @@
 
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/trend-objects.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -1118,11 +1119,10 @@ $('#tag-input').onkeydown = e => {
   else if (e.key === 'Enter') { const t = list[hl >= 0 ? hl : 0]; if (t) { addPen(t.name); e.target.value = ''; $('#suggest').hidden = true; } }
   else if (e.key === 'Escape') $('#suggest').hidden = true;
 };
-$('#add-object').onclick = () => {
-  let q = $('#tag-input').value.trim(); if (!q) return; if (!q.endsWith('.')) q += '.';
-  const list = catalog.filter(t => t.name.startsWith(q)); for (const t of list) addPen(t.name, { silent: true });
+$('#add-object').onclick = () => TrendObjects.open({ catalog, query: $('#tag-input').value.trim(), room: MAX_PENS - st.pens.length, add: list => {
+  for (const t of list) addPen(t, { silent: true });
   $('#tag-input').value = ''; $('#suggest').hidden = true; renderPens(); updateComparePenList(); saveUrl(); load();
-};
+} });
 $('#save-set').onclick = () => {
   $('#save-name').value = st.set?.name ?? ''; $('#save-folder').value = st.set?.folder ?? ''; $('#save-shared').checked = st.set?.shared ?? false; $('#save-err').textContent = '';
   $('#save-copy-row').hidden = !st.set?.can_edit; $('#save-copy').checked = false;
