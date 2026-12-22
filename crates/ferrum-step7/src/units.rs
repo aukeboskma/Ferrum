@@ -344,10 +344,12 @@ fn finish(
         a = a.deadband(d);
     }
     a.description = desc.to_string();
-    // The command word of a phase, `<phase>_C`.
-    if let Some(p) = a.name.strip_suffix("_C") {
-        let command = commands::phase(&format!("{p}_State"));
-        a = a.simulated_command(command);
+    // The command word of a phase: `<phase>_C`, or `C` when the phase is an object itself.
+    if let Some(p) = a.name.strip_suffix('C') {
+        if p.is_empty() || p.ends_with('_') {
+            let command = commands::phase(&format!("{p}State"));
+            a = a.simulated_command(command);
+        }
     }
     a
 }

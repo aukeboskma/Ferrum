@@ -532,14 +532,15 @@ impl Behaviour {
             let phases: Vec<Phase> = of("phase.command")
                 .into_iter()
                 .map(|(c, st)| {
-                    let p = st.strip_suffix("_State").unwrap_or(st);
+                    // `Fill_` for `Fill_State`; empty when the phase is an object itself.
+                    let p = st.strip_suffix("State").unwrap_or(st);
                     Phase {
                         names: [
                             c.to_string(),
                             st.to_string(),
-                            format!("{p}_StepNo"),
-                            format!("{p}_IL"),
-                            format!("{p}_RF"),
+                            format!("{p}StepNo"),
+                            format!("{p}IL"),
+                            format!("{p}RF"),
                         ],
                         machine: Machine::default(),
                     }
