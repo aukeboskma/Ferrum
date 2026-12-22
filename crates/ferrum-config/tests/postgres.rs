@@ -294,3 +294,35 @@ async fn preview_reports_versions_without_saving() {
         .await;
     assert!(bad.is_err());
 }
+
+#[tokio::test]
+async fn a_deleted_name_can_be_used_again() {
+    let Some(s) = store("again").await else {
+        return;
+    };
+    let all = Changes {
+        templates: vec![pomp()],
+        devices: vec![plc()],
+        instances: vec![Instance::new("P1", "Pomp")
+            .on_device("PLC1")
+            .param("db", 1)
+            .param("base", 0)],
+        ..Default::default()
+    };
+    let none = Changes {
+        delete_templates: vec!["Pomp".into()],
+        delete_instances: vec!["P1".into()],
+        delete_devices: vec!["PLC1".into()],
+        ..Default::default()
+    };
+    for version in ["1.0.0", "3.0.0", "5.0.0"] {
+        let preview = s.preview(&all).await.expect("preview");
+        let saved = s.save(&all, "eng", None).await.expect("save");
+        assert_eq!(preview.len(), saved.len());
+        assert!(preview.iter().chain(&saved).all(|x| x.to == v(version)));
+        let m = s.configured().await.expect("model");
+        assert_eq!(m.templates[0].version, v(version));
+        assert_eq!(m.instances[0].version, v(version));
+        s.save(&none, "eng", None).await.expect("delete");
+    }
+}

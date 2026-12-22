@@ -926,6 +926,12 @@
       "visible_help": "The whole group is hidden while this does not hold."
     },
     "name": "Name",
+    "tpl": {
+      "title": "Template",
+      "help_display": "For which objects this display is. Write {me} for the object, e.g. {me}.Level or {me}_CIP. Open it from a button as a popup and fill in the object there.",
+      "help_symbol": "Objects of this template, and of the ones derived from it, get this symbol when you drag them onto a display.",
+      "help_popup": "Only for a display of a template: the object that {me} stands for."
+    },
     "tree": {
       "filter": "Filter elements…",
       "hint": "All elements per layer, top first. Click selects, Shift+click adds. A click on the canvas selects a whole group, Ctrl+click one element in it.",
@@ -1095,6 +1101,132 @@
       "title": "Valve drawing",
       "utility": "Utility type",
       "utility_help": "With a utility type the port lines are not drawn."
+    }
+  },
+  "ide": {
+    "title": "Development",
+    "bulk": "All objects",
+    "bulk_tip": "Lists of all objects, bulk import from CSV or a Galaxy dump",
+    "close_confirm": "{name} has changes that are not saved. Close it anyway?",
+    "copy_of": "Copy of {name} v{version}",
+    "count": {
+      "one": "{count} object",
+      "other": "{count} objects"
+    },
+    "create": "Create",
+    "deploy": "Deploy",
+    "derive": "Derive from {name}",
+    "derive_title": "New template derived from {name}",
+    "duplicate": "Duplicate",
+    "duplicate_title": "Duplicate {name}",
+    "empty": {
+      "deployment": "Nothing yet.",
+      "derivation": "No templates yet.",
+      "model": "No objects yet. Drag a template to here, or choose New.",
+      "templates": "No templates yet. Choose New, or import them.",
+      "visuals": "No visuals yet. Choose New, or import them."
+    },
+    "err": {
+      "folder_exists": "There already is a folder with this name.",
+      "folder_gone": "This folder no longer exists. Choose Refresh.",
+      "folder_in_itself": "A folder cannot be moved into itself.",
+      "folder_name": "Give a name without / and without spaces around it.",
+      "items": "Too many items at once.",
+      "no_config_db": "This Ferrum has no configuration database ([config_db])."
+    },
+    "export": "Export",
+    "export_tip": "What you selected, as a JSON file",
+    "filter_attrs": "Filter attributes…",
+    "for_template": "For objects of {name}",
+    "gone": "Deleted, still running",
+    "imp": {
+      "bad": "{file} holds no templates, objects or visuals.",
+      "comment": "Imported",
+      "done": "Imported.",
+      "new": "new",
+      "new_version": "exists: becomes a new version",
+      "text": "Nothing starts running yet: deploy objects and release visuals when they are right. You can give a visual another name.",
+      "title": "Import"
+    },
+    "import": "Import",
+    "import_tip": "A file that was made with Export",
+    "in_use": "{name} is still used by {count}: {list}. Change or delete those first.",
+    "kind": "Kind of visual",
+    "kind_one": {
+      "display": "Display",
+      "faceplate": "Faceplate",
+      "symbol": "Symbol"
+    },
+    "kinds": {
+      "all": "All",
+      "display": "Displays",
+      "faceplate": "Faceplates",
+      "symbol": "Symbols"
+    },
+    "more": "And {count} more. Search for something more precise.",
+    "new": "+ New ▾",
+    "new_device": "New PLC",
+    "new_folder": "New folder",
+    "new_object": "New object",
+    "new_template": "New template",
+    "new_under": "New object under this one",
+    "no_changes": "Nothing has changed.",
+    "no_plc": "Without a PLC",
+    "off": "off",
+    "open": "Open",
+    "open_template": "Open its template",
+    "part": {
+      "general": "General"
+    },
+    "remove": "Delete",
+    "remove_folder": "Delete folder {name}",
+    "remove_folder_text": "Only the folder and the folders in it go. What is in them moves one folder up.",
+    "remove_text": "The old versions stay in the history. A running object stops at the next deploy.",
+    "remove_title": "Delete ({count})",
+    "remove_visual_text": "Operators no longer see it. All versions are kept in the database.",
+    "rename": "Rename",
+    "rename_folder": "Rename folder",
+    "rename_title": "Rename {name}",
+    "save_tab": "Save or close {name} first.",
+    "search": "Search…",
+    "show": "Show on the operator screen",
+    "start": {
+      "title": "Open something on the left",
+      "open": "Double-click opens a template, visual, object or PLC as a tab. The right mouse button shows what you can do with it.",
+      "folders": "Group templates and visuals in folders: make one with 📁+ and drag them into it. Hold Ctrl or Shift to take several.",
+      "drag": "Drag a template to the model to make an object of it.",
+      "state": "Dot: green is running, orange has a newer version than what is running, open is not running yet."
+    },
+    "state": {
+      "changed": "Changed since the last deploy",
+      "draft": "Not released",
+      "newer": "Newer version than the released one",
+      "none": "Not deployed",
+      "ok": "Deployed",
+      "released": "Released",
+      "removed": "Deleted, stops at the next deploy"
+    },
+    "summary": "{templates} templates · {instances} objects · {visuals} visuals",
+    "to_deploy": "{count} to deploy",
+    "under": "In {name}",
+    "used_in": "{name} is used in: {list}. Change it there too.",
+    "variant_of": "Variant of {name}",
+    "variant_title": "Variant of {name} for {template}",
+    "view": {
+      "deployment": "Deployment",
+      "derivation": "Derivation",
+      "model": "Model",
+      "templates": "Templates",
+      "visuals": "Visuals"
+    },
+    "visuals": {
+      "from": "Inherited from {name}",
+      "none": "None yet.",
+      "own": "Of this template",
+      "replaced": "replaced",
+      "used": "opens on a click",
+      "variant": "Make variant",
+      "variant_tip": "A copy of its own for {name}"
     }
   },
   "level": {

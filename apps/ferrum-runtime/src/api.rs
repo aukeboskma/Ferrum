@@ -93,6 +93,8 @@ pub struct Live {
 pub struct ObjectInfo {
     pub name: String,
     pub template: String,
+    /// Its template and the ones that is derived from, nearest first.
+    pub templates: Vec<String>,
     pub template_version: String,
     pub version: String,
     pub parent: Option<String>,
@@ -307,7 +309,9 @@ pub fn router(state: St) -> Router {
         .merge(crate::trend::routes())
         .merge(crate::i18n::routes())
         .merge(crate::hmi::routes())
+        .merge(crate::hmi_manage::routes())
         .merge(crate::hmi_object::routes())
+        .merge(crate::ide::routes())
         .merge(crate::parameters::routes())
         .merge(crate::session::routes())
         .merge(crate::users::routes())

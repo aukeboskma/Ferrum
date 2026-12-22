@@ -138,6 +138,7 @@ pub async fn fill(
         crate::users::migrate(c).await?;
         crate::hmi::migrate(c).await?;
         crate::hmi_object::migrate(c).await?;
+        crate::ide::migrate(c).await?;
         crate::steptext::migrate(c).await?;
         crate::trendlib::migrate_sets(c).await?;
     }
