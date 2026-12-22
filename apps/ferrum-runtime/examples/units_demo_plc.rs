@@ -22,6 +22,7 @@
 //!   counts up its amount. A few transfers are interlocked.
 //! * Unit timers: the cleaned time left counts down (hours), the product time counts
 //!   up in minutes while the tank holds product.
+//! * Control modules (valves, motors, I/O, controllers): see `demo_plc/control_modules.rs`.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -30,6 +31,9 @@ use ferrum_core::DataType;
 use ferrum_model::{Instance, Resolver, Template};
 use ferrum_s7::S7Address;
 use snap7_server::{DataStore, S7Server, ServerConfig};
+
+#[path = "demo_plc/control_modules.rs"]
+mod control_modules;
 
 const ACQUIRE: i32 = 1_073_741_824;
 const IDLE: i16 = 512;
@@ -273,17 +277,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    let mut cms = control_modules::start(&p, &instances);
+
     let server = S7Server::bind(ServerConfig {
         bind_addr: bind.parse()?,
         max_connections: 16,
     })
     .await?;
     println!(
-        "simulated PLC on {}: {} tanks, {} lines, {} transfers, {} addresses",
+        "simulated PLC on {}: {} tanks, {} lines, {} transfers, {} control modules, {} addresses",
         server.local_addr()?,
         tanks.len(),
         lines.len(),
         xfers.len(),
+        cms.len(),
         p.tags.len()
     );
     tokio::spawn(server.serve(p.s.clone()));
@@ -292,8 +299,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut rest: HashMap<String, f64> = HashMap::new();
     // Seconds towards the next minute of product time, per tank.
     let mut product_s: HashMap<String, f64> = HashMap::new();
+    let mut clock = 0.0;
     loop {
         tokio::time::sleep(Duration::from_millis(500)).await;
+        clock += dt;
+        control_modules::tick(&p, &mut cms, dt, clock);
         for ph in &mut phases {
             ph.tick(&p, dt);
         }

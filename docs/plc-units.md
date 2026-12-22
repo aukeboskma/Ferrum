@@ -3,7 +3,8 @@
 Some S7-400 programs are built from a library of standard blocks for units, with fixed
 data types such as `_STD_PLI_Stat` and `_USR_Xfer`. `ferrum step7 --units` turns such a program
 into Ferrum templates and objects for **tanks**, **lines** and **transfers (xfers)**, with
-the PLC addresses calculated from the AWL source.
+the PLC addresses calculated from the AWL source. The same run also makes the control
+modules (valves, motors, I/O, controllers): see [control-modules.md](control-modules.md).
 
 ```text
 ferrum step7 --symbols PLC1.ASC --units plc1.json \

@@ -1,0 +1,92 @@
+TYPE "_STD_Valve_Stat"
+  STRUCT
+   LowSeat_Fault : BOOL ;
+   UppSeat_Fault : BOOL ;
+   Main_Fault : BOOL ;
+   HW_Fault : BOOL ;
+   Ack_Fault : BOOL ;
+   UnAck_Fault : BOOL ;
+   Fault : BOOL ;
+   Reserved : BOOL ;
+   Spare_1_0 : BOOL ;
+   Spare_1_1 : BOOL ;
+   Spare_1_2 : BOOL ;
+   Spare_1_3 : BOOL ;
+   Spare_1_4 : BOOL ;
+   Spare_1_5 : BOOL ;
+   Spare_1_6 : BOOL ;
+   Spare_1_7 : BOOL ;
+   UppSeat_Act_FB : BOOL ;
+   LowSeat_Act_FB : BOOL ;
+   Alloc : BOOL ;
+   Main1Auto : BOOL ;
+   Main2_UppSeatAuto : BOOL ;
+   LowSeatAuto : BOOL ;
+   Spare_2_6 : BOOL ;
+   Spare_2_7 : BOOL ;
+   Sim_Mode : BOOL ;
+   Alarm_Supress_Mode : BOOL ;
+   Man_Mode : BOOL ;
+   Main1 : BOOL ;
+   Main2_UppSeat : BOOL ;
+   LowSeat : BOOL ;
+   Main_Act_FB : BOOL ;
+   Main_Deact_FB : BOOL ;
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_STD_AI_Stat"
+  STRUCT
+   Spare_0_0 : BOOL ;
+   Spare_0_1 : BOOL ;
+   OutOfRange_Fault : BOOL ;
+   HW_Fault : BOOL ;
+   Ack_Fault : BOOL ;
+   UnAck_Fault : BOOL ;
+   Fault : BOOL ;
+   Reserved : BOOL ;
+   Spare_1_0 : BOOL ;
+   Spare_1_1 : BOOL ;
+   Spare_1_2 : BOOL ;
+   Spare_1_3 : BOOL ;
+   Spare_1_4 : BOOL ;
+   Spare_1_5 : BOOL ;
+   Spare_1_6 : BOOL ;
+   Spare_1_7 : BOOL ;
+   Spare_2_0 : BOOL ;
+   Spare_2_1 : BOOL ;
+   Alloc : BOOL ;
+   Spare_2_3 : BOOL ;
+   Spare_2_4 : BOOL ;
+   Spare_2_5 : BOOL ;
+   Spare_2_6 : BOOL ;
+   Spare_2_7 : BOOL ;
+   Spare_3_0 : BOOL ;
+   Alarm_Supress_Mode : BOOL ;
+   Man_Mode : BOOL ;
+   Spare_3_3 : BOOL ;
+   Spare_3_4 : BOOL ;
+   Spare_3_5 : BOOL ;
+   Spare_3_6 : BOOL ;
+   Spare_3_7 : BOOL ;
+   EUValue : REAL ;
+   AutoEUValue : REAL ;
+  END_STRUCT ;
+END_TYPE
+
+DATA_BLOCK "Valve_S"
+  STRUCT
+   PV300621 : "_STD_Valve_Stat";
+   Spare1 : "_STD_Valve_Stat";
+   PV300622 : "_STD_Valve_Stat";
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "AI_S"
+  STRUCT
+   TT300101 : "_STD_AI_Stat";
+   PT300102 : "_STD_AI_Stat";
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK

@@ -8,9 +8,11 @@
 //!   member gets its absolute address.
 //!
 //! [`units`] turns the layouts of a program with standard unit blocks into Ferrum
-//! templates and instances for tanks, lines and transfers; [`params`] lists its parameters.
+//! templates and instances for tanks, lines and transfers, [`control_modules`] for its
+//! valves, motors, I/O and controllers; [`params`] lists its parameters.
 
 pub mod awl;
+pub mod control_modules;
 pub mod params;
 pub mod symbols;
 pub mod units;
