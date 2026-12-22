@@ -25,6 +25,7 @@ werkt, staat bovenaan.
   Bij importeren kies je per regel of hij meegaat; een visualisatie kan een andere naam
   krijgen. Er gaat niets draaien door te importeren.
 - **Alle objecten:** de lijsten met bulk-import uit CSV of een Galaxy-dump.
+- **IO-lijst:** alle PLC-adressen met een tagnaam, zie [io-list.md](io-list.md).
 
 De stip voor een object: groen draait, oranje heeft een nieuwere versie dan wat er draait,
 open draait nog niet, rood is verwijderd en stopt bij de volgende deploy. Bij een

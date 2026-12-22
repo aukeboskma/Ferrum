@@ -13,6 +13,7 @@
 //! object from what changed (see `ferrum_model::versioning`). A template
 //! change bumps every instance whose tags change because of it.
 
+pub mod io;
 mod recreate;
 
 use chrono::{DateTime, Utc};
@@ -85,6 +86,9 @@ pub struct Changes {
     pub delete_templates: Vec<String>,
     #[serde(default)]
     pub delete_devices: Vec<String>,
+    /// Changes to the central I/O list.
+    #[serde(default, skip_serializing_if = "io::IoChanges::is_empty")]
+    pub io: io::IoChanges,
 }
 
 /// One object written by [`ConfigStore::save`].
@@ -257,12 +261,24 @@ impl ConfigStore {
         user: &str,
         comment: Option<&str>,
     ) -> Result<Vec<Saved>, ConfigError> {
-        self.save_inner(changes, user, comment, false).await
+        Ok(self.save_inner(changes, user, comment, false).await?.0)
+    }
+
+    /// Like [`ConfigStore::save`] (or [`ConfigStore::preview`] with `dry_run`), and also
+    /// returns what changed in the I/O list.
+    pub async fn save_with_io(
+        &self,
+        changes: &Changes,
+        user: &str,
+        comment: Option<&str>,
+        dry_run: bool,
+    ) -> Result<(Vec<Saved>, Vec<io::IoSaved>), ConfigError> {
+        self.save_inner(changes, user, comment, dry_run).await
     }
 
     /// Validate `changes` and return what [`ConfigStore::save`] would save, without writing.
     pub async fn preview(&self, changes: &Changes) -> Result<Vec<Saved>, ConfigError> {
-        self.save_inner(changes, "", None, true).await
+        Ok(self.save_inner(changes, "", None, true).await?.0)
     }
 
     async fn save_inner(
@@ -271,7 +287,7 @@ impl ConfigStore {
         user: &str,
         comment: Option<&str>,
         dry_run: bool,
-    ) -> Result<Vec<Saved>, ConfigError> {
+    ) -> Result<(Vec<Saved>, Vec<io::IoSaved>), ConfigError> {
         let old = self.configured().await?;
         let mut new = old.clone();
         upsert(&mut new.templates, &changes.templates, |t| &t.name);
@@ -283,6 +299,8 @@ impl ConfigStore {
             .retain(|t| !changes.delete_templates.contains(&t.name));
         new.devices
             .retain(|d| !changes.delete_devices.contains(&d.name));
+
+        let linked = io::prepare(&*self.client.lock().await, changes, &mut new).await?;
 
         let old_templates: HashMap<&str, &Template> =
             old.templates.iter().map(|t| (t.name.as_str(), t)).collect();
@@ -373,6 +391,13 @@ impl ConfigStore {
             }
         }
         new.instances = new_instances;
+        // Allowed (the list may follow later), but never silently.
+        for s in saved.iter_mut().filter(|s| s.kind == Kind::Instance) {
+            for (attribute, tag) in linked.missing.get(&s.name).into_iter().flatten() {
+                s.details
+                    .push(format!("`{attribute}`: `{tag}` is not in the I/O list"));
+            }
+        }
 
         // Devices carry no version in their definition; any change is a patch.
         let mut device_versions: BTreeMap<String, Version> = BTreeMap::new();
@@ -454,7 +479,7 @@ impl ConfigStore {
 
         recreate::continue_versions(&*self.client.lock().await, &mut saved, &mut new).await?;
         if dry_run {
-            return Ok(saved);
+            return Ok((saved, linked.saved));
         }
         // Write.
         let mut c = self.client.lock().await;
@@ -521,9 +546,15 @@ impl ConfigStore {
                     .await?;
             }
         }
+        io::write(&tx, &linked.saved, user).await?;
         tx.commit().await?;
-        info!(user, objects = saved.len(), "configuration saved");
-        Ok(saved)
+        info!(
+            user,
+            objects = saved.len(),
+            io = linked.saved.len(),
+            "configuration saved"
+        );
+        Ok((saved, linked.saved))
     }
 
     /// Deploy the configured model to `node`. With `dry_run` only the plan is returned.
@@ -782,5 +813,6 @@ async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
         )
         .await?;
     }
+    io::migrate(&tx).await?;
     tx.commit().await
 }

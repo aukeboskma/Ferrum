@@ -436,6 +436,9 @@ voor objecten kan hier ook, zonder bestanden:
 - **Templates**: niveau, overerving, parameters, attributen (type, adrespatroon,
   toegang, loggen, deadband, scangroep, rol), alarmen per attribuut, Python-scripts en
   de batchkoppeling (ISA-88).
+- **IO-lijst** (link bovenaan, `/io`): alle PLC-adressen op één plek onder een tagnaam.
+  In een adresveld kies je met `@TAGNAAM` een tag; het adres staat eronder. Importeren,
+  in bulk koppelen en ongebruikte IO vinden: zie [io-list.md](io-list.md).
 - **PLC's**: IP-adres, rack/slot, PDU, aan/uit en scangroepen met hun interval.
 - **Deploy**: het plan (wat erbij komt, wijzigt of verdwijnt), deployen met opmerking
   en de laatste deploys.

@@ -16,6 +16,7 @@ bytes.workspace = true
 chrono.workspace = true
 futures-util = "0.3"
 clap = { workspace = true, features = ["env"] }
+calamine = "0.35"
 ferrum-audit.workspace = true
 ferrum-aveva.workspace = true
 ferrum-alarms.workspace = true
@@ -29,6 +30,7 @@ ferrum-historian.workspace = true
 ferrum-mqtt.workspace = true
 ferrum-s7.workspace = true
 ferrum-spool.workspace = true
+ferrum-step7.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["signal", "process"] }

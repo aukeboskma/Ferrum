@@ -28,6 +28,8 @@ mod hmi_manage;
 mod hmi_object;
 mod i18n;
 mod ide;
+mod io;
+mod io_import;
 mod logfilter;
 mod mqtt;
 mod parameters;

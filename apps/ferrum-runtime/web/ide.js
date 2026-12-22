@@ -430,6 +430,7 @@
     },
     import() { $('#file').click(); },
     bulk() { openTab({ id: 'all', kind: 'all', name: '', title: T('ide.bulk'), url: '/eng?embed=1&kind=all' }); },
+    io() { openTab({ id: 'io', kind: 'all', name: '', title: T('io.title'), url: '/io?embed=1' }); },
     deploy() { openTab({ id: 'deploy', kind: 'deploy', name: '', title: T('ide.deploy'), url: '/eng?embed=1&kind=deploy' }); },
     async refresh() { await load(); send(null, 'reload'); },
     new(ev) { const b = ev.currentTarget.getBoundingClientRect(); menu(b.left, b.bottom + 2, newItems()); },
@@ -643,7 +644,7 @@
     } catch (e) { $('#start').replaceChildren(el('p', { className: 'err', textContent: e.message })); return; }
     const kept = store.get('tabs', { open: [] });
     for (const t of kept.open || []) {
-      if (t.id === 'deploy' || t.id === 'all') ACT[t.id === 'all' ? 'bulk' : 'deploy'](); else if (exists(t)) tabs.push({ ...t, title: t.name, url: url(t.kind, t.name) });
+      if (t.id === 'io') ACT.io(); else if (t.id === 'deploy' || t.id === 'all') ACT[t.id === 'all' ? 'bulk' : 'deploy'](); else if (exists(t)) tabs.push({ ...t, title: t.name, url: url(t.kind, t.name) });
     }
     show(tabs.find(t => t.id === kept.current) || null);
   }

@@ -55,10 +55,13 @@ pub fn routes() -> Router<St> {
 }
 
 /// Largest request the engineering API accepts (a Galaxy dump of a big plant, as base64).
-const BODY_LIMIT: usize = 512 * 1024 * 1024;
+pub const BODY_LIMIT: usize = 512 * 1024 * 1024;
 
 /// Check the role and that a configuration database is configured.
-fn engineer(st: &ApiState, headers: &HeaderMap) -> Result<(String, Arc<ConfigStore>), Response> {
+pub fn engineer(
+    st: &ApiState,
+    headers: &HeaderMap,
+) -> Result<(String, Arc<ConfigStore>), Response> {
     let user = require(st, headers, Role::Engineer)?;
     match &st.config {
         Some(c) => Ok((user, c.clone())),
@@ -71,7 +74,7 @@ fn engineer(st: &ApiState, headers: &HeaderMap) -> Result<(String, Arc<ConfigSto
 }
 
 /// Map a configuration error to a response the screen can show.
-fn fail(e: ConfigError) -> Response {
+pub fn fail(e: ConfigError) -> Response {
     match e {
         ConfigError::Invalid(errs) => (
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -157,8 +160,12 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
         Err(r) => return r,
     };
     let comment = req.comment.as_deref().filter(|c| !c.trim().is_empty());
-    match store.save(&req.changes, &user, comment).await {
-        Ok(saved) => {
+    match store
+        .save_with_io(&req.changes, &user, comment, false)
+        .await
+    {
+        Ok((saved, io)) => {
+            crate::io::audit_saved(&st, &io, &user, comment).await;
             audit_saved(&st, &saved, &user, comment).await;
             Json(json!({ "saved": saved })).into_response()
         }
@@ -173,7 +180,7 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
     }
 }
 
-async fn audit_saved(st: &ApiState, saved: &[Saved], user: &str, comment: Option<&str>) {
+pub async fn audit_saved(st: &ApiState, saved: &[Saved], user: &str, comment: Option<&str>) {
     let mut events = Vec::with_capacity(saved.len());
     for s in saved {
         let mut e = AuditEvent::new(
@@ -233,7 +240,7 @@ async fn tags(State(st): State<St>, headers: HeaderMap, Query(q): Query<InstQ>) 
                     });
                     json!({
                         "name": t.name, "attribute": t.attribute, "data_type": t.data_type.to_string(),
-                        "device": t.device, "address": t.address.as_ref().map(|a| a.to_string()),
+                        "device": t.device, "address": t.address.as_ref().map(|a| a.to_string()), "io_tag": t.io_tag,
                         "access": t.access, "historize": t.historize, "log_deadband": t.log_deadband,
                         "publish": t.publish, "publish_deadband": t.publish_deadband, "mqtt_topic": mqtt_topic,
                         "scan_group": t.scan_group, "unit": t.unit, "alarms": t.alarms.len(),

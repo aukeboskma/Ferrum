@@ -298,7 +298,9 @@ async fn copy_table(src: &Tx<'_>, dst: &Tx<'_>, table: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ferrum_config::io::IoChanges;
     use ferrum_core::DataType;
+    use ferrum_model::io::IoPoint;
     use ferrum_model::{Attribute, Device, DeviceKind, EquipmentLevel, Instance, Template};
 
     #[test]
@@ -333,7 +335,7 @@ mod tests {
             let store = ConfigStore::connect(&from).await?;
             let changes = Changes {
                 templates: vec![Template::new("Tank", EquipmentLevel::Unit)
-                    .attr(Attribute::new("PV", DataType::Real).io("DB1.DBD0"))],
+                    .attr(Attribute::new("PV", DataType::Real).io("@{name}.PV"))],
                 devices: vec![Device {
                     name: "PLC1".into(),
                     kind: DeviceKind::S7 {
@@ -346,6 +348,16 @@ mod tests {
                     enabled: true,
                 }],
                 instances: vec![Instance::new("TA1", "Tank").on_device("PLC1")],
+                io: IoChanges {
+                    upsert: vec![IoPoint {
+                        name: "TA1.PV".into(),
+                        device: "PLC1".into(),
+                        address: "DB1.DBD0".into(),
+                        data_type: DataType::Real,
+                        description: String::new(),
+                    }],
+                    ..Default::default()
+                },
                 ..Default::default()
             };
             store.save(&changes, "eng", None).await?;
@@ -368,6 +380,8 @@ mod tests {
                 let copy = ConfigStore::connect(&to).await?;
                 let m = copy.configured().await?;
                 assert_eq!(m.instances.len(), 1);
+                assert_eq!(copy.io_points().await?, store.io_points().await?);
+                assert_eq!(copy.io_points().await?.len(), 1);
                 assert!(copy.latest_deployment("demo").await?.is_none());
                 if kind == EnvKind::Simulation {
                     // Runs at once; the PLC keeps its settings, the runtime redirects it.
