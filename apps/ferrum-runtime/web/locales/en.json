@@ -1075,6 +1075,112 @@
       "utility_help": "With a utility type the port lines are not drawn."
     }
   },
+  "ide": {
+    "title": "Development",
+    "bulk": "All objects",
+    "bulk_tip": "Lists of all objects, bulk import from CSV or a Galaxy dump",
+    "close_confirm": "{name} has changes that are not saved. Close it anyway?",
+    "copy_of": "Copy of {name} v{version}",
+    "count": {
+      "one": "{count} object",
+      "other": "{count} objects"
+    },
+    "create": "Create",
+    "deploy": "Deploy",
+    "derive": "Derive from {name}",
+    "derive_title": "New template derived from {name}",
+    "duplicate": "Duplicate",
+    "duplicate_title": "Duplicate {name}",
+    "empty": {
+      "deployment": "Nothing yet.",
+      "derivation": "No templates yet.",
+      "model": "No objects yet. Drag a template to here, or choose New.",
+      "templates": "No templates yet. Choose New, or import them.",
+      "visuals": "No visuals yet. Choose New, or import them."
+    },
+    "err": {
+      "folder_exists": "There already is a folder with this name.",
+      "folder_gone": "This folder no longer exists. Choose Refresh.",
+      "folder_in_itself": "A folder cannot be moved into itself.",
+      "folder_name": "Give a name without / and without spaces around it.",
+      "items": "Too many items at once.",
+      "no_config_db": "This Ferrum has no configuration database ([config_db])."
+    },
+    "export": "Export",
+    "export_tip": "What you selected, as a JSON file",
+    "filter_attrs": "Filter attributes…",
+    "for_template": "For objects of {name}",
+    "gone": "Deleted, still running",
+    "imp": {
+      "bad": "{file} holds no templates, objects or visuals.",
+      "comment": "Imported",
+      "done": "Imported.",
+      "new": "new",
+      "new_version": "exists: becomes a new version",
+      "text": "Nothing starts running yet: deploy objects and release visuals when they are right. You can give a visual another name.",
+      "title": "Import"
+    },
+    "import": "Import",
+    "import_tip": "A file that was made with Export",
+    "in_use": "{name} is still used by {count}: {list}. Change or delete those first.",
+    "kind": "Kind of visual",
+    "kinds": {
+      "all": "All",
+      "display": "Displays",
+      "faceplate": "Faceplates",
+      "symbol": "Symbols"
+    },
+    "more": "And {count} more. Search for something more precise.",
+    "new": "+ New ▾",
+    "new_device": "New PLC",
+    "new_folder": "New folder",
+    "new_object": "New object",
+    "new_template": "New template",
+    "new_under": "New object under this one",
+    "no_changes": "Nothing has changed.",
+    "no_plc": "Without a PLC",
+    "off": "off",
+    "open": "Open",
+    "open_template": "Open its template",
+    "part": {
+      "general": "General"
+    },
+    "remove": "Delete",
+    "remove_folder": "Delete folder {name}",
+    "remove_folder_text": "Only the folder and the folders in it go. What is in them moves one folder up.",
+    "remove_text": "The old versions stay in the history. A running object stops at the next deploy.",
+    "remove_title": "Delete ({count})",
+    "rename": "Rename",
+    "rename_folder": "Rename folder",
+    "search": "Search…",
+    "show": "Show on the operator screen",
+    "start": {
+      "title": "Open something on the left",
+      "open": "Double-click opens a template, visual, object or PLC as a tab. The right mouse button shows what you can do with it.",
+      "folders": "Group templates and visuals in folders: make one with 📁+ and drag them into it. Hold Ctrl or Shift to take several.",
+      "drag": "Drag a template to the model to make an object of it.",
+      "state": "Dot: green is running, orange has a newer version than what is running, open is not running yet."
+    },
+    "state": {
+      "changed": "Changed since the last deploy",
+      "draft": "Not released",
+      "newer": "Newer version than the released one",
+      "none": "Not deployed",
+      "ok": "Deployed",
+      "released": "Released",
+      "removed": "Deleted, stops at the next deploy"
+    },
+    "summary": "{templates} templates · {instances} objects · {visuals} visuals",
+    "to_deploy": "{count} to deploy",
+    "under": "In {name}",
+    "view": {
+      "deployment": "Deployment",
+      "derivation": "Derivation",
+      "model": "Model",
+      "templates": "Templates",
+      "visuals": "Visuals"
+    }
+  },
   "level": {
     "area": "area",
     "control_module": "control module",

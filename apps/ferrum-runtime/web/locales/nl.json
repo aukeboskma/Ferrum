@@ -1075,6 +1075,112 @@
       "utility_help": "Met een utility type worden de poortlijntjes niet getekend."
     }
   },
+  "ide": {
+    "title": "Ontwikkelomgeving",
+    "bulk": "Alle objecten",
+    "bulk_tip": "Lijsten van alle objecten, in bulk importeren uit CSV of een Galaxy-dump",
+    "close_confirm": "{name} heeft wijzigingen die niet zijn opgeslagen. Toch sluiten?",
+    "copy_of": "Kopie van {name} v{version}",
+    "count": {
+      "one": "{count} object",
+      "other": "{count} objecten"
+    },
+    "create": "Aanmaken",
+    "deploy": "Deploy",
+    "derive": "Afgeleide van {name}",
+    "derive_title": "Nieuwe template, afgeleid van {name}",
+    "duplicate": "Dupliceren",
+    "duplicate_title": "{name} dupliceren",
+    "empty": {
+      "deployment": "Nog niets.",
+      "derivation": "Nog geen templates.",
+      "model": "Nog geen objecten. Sleep een template hierheen of kies Nieuw.",
+      "templates": "Nog geen templates. Kies Nieuw of importeer ze.",
+      "visuals": "Nog geen visualisaties. Kies Nieuw of importeer ze."
+    },
+    "err": {
+      "folder_exists": "Er is al een map met deze naam.",
+      "folder_gone": "Deze map bestaat niet meer. Kies Verversen.",
+      "folder_in_itself": "Een map kan niet in zichzelf.",
+      "folder_name": "Geef een naam zonder / en zonder spaties eromheen.",
+      "items": "Te veel tegelijk.",
+      "no_config_db": "Deze Ferrum heeft geen configuratiedatabase ([config_db])."
+    },
+    "export": "Exporteren",
+    "export_tip": "Wat je hebt geselecteerd, als JSON-bestand",
+    "filter_attrs": "Attributen filteren…",
+    "for_template": "Voor objecten van {name}",
+    "gone": "Verwijderd, draait nog",
+    "imp": {
+      "bad": "In {file} staan geen templates, objecten of visualisaties.",
+      "comment": "Geïmporteerd",
+      "done": "Geïmporteerd.",
+      "new": "nieuw",
+      "new_version": "bestaat al: wordt een nieuwe versie",
+      "text": "Er gaat nog niets draaien: deploy objecten en geef visualisaties vrij als ze goed zijn. Een visualisatie kun je een andere naam geven.",
+      "title": "Importeren"
+    },
+    "import": "Importeren",
+    "import_tip": "Een bestand dat met Exporteren is gemaakt",
+    "in_use": "{name} wordt nog gebruikt door {count}: {list}. Wijzig of verwijder die eerst.",
+    "kind": "Soort visualisatie",
+    "kinds": {
+      "all": "Alles",
+      "display": "Beelden",
+      "faceplate": "Faceplates",
+      "symbol": "Symbolen"
+    },
+    "more": "En nog {count}. Zoek preciezer.",
+    "new": "+ Nieuw ▾",
+    "new_device": "Nieuwe PLC",
+    "new_folder": "Nieuwe map",
+    "new_object": "Nieuw object",
+    "new_template": "Nieuwe template",
+    "new_under": "Nieuw object hieronder",
+    "no_changes": "Er is niets gewijzigd.",
+    "no_plc": "Zonder PLC",
+    "off": "uit",
+    "open": "Openen",
+    "open_template": "Template openen",
+    "part": {
+      "general": "Algemeen"
+    },
+    "remove": "Verwijderen",
+    "remove_folder": "Map {name} verwijderen",
+    "remove_folder_text": "Alleen de map en de mappen erin verdwijnen. Wat erin zit, gaat naar de map erboven.",
+    "remove_text": "De oude versies blijven in de historie. Een draaiend object stopt bij de volgende deploy.",
+    "remove_title": "Verwijderen ({count})",
+    "rename": "Hernoemen",
+    "rename_folder": "Map hernoemen",
+    "search": "Zoeken…",
+    "show": "Bekijken in het bedienscherm",
+    "start": {
+      "title": "Open links iets",
+      "open": "Dubbelklikken opent een template, visualisatie, object of PLC als tabblad. De rechtermuisknop laat zien wat je ermee kunt.",
+      "folders": "Groepeer templates en visualisaties in mappen: maak er een met 📁+ en sleep ze erin. Houd Ctrl of Shift ingedrukt om er meer te kiezen.",
+      "drag": "Sleep een template naar het model om er een object van te maken.",
+      "state": "Stip: groen draait, oranje heeft een nieuwere versie dan wat er draait, open draait nog niet."
+    },
+    "state": {
+      "changed": "Gewijzigd sinds de laatste deploy",
+      "draft": "Niet vrijgegeven",
+      "newer": "Nieuwere versie dan de vrijgegeven versie",
+      "none": "Niet gedeployd",
+      "ok": "Gedeployd",
+      "released": "Vrijgegeven",
+      "removed": "Verwijderd, stopt bij de volgende deploy"
+    },
+    "summary": "{templates} templates · {instances} objecten · {visuals} visualisaties",
+    "to_deploy": "{count} te deployen",
+    "under": "In {name}",
+    "view": {
+      "deployment": "Deployment",
+      "derivation": "Afgeleiden",
+      "model": "Model",
+      "templates": "Templates",
+      "visuals": "Visualisaties"
+    }
+  },
   "level": {
     "area": "gebied",
     "control_module": "control module",
