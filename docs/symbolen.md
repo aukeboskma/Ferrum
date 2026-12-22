@@ -57,6 +57,16 @@ In de blokstijl geldt: `PV` een instelbaar klepblokje, `HV` handklep, `CV` regel
 (NC), `YV` ventiel, `PU` pomp, `TA` tank, `WW` en `HE` platensectie, schakelaars een
 vierkantje met cirkel, en een meting met `PV`, `Value` of `Waarde` een waarde in een kader.
 
+## Parameters van de bloksymbolen
+
+- *Tank, geïsoleerd* en *Platenwisselaar, sectie* worden groen als `Actief` waar is. Met de
+  parameters `Actief` (attribuut) en `ActiefBij` (waarde) volgt een sectie iets anders,
+  bijvoorbeeld de fase van een unit: `Prod_State` en `1152`.
+- `Boven` en `Onder` zijn de kleuren van de twee stromen door een platensectie.
+- `NiveauMax` is de waarde waarbij de tank vol getekend wordt (standaard 100).
+- `Rand` is de lijnkleur van een verwijzing naar een ander beeld; grijs voor een leiding
+  zonder eigen beeld.
+
 ## Klep per object instellen
 
 Bij het symbool *Klep, per object instelbaar* bepaalt een engineer welke lijntjes in het

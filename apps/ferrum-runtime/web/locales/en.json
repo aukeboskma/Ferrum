@@ -552,6 +552,10 @@
     "copy_kind": "Copying only works between documents of the same kind.",
     "copy_of": "copy of {name}",
     "create": "Create",
+    "crossings": "Pipe crossings",
+    "crossings_gap": "Interrupt the horizontal pipe",
+    "crossings_help": "Where two pipes cross without a connection. A pipe that ends on another one stays connected.",
+    "crossings_through": "Draw both through",
     "ct": {
       "buttons": "Buttons",
       "phase": "Phase (ISA-88)",
