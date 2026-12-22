@@ -899,7 +899,7 @@ async function loadLibrary() { try { library = await api('/api/trend/sets'); } c
 function showSetName() { $('#set-name').innerHTML = st.set ? `<span class="pill">${st.set.shared ? '👥 ' : ''}${esc((st.set.folder ? st.set.folder + ' / ' : '') + st.set.name)}</span>` : ''; }
 function renderLibrary() {
   const q = $('#lib-search').value.trim().toLowerCase(); const body = $('#lib-rows'); body.textContent = '';
-  const list = library.filter(x => !q || `${x.folder} ${x.name} ${x.owner}`.toLowerCase().includes(q));
+  const list = library.filter(x => !x.definition?.group && (!q || `${x.folder} ${x.name} ${x.owner}`.toLowerCase().includes(q)));
   let folder = null;
   for (const x of list) {
     if (x.folder !== folder) { folder = x.folder; const h = document.createElement('tr'); h.innerHTML = `<td colspan="4" class="small muted" style="padding-top:10px"><b>${esc(folder || T('trend.lib.no_folder'))}</b></td>`; body.appendChild(h); }

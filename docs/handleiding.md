@@ -283,6 +283,10 @@ per pen wijzigen.
   van het object en alles eronder: kinderen in het model en objecten met de naam als
   deel (WW100100_CIP, TA100101_WW100100_Xfer). Filter op soort of tekst; het begint met
   de eigen feiten en de stap van het object, binnen het maximum van 16 pennen.
+  *Opslaan als groep* bewaart de keuze als groep (bv. Temperaturen) met `{object}` in
+  plaats van de objectnaam; kies daarna een ander object van hetzelfde template en de
+  groep vinkt daar dezelfde tags aan. Groepen staan in de trendbibliotheek, eventueel
+  gedeeld.
 - **Trendbibliotheek** (*Trends…* en *Opslaan*): trends staan in de configuratiedatabase
   (`trend_set`) in mappen, dus op elke werkplek te vinden. Een operator of engineer kan
   een trend delen met iedereen; een gedeelde trend wijzigt alleen de eigenaar of een

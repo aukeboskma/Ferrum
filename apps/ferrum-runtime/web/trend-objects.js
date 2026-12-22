@@ -8,6 +8,11 @@
 // TA100101_WW100100_Xfer): the plant names phases and xfers that way. A large object can
 // have thousands of attributes, so the list filters by kind and text and starts with a
 // small selection: the object's own facts and its step.
+//
+// A group is a saved selection relative to an object: the tag names with the object's name
+// replaced by {object} ("{object}.TT01.PV", "{object}_CIP.TT.PV"), kept with the template of
+// the object it was made on. It is stored as a trend in the trend library (definition.group),
+// so a group made on one tank works for every tank of that template.
 (function () {
   'use strict';
   const FACTS = new Set(['analog', 'flow', 'counter']);
@@ -52,10 +57,16 @@
   <div class="cols">
     <div><input id="tobj-search" placeholder="${esc(T('trend.obj.search'))}" style="width:100%;margin-bottom:6px" autocomplete="off"><div class="box" id="tobj-tree"></div></div>
     <div><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><div class="chips" id="tobj-kinds"></div><span style="flex:1"></span>
+      <select id="tobj-group" title="${esc(T('trend.obj.group_tip'))}" style="max-width:220px"></select>
       <input id="tobj-filter" placeholder="${esc(T('trend.obj.filter'))}" style="width:200px" autocomplete="off"></div>
       <div class="box" id="tobj-list"></div></div>
   </div>
+  <div id="tobj-save" hidden style="display:flex;gap:8px;align-items:center;margin-top:10px">
+    <input id="tobj-gname" maxlength="120" placeholder="${esc(T('trend.obj.group_name'))}" style="width:260px">
+    <label class="small"><input type="checkbox" id="tobj-gshared"> ${esc(T('trend.obj.group_shared'))}</label>
+    <button class="btn on" type="button" id="tobj-gok">${esc(T('common.save'))}</button><span class="small" id="tobj-gerr" style="color:var(--bad)"></span></div>
   <div style="display:flex;gap:8px;align-items:center;margin-top:10px"><span class="small muted" id="tobj-info"></span><span style="flex:1"></span>
+    <button class="btn" type="button" id="tobj-gsave">${esc(T('trend.obj.group_save'))}</button>
     <button class="btn" type="button" id="tobj-all">${esc(T('trend.obj.all'))}</button><button class="btn" type="button" id="tobj-none">${esc(T('trend.obj.none'))}</button>
     <button class="btn" value="cancel" formnovalidate>${esc(T('common.cancel'))}</button><button class="btn on" type="button" id="tobj-add"></button></div>
 </form>`;
@@ -68,6 +79,11 @@
     try { const r = await fetch('/api/objects'); models = r.ok ? await r.json() : []; } catch { models = []; }
     return models;
   }
+
+  async function loadGroups() {
+    try { const r = await fetch('/api/trend/sets'); return r.ok ? (await r.json()).filter(x => x.definition?.group) : []; } catch { return []; }
+  }
+  const pattern = (tag, obj) => tag.split(obj).join('{object}');
 
   // name -> { name, parent, template, description, tags: [catalog entries], kids: [] }
   function buildTree(catalog, list) {
@@ -97,7 +113,8 @@
   function open(opts) {
     const d = dialog();
     const $ = s => d.querySelector(s);
-    const state = { sel: null, open: new Set(), kinds: new Set(KINDS), checked: new Set(), tree: null };
+    const state = { sel: null, open: new Set(), kinds: new Set(KINDS), checked: new Set(), tree: null, groups: [] };
+    const known = new Set(opts.catalog.map(t => t.name));
     const room = () => Math.max(0, opts.room);
 
     function related(o) {
@@ -143,7 +160,39 @@
     function select(o) {
       state.sel = o; state.open.add(o.name);
       startSelection(related(o));
-      renderTree(); renderList();
+      renderGroups(); renderTree();
+      // A chosen group stays chosen: picking the next tank applies it there.
+      const g = state.groups.find(x => String(x.id) === state.group);
+      if (g) { $('#tobj-group').value = state.group; applyGroup(g); } else renderList();
+    }
+
+    // Groups of this object's template first, then the others.
+    function renderGroups() {
+      const sel = $('#tobj-group'), o = state.sel;
+      const tpl = o?.template || '';
+      const mine = state.groups.filter(g => tpl && g.definition.group.template === tpl), other = state.groups.filter(g => !mine.includes(g));
+      const opt = g => `<option value="${g.id}">${esc(g.name)}${g.shared ? ' 👥' : ''}</option>`;
+      sel.innerHTML = `<option value="">${esc(T('trend.obj.group'))}</option>`
+        + (mine.length ? `<optgroup label="${esc(tpl)}">${mine.map(opt).join('')}</optgroup>` : '')
+        + (other.length ? `<optgroup label="${esc(T('trend.obj.group_other'))}">${other.map(opt).join('')}</optgroup>` : '');
+      sel.disabled = !o || !state.groups.length;
+    }
+    function applyGroup(g) {
+      const o = state.sel; if (!o || !g) return;
+      state.checked.clear();
+      for (const p of g.definition.group.tags || []) {
+        const t = p.split('{object}').join(o.name);
+        if (known.has(t) && state.checked.size < room()) state.checked.add(t);
+      }
+      renderList();
+    }
+    async function saveGroup() {
+      const name = $('#tobj-gname').value.trim(); if (!name || !state.sel) return;
+      const definition = { group: { template: state.sel.template || '', tags: [...state.checked].map(t => pattern(t, state.sel.name)) } };
+      const r = await fetch('/api/trend/sets', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, folder: T('trend.obj.groups_folder'), shared: $('#tobj-gshared').checked, definition }) });
+      if (!r.ok) { $('#tobj-gerr').textContent = (await r.text()) || r.status; return; }
+      $('#tobj-save').hidden = true; state.groups = await loadGroups(); renderGroups();
+      const g = state.groups.find(x => x.name === name); if (g) { state.group = String(g.id); $('#tobj-group').value = state.group; }
     }
 
     function renderList() {
@@ -172,9 +221,13 @@
       const n = state.checked.size;
       $('#tobj-add').textContent = T('trend.obj.add', { count: n });
       $('#tobj-add').disabled = !n;
+      $('#tobj-gsave').disabled = !n;
       $('#tobj-info').textContent = state.sel ? T('trend.obj.room', { count: n, room: room() }) : '';
     }
 
+    $('#tobj-group').onchange = () => { state.group = $('#tobj-group').value; const g = state.groups.find(x => String(x.id) === state.group); if (g) applyGroup(g); else select(state.sel); };
+    $('#tobj-gsave').onclick = () => { if (!state.sel || !state.checked.size) return; $('#tobj-save').hidden = false; $('#tobj-gerr').textContent = ''; $('#tobj-gname').focus(); };
+    $('#tobj-gok').onclick = saveGroup;
     $('#tobj-search').oninput = renderTree;
     $('#tobj-filter').oninput = renderList;
     $('#tobj-below').onchange = $('#tobj-byname').onchange = () => { if (state.sel) select(state.sel); };
@@ -187,8 +240,9 @@
       d.close(); opts.add(tags);
     };
 
-    loadModels().then(list => {
-      state.tree = buildTree(opts.catalog, list);
+    $('#tobj-save').hidden = true; $('#tobj-gname').value = '';
+    Promise.all([loadModels(), loadGroups()]).then(([list, groups]) => {
+      state.tree = buildTree(opts.catalog, list); state.groups = groups;
       $('#tobj-search').value = '';
       const q = (opts.query || '').replace(/\.$/, '');
       const pre = q && (state.tree.m.get(q) || state.tree.m.get(objOf(q)));
