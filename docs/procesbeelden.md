@@ -48,7 +48,7 @@ Lagen worden in volgorde getekend (eerste = onderop). `visible` = standaard zich
 | Type      | Velden (naast `id`, `type`, `layer`, `x`, `y`, `w`, `h`, `rot`, `flip`, `visibleWhen`) |
 |-----------|-------------------------------------------------------------------------|
 | `rect`, `ellipse` | `fill`, `stroke`, `sw`, `rx`, `dash`                            |
-| `line`    | `points`, `stroke`, `sw`, `dash`, `closed`, `fill`, `pipe`, `flowTag`, `flowValue`, `flowColor` |
+| `line`    | `points`, `stroke`, `sw`, `dash`, `closed`, `fill`, `pipe`, `medium`, `flowTag`, `flowValue`, `flowColor` |
 | `text`    | `text`, `size`, `color`, `anchor`, `bold`, `object` (voor `{object}`, `{description}`) |
 | `image`   | `href` (alleen `data:image/png|jpeg|svg+xml;base64,…`), `opacity`, `keepAspect` |
 | `symbol`  | `symbol`, `object`, `faceplate`, `label`, `manualAttr`, `manualValue`, `attrMap`, `menu` |
@@ -66,6 +66,74 @@ niveaubalk (`level`: `attr`, `min`, `max`, `fill`), een waarde in de kop (`headV
 
 Een waarde of kaartrij met `steptext: true` toont `nummer - staptekst` uit de
 staptekstcatalogus (scope: object, dan template, dan `*`).
+
+### Animaties
+
+Elk element kan een lijst `anim` hebben. Een waarde komt uit `tag` (volledige tag) of
+`attr` (attribuut van het `object` van het element); voorwaarden (`when`) zijn zoals
+hierboven. Animaties werken alleen in het operatorbeeld en in *Voorbeeld*.
+
+| Type       | Velden | Effect |
+|------------|--------|--------|
+| `color`    | `target` (`fill`, `stroke`, `color`), `rules`: `{ when, color }`, `else` | kleur van de eerste regel die klopt |
+| `gradient` | `target`, `tag`/`attr`, `min`, `max`, `from`, `to` | kleur tussen twee kleuren naar waarde |
+| `blink`    | `when`, `fast` | knipperen zolang de voorwaarde klopt |
+| `fillpct`  | `tag`/`attr`, `min`, `max`, `dir` (`up`, `down`, `left`, `right`), `color` | vorm deels vullen (rechthoek, ellips, gesloten lijn, knop) |
+| `move`     | `tag`/`attr`, `min`, `max`, `dx`, `dy` | verschuiven: 0 bij min, (`dx`, `dy`) bij max |
+| `rotate`   | `tag`/`attr`, `min`, `max`, `from`, `to` | draaien om het midden, hoek in graden |
+| `tooltip`  | `text`, `tag`/`attr`, `decimals` | tekst bij aanwijzen; `{value}`, `{object}`, `{description}` |
+| `enable`   | `when` | klikken en menu alleen zolang de voorwaarde klopt |
+
+In de editor staan ze onder *Animaties* in het eigenschappenpaneel; kleurregels typ je
+als `Draait == true: #5cb85c`, één per regel.
+
+### Klikacties
+
+Elk element (niet alleen een knop) kan een `action` hebben: `display` (`target`),
+`faceplate` (`object`), `write` (`tag`, `value`, `confirm`) of `toggle` (`tag`,
+`confirm`: zet een bit om). Een actie gaat voor de faceplate van het object. Schrijven
+gaat zoals altijd via `/api/write` en komt in de audit trail.
+
+### Groepen
+
+Elementen met dezelfde `group` horen bij elkaar; `groups` in het beeld geeft per groep
+`name` en optioneel `object` en `visibleWhen` (dan is de hele groep verborgen zolang de
+voorwaarde niet klopt). In de editor: Ctrl+G groepeert, Ctrl+Shift+G heft op, een klik
+selecteert de hele groep en Ctrl+klik één element erin. Kopiëren en plakken neemt
+groepen mee.
+
+### Werken in de editor
+
+De editor is ingedeeld zoals een klassieke SCADA-grafische editor:
+
+- **Menubalk**: *Scherm* (nieuw, opslaan, vrijgeven, versies, voorbeeld), *Bewerken*
+  (ongedaan maken, knippen/kopiëren/plakken, dupliceren, alles selecteren, zoeken en
+  vervangen), *Beeld* (raster tonen, uitlijnen op raster, zoom, tabbladen), *Schikken*
+  (groeperen, volgorde, uitlijnen, verdelen, zelfde maat, 90° draaien, spiegelen),
+  *Opmaak* (vet, lettergrootte, lijnpatroon), *Extra* (tank/lijn-matrix, elementen
+  zonder naam benoemen, verwijzingen controleren) en *Help* (sneltoetsen met F1).
+- **Werkbalken**: lettergrootte, vet, tekst-, vul- en lijnkleur, lijndikte en -patroon
+  werken op de hele selectie; daaronder uitlijnen, verdelen, volgorde, groeperen, draaien,
+  spiegelen, zoom, raster en uitlijnen op raster.
+- **Links** het gereedschap als iconen en daaronder de elementenlijst.
+- **Rechts** de taalkeuze en de tabbladen *Eigenschappen* (raster met inklapbare
+  categorieën), *Toolbox* (symbolen en de matrix), *Objecten* en *Lagen*. Kies je een
+  andere taal dan *Basistekst*, dan voer je bij teksten de vertaling in (`text_i18n`);
+  de basistekst staat er grijs in.
+- **Statusbalk**: wat geselecteerd is, taal, zoom, muispositie en positie/maat/hoek.
+- Nieuwe elementen krijgen een naam zoals `Pipe3` of `Rectangle2`; *Extra → Elementen
+  zonder naam benoemen* doet dat voor bestaande elementen.
+
+- **Elementen** (tab links): alle elementen per laag met hun naam (`name`, of type en
+  object/tag), groepen ingesprongen, met filter. Klik selecteert, Shift+klik voegt toe.
+- **Zoeken en vervangen** (Ctrl+H): vervangt objectnamen, tags en teksten in het hele beeld
+  of in de selectie, standaard alleen hele namen (`T101` vindt geen `T1010`). Zo kopieer je
+  een deel van een beeld voor een andere tank: kopiëren, plakken, `T101` → `T201`.
+- **Kopiëren en plakken** (Ctrl+C/Ctrl+V) werkt ook tussen beelden en browsertabbladen.
+- Meerdere elementen: uitlijnen, **horizontaal/verticaal verdelen**, zelfde breedte of
+  hoogte, groeperen, naar een andere laag.
+- `/hmi/edit?d=<naam>` opent direct een beeld; *Beelden bewerken* in het operatorbeeld
+  opent het beeld dat je bekijkt.
 
 ### Xfers en de tank/lijn-matrix
 
@@ -112,6 +180,20 @@ symbool met dezelfde naam als een ingebouwd symbool vervangt dat.
 - `category` bepaalt de groep van een ingebouwd symbool in de editor.
 
 De ingebouwde symbolen staan beschreven in [symbolen.md](symbolen.md).
+
+### Parameters
+
+Een symbool kan `params` hebben: `[{ "name": "Status", "type": "attr", "default": "Draait" }]`
+met type `attr`, `tag`, `text`, `number` of `color`. In vormen, toestanden en `level`
+staat dan `{Status}`; elk element op een beeld geeft in `params` zijn eigen waarde
+(leeg = de standaard). Zo gebruik je één symbool voor objecten met andere
+attribuutnamen of kleuren. In de standaardwaarde mag `{object}` staan. Namen beginnen
+met een letter; `object`, `description`, `value`, `unit`, `letters`, `number`, `label`,
+`tag` en `count` zijn gereserveerd. In de editor typ je ze bij het symbool als
+`Status (attr) = Draait`, één per regel.
+
+`medium` op een leiding kiest de kleur: `product` #ec0000, `cip` #ff00ff, `water` en
+`steam` #7f7fff, `signal` #00ff00 gestippeld. Een eigen `stroke` gaat voor.
 
 ## Faceplate (`kind = faceplate`)
 

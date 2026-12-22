@@ -24,6 +24,7 @@
 //! |---------------------------|----------|-----------------------------------------------|
 //! | `GET /hmi`                | viewer   | Process display viewer                        |
 //! | `GET /hmi/edit`           | engineer | Display, symbol and faceplate editor          |
+//! | `GET /hmi/edit-shell.js`  | engineer | Editor workbench: menus, toolbars, panels     |
 //! | `GET /hmi/render.js`      | viewer   | Shared drawing code of viewer and editor      |
 //! | `GET /hmi/symbols.js`     | viewer   | Symbol library (valves, pumps, tanks, ...)    |
 //! | `GET /api/hmi/list`       | viewer   | Documents with released (and latest) version  |
@@ -192,6 +193,53 @@ fn array<'a>(doc: &'a Value, key: &str, errs: &mut Vec<String>) -> &'a [Value] {
 }
 
 /// Check a list of elements (display elements or symbol shapes).
+/// Parameter types of a symbol and names that are placeholders of their own.
+const PARAM_TYPES: &[&str] = &["attr", "tag", "text", "number", "color"];
+const PARAM_RESERVED: &[&str] = &[
+    "object",
+    "description",
+    "value",
+    "unit",
+    "letters",
+    "number",
+    "label",
+    "tag",
+    "count",
+];
+
+/// `params` of a symbol: unique names (letters, digits, `_`), known types.
+fn check_params(doc: &Value, errs: &mut Vec<String>) {
+    let Some(ps) = doc.get("params") else { return };
+    let Some(ps) = ps.as_array() else {
+        errs.push("'params' moet een lijst zijn".into());
+        return;
+    };
+    let mut seen = BTreeSet::new();
+    for p in ps {
+        let name = str_of(p, "name").unwrap_or("");
+        let ok = name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if !ok || PARAM_RESERVED.contains(&name) {
+            errs.push(format!("parameter '{name}': ongeldige naam"));
+        } else if !seen.insert(name) {
+            errs.push(format!("parameter '{name}' komt meer dan eens voor"));
+        }
+        if let Some(t) = str_of(p, "type") {
+            if !PARAM_TYPES.contains(&t) {
+                errs.push(format!("parameter '{name}': onbekend type '{t}'"));
+            }
+        }
+    }
+}
+
+/// Animation types an element may carry (see `animate` in web/hmi-render.js).
+const ANIM_TYPES: &[&str] = &[
+    "color", "gradient", "blink", "fillpct", "move", "rotate", "tooltip", "enable",
+];
+
 fn check_elements(
     list: &[Value],
     allowed: &[&str],
@@ -224,6 +272,22 @@ fn check_elements(
                 if !v.as_f64().is_some_and(f64::is_finite) {
                     errs.push(format!("element '{id}': '{k}' moet een getal zijn"));
                 }
+            }
+        }
+        if let Some(anim) = e.get("anim") {
+            match anim.as_array() {
+                Some(list) => {
+                    for a in list {
+                        match str_of(a, "type") {
+                            Some(t) if ANIM_TYPES.contains(&t) => {}
+                            Some(t) => {
+                                errs.push(format!("element '{id}': onbekende animatie '{t}'"))
+                            }
+                            None => errs.push(format!("element '{id}': animatie zonder type")),
+                        }
+                    }
+                }
+                None => errs.push(format!("element '{id}': 'anim' moet een lijst zijn")),
             }
         }
         if let Some(href) = str_of(e, "href") {
@@ -299,6 +363,7 @@ pub fn validate(kind: DocKind, doc: &Value) -> Result<(), Vec<String>> {
                 errs.push("een symbool heeft minstens één vorm".into());
             }
             check_elements(shapes, SYMBOL_SHAPES, None, &mut ids, &mut errs);
+            check_params(doc, &mut errs);
             for (i, s) in array(doc, "states", &mut errs).iter().enumerate() {
                 if str_of(s, "name").is_none_or(|n| n.trim().is_empty()) {
                     errs.push(format!("toestand {} heeft geen naam", i + 1));
@@ -418,6 +483,7 @@ async fn released(
 pub fn routes() -> Router<St> {
     Router::new()
         .route("/hmi", get(viewer))
+        .route("/hmi/edit-shell.js", get(editor_shell_js))
         .route("/hmi/edit", get(editor))
         .route("/hmi/render.js", get(render_js))
         .route("/hmi/symbols.js", get(symbols_js))
@@ -463,6 +529,17 @@ async fn editor(State(st): State<St>, headers: HeaderMap) -> Response {
         return r;
     }
     Html(include_str!("../web/hmi-edit.html")).into_response()
+}
+
+async fn editor_shell_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Engineer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-edit-shell.js"),
+    )
+        .into_response()
 }
 
 async fn render_js(State(st): State<St>, headers: HeaderMap) -> Response {
@@ -971,6 +1048,41 @@ mod tests {
         assert!(validate(DocKind::Display, &d).is_err());
         d["elements"][2]["href"] = json!("data:image/png;base64,iVBORw0KGgo=");
         assert_eq!(validate(DocKind::Display, &d), Ok(()));
+    }
+
+    #[test]
+    fn symbol_params_need_valid_names() {
+        let mut sym = json!({
+            "w": 20, "h": 20,
+            "shapes": [{ "id": "s1", "type": "rect", "x": 0, "y": 0, "w": 20, "h": 20, "fill": "{Kleur}" }],
+            "states": [{ "name": "Aan", "when": [{ "attr": "{Status}", "op": "==", "value": true }], "fill": "#5cb85c" }],
+            "params": [{ "name": "Status", "type": "attr", "default": "Draait" }, { "name": "Kleur", "type": "color" }]
+        });
+        assert_eq!(validate(DocKind::Symbol, &sym), Ok(()));
+        sym["params"][1]["name"] = json!("object");
+        sym["params"]
+            .as_array_mut()
+            .expect("array")
+            .push(json!({ "name": "Status", "type": "script" }));
+        assert_eq!(
+            validate(DocKind::Symbol, &sym).expect_err("invalid").len(),
+            3
+        );
+    }
+
+    #[test]
+    fn animations_need_known_types() {
+        let mut d = display();
+        d["elements"][0]["anim"] = json!([
+            { "type": "color", "target": "fill", "rules": [] },
+            { "type": "rotate", "attr": "Toerental", "min": 0, "max": 1500 }
+        ]);
+        assert_eq!(validate(DocKind::Display, &d), Ok(()));
+        d["elements"][0]["anim"][1]["type"] = json!("script");
+        assert_eq!(
+            validate(DocKind::Display, &d).expect_err("invalid").len(),
+            1
+        );
     }
 
     #[test]
