@@ -116,14 +116,15 @@ Met een `[api]`-sectie in `runtime.toml` start de runtime ook een webserver:
 
 ```toml
 [api]
-bind = "0.0.0.0:8080"          # zet er een TLS-proxy (nginx/Caddy) voor
+bind = "0.0.0.0:8443"
+tls = true                     # HTTPS, zie hieronder
 [[api.user]]
 name = "auke"
 password_hash = "..."           # ferrum-runtime --hash-password 'wachtwoord'
 role = "engineer"               # viewer | operator | engineer
 ```
 
-Op `http://<server>:8080/` staat een eerste HTML5-bedienscherm: live waarden via
+Op `https://<server>:8443/` staat een eerste HTML5-bedienscherm: live waarden via
 WebSocket, kwaliteit per tag, trend uit de historian en schrijven naar schrijfbare
 attributen (rol *operator*). Elke bediening, ook een geweigerde, komt met oude en nieuwe
 waarde, gebruiker en opmerking in de audit trail. Engineers zien de audit trail in het scherm.
@@ -133,6 +134,39 @@ Ze volgen ISA-18.2: een alarm dat vanzelf herstelt blijft in de lijst tot iemand
 bevestigt. Elke overgang gaat naar het alarmjournaal, elke bevestiging naar de audit trail.
 
 Dit is een begin; de echte procesbeelden (SVG, editor) volgen in fase 3.
+
+### HTTPS
+
+Met `tls = true` in `[api]` spreekt de runtime zelf HTTPS; een nginx- of Caddy-proxy is
+niet meer nodig. Wachtwoorden (Basic auth) en live waarden (WebSocket, dan `wss://`)
+gaan dan versleuteld over het netwerk.
+
+```toml
+[api]
+bind = "0.0.0.0:8443"
+tls = true
+# Eigen certificaat van de bedrijfs-CA (PEM). Weglaten = zelfgemaakt certificaat.
+# tls_cert = "/etc/ferrum/tls/scada.crt"
+# tls_key  = "/etc/ferrum/tls/scada.key"
+# tls_names = ["scada-a.fabriek.local", "10.10.1.20"]  # extra namen, alleen zelfgemaakt
+http_redirect = "0.0.0.0:8080"   # oude http://-links sturen door naar https://
+```
+
+- **Zonder eigen certificaat** maakt de runtime bij de eerste start een zelfondertekend
+  certificaat (10 jaar geldig) in `/var/lib/ferrum/tls` en gebruikt dat daarna steeds.
+  Het geldt voor de hostnaam, `localhost`, het bind-adres en `tls_names`. De browser
+  waarschuwt de eerste keer; de SHA-256-vingerafdruk staat in de log
+  (`TLS certificate fingerprint`), zodat je kunt controleren dat het de goede server is.
+  Wil je geen waarschuwing, importeer het certificaat dan als vertrouwd op de
+  bedienstations, of gebruik een certificaat van de eigen CA.
+- **Met eigen certificaat** (`tls_cert` en `tls_key`) kijkt de runtime elke minuut of de
+  bestanden zijn vervangen en laadt hij ze zonder herstart opnieuw. Tot het nieuwe paar
+  klopt, blijft het oude in gebruik.
+- Elke pagina krijgt beveiligingsheaders (`X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`), en met HTTPS `Strict-Transport-Security`.
+- Poort 443 in plaats van 8443 kan ook; zet dan `AmbientCapabilities=CAP_NET_BIND_SERVICE`
+  aan in de systemd-unit (staat er als commentaar in).
+- Zonder `tls` werkt alles zoals voorheen over gewoon HTTP, met een waarschuwing in de log.
 
 ### Gebruikers beheren
 
@@ -318,7 +352,7 @@ ferrum running --node node1                       # welke versie draait er echt
 
 ### Engineeringscherm in de browser
 
-Met `[config_db]` en een gebruiker met rol `engineer` staat op `http://<node>:8080/eng`
+Met `[config_db]` en een gebruiker met rol `engineer` staat op `https://<node>:8443/eng`
 (of via **Engineering** in het bedienscherm) het engineeringscherm. Alles wat de CLI kan
 voor objecten kan hier ook, zonder bestanden:
 

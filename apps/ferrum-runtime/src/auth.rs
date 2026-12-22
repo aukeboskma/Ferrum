@@ -8,8 +8,8 @@
 //!   when the configuration database is down. They cannot be changed in the GUI.
 //!
 //! Passwords are stored as Argon2 hashes (`ferrum-runtime --hash-password`).
-//! Run the API behind TLS (reverse proxy such as nginx or Caddy): Basic auth
-//! sends the password with every request.
+//! Basic auth sends the password with every request, so run the API with
+//! `[api] tls = true` (see [`crate::tls`]).
 
 use argon2::password_hash::{
     rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString,

@@ -88,6 +88,9 @@ modules instead of loose tag lists.
 - **Store-and-forward:** process data, alarm transitions and audit events that cannot reach
   their database are kept on local disk and written later, in order, oldest first. Survives
   a restart of the runtime.
+- **HTTPS built in:** the runtime serves HTTPS itself (rustls), with your own CA
+  certificate (reloaded when it is renewed) or a self-signed one it makes on first start,
+  plus an optional HTTP-to-HTTPS redirect.
 - **User management in the browser:** accounts and roles in the configuration database,
   every change in the audit trail, emergency accounts in the configuration file for when the
   database is down.

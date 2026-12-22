@@ -17,8 +17,11 @@ Restart=always
 RestartSec=2
 NoNewPrivileges=true
 ProtectSystem=strict
-# /var/lib/ferrum stays writable: store-and-forward spool ([storage] spool_dir).
+# /var/lib/ferrum stays writable: store-and-forward spool ([storage] spool_dir)
+# and the self-signed TLS certificate ([api] tls_dir).
 StateDirectory=ferrum
+# Alleen nodig als [api] bind poort 443 gebruikt (in plaats van 8443):
+# AmbientCapabilities=CAP_NET_BIND_SERVICE
 ProtectHome=true
 PrivateTmp=true
 

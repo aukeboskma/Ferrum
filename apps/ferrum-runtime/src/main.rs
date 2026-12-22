@@ -29,6 +29,7 @@ mod mqtt;
 mod scripts;
 mod steptext;
 mod storage;
+mod tls;
 mod trend;
 mod users;
 
@@ -349,13 +350,7 @@ async fn main() -> Result<()> {
             mqtt_prefix: cfg.mqtt.as_ref().map(|m| m.prefix.clone()),
         });
         users::spawn_refresh(state.clone());
-        let listener = tokio::net::TcpListener::bind(&a.bind).await?;
-        info!(bind = %a.bind, "operator API listening");
-        tokio::spawn(async move {
-            if let Err(e) = axum::serve(listener, api::router(state)).await {
-                error!(error = %e, "API server stopped");
-            }
-        });
+        tls::serve(a, api::router(state)).await?;
     }
     if let Some((s, node, _)) = &store {
         if let Err(e) = s.report_running(node, &plan.running).await {
