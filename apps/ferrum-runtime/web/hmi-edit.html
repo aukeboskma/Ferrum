@@ -539,15 +539,20 @@ const CARD_STATUS_TP = [{ value: 1152, text: '', color: '#5cb85c' }, { value: 42
 // A card in the style of a tank overview: status square from the state attribute,
 // level bar from a percentage, then the text attribute (product) and a few values
 // with their unit and without a label.
+// Tetra Pak PlantMaster objects: the values a tank or line card shows, in this order
+// (the first one is also the value in a line's header row of the tank/line matrix).
+const CARD_ROWS_TP = { TP_Tank: ['MaterialID', 'Temp', 'Weight'], TP_Lijn: ['Prod_StepNo', 'MaterialID', 'BatchID'] };
 function defaultCard(obj, x, y, w) {
   const own = obj ? [...tags.values()].filter(t => t.name.startsWith(obj + '.') && !t.writable) : [];
   const attr = t => t.name.slice(obj.length + 1);
   const isText = t => typeof t.data_type === 'object';
   const state = own.find(t => t.role === 'state');
   const level = own.find(t => t.data_type === 'REAL' && t.unit === '%');
-  const rows = own.filter(isText).slice(0, 1).map(t => ({ attr: attr(t), align: 'start' }))
-    .concat(own.filter(t => !isText(t) && t.data_type !== 'BOOL' && t !== state && t !== level).slice(0, 3)
-      .map(t => ({ attr: attr(t), decimals: t.data_type === 'REAL' && !/^(kg|l|t)$/.test(t.unit || '') ? 1 : 0 })));
+  const pref = CARD_ROWS_TP[objects.get(obj)?.template];
+  const picked = pref ? pref.map(a => own.find(t => attr(t) === a)).filter(Boolean)
+    : own.filter(t => !isText(t) && t.data_type !== 'BOOL' && t !== state && t !== level).slice(0, 3);
+  const rows = (pref ? [] : own.filter(isText).slice(0, 1).map(t => ({ attr: attr(t), align: 'start' })))
+    .concat(picked.map(t => ({ attr: attr(t), decimals: t.data_type === 'REAL' && !/^(kg|l|t)$/.test(t.unit || '') ? 1 : 0 })));
   const card = { type: 'card', object: obj || undefined, title: '{object}', x: snapG(x), y: snapG(y), w: w || 150, rows };
   if (state) { card.statusAttr = attr(state); card.statusMap = clone(objects.get(obj)?.template?.startsWith('TP_') ? CARD_STATUS_TP : CARD_STATUS); }
   if (level) card.level = { attr: attr(level), min: 0, max: 100 };

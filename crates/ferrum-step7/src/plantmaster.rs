@@ -124,6 +124,7 @@ impl Spec {
 /// Unit data of a tank DB (same member names as in the PLC).
 const TANK_UNIT: &[Spec] = &[
     spec("Level", "Level", Kind::Real)
+        .unit("%")
         .deadband(0.5)
         .role(TagRole::Analog)
         .desc("Tank level"),

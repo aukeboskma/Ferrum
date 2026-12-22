@@ -71,3 +71,22 @@ The built-in faceplates *TP Tank*, *TP Lijn* and *TP Xfer* apply to these templa
 (phase list with the states and commands above, sources/destinations from the xfers).
 The editor's *Tank/line matrix* finds `TP_Tank` and `TP_Lijn` objects and uses the
 same xfer names; tank cards of `TP_` objects get the status colours of the table above.
+
+## Trying it without the PLC
+
+`plantmaster_demo_plc` serves every address of an import file from a simulated S7, so the
+process displays and faceplates can be tried with the real DB layout:
+
+```text
+ferrum step7 --symbols PLC1100.ASC --plantmaster plc1100.json --device PLC1100 \
+  --area PLC1100 --address 127.0.0.1:10103 --slot 2 PLC1100.AWL "PLC1100 DBs 1800.AWL"
+ferrum import plc1100.json && ferrum deploy --node demo
+cargo run -p ferrum-runtime --example plantmaster_demo_plc -- plc1100.json
+```
+
+Tanks fill and empty with their phases and transfers, lines run production, and a
+transfer is queued or active depending on its line. All attributes stay read-only (the
+generator writes no writable attributes), so the faceplate buttons are refused until the
+addresses have been checked against the real PLC. In the display editor, *Tank/line
+matrix…* draws the tanks and lines; cards of `TP_Tank` show level, material, temperature
+and weight, cards of `TP_Lijn` the production step, material and batch id.
