@@ -131,7 +131,7 @@
     "deploy_to": "Deploy to node",
     "discard": "Discard",
     "discard_confirm": "Throw away all unsaved changes?",
-    "eg_address": "e.g. DB{db}.DBD{base+4}",
+    "eg_address": "DB{db}.DBD{base+4} or @{name}.PV",
     "eg_params": "e.g. db, base",
     "err": {
       "attr_name": "Every attribute needs a name.",
@@ -257,7 +257,7 @@
     "import_tip": "Many objects at once: Ferrum file (JSON/CSV) or AVEVA Galaxy dump",
     "import_title": "Import objects",
     "inherited_attrs": "Inherited attributes",
-    "io_off_tip": "Address for this object only. Type - to disconnect this attribute here.",
+    "io_off_tip": "Address for this object only, or @ and the name of a tag in the I/O list. Type - to disconnect this attribute here.",
     "last_deploys": "Recent deploys",
     "level": {
       "area": "Area",
@@ -1015,6 +1015,160 @@
       "utility_help": "With a utility type the port lines are not drawn."
     }
   },
+  "io": {
+    "title": "I/O list",
+    "tab": {
+      "points": "I/O list",
+      "attrs": "Attributes"
+    },
+    "search": "Search…",
+    "all_plcs": "All PLCs",
+    "all_templates": "All templates",
+    "show": {
+      "all": "Show all",
+      "unused": "Not used anywhere",
+      "used": "Used",
+      "errors": "With errors",
+      "changed": "Changed",
+      "open": "Without I/O",
+      "missing": "Tag not in the list",
+      "direct": "Address typed in",
+      "linked": "Linked"
+    },
+    "remove": "Delete lines",
+    "export": "Export",
+    "import": "Import…",
+    "bulk": "Link in bulk…",
+    "comment": "Comment (optional)",
+    "discard": "Discard",
+    "discard_confirm": "Discard all changes that are not saved?",
+    "col": {
+      "tag": "I/O tag",
+      "plc": "PLC",
+      "address": "Address",
+      "type": "Type",
+      "description": "Description",
+      "used": "Used by",
+      "object": "Object",
+      "attribute": "Attribute",
+      "state": "Status",
+      "template": "Template"
+    },
+    "state": {
+      "linked": "linked",
+      "missing": "tag not in the list",
+      "direct": "address typed in",
+      "none": "no I/O",
+      "off": "disconnected",
+      "template": "as on the template"
+    },
+    "err": {
+      "name": "The tag name is missing",
+      "name_chars": "A tag name cannot start with @ or contain { or }",
+      "twice": "This tag name is in the list twice",
+      "no_plc": "The PLC is missing",
+      "unknown_plc": "This PLC does not exist yet in Engineering",
+      "type": "Unknown data type",
+      "address": "Not a valid STEP 7 address",
+      "size": "{type} does not fit this address",
+      "fit": "The tag is {point}, the attribute is {attr}"
+    },
+    "not_in_list": "{tag} is not in the I/O list",
+    "shown": "{n} of {total}",
+    "selected": {
+      "one": "{count} line selected",
+      "other": "{count} lines selected"
+    },
+    "hint_new": "Type or paste here to add tags",
+    "used_by": "Used by {list}",
+    "unused": "Not used by any attribute",
+    "in_use": "Not deleted: {count} of these tags are linked to attributes, for example {tag}. Unlink them first.",
+    "pend": {
+      "new": {
+        "one": "{count} new tag",
+        "other": "{count} new tags"
+      },
+      "chg": {
+        "one": "{count} tag changed",
+        "other": "{count} tags changed"
+      },
+      "del": {
+        "one": "{count} tag deleted",
+        "other": "{count} tags deleted"
+      },
+      "links": {
+        "one": "{count} link changed",
+        "other": "{count} links changed"
+      },
+      "errors": {
+        "one": "{count} line has an error (shown in red)",
+        "other": "{count} lines have an error (shown in red)"
+      },
+      "bad_links": {
+        "one": "{count} link to a tag of another type",
+        "other": "{count} links to a tag of another type"
+      }
+    },
+    "saved": "Saved: {tags} tags, {objects} objects with a new version.",
+    "deploy_hint": "Deploy to put them into use.",
+    "imp": {
+      "title": "Import I/O",
+      "help": "CSV or Excel with the columns tag, PLC, address, type and description, or a STEP 7 symbol table (.sdf, .asc, .seq) together with AWL sources. Several files can be chosen at once.",
+      "prefix": "Prefix for tag names",
+      "db_search": "Search data block",
+      "all": "Select all shown",
+      "no_db": "Select none",
+      "operands": {
+        "one": "{count} symbol with an address (I, Q, M, T, C)",
+        "other": "{count} symbols with an address (I, Q, M, T, C)"
+      },
+      "members": {
+        "one": "{count} value",
+        "other": "{count} values"
+      },
+      "choose": "Choose which data blocks to take.",
+      "n_new": "{count} new",
+      "n_chg": "{count} changed",
+      "n_same": "{count} already in the list",
+      "n_other": "{count} skipped: name already taken",
+      "n_problems": {
+        "one": "{count} problem",
+        "other": "{count} problems"
+      },
+      "other_help": "These tag names are used by another PLC, or occur twice in the file. A prefix keeps them apart.",
+      "ok": "Add to the list",
+      "done": {
+        "one": "{count} line added or changed. Check and save.",
+        "other": "{count} lines added or changed. Check and save."
+      }
+    },
+    "lnk": {
+      "title": "Link attributes in bulk",
+      "scope_sel": {
+        "one": "For the {count} selected attribute.",
+        "other": "For the {count} selected attributes."
+      },
+      "scope_all": {
+        "one": "For the {count} attribute shown. Select lines or use the filters to choose others.",
+        "other": "For all {count} attributes shown. Select lines or use the filters to choose others."
+      },
+      "by_name": "To the tag named",
+      "loose": "Ignore capitals, dots, dashes and spaces",
+      "by_address": "To the tag with the address the attribute has now",
+      "create": "Same, and add a tag with the name above for addresses that are not in the list yet",
+      "over": "Also replace existing links and addresses",
+      "n_ok": "{count} to link",
+      "n_create": "{count} new tags",
+      "n_already": "{count} already linked or with an address",
+      "n_none": "{count} without a matching tag",
+      "n_type": "{count} with another type",
+      "n_several": "{count} with a name that is not unique",
+      "ok": {
+        "one": "Link {count} attribute",
+        "other": "Link {count} attributes"
+      }
+    }
+  },
   "level": {
     "area": "area",
     "control_module": "control module",
@@ -1074,6 +1228,7 @@
     "displays": "Process displays",
     "edit_displays": "Edit process displays",
     "engineering": "Engineering",
+    "io": "I/O list",
     "live": "Live",
     "objects": "Objects",
     "operate": "Operate",

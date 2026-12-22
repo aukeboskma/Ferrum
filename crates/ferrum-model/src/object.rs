@@ -56,7 +56,8 @@ pub struct Attribute {
     pub parameter: bool,
     /// PLC address pattern, e.g. `DB{db}.DBD{base+4}`. Placeholders are
     /// instance parameters; `{name+N}` adds N. The data type is appended
-    /// automatically. `None` for attributes not connected to the PLC.
+    /// automatically. `@TAG` links to the central I/O list instead (see [`crate::io`]).
+    /// `None` for attributes not connected to the PLC.
     #[serde(default)]
     pub io: Option<String>,
     /// Scan group (e.g. `fast`, `slow`) when connected.
@@ -378,6 +379,10 @@ pub struct Instance {
     pub parameters: BTreeMap<String, String>,
     #[serde(default)]
     pub overrides: BTreeMap<String, AttributeOverride>,
+    /// PLC and address behind each attribute linked to the I/O list. Filled in on every
+    /// save (see [`crate::io::link`]); what a client sends here is ignored.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub io_links: BTreeMap<String, crate::io::IoLink>,
 }
 
 impl Instance {
@@ -392,6 +397,7 @@ impl Instance {
             device: None,
             parameters: BTreeMap::new(),
             overrides: BTreeMap::new(),
+            io_links: BTreeMap::new(),
         }
     }
 

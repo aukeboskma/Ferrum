@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrum · I/O list</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --chg:#a15c07; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --chg:#f0a33a; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); display:flex; flex-direction:column; }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  .meta { color:var(--muted); font-size:12px; }
+  main { flex:1; min-height:0; display:flex; flex-direction:column; margin:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  body.embed header { display:none; } body.embed main { margin:0; border:0; border-radius:0; }
+  .bar { display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .bar .grow { flex:1; }
+  .tabs button { background:none; border:0; padding:6px 10px; color:var(--muted); cursor:pointer; font:inherit; border-radius:6px; }
+  .tabs button.on { color:var(--text); background:var(--bg); font-weight:600; }
+  .tabs b { font-weight:400; font-size:12px; color:var(--muted); }
+  .grid { flex:1; min-height:0; }
+  input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:5px 12px; cursor:pointer; font:inherit; white-space:nowrap; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .btn.danger { background:none; color:var(--bad); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .foot { display:flex; gap:12px; align-items:center; padding:6px 10px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; min-height:32px; }
+  .foot .grow { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #pending { display:flex; gap:10px; align-items:center; padding:8px 12px; border-top:2px solid var(--chg); flex-wrap:wrap; }
+  #pending .grow { flex:1; min-width:240px; }
+  .err { color:var(--bad); } .muted { color:var(--muted); }
+  #errors { white-space:pre-line; max-height:110px; overflow:auto; font-size:13px; }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); width:min(860px, 94vw); max-height:92vh; }
+  dialog h3 { margin:0 0 8px; font-size:16px; }
+  dialog .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  dialog .row > label { display:flex; gap:6px; align-items:center; }
+  dialog .end { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+  dialog table { width:100%; border-collapse:collapse; font-size:13px; }
+  dialog th, dialog td { text-align:left; padding:3px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  dialog th { color:var(--muted); font-weight:500; position:sticky; top:0; background:var(--panel); }
+  .box { border:1px solid var(--line); border-radius:6px; max-height:260px; overflow:auto; }
+  .box label { display:flex; gap:8px; padding:3px 10px; }
+  .sum { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .pill.good { color:var(--good); border-color:var(--good); } .pill.warn { color:var(--chg); border-color:var(--chg); }
+  #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:8px 16px; border-radius:8px; z-index:2000; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="io.title">I/O list</h1>
+  <span class="spacer"></span>
+  <a href="/eng" data-i18n="nav.engineering">Engineering</a>
+  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<main>
+  <div class="bar">
+    <span class="tabs">
+      <button data-tab="points" class="on"><span data-i18n="io.tab.points">I/O list</span> <b id="n-points"></b></button>
+      <button data-tab="attrs"><span data-i18n="io.tab.attrs">Attributes</span> <b id="n-attrs"></b></button>
+    </span>
+    <input id="q" type="search" data-i18n-ph="io.search" placeholder="Search…" style="width:220px" autocomplete="off">
+    <span id="p-tools" style="display:contents">
+      <select id="p-plc"></select>
+      <select id="p-show">
+        <option value="" data-i18n="io.show.all">All</option>
+        <option value="unused" data-i18n="io.show.unused">Not used anywhere</option>
+        <option value="used" data-i18n="io.show.used">Used</option>
+        <option value="errors" data-i18n="io.show.errors">With errors</option>
+        <option value="changed" data-i18n="io.show.changed">Changed</option>
+      </select>
+      <span class="grow"></span>
+      <button class="btn danger" id="remove" data-i18n="io.remove">Delete lines</button>
+      <button class="btn sec" id="export" data-i18n="io.export">Export</button>
+      <button class="btn" id="import" data-i18n="io.import">Import…</button>
+    </span>
+    <span id="a-tools" style="display:contents" hidden>
+      <select id="a-tpl"></select>
+      <select id="a-show">
+        <option value="" data-i18n="io.show.all">All</option>
+        <option value="open" data-i18n="io.show.open">Without I/O</option>
+        <option value="missing" data-i18n="io.show.missing">Tag not in the list</option>
+        <option value="direct" data-i18n="io.show.direct">Address typed in</option>
+        <option value="linked" data-i18n="io.show.linked">Linked</option>
+        <option value="changed" data-i18n="io.show.changed">Changed</option>
+      </select>
+      <button class="btn sec" id="one" hidden></button>
+      <span class="grow"></span>
+      <button class="btn" id="bulk" data-i18n="io.bulk">Link in bulk…</button>
+    </span>
+  </div>
+  <div class="grid" id="g-points"></div>
+  <div class="grid" id="g-attrs" hidden></div>
+  <div class="foot"><span class="grow" id="info"></span><span id="shown"></span></div>
+  <div id="pending" hidden>
+    <div class="grow"><b id="pend-text"></b><div id="errors" class="err"></div></div>
+    <input id="comment" data-i18n-ph="io.comment" style="width:240px">
+    <button class="btn sec" id="discard" data-i18n="io.discard">Discard</button>
+    <button class="btn" id="save" data-i18n="common.save">Save</button>
+  </div>
+</main>
+
+<dialog id="imp">
+  <h3 data-i18n="io.imp.title">Import I/O</h3>
+  <p class="muted" style="margin:0" data-i18n="io.imp.help"></p>
+  <div class="row">
+    <input type="file" id="imp-file" multiple accept=".csv,.txt,.xlsx,.xlsm,.xls,.ods,.sdf,.asc,.seq,.awl,.scl">
+    <label><span data-i18n="io.col.plc">PLC</span> <input id="imp-plc" list="plcs" style="width:130px"></label>
+    <label title=""><span data-i18n="io.imp.prefix">Prefix for tag names</span> <input id="imp-prefix" style="width:110px"></label>
+  </div>
+  <div id="imp-step7" hidden>
+    <div class="row">
+      <input id="imp-q" type="search" data-i18n-ph="io.imp.db_search" style="width:220px">
+      <button class="btn sec" id="imp-all" data-i18n="io.imp.all">All shown</button>
+      <button class="btn sec" id="imp-none" data-i18n="io.imp.no_db">None</button>
+      <label id="imp-ops-l"><input type="checkbox" id="imp-ops"> <span id="imp-ops-t"></span></label>
+    </div>
+    <div class="box" id="imp-dbs"></div>
+  </div>
+  <div id="imp-res"></div>
+  <p class="err" id="imp-err" style="white-space:pre-line"></p>
+  <div class="end">
+    <button class="btn sec" id="imp-cancel" data-i18n="common.cancel">Cancel</button>
+    <button class="btn" id="imp-ok" disabled data-i18n="io.imp.ok">Add to the list</button>
+  </div>
+</dialog>
+<datalist id="plcs"></datalist>
+
+<dialog id="lnk">
+  <h3 data-i18n="io.lnk.title">Link attributes in bulk</h3>
+  <p class="muted" style="margin:0" id="lnk-scope"></p>
+  <div class="row">
+    <label><input type="radio" name="how" value="name" checked> <span data-i18n="io.lnk.by_name">To the tag named</span></label>
+    <input id="lnk-pat" value="{object}.{attribute}" style="width:260px">
+    <label><input type="checkbox" id="lnk-loose" checked> <span data-i18n="io.lnk.loose">Ignore capitals, dots, dashes and spaces</span></label>
+  </div>
+  <div class="row"><label><input type="radio" name="how" value="address"> <span data-i18n="io.lnk.by_address">To the tag with the address the attribute has now</span></label></div>
+  <div class="row"><label><input type="radio" name="how" value="create"> <span data-i18n="io.lnk.create">Same, and add tags with this name for addresses that are not in the list yet</span></label></div>
+  <div class="row"><label><input type="checkbox" id="lnk-over"> <span data-i18n="io.lnk.over">Also replace existing links and addresses</span></label></div>
+  <div class="sum" id="lnk-sum"></div>
+  <div class="box"><table><thead><tr><th data-i18n="io.col.object">Object</th><th data-i18n="io.col.attribute">Attribute</th><th data-i18n="io.col.tag">I/O tag</th><th data-i18n="io.col.address">Address</th></tr></thead><tbody id="lnk-rows"></tbody></table></div>
+  <div class="end">
+    <button class="btn sec" id="lnk-cancel" data-i18n="common.cancel">Cancel</button>
+    <button class="btn" id="lnk-ok"></button>
+  </div>
+</dialog>
+<div id="toast" hidden></div>
+
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/io-picker.js"></script>
+<script src="/io-grid.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ARG = new URLSearchParams(location.search);
+document.body.classList.toggle('embed', ARG.has('embed'));
+
+async function api(path, data) {
+  const r = await fetch(path, data && { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
+  const text = await r.text(); let body; try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!r.ok) throw new Error(body?.errors ? body.errors.join('\n') : body || r.status);
+  return body;
+}
+let toastTimer; function toast(t) { $('#toast').textContent = t; $('#toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').hidden = true, 5000); }
+
+// ---------- data ----------
+// A point: { name, device, address, type, description, orig, del }; `orig` = as saved.
+// An attribute: { object, attribute, type, state, tag, device, address, template, description, own, link };
+// `link` = a change that is not saved yet: { io } as the server takes it.
+const FIELDS = ['name', 'device', 'address', 'type', 'description'];
+const S = { devices: [], points: [], attrs: [], byName: new Map(), use: new Map(), direct: new Map(), undo: [], tab: 'points', object: ARG.get('object'), pick: null };
+
+const SIZE = { BOOL:'X', BYTE:'B', CHAR:'B', WORD:'W', INT:'W', S5TIME:'W', DATE:'W', DWORD:'D', DINT:'D', REAL:'D', TIME:'D', TIME_OF_DAY:'D', DATE_AND_TIME:'8' };
+const TYPES = Object.keys(SIZE).concat('STRING[20]');
+const sizeOf = t => SIZE[t] || (/^STRING(\[\d+\])?$/.test(t) ? 'S' : null);
+const fits = (point, attr) => sizeOf(point) === sizeOf(attr);
+
+// Address in one spelling: English, without spaces or type. '' when it is not an address.
+function canon(a) {
+  a = String(a || '').toUpperCase().replace(/\s/g, '').split(':')[0];
+  let m;
+  if ((m = /^DB(\d+)\.DB([XBWD])?(\d+)(?:\.([0-7]))?$/.exec(a))) { if ((m[4] !== undefined) !== ((m[2] || 'X') === 'X')) return ''; return `DB${m[1]}.DB${m[2] || 'X'}${m[3]}${m[4] !== undefined ? '.' + m[4] : ''}`; }
+  if ((m = /^([TCZ])(\d+)$/.exec(a))) return (m[1] === 'Z' ? 'C' : m[1]) + m[2];
+  if ((m = /^P[IEQA]([BWD])(\d+)$/.exec(a))) return `PI${m[1]}${m[2]}`;
+  if ((m = /^([IEQAM])([XBWD])?(\d+)(?:\.([0-7]))?$/.exec(a))) { if ((m[4] !== undefined) !== ((m[2] || 'X') === 'X')) return ''; return `${{ E:'I', A:'Q' }[m[1]] || m[1]}${m[2] || 'X'}${m[3]}${m[4] !== undefined ? '.' + m[4] : ''}`; }
+  return '';
+}
+const letter = c => { const m = /^(?:DB\d+\.DB|P?[IQM])([XBWD])/.exec(c); return m ? m[1] : /^[TC]\d/.test(c) ? 'W' : ''; };
+// What people paste from System Platform: PLC01.Slow.DB10,X4.02 -> DB10.DBX4.2
+function cleanAddress(v) {
+  const m = /(DB\d+),(X|B|W|D|INT|WORD|DINT|DWORD|REAL|BYTE)(\d+)(?:\.0?([0-7]))?$/i.exec(v.trim());
+  if (!m) return { address: v.trim().toUpperCase() };
+  const t = m[2].toUpperCase(), type = { X:'BOOL', B:'BYTE', W:'WORD', D:'DWORD' }[t] || t, s = SIZE[type];
+  return { address: `${m[1].toUpperCase()}.DB${s}${m[3]}${s === 'X' ? '.' + (m[4] || 0) : ''}`, type };
+}
+const DEFAULT_TYPE = { X:'BOOL', B:'BYTE', W:'WORD', D:'DWORD' };
+
+function problem(p) {
+  if (p.del) return '';
+  if (!p.name) return T('io.err.name');
+  if (/^@|[{}]/.test(p.name)) return T('io.err.name_chars');
+  if (S.byName.get(p.name) !== p) return T('io.err.twice');
+  if (!p.device) return T('io.err.no_plc');
+  if (!sizeOf(p.type)) return T('io.err.type');
+  const c = canon(p.address); if (!c) return T('io.err.address');
+  const l = letter(c), s = sizeOf(p.type);
+  if (!(l === s || (l === 'B' && (s === 'S' || s === '8')))) return T('io.err.size', { type: p.type });
+  return '';
+}
+const isNew = p => !p.orig;
+const changed = p => p.del || !p.orig || FIELDS.some(f => p[f] !== p.orig[f]);
+const key = (device, address) => device + ' ' + address;
+
+// Everything derived from the two lists; called after every change.
+function index() {
+  S.byName = new Map(); S.byAddress = new Map(); S.use = new Map();
+  for (const p of S.points) if (!p.del) {
+    if (!S.byName.has(p.name)) S.byName.set(p.name, p);
+    p.canon = canon(p.address);
+    const k = key(p.device, p.canon); if (p.canon && !S.byAddress.has(k)) S.byAddress.set(k, p);
+  }
+  // Attributes follow a tag that is renamed here.
+  S.renamed = new Map(S.points.filter(p => p.orig && !p.del && p.orig.name !== p.name).map(p => [p.orig.name, p.name]));
+  const add = (n, a) => { if (!S.use.has(n)) S.use.set(n, []); S.use.get(n).push(a); };
+  for (const a of S.attrs) {
+    const v = view(a);
+    if (v.tag) add(v.tag, a);
+    else if (v.state === 'direct') { const p = S.byAddress.get(key(v.device, v.address)); if (p) add(p.name, a); }
+  }
+}
+// How an attribute stands, with the changes that are not saved yet.
+function view(a) {
+  const io = a.link ? a.link.io : undefined;
+  if (io === null) return { state: 'template', tag: '', device: '', address: '' };
+  if (io === '') return { state: 'off', tag: '', device: '', address: '' };
+  const tag = io ? io.slice(1) : S.renamed?.get(a.tag) ?? a.tag;
+  if (!tag) return { state: a.state, tag: '', device: a.device || '', address: a.address || '' };
+  const p = S.byName.get(tag);
+  if (!p) return { state: 'missing', tag, device: '', address: '' };
+  return { state: 'linked', tag, device: p.device, address: p.address, bad: !fits(p.type, a.type) && T('io.err.fit', { point: p.type, attr: a.type }) };
+}
+
+async function load() {
+  const d = await api('/api/eng/io');
+  S.devices = d.devices;
+  S.points = d.points.map(([name, device, address, type, description]) => { const o = { name, device, address, type, description }; return { ...o, orig: o }; });
+  S.attrs = d.attributes.map(([object, attribute, type, state, tag, device, address, template, description, own]) => ({ object, attribute, type, state, tag, device, address, template, description, own }));
+  S.undo = [];
+  $('#plcs').innerHTML = S.devices.map(x => `<option value="${esc(x)}">`).join('');
+  options('#p-plc', T('io.all_plcs'), [...new Set([...S.devices, ...S.points.map(p => p.device)])]);
+  options('#a-tpl', T('io.all_templates'), [...new Set(S.attrs.map(a => a.template))]);
+  $('#errors').textContent = '';
+  index(); show();
+}
+function options(sel, all, values) {
+  const cur = $(sel).value;
+  $(sel).innerHTML = `<option value="">${esc(all)}</option>` + values.sort(I18n.compare).map(v => `<option>${esc(v)}</option>`).join('');
+  if (values.includes(cur)) $(sel).value = cur;
+}
+
+// ---------- the two tables ----------
+let gp, ga, sortP = null, sortA = null;
+const cols = {
+  points: () => [
+    { key:'name', title:T('io.col.tag'), width:300, edit:true, cell: p => { const e = problem(p); return { text: p.name, bad: !!e, title: e || p.name }; } },
+    { key:'device', title:T('io.col.plc'), width:110, edit:true, options: () => S.devices, cell: p => ({ text: p.device, bad: !!p.device && !S.devices.includes(p.device), title: p.device && !S.devices.includes(p.device) ? T('io.err.unknown_plc') : p.device }) },
+    { key:'address', title:T('io.col.address'), width:150, edit:true, cell: p => ({ text: p.address, bad: !canon(p.address) }) },
+    { key:'type', title:T('io.col.type'), width:110, edit:true, options: () => TYPES, cell: p => ({ text: p.type, bad: !sizeOf(p.type) }) },
+    { key:'description', title:T('io.col.description'), width:340, edit:true },
+    { key:'use', title:T('io.col.used'), width:260, cell: p => { const u = S.use.get(p.name) || []; return { text: !u.length ? '–' : `${u[0].object}.${u[0].attribute}` + (u.length > 1 ? ` +${u.length - 1}` : ''), title: u.slice(0, 30).map(a => `${a.object}.${a.attribute}`).join('\n') }; } },
+  ],
+  attrs: () => [
+    { key:'object', title:T('io.col.object'), width:190 },
+    { key:'attribute', title:T('io.col.attribute'), width:200 },
+    { key:'type', title:T('io.col.type'), width:90 },
+    { key:'tag', title:T('io.col.tag'), width:280, edit:true, suggest: suggestTags, cell: a => { const v = view(a); return { text: v.tag, bad: v.state === 'missing' || !!v.bad, title: v.bad || (v.state === 'missing' ? T('io.not_in_list', { tag: v.tag }) : v.tag) }; } },
+    { key:'device', title:T('io.col.plc'), width:100, cell: a => ({ text: view(a).device }) },
+    { key:'address', title:T('io.col.address'), width:150, cell: a => ({ text: view(a).address }) },
+    { key:'state', title:T('io.col.state'), width:150, cell: a => ({ text: T('io.state.' + view(a).state) }) },
+    { key:'template', title:T('io.col.template'), width:150 },
+    { key:'description', title:T('io.col.description'), width:300 },
+  ],
+};
+function suggestTags(q, a) {
+  const w = q.toLowerCase().split(/\s+/).filter(Boolean), out = [];
+  for (const p of S.points) {
+    if (p.del || !p.name || (a && !fits(p.type, a.type))) continue;
+    const t = (p.name + ' ' + p.description + ' ' + p.address).toLowerCase();
+    if (w.every(x => t.includes(x))) { out.push(p); if (out.length === 40) break; }
+  }
+  return out;
+}
+
+function show(keep) {
+  const q = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = t => q.every(w => t.includes(w));
+  const pts = S.tab === 'points';
+  $('#g-points').hidden = !pts; $('#g-attrs').hidden = pts;
+  $('#p-tools').hidden = !pts; $('#a-tools').hidden = pts;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  $('#n-points').textContent = I18n.num(S.points.length); $('#n-attrs').textContent = I18n.num(S.attrs.length);
+  let rows, total;
+  if (pts) {
+    const plc = $('#p-plc').value, f = $('#p-show').value;
+    rows = S.points.filter(p => (!plc || p.device === plc) && (!q.length || hit((p.name + ' ' + p.address + ' ' + p.type + ' ' + p.description).toLowerCase()))
+      && (!f || (f === 'unused' ? !S.use.has(p.name) : f === 'used' ? S.use.has(p.name) : f === 'errors' ? !!problem(p) : changed(p))));
+    order(rows, sortP, (p, k) => k === 'use' ? (S.use.get(p.name) || []).length : p[k]);
+    total = S.points.length; gp.setRows(rows, keep);
+  } else {
+    const tpl = $('#a-tpl').value, f = $('#a-show').value;
+    $('#one').hidden = !S.object; $('#one').textContent = S.object ? S.object + ' ✕' : '';
+    rows = S.attrs.filter(a => {
+      if ((S.object && a.object !== S.object) || (tpl && a.template !== tpl)) return false;
+      const v = view(a);
+      if (f && !(f === 'open' ? ['none', 'missing', 'off'].includes(v.state) : f === 'changed' ? !!a.link : v.state === f)) return false;
+      return !q.length || hit((a.object + '.' + a.attribute + ' ' + v.tag + ' ' + v.address + ' ' + a.description).toLowerCase());
+    });
+    order(rows, sortA, (a, k) => ['tag', 'device', 'address', 'state'].includes(k) ? view(a)[k] : a[k]);
+    total = S.attrs.length; ga.setRows(rows, keep);
+  }
+  $('#shown').textContent = T('io.shown', { n: rows.length, total });
+  pending();
+}
+function order(rows, s, get) { if (s) rows.sort((a, b) => { const x = get(a, s.key), y = get(b, s.key); return s.dir * (typeof x === 'number' ? x - y : I18n.compare(x, y)); }); }
+const both = keep => { index(); show(keep); };
+
+// Change rows, remembering how they were. `list` = [{ row, set }] or [{ row, added }].
+function change(list) {
+  S.undo.push(list.map(x => x.added || x.gone ? { row: x.row, added: x.added, gone: x.gone } : { row: x.row, was: Object.fromEntries(Object.keys(x.set).map(k => [k, x.row[k]])) }));
+  if (S.undo.length > 100) S.undo.shift();
+  const gone = new Set(list.filter(x => x.gone).map(x => x.row));
+  if (gone.size) S.points = S.points.filter(p => !gone.has(p));
+  for (const x of list) if (x.added) S.points.push(x.row); else if (x.set) Object.assign(x.row, x.set);
+}
+// Redraw without filtering again: a line does not vanish because of the edit just made.
+function stay(added) {
+  index();
+  const have = new Set(S.points);
+  gp.setRows(gp.rows.filter(p => have.has(p)).concat(added), true); ga.refresh(); pending();
+  $('#n-points').textContent = I18n.num(S.points.length);
+}
+function undo() {
+  const l = S.undo.pop(); if (!l) return;
+  const gone = new Set(l.filter(x => x.added).map(x => x.row));
+  if (gone.size) S.points = S.points.filter(p => !gone.has(p));
+  for (const x of l) if (x.gone) S.points.push(x.row); else if (x.was) Object.assign(x.row, x.was);
+  stay(l.filter(x => x.gone).map(x => x.row));
+}
+
+function editPoints(edits) {
+  const out = [], fresh = new Map(), sets = new Map();
+  const plc = $('#p-plc').value || (S.devices.length === 1 ? S.devices[0] : '');
+  for (const e of edits) {
+    let row = gp.rows[e.index];
+    if (!row) {
+      if (!fresh.has(e.index)) fresh.set(e.index, { name:'', device: plc, address:'', type:'', description:'' });
+      row = fresh.get(e.index);
+    }
+    if (!sets.has(row)) sets.set(row, {});
+    const set = sets.get(row);
+    if (e.key === 'address') {
+      const c = cleanAddress(e.value), t = c.type || DEFAULT_TYPE[letter(canon(c.address))];
+      set.address = c.address.split(':')[0];
+      const own = c.address.split(':')[1];
+      if (own) set.type = own; else if (t && !set.type && !(row.type && fitsAddress(row.type, set.address))) set.type = t;
+    } else if (e.key === 'type') set.type = e.value.toUpperCase().replace(/^STRING$/, 'STRING[254]').replace(/^DT$/, 'DATE_AND_TIME').replace(/^TOD$/, 'TIME_OF_DAY') || set.type || '';
+    else set[e.key] = e.value;
+  }
+  const isFresh = new Set(fresh.values());
+  for (const [row, set] of sets) {
+    if (isFresh.has(row)) { if (Object.values(set).some(Boolean)) out.push({ row: Object.assign(row, set), added: true }); }
+    else out.push({ row, set });
+  }
+  if (!out.length) return;
+  const added = out.filter(x => x.added).map(x => x.row);
+  change(out); stay(added);
+}
+const fitsAddress = (type, address) => { const l = letter(canon(address)), s = sizeOf(type); return l === s || (l === 'B' && (s === 'S' || s === '8')); };
+
+function editAttrs(edits) {
+  const list = edits.filter(e => ga.rows[e.index]).map(e => {
+    const a = ga.rows[e.index], v = e.value.replace(/^@/, '').trim();
+    // Emptying undoes the object's own choice, or disconnects what comes from the template.
+    const io = v ? '@' + v : a.own ? null : '';
+    const same = v && v === a.tag && !a.link;
+    return { row: a, set: { link: same || (!v && !a.own && ['none', 'off'].includes(a.state)) ? undefined : { io } } };
+  });
+  change(list); index(); ga.refresh(); pending();
+}
+
+// ---------- pending changes ----------
+function collect() {
+  const upsert = [], del = [], rename = [];
+  for (const p of S.points) {
+    if (p.del) { del.push(p.orig.name); continue; }
+    if (!changed(p)) continue;
+    if (p.orig && p.orig.name !== p.name) rename.push({ from: p.orig.name, to: p.name });
+    if (!p.orig || FIELDS.slice(1).some(f => p[f] !== p.orig[f])) upsert.push(Object.fromEntries(FIELDS.map(f => [f, p[f]])));
+  }
+  const links = S.attrs.filter(a => a.link).map(a => ({ object: a.object, attribute: a.attribute, io: a.link.io }));
+  return { upsert, delete: del, rename, links };
+}
+function pending() {
+  const pts = S.points.filter(changed), links = S.attrs.filter(a => a.link);
+  const bad = pts.filter(p => problem(p)), badLinks = links.filter(a => view(a).bad);
+  $('#pending').hidden = !pts.length && !links.length;
+  const n = { new: pts.filter(isNew).length, del: pts.filter(p => p.del).length }; n.chg = pts.length - n.new - n.del;
+  $('#pend-text').textContent = [n.new && T('io.pend.new', { count: n.new }), n.chg && T('io.pend.chg', { count: n.chg }), n.del && T('io.pend.del', { count: n.del }), links.length && T('io.pend.links', { count: links.length })].filter(Boolean).join(' · ');
+  const e = [bad.length && T('io.pend.errors', { count: bad.length }), badLinks.length && T('io.pend.bad_links', { count: badLinks.length })].filter(Boolean);
+  if (e.length) $('#errors').textContent = e.join('\n'); else if ($('#errors').dataset.server !== '1') $('#errors').textContent = '';
+  $('#save').disabled = e.length > 0;
+  info();
+}
+function info() {
+  const g = S.tab === 'points' ? gp : ga, r = g?.rows[g.f.r], n = g ? g.selectedRows().length : 0;
+  $('#remove').disabled = !n;
+  if (n > 1) { $('#info').textContent = T('io.selected', { count: n }); return; }
+  if (!r) { $('#info').textContent = S.tab === 'points' ? T('io.hint_new') : ''; return; }
+  if (S.tab === 'points') { const e = problem(r), u = S.use.get(r.name) || []; $('#info').textContent = e || (u.length ? T('io.used_by', { list: u.slice(0, 8).map(a => `${a.object}.${a.attribute}`).join(', ') + (u.length > 8 ? ' …' : '') }) : T('io.unused')); }
+  else { const v = view(r); $('#info').textContent = v.bad || `${r.object}.${r.attribute}: ${T('io.state.' + v.state)}`; }
+}
+$('#save').onclick = async () => {
+  $('#save').disabled = true; $('#errors').textContent = ''; $('#errors').dataset.server = '';
+  try {
+    const r = await api('/api/eng/io/save', { ...collect(), comment: $('#comment').value });
+    $('#comment').value = '';
+    await load();
+    toast(T('io.saved', { tags: r.tags, objects: r.objects }) + (r.objects ? ' ' + T('io.deploy_hint') : ''));
+  } catch (e) { $('#errors').textContent = e.message; $('#errors').dataset.server = '1'; $('#save').disabled = false; }
+};
+$('#discard').onclick = () => { if (confirm(T('io.discard_confirm'))) load(); };
+addEventListener('beforeunload', e => { if (!$('#pending').hidden) e.preventDefault(); });
+
+function removeRows() {
+  const rows = gp.selectedRows(); if (!rows.length) return;
+  const linked = new Set(S.attrs.map(a => view(a).tag)), used = rows.filter(p => !p.del && linked.has(p.name));
+  if (used.length) { toast(T('io.in_use', { count: used.length, tag: used[0].name })); return; }
+  // Lines that were never saved just go; the others are struck through until saving.
+  const del = rows.filter(p => p.orig), on = del.some(p => !p.del);
+  change([...del.map(row => ({ row, set: { del: on } })), ...rows.filter(isNew).map(row => ({ row, gone: true }))]);
+  stay([]);
+}
+$('#remove').onclick = removeRows;
+
+$('#export').onclick = () => {
+  const sep = I18n.csvSep(), q = v => { v = String(v ?? ''); return /["\r\n]/.test(v) || v.includes(sep) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const head = ['tag', 'plc', 'address', 'type', 'description'];
+  const text = [head, ...gp.rows.filter(p => !p.del).map(p => FIELDS.map(f => p[f]))].map(r => r.map(q).join(sep)).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' }));
+  a.download = `io-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// ---------- import ----------
+const I = { files: [], res: null, dbs: new Set() };
+$('#import').onclick = () => {
+  Object.assign(I, { files: [], res: null, dbs: new Set() });
+  $('#imp-file').value = ''; $('#imp-prefix').value = ''; $('#imp-res').innerHTML = ''; $('#imp-err').textContent = ''; $('#imp-step7').hidden = true; $('#imp-ok').disabled = true; $('#imp-ops').checked = false;
+  $('#imp-plc').value = $('#p-plc').value || (S.devices.length === 1 ? S.devices[0] : '');
+  $('#imp').showModal();
+};
+$('#imp-cancel').onclick = () => $('#imp').close();
+$('#imp-file').onchange = async () => {
+  const read = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, data: String(r.result).split(',')[1] || '' }); r.onerror = no; r.readAsDataURL(f); });
+  I.files = await Promise.all([...$('#imp-file').files].map(read)); I.dbs = new Set(); I.known = null; analyse();
+};
+let impTimer; const later = () => { clearTimeout(impTimer); impTimer = setTimeout(analyse, 300); };
+$('#imp-plc').oninput = $('#imp-prefix').oninput = $('#imp-ops').onchange = later;
+let impRun = 0;
+async function analyse() {
+  if (!I.files.length) return;
+  const me = ++impRun;
+  $('#imp-err').textContent = ''; $('#imp-ok').disabled = true; $('#imp-res').innerHTML = `<p class="muted">${T('common.loading')}</p>`;
+  try {
+    const r = await api('/api/eng/io/import', { files: I.files, options: { device: $('#imp-plc').value.trim(), prefix: $('#imp-prefix').value.trim(), dbs: [...I.dbs], operands: $('#imp-ops').checked } });
+    if (me !== impRun) return;
+    I.res = r; impShow();
+  } catch (e) { if (me === impRun) { $('#imp-res').innerHTML = ''; $('#imp-err').textContent = e.message; } }
+}
+function impShow() {
+  const r = I.res, s7 = r.dbs.length || r.operands;
+  $('#imp-step7').hidden = !s7;
+  $('#imp-ops-l').hidden = !r.operands; $('#imp-ops-t').textContent = T('io.imp.operands', { count: r.operands });
+  if (s7 && !I.known) { I.known = r.dbs; dbList(); }
+  // New, changed, the same, or already taken by another PLC.
+  const n = { new: 0, chg: 0, same: 0, other: 0 }, seen = new Set(); I.todo = [];
+  for (const p of r.points) {
+    if (seen.has(p.name)) { n.other++; continue; } seen.add(p.name);
+    const o = S.byName.get(p.name);
+    if (!o) { n.new++; I.todo.push({ row: { ...p }, added: true }); continue; }
+    if (o.device !== p.device) { n.other++; continue; }
+    const set = {}; for (const f of ['address', 'type', 'description']) if (p[f] && p[f] !== o[f]) set[f] = p[f];
+    if (Object.keys(set).length) { n.chg++; I.todo.push({ row: o, set }); } else n.same++;
+  }
+  const pill = (c, k, v) => v ? `<span class="pill ${c}">${esc(T('io.imp.' + k, { count: v }))}</span>` : '';
+  $('#imp-res').innerHTML = `<div class="sum">${pill('good', 'n_new', n.new)}${pill('warn', 'n_chg', n.chg)}${pill('', 'n_same', n.same)}${pill('warn', 'n_other', n.other)}${pill('warn', 'n_problems', r.problem_count)}</div>`
+    + (n.other ? `<p class="muted">${T('io.imp.other_help')}</p>` : '')
+    + (r.problems.length ? `<div class="box err" style="padding:6px 10px;white-space:pre-line">${esc(r.problems.slice(0, 50).join('\n'))}</div>` : '')
+    + (!r.points.length && s7 ? `<p class="muted">${T('io.imp.choose')}</p>` : '');
+  $('#imp-ok').disabled = !I.todo.length;
+}
+function dbList() {
+  const q = $('#imp-q').value.trim().toLowerCase();
+  I.shown = I.known.filter(d => !q || `${d.name} db${d.number}`.toLowerCase().includes(q));
+  $('#imp-dbs').innerHTML = I.shown.slice(0, 1000).map(d => `<label><input type="checkbox" value="${esc(d.name)}" ${I.dbs.has(d.name) ? 'checked' : ''}> ${esc(d.name)} <span class="muted">DB${d.number} · ${esc(T('io.imp.members', { count: d.members }))}</span></label>`).join('');
+}
+$('#imp-q').oninput = dbList;
+$('#imp-dbs').onchange = e => { if (e.target.checked) I.dbs.add(e.target.value); else I.dbs.delete(e.target.value); later(); };
+$('#imp-all').onclick = () => { I.shown.forEach(d => I.dbs.add(d.name)); dbList(); later(); };
+$('#imp-none').onclick = () => { I.dbs.clear(); dbList(); later(); };
+$('#imp-ok').onclick = () => { const n = I.todo.length; change(I.todo); $('#imp').close(); both(); toast(T('io.imp.done', { count: n })); };
+
+// ---------- link in bulk ----------
+const loose = s => s.toLowerCase().replace(/[\s._\-\[\]"]/g, '');
+let L = [];
+$('#bulk').onclick = () => {
+  const sel = ga.selectedRows();
+  S.scope = sel.length > 1 ? sel : ga.rows;
+  $('#lnk-scope').textContent = T(sel.length > 1 ? 'io.lnk.scope_sel' : 'io.lnk.scope_all', { count: S.scope.length });
+  plan(); $('#lnk').showModal();
+};
+function plan() {
+  const how = document.querySelector('[name=how]:checked').value, over = $('#lnk-over').checked, isLoose = $('#lnk-loose').checked, pat = $('#lnk-pat').value.trim();
+  $('#lnk-loose').disabled = how !== 'name'; $('#lnk-pat').disabled = how === 'address'; $('#lnk-over').disabled = how !== 'name';
+  const n = { ok: 0, create: 0, already: 0, none: 0, type: 0, several: 0 }, made = new Map(), names = new Set();
+  // Loose spelling: several tags can look the same.
+  const table = new Map();
+  if (how === 'name' && isLoose) for (const p of S.points) if (!p.del) { const k = loose(p.name); table.set(k, table.has(k) && table.get(k) !== p ? null : p); }
+  L = [];
+  for (const a of S.scope) {
+    const v = view(a), name = pat.replaceAll('{object}', a.object).replaceAll('{attribute}', a.attribute).replaceAll('{template}', a.template);
+    let p;
+    if (how === 'name') {
+      if (v.state === 'linked' || (v.state === 'direct' && !over)) { if (!over || S.byName.get(name)?.name === v.tag) { n.already++; continue; } }
+      p = S.byName.get(name) ?? (isLoose ? table.get(loose(name)) : undefined);
+      if (p === null) { n.several++; continue; }
+      if (p && p.name === v.tag) { n.already++; continue; }
+    } else {
+      if (v.state !== 'direct') { if (v.state === 'linked') n.already++; else n.none++; continue; }
+      const k = key(v.device, v.address);
+      p = S.byAddress.get(k) || made.get(k);
+      if (!p && how === 'create') {
+        if (!pat || S.byName.has(name) || names.has(name)) { n.several++; continue; }
+        p = { name, device: v.device, address: v.address, type: a.type, description: a.description, fresh: true };
+        made.set(k, p); names.add(name); n.create++;
+      }
+    }
+    if (!p) { n.none++; continue; }
+    if (!fits(p.type, a.type)) { n.type++; continue; }
+    n.ok++; L.push({ a, p });
+  }
+  L.made = [...made.values()];
+  const pill = (c, k) => n[k] ? `<span class="pill ${c}">${esc(T('io.lnk.n_' + k, { count: n[k] }))}</span>` : '';
+  $('#lnk-sum').innerHTML = pill('good', 'ok') + pill('good', 'create') + pill('', 'already') + pill('warn', 'none') + pill('warn', 'type') + pill('warn', 'several');
+  $('#lnk-rows').innerHTML = L.slice(0, 200).map(({ a, p }) => `<tr><td>${esc(a.object)}</td><td>${esc(a.attribute)}</td><td>${esc(p.name)}</td><td>${esc(p.device)} ${esc(p.address)}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">${T('common.nothing_found')}</td></tr>`;
+  $('#lnk-ok').textContent = T('io.lnk.ok', { count: L.length }); $('#lnk-ok').disabled = !L.length;
+}
+document.querySelectorAll('#lnk input').forEach(i => i.addEventListener('input', plan));
+$('#lnk-cancel').onclick = () => $('#lnk').close();
+$('#lnk-ok').onclick = () => {
+  const used = new Set(L.map(x => x.p));
+  change([...L.made.filter(p => used.has(p)).map(({ fresh, ...row }) => ({ row, added: true })), ...L.map(({ a, p }) => ({ row: a, set: { link: { io: '@' + p.name } } }))]);
+  $('#lnk').close(); both(true);
+};
+
+// ---------- start ----------
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; show(true); });
+let typing; $('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(show, 150); };
+['#p-plc', '#p-show', '#a-tpl', '#a-show'].forEach(s => $(s).onchange = () => show());
+$('#one').onclick = () => { S.object = null; show(); };
+
+(async () => {
+  await I18n.init(); $('#lang').appendChild(I18n.picker());
+  const cls = p => p.del ? 'del' : isNew(p) ? 'new' : changed(p) ? 'chg' : '';
+  gp = new IoGrid($('#g-points'), { columns: cols.points(), extraRow: true, onEdit: editPoints, onSelect: info, onUndo: undo, onRemove: removeRows, rowClass: cls, onSort: s => { sortP = s; show(); } });
+  ga = new IoGrid($('#g-attrs'), { columns: cols.attrs(), onEdit: editAttrs, onSelect: info, onUndo: undo, rowClass: a => a.link ? 'chg' : '', onSort: s => { sortA = s; show(); } });
+  if (S.object) S.tab = 'attrs';
+  try { const i = await api('/api/info'); $('#who').textContent = i.user; await load(); }
+  catch (e) { $('#pending').hidden = false; $('#errors').textContent = e.message; }
+})();
+</script>
+</body>
+</html>

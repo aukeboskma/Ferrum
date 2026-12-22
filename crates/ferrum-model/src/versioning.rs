@@ -171,6 +171,12 @@ pub fn instance_change(
                         ),
                     );
                 }
+                if a.device != b.device && b.io_tag.is_some() {
+                    acc.add(
+                        ChangeKind::Patch,
+                        format!("tag `{}`: PLC {:?} -> {:?}", a.name, a.device, b.device),
+                    );
+                }
                 if a.alarms != b.alarms {
                     let k = if b.alarms.len() > a.alarms.len() {
                         ChangeKind::Minor
@@ -221,6 +227,10 @@ pub fn instance_change(
     }
     if old.description_i18n != new.description_i18n {
         acc.add(ChangeKind::Patch, "description translations changed".into());
+    }
+    if acc.kind.is_none() && old.io_links != new.io_links {
+        // Same addresses, but now by way of the I/O list or under another tag name.
+        acc.add(ChangeKind::Patch, "I/O links changed".into());
     }
     if acc.kind.is_none() && (old.parameters != new.parameters || old.overrides != new.overrides) {
         // Parameters changed but resolved to the same tags (e.g. an unused parameter).

@@ -303,6 +303,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::eng::routes())
         .merge(crate::trend::routes())
         .merge(crate::i18n::routes())
+        .merge(crate::io::routes())
         .merge(crate::hmi::routes())
         .merge(crate::hmi_object::routes())
         .merge(crate::parameters::routes())

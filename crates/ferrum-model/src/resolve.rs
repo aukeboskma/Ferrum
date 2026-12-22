@@ -34,6 +34,8 @@ pub enum ModelError {
         attribute: String,
         msg: String,
     },
+    #[error("{0}")]
+    IoList(String),
     #[error("instance `{instance}` has I/O but no device")]
     NoDevice { instance: String },
     #[error("instance `{instance}`: override for unknown attribute `{attribute}`")]
@@ -74,6 +76,9 @@ pub struct ResolvedTag {
     pub data_type: DataType,
     pub device: Option<String>,
     pub address: Option<S7Address>,
+    /// Name in the I/O list when the attribute is linked to it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub io_tag: Option<String>,
     pub historize: bool,
     /// Historian deadband (absolute, engineering units); `None` = store every change.
     pub log_deadband: Option<f64>,
@@ -431,6 +436,21 @@ impl<'a> Resolver<'a> {
     }
 }
 
+/// Address behind a link, read as the attribute's own data type.
+fn linked_address(l: &crate::io::IoLink, data_type: DataType) -> Result<S7Address, String> {
+    let point: S7Address = l
+        .address
+        .parse()
+        .map_err(|e: ferrum_s7::AddressError| format!("I/O tag `{}`: {e}", l.tag))?;
+    if !crate::io::compatible(point.data_type, data_type) {
+        return Err(format!(
+            "I/O tag `{}` is {}, the attribute is {data_type}",
+            l.tag, point.data_type
+        ));
+    }
+    Ok(S7Address { data_type, ..point })
+}
+
 /// Tags of one instance.
 pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<ResolvedTag>, ModelError> {
     let (attrs, params) = r.effective(&inst.template)?;
@@ -459,7 +479,12 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             attribute: a.name.clone(),
             msg,
         };
+        let link = inst.io_links.get(&a.name);
         let address = match io {
+            Some(l) if crate::io::link_pattern(&l).is_some() => match link {
+                Some(l) => Some(linked_address(l, a.data_type).map_err(io_err)?),
+                None => None,
+            },
             Some(pattern) if !pattern.trim().is_empty() => {
                 if inst.device.is_none() {
                     return Err(ModelError::NoDevice {
@@ -494,7 +519,10 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             instance: inst.name.clone(),
             attribute: a.name.clone(),
             data_type: a.data_type,
-            device: inst.device.clone(),
+            device: link
+                .map(|l| l.device.clone())
+                .or_else(|| inst.device.clone()),
+            io_tag: link.map(|l| l.tag.clone()),
             address,
             historize: ov.and_then(|o| o.historize).unwrap_or(a.historize),
             log_deadband: deadband,

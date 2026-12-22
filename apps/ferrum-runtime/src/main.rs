@@ -25,6 +25,8 @@ mod eng;
 mod hmi;
 mod hmi_object;
 mod i18n;
+mod io;
+mod io_import;
 mod logfilter;
 mod mqtt;
 mod parameters;

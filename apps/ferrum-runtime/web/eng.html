@@ -104,6 +104,7 @@
   </nav>
   <span class="spacer"></span>
   <a href="/hmi/edit" style="margin-right:12px" data-i18n="nav.edit_displays">Edit process displays</a>
+  <a href="/io" style="margin-right:12px;white-space:nowrap" data-i18n="nav.io">I/O list</a>
   <a href="/parameters" style="margin-right:12px" data-i18n="nav.parameters">Parameters</a>
   <a href="/users" style="margin-right:12px" data-i18n="nav.users">Users</a>
   <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
@@ -195,6 +196,7 @@
 
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/io-picker.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -521,6 +523,7 @@ function wireEditor(kind) {
     S.draft = c; S.isNew = true; S.sel = null; renderList(); renderEditor();
   };
   if (kind === 'templates') {
+    document.querySelectorAll('#attrs [data-f=io]').forEach(i => FerrumIo.attach(i));
     $('#add-attr').onclick = () => { readForm(kind); S.draft.attributes.push({ name: '', data_type: 'REAL', access: 'read', historize: false, io: null, alarms: [] }); renderEditor(); };
     $('#add-script').onclick = () => { readForm(kind); S.draft.scripts.push({ name: 'script' + (S.draft.scripts.length + 1), trigger: { on: 'interval', ms: 1000 }, code: '', timeout_ms: 1000 }); renderEditor(); };
     $('#f-parent').onchange = rerender;
@@ -532,6 +535,8 @@ function wireEditor(kind) {
   }
   if (kind === 'instances') {
     $('#f-template').onchange = rerender;
+    const tio = Object.fromEntries(effAttrs(S.draft.template).map(a => [a.name, a.io]));
+    document.querySelectorAll('#ovs tr[data-a]').forEach(tr => FerrumIo.attach(tr.querySelector('[data-f=io]'), { name: S.draft.name, params: S.draft.parameters, inherited: tio[tr.dataset.a] }));
     document.querySelectorAll('[data-ova]').forEach(b => b.onclick = () => {
       readForm(kind);
       const name = b.dataset.ova, attr = effAttrs(S.draft.template).find(a => a.name === name) || {};
@@ -625,7 +630,7 @@ async function loadTags(name) {
   try {
     const t = await api(`/api/eng/tags?instance=${encodeURIComponent(name)}`);
     el.classList.remove('muted');
-    el.innerHTML = `<p class="muted" style="margin:0 0 6px">${esc(T('eng.path', { path: t.path }))}</p><div class="wide"><table><thead><tr><th>${T('eng.col.tag')}</th><th>${T('eng.col.type')}</th><th>${T('eng.f.plc')}</th><th>${T('eng.col.address')}</th><th>${T('eng.col.access')}</th><th>${T('eng.col.log')}</th><th>${T('eng.col.deadband')}</th><th>${T('eng.col.mqtt_topic')}</th><th>${T('eng.col.scan_group')}</th><th>${T('eng.col.alarms')}</th></tr></thead><tbody>${t.tags.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.data_type)}</td><td>${esc(x.device || '–')}</td><td><code>${esc(x.address || '–')}</code></td><td>${T(x.access === 'read_write' ? 'eng.access_rw' : 'eng.access_r')}</td><td>${x.historize ? T('common.yes') : ''}</td><td>${x.log_deadband ?? ''}</td><td>${x.mqtt_topic ? `<code>${esc(x.mqtt_topic)}</code>${x.publish_deadband ? ` (±${x.publish_deadband})` : ''}` : ''}</td><td>${esc(x.scan_group)}</td><td>${x.alarms || ''}</td></tr>`).join('')}</tbody></table></div>`;
+    el.innerHTML = `<p class="muted" style="margin:0 0 6px">${esc(T('eng.path', { path: t.path }))}</p><div class="wide"><table><thead><tr><th>${T('eng.col.tag')}</th><th>${T('eng.col.type')}</th><th>${T('eng.f.plc')}</th><th>${T('eng.col.address')}</th><th>${T('eng.col.access')}</th><th>${T('eng.col.log')}</th><th>${T('eng.col.deadband')}</th><th>${T('eng.col.mqtt_topic')}</th><th>${T('eng.col.scan_group')}</th><th>${T('eng.col.alarms')}</th></tr></thead><tbody>${t.tags.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.data_type)}</td><td>${esc(x.device || '–')}</td><td><code>${esc(x.address || '–')}</code>${x.io_tag ? ` <span class="muted">@${esc(x.io_tag)}</span>` : ''}</td><td>${T(x.access === 'read_write' ? 'eng.access_rw' : 'eng.access_r')}</td><td>${x.historize ? T('common.yes') : ''}</td><td>${x.log_deadband ?? ''}</td><td>${x.mqtt_topic ? `<code>${esc(x.mqtt_topic)}</code>${x.publish_deadband ? ` (±${x.publish_deadband})` : ''}` : ''}</td><td>${esc(x.scan_group)}</td><td>${x.alarms || ''}</td></tr>`).join('')}</tbody></table></div>`;
   } catch (e) { el.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 }
 

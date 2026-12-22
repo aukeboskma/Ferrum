@@ -131,7 +131,7 @@
     "deploy_to": "Deploy naar node",
     "discard": "Verwerpen",
     "discard_confirm": "Alle niet-opgeslagen wijzigingen weggooien?",
-    "eg_address": "bv. DB{db}.DBD{base+4}",
+    "eg_address": "DB{db}.DBD{base+4} of @{name}.PV",
     "eg_params": "bv. db, base",
     "err": {
       "attr_name": "Elk attribuut heeft een naam nodig.",
@@ -257,7 +257,7 @@
     "import_tip": "Veel objecten tegelijk: Ferrum-bestand (JSON/CSV) of AVEVA Galaxy dump",
     "import_title": "Objecten importeren",
     "inherited_attrs": "Geërfde attributen",
-    "io_off_tip": "Adres alleen voor dit object. Typ - om dit attribuut hier los te koppelen.",
+    "io_off_tip": "Adres alleen voor dit object, of @ en de naam van een tag uit de IO-lijst. Typ - om dit attribuut hier los te koppelen.",
     "last_deploys": "Laatste deploys",
     "level": {
       "area": "Gebied",
@@ -1015,6 +1015,160 @@
       "utility_help": "Met een utility type worden de poortlijntjes niet getekend."
     }
   },
+  "io": {
+    "title": "IO-lijst",
+    "tab": {
+      "points": "IO-lijst",
+      "attrs": "Attributen"
+    },
+    "search": "Zoeken…",
+    "all_plcs": "Alle PLC's",
+    "all_templates": "Alle templates",
+    "show": {
+      "all": "Alles tonen",
+      "unused": "Nergens gebruikt",
+      "used": "In gebruik",
+      "errors": "Met fouten",
+      "changed": "Gewijzigd",
+      "open": "Zonder IO",
+      "missing": "Tag niet in de lijst",
+      "direct": "Adres ingetypt",
+      "linked": "Gekoppeld"
+    },
+    "remove": "Regels verwijderen",
+    "export": "Exporteren",
+    "import": "Importeren…",
+    "bulk": "In bulk koppelen…",
+    "comment": "Opmerking (optioneel)",
+    "discard": "Verwerpen",
+    "discard_confirm": "Alle wijzigingen die niet zijn opgeslagen verwerpen?",
+    "col": {
+      "tag": "IO-tag",
+      "plc": "PLC",
+      "address": "Adres",
+      "type": "Type",
+      "description": "Omschrijving",
+      "used": "Gebruikt door",
+      "object": "Object",
+      "attribute": "Attribuut",
+      "state": "Status",
+      "template": "Template"
+    },
+    "state": {
+      "linked": "gekoppeld",
+      "missing": "tag niet in de lijst",
+      "direct": "adres ingetypt",
+      "none": "geen IO",
+      "off": "losgekoppeld",
+      "template": "zoals de template"
+    },
+    "err": {
+      "name": "De tagnaam ontbreekt",
+      "name_chars": "Een tagnaam mag niet met @ beginnen en geen { of } bevatten",
+      "twice": "Deze tagnaam staat twee keer in de lijst",
+      "no_plc": "De PLC ontbreekt",
+      "unknown_plc": "Deze PLC bestaat nog niet in Engineering",
+      "type": "Onbekend datatype",
+      "address": "Geen geldig STEP 7-adres",
+      "size": "{type} past niet bij dit adres",
+      "fit": "De tag is {point}, het attribuut is {attr}"
+    },
+    "not_in_list": "{tag} staat niet in de IO-lijst",
+    "shown": "{n} van {total}",
+    "selected": {
+      "one": "{count} regel geselecteerd",
+      "other": "{count} regels geselecteerd"
+    },
+    "hint_new": "Typ of plak hier om tags toe te voegen",
+    "used_by": "Gebruikt door {list}",
+    "unused": "Door geen enkel attribuut gebruikt",
+    "in_use": "Niet verwijderd: {count} van deze tags zijn aan attributen gekoppeld, bijvoorbeeld {tag}. Koppel ze eerst los.",
+    "pend": {
+      "new": {
+        "one": "{count} nieuwe tag",
+        "other": "{count} nieuwe tags"
+      },
+      "chg": {
+        "one": "{count} tag gewijzigd",
+        "other": "{count} tags gewijzigd"
+      },
+      "del": {
+        "one": "{count} tag verwijderd",
+        "other": "{count} tags verwijderd"
+      },
+      "links": {
+        "one": "{count} koppeling gewijzigd",
+        "other": "{count} koppelingen gewijzigd"
+      },
+      "errors": {
+        "one": "{count} regel heeft een fout (in rood)",
+        "other": "{count} regels hebben een fout (in rood)"
+      },
+      "bad_links": {
+        "one": "{count} koppeling met een tag van een ander type",
+        "other": "{count} koppelingen met een tag van een ander type"
+      }
+    },
+    "saved": "Opgeslagen: {tags} tags, {objects} objecten met een nieuwe versie.",
+    "deploy_hint": "Deploy ze om ze in gebruik te nemen.",
+    "imp": {
+      "title": "IO importeren",
+      "help": "CSV of Excel met de kolommen tag, PLC, adres, type en omschrijving, of een STEP 7-symbolentabel (.sdf, .asc, .seq) samen met AWL-bronnen. Je kunt meer bestanden tegelijk kiezen.",
+      "prefix": "Voorvoegsel voor tagnamen",
+      "db_search": "Datablok zoeken",
+      "all": "Alle getoonde kiezen",
+      "no_db": "Geen kiezen",
+      "operands": {
+        "one": "{count} symbool met een adres (E, A, M, T, Z)",
+        "other": "{count} symbolen met een adres (E, A, M, T, Z)"
+      },
+      "members": {
+        "one": "{count} waarde",
+        "other": "{count} waarden"
+      },
+      "choose": "Kies welke datablokken je wilt overnemen.",
+      "n_new": "{count} nieuw",
+      "n_chg": "{count} gewijzigd",
+      "n_same": "{count} al in de lijst",
+      "n_other": "{count} overgeslagen: naam is al bezet",
+      "n_problems": {
+        "one": "{count} probleem",
+        "other": "{count} problemen"
+      },
+      "other_help": "Deze tagnamen zijn van een andere PLC of staan dubbel in het bestand. Met een voorvoegsel houd je ze uit elkaar.",
+      "ok": "Toevoegen aan de lijst",
+      "done": {
+        "one": "{count} regel toegevoegd of gewijzigd. Controleer en sla op.",
+        "other": "{count} regels toegevoegd of gewijzigd. Controleer en sla op."
+      }
+    },
+    "lnk": {
+      "title": "Attributen in bulk koppelen",
+      "scope_sel": {
+        "one": "Voor het {count} geselecteerde attribuut.",
+        "other": "Voor de {count} geselecteerde attributen."
+      },
+      "scope_all": {
+        "one": "Voor het {count} getoonde attribuut. Selecteer regels of gebruik de filters om andere te kiezen.",
+        "other": "Voor alle {count} getoonde attributen. Selecteer regels of gebruik de filters om andere te kiezen."
+      },
+      "by_name": "Aan de tag met de naam",
+      "loose": "Hoofdletters, punten, streepjes en spaties negeren",
+      "by_address": "Aan de tag met het adres dat het attribuut nu heeft",
+      "create": "Hetzelfde, en voeg een tag met de naam hierboven toe voor adressen die nog niet in de lijst staan",
+      "over": "Ook bestaande koppelingen en adressen vervangen",
+      "n_ok": "{count} te koppelen",
+      "n_create": "{count} nieuwe tags",
+      "n_already": "{count} al gekoppeld of met een adres",
+      "n_none": "{count} zonder passende tag",
+      "n_type": "{count} met een ander type",
+      "n_several": "{count} met een naam die niet uniek is",
+      "ok": {
+        "one": "{count} attribuut koppelen",
+        "other": "{count} attributen koppelen"
+      }
+    }
+  },
   "level": {
     "area": "gebied",
     "control_module": "control module",
@@ -1074,6 +1228,7 @@
     "displays": "Procesbeelden",
     "edit_displays": "Procesbeelden bewerken",
     "engineering": "Engineering",
+    "io": "IO-lijst",
     "live": "Live",
     "objects": "Objecten",
     "operate": "Bedienen",

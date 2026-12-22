@@ -12,6 +12,7 @@
 //!   equipment hierarchy and optional attribute overrides.
 //! * Both carry a Semantic Version. [`versioning`] computes the next version
 //!   from what changed, so the runtime can always say which version runs.
+//! * [`io`] is the central I/O list that attributes can link to by tag name.
 //! * [`resolve`] turns instances into concrete tags (name + S7 address).
 //! * [`deploy`] compares what runs with what is configured and produces a
 //!   deploy plan with per-object version changes.
@@ -21,12 +22,14 @@
 pub mod bulk;
 pub mod deploy;
 pub mod hierarchy;
+pub mod io;
 pub mod object;
 pub mod resolve;
 pub mod runtime;
 pub mod versioning;
 
 pub use hierarchy::EquipmentLevel;
+pub use io::{IoLink, IoPoint};
 pub use object::{
     Access, Attribute, AttributeOverride, BatchBinding, Device, DeviceKind, Instance, Script,
     TagRole, Template, Trigger,
