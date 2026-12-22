@@ -164,6 +164,20 @@ pub struct ApiConfig {
     pub tls_names: Vec<String>,
     /// Plain HTTP listener that only redirects to HTTPS, e.g. `0.0.0.0:8080`.
     pub http_redirect: Option<String>,
+    /// A login session ends after this long without use.
+    #[serde(default = "default_session_idle")]
+    pub session_idle_minutes: u64,
+    /// ...and at the latest this long after logging in.
+    #[serde(default = "default_session_max")]
+    pub session_max_hours: u64,
+}
+
+fn default_session_idle() -> u64 {
+    12 * 60
+}
+
+fn default_session_max() -> u64 {
+    7 * 24
 }
 
 fn default_tls_dir() -> PathBuf {

@@ -91,6 +91,10 @@ modules instead of loose tag lists.
 - **HTTPS built in:** the runtime serves HTTPS itself (rustls), with your own CA
   certificate (reloaded when it is renewed) or a self-signed one it makes on first start,
   plus an optional HTTP-to-HTTPS redirect.
+- **Login sessions:** a login screen with a session cookie and a log-out button on every
+  screen. Sessions survive a failover and a restart, wrong passwords lock the account for a
+  few minutes, and every login and logout goes to the audit trail. Scripts keep using HTTP
+  Basic auth.
 - **User management in the browser:** accounts and roles in the configuration database,
   every change in the audit trail, emergency accounts in the configuration file for when the
   database is down.

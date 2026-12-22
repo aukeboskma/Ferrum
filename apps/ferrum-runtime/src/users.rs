@@ -403,6 +403,9 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
     }
     st.audit.record(ev).await;
     reload(&st, &c).await;
+    if hash.is_some() || !req.enabled {
+        st.sessions.remove_user(&name, None).await;
+    }
     info!(user = %name, by = %me, "user saved");
     Json(json!({ "ok": true })).into_response()
 }
@@ -450,6 +453,7 @@ async fn delete(State(st): State<St>, headers: HeaderMap, Json(req): Json<Delete
     }
     st.audit.record(ev).await;
     reload(&st, &c).await;
+    st.sessions.remove_user(&req.name, None).await;
     Json(json!({ "ok": true })).into_response()
 }
 
@@ -505,9 +509,13 @@ async fn own_password(
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
     st.audit
-        .record(AuditEvent::new(Category::Security, "password_change", me.clone()).object(me))
+        .record(
+            AuditEvent::new(Category::Security, "password_change", me.clone()).object(me.clone()),
+        )
         .await;
     reload(&st, &c).await;
+    let current = crate::session::token(&headers);
+    st.sessions.remove_user(&me, current.as_deref()).await;
     Json(json!({ "ok": true })).into_response()
 }
 

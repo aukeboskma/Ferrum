@@ -252,6 +252,7 @@ impl Live {
 pub struct ApiState {
     pub live: Arc<Live>,
     pub auth: Authenticator,
+    pub sessions: Arc<crate::session::Sessions>,
     pub audit: Arc<Audit>,
     pub audit_log: Option<Arc<AuditLog>>,
     pub historian_conn: String,
@@ -287,27 +288,39 @@ pub fn router(state: St) -> Router {
         .merge(crate::trend::routes())
         .merge(crate::i18n::routes())
         .merge(crate::hmi::routes())
+        .merge(crate::session::routes())
         .merge(crate::users::routes())
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::session::layer,
+        ))
         .with_state(state)
 }
 
 fn unauthorized() -> Response {
     (
+        // No WWW-Authenticate: browsers go to /login (see session::layer) instead
+        // of their own password prompt. Scripts still send Basic auth up front.
         StatusCode::UNAUTHORIZED,
-        [(
-            header::WWW_AUTHENTICATE,
-            "Basic realm=\"Ferrum\", charset=\"UTF-8\"",
-        )],
         "login required",
     )
         .into_response()
 }
 
+/// Who is asking: a session cookie (screens) or HTTP Basic auth (scripts).
+pub fn identify(st: &ApiState, headers: &HeaderMap) -> Option<(String, Role)> {
+    if let Some(user) = crate::session::token(headers).and_then(|t| st.sessions.user(&t)) {
+        return st.auth.role_of(&user).map(|r| (user, r));
+    }
+    st.auth.check(
+        headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok()),
+    )
+}
+
 pub fn require(st: &ApiState, headers: &HeaderMap, role: Role) -> Result<String, Response> {
-    let h = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok());
-    match st.auth.check(h) {
+    match identify(st, headers) {
         Some((user, r)) if r >= role => Ok(user),
         Some(_) => Err((StatusCode::FORBIDDEN, "not allowed for your role").into_response()),
         None => Err(unauthorized()),
@@ -343,14 +356,7 @@ async fn info(State(st): State<St>, headers: HeaderMap) -> Response {
         Ok(u) => u,
         Err(r) => return r,
     };
-    let role = st
-        .auth
-        .check(
-            headers
-                .get(header::AUTHORIZATION)
-                .and_then(|v| v.to_str().ok()),
-        )
-        .map(|x| x.1);
+    let role = identify(&st, &headers).map(|x| x.1);
     let deployment = st.live.deployment.read().ok().and_then(|d| *d);
     let node_role = st.live.role.read().map(|r| *r).unwrap_or("single");
     let tags = st.live.tags.read().map(|t| t.len()).unwrap_or(0);

@@ -130,6 +130,12 @@ impl Authenticator {
             .and_then(|d| d.iter().find(|u| u.name == name).cloned())
     }
 
+    /// Current role of a user (who must still exist and be enabled). Sessions
+    /// carry only the name, so a changed role or a disabled account counts at once.
+    pub fn role_of(&self, name: &str) -> Option<Role> {
+        self.find(name).map(|u| u.role)
+    }
+
     /// Check a password without touching the login cache (password change, re-authentication).
     pub fn verify(&self, name: &str, password: &str) -> Option<Role> {
         let user = self.find(name)?;

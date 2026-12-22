@@ -101,6 +101,8 @@ slot = 2                    # S7-300: CPU in slot 2
 # tls_key = "/etc/ferrum/tls/scada.key"
 # tls_names = ["scada-a.fabriek.local", "10.10.1.20"]   # extra namen voor het zelfgemaakte certificaat
 # http_redirect = "0.0.0.0:8080"    # oude http-links doorsturen naar https
+# session_idle_minutes = 720        # inlogsessie vervalt na 12 uur niet gebruiken
+# session_max_hours = 168           # en uiterlijk 7 dagen na inloggen
 # [[api.user]]
 # name = "auke"
 # password_hash = "<uitvoer van: ferrum-runtime --hash-password 'wachtwoord'>"
