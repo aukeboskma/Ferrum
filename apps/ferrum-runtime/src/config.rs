@@ -30,8 +30,47 @@ pub struct Config {
     pub i18n: crate::i18n::I18nConfig,
     /// Publish values and alarms to an MQTT broker (unified namespace).
     pub mqtt: Option<ferrum_mqtt::MqttConfig>,
+    /// Local storage of this node (store-and-forward).
+    #[serde(default)]
+    pub storage: StorageConfig,
     #[serde(default, rename = "plc")]
     pub plcs: Vec<PlcConfig>,
+}
+
+/// Store-and-forward: what cannot be written to a database (it is down) is kept
+/// on local disk and written later, oldest first.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StorageConfig {
+    /// Directory for the spools (`historian/`, `alarms/`, `audit/` below it).
+    /// Without it, data is only buffered in memory (about a minute of process data).
+    pub spool_dir: Option<PathBuf>,
+    /// Maximum size of the process-data spool; the oldest data goes beyond it.
+    #[serde(default = "default_historian_spool_mb")]
+    pub historian_spool_max_mb: u64,
+    #[serde(default = "default_small_spool_mb")]
+    pub alarm_spool_max_mb: u64,
+    #[serde(default = "default_small_spool_mb")]
+    pub audit_spool_max_mb: u64,
+}
+
+impl Default for StorageConfig {
+    fn default() -> Self {
+        Self {
+            spool_dir: None,
+            historian_spool_max_mb: default_historian_spool_mb(),
+            alarm_spool_max_mb: default_small_spool_mb(),
+            audit_spool_max_mb: default_small_spool_mb(),
+        }
+    }
+}
+
+fn default_historian_spool_mb() -> u64 {
+    20 * 1024
+}
+
+fn default_small_spool_mb() -> u64 {
+    1024
 }
 
 #[derive(Debug, Deserialize)]

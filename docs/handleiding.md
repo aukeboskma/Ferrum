@@ -134,6 +134,52 @@ bevestigt. Elke overgang gaat naar het alarmjournaal, elke bevestiging naar de a
 
 Dit is een begin; de echte procesbeelden (SVG, editor) volgen in fase 3.
 
+### Gebruikers beheren
+
+Met een `[config_db]` beheer je de gebruikers in de browser op `/users` (rol
+*engineer*, ook bereikbaar via de link *Users* in het engineeringscherm). Daar maak je
+accounts aan, kies je de rol (viewer, operator, engineer) en taal, zet je een account
+uit of verwijder je het. Elke wijziging komt in de audit trail (categorie *security*),
+zonder wachtwoorden. Iedere gebruiker kan op dezelfde pagina zijn eigen wachtwoord
+wijzigen; daarvoor is het huidige wachtwoord nodig. Wachtwoorden zijn minstens 8 tekens
+en worden als Argon2-hash in de tabel `app_user` van de configuratiedatabase bewaard.
+
+Alle runtime-nodes lezen de gebruikers elke 10 seconden opnieuw in, dus een wijziging
+op de ene node werkt binnen seconden ook op de andere. Een uitgeschakeld account of een
+nieuw wachtwoord werkt direct.
+
+De gebruikers in `[[api.user]]` blijven bestaan als **noodaccounts**: ze werken ook als
+de configuratiedatabase niet bereikbaar is. De pagina toont ze, maar je wijzigt ze
+alleen in `runtime.toml`. Houd er minstens één engineer-noodaccount in.
+
+### Store-and-forward
+
+Valt de historian-, audit- of configuratiedatabase even weg, dan gaat er niets verloren
+zolang `[storage] spool_dir` is ingesteld:
+
+```toml
+[storage]
+spool_dir = "/var/lib/ferrum/spool"   # de systemd-unit maakt /var/lib/ferrum schrijfbaar
+historian_spool_max_mb = 20480        # standaard 20 GB; daarboven gaat de oudste procesdata weg
+```
+
+- **Procesdata** gaat eerst naar een buffer in geheugen en, zodra de database niet
+  bereikbaar is of de buffer vol raakt, naar `spool_dir/historian`. Is de database terug,
+  dan schrijft de runtime eerst de nieuwe waarden en daarna de achterstand, oudste eerst,
+  in porties zodat de live data blijft doorlopen. Late data wordt in `backfill_range`
+  gemeld, zodat het datawarehouse die periode opnieuw berekent.
+- **Alarmovergangen** en **audit-events** gaan naar `spool_dir/alarms` en
+  `spool_dir/audit` en worden in de oorspronkelijke volgorde weggeschreven. Nieuwe events
+  sluiten achter de wachtende aan, zodat de hash-keten van de audit trail de echte
+  volgorde houdt.
+- De spool staat op schijf en overleeft een herstart of crash van de runtime. Hooguit
+  wordt na een crash een kleine portie dubbel geschreven, nooit iets overgeslagen.
+- Hoeveel er wacht staat in het statusbericht van de historian in de log
+  (`spool_bytes`, `forwarded`).
+
+Ter vergelijking: zonder spool is de buffer in geheugen bij 25.000 samples per seconde
+na ongeveer 80 seconden vol.
+
 ### Trendtool
 
 `/trend` (rol `viewer`) tekent historie uit de historian. Hoe een pen getekend wordt
@@ -232,6 +278,12 @@ dan stopt hij zelf met pollen voordat de lease verloopt (fencing), zodat er nooi
 nodes tegelijk schrijven. Bij netjes stoppen geeft hij de lease direct vrij. In het
 bedienscherm staat achter de nodenaam of de node actief of stand-by is; schrijven kan
 alleen via de actieve node.
+
+De alarmlijst gaat mee bij het omschakelen: naast het alarmjournaal houdt de runtime de
+tabel `alarm_current` bij (één rij per alarm in de lijst). De node die actief wordt leest
+die in voordat hij met de PLC's verbindt. Een alarm dat nog actief is wordt dus niet
+opnieuw gemeld, en een bevestiging blijft staan. Hetzelfde gebeurt na een herstart van een
+enkele node. Een node die stand-by wordt, vergeet zijn alarmlijst.
 
 Let op: de configuratiedatabase is nu het enige punt waar beide nodes van afhangen.
 Voor productie hoort daar PostgreSQL met replicatie bij (zie de open vragen in de PR).

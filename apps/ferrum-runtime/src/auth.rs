@@ -1,6 +1,13 @@
-//! HTTP Basic authentication against users in the runtime configuration.
+//! HTTP Basic authentication.
 //!
-//! Passwords are stored as Argon2 hashes (`ferrum-runtime hash-password`).
+//! Users come from two places:
+//!
+//! * the configuration database (`app_user`, managed in the browser on `/users`,
+//!   see [`crate::users`]): the normal way;
+//! * `[[api.user]]` in the runtime TOML: emergency accounts that work even
+//!   when the configuration database is down. They cannot be changed in the GUI.
+//!
+//! Passwords are stored as Argon2 hashes (`ferrum-runtime --hash-password`).
 //! Run the API behind TLS (reverse proxy such as nginx or Caddy): Basic auth
 //! sends the password with every request.
 
@@ -11,10 +18,10 @@ use argon2::Argon2;
 use base64::Engine;
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, RwLock};
 use std::time::{Duration, Instant};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     /// Look only.
@@ -38,8 +45,30 @@ pub struct User {
     pub language: Option<String>,
 }
 
+impl Role {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Role::Viewer => "viewer",
+            Role::Operator => "operator",
+            Role::Engineer => "engineer",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Role> {
+        match s {
+            "viewer" => Some(Role::Viewer),
+            "operator" => Some(Role::Operator),
+            "engineer" => Some(Role::Engineer),
+            _ => None,
+        }
+    }
+}
+
 pub struct Authenticator {
+    /// From the TOML: always available.
     users: Vec<User>,
+    /// From the configuration database (enabled users only).
+    db_users: RwLock<Vec<User>>,
     /// Verified `Authorization` header values, so Argon2 runs once per user and session.
     cache: Mutex<HashMap<String, (String, Role, Instant)>>,
 }
@@ -50,8 +79,65 @@ impl Authenticator {
     pub fn new(users: Vec<User>) -> Self {
         Self {
             users,
+            db_users: RwLock::new(Vec::new()),
             cache: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Replace the users from the configuration database. Forgets verified
+    /// logins, so a changed password or a disabled account takes effect at once.
+    pub fn set_db_users(&self, users: Vec<User>) {
+        let changed = self
+            .db_users
+            .read()
+            .map(|cur| {
+                cur.len() != users.len()
+                    || cur.iter().zip(&users).any(|(a, b)| {
+                        a.name != b.name
+                            || a.password_hash != b.password_hash
+                            || a.role != b.role
+                            || a.language != b.language
+                    })
+            })
+            .unwrap_or(true);
+        if !changed {
+            return;
+        }
+        if let Ok(mut d) = self.db_users.write() {
+            *d = users;
+        }
+        if let Ok(mut c) = self.cache.lock() {
+            c.clear();
+        }
+    }
+
+    /// Names of the emergency accounts from the TOML.
+    pub fn file_users(&self) -> Vec<(String, Role)> {
+        self.users
+            .iter()
+            .map(|u| (u.name.clone(), u.role))
+            .collect()
+    }
+
+    /// Look a user up: TOML accounts first, then the database.
+    fn find(&self, name: &str) -> Option<User> {
+        if let Some(u) = self.users.iter().find(|u| u.name == name) {
+            return Some(u.clone());
+        }
+        self.db_users
+            .read()
+            .ok()
+            .and_then(|d| d.iter().find(|u| u.name == name).cloned())
+    }
+
+    /// Check a password without touching the login cache (password change, re-authentication).
+    pub fn verify(&self, name: &str, password: &str) -> Option<Role> {
+        let user = self.find(name)?;
+        let parsed = PasswordHash::new(&user.password_hash).ok()?;
+        Argon2::default()
+            .verify_password(password.as_bytes(), &parsed)
+            .ok()?;
+        Some(user.role)
     }
 
     /// Check an `Authorization: Basic ...` header. Returns user name and role.
@@ -70,7 +156,7 @@ impl Authenticator {
             .ok()?;
         let text = String::from_utf8(raw).ok()?;
         let (name, password) = text.split_once(':')?;
-        let user = self.users.iter().find(|u| u.name == name)?;
+        let user = self.find(name)?;
         let parsed = PasswordHash::new(&user.password_hash).ok()?;
         Argon2::default()
             .verify_password(password.as_bytes(), &parsed)
@@ -89,10 +175,9 @@ impl Authenticator {
 impl Authenticator {
     /// Configured language of a user, normalised.
     pub fn language(&self, name: &str) -> Option<String> {
-        self.users
-            .iter()
-            .find(|u| u.name == name)
-            .and_then(|u| u.language.as_deref())
+        self.find(name)
+            .and_then(|u| u.language)
+            .as_deref()
             .and_then(ferrum_core::i18n::normalize_lang)
     }
 }

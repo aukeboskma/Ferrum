@@ -19,7 +19,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use thiserror::Error;
-use tokio::sync::Mutex;
+use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard};
 use tokio_postgres::Client;
 use tracing::info;
 
@@ -218,27 +218,61 @@ const MIGRATIONS: &[(i32, &str)] = &[(
 
 /// Connection to the audit database.
 pub struct AuditLog {
-    client: Mutex<Client>,
+    conn: String,
+    /// `None` until connected, and again after the connection was lost:
+    /// every call reconnects when needed.
+    client: Mutex<Option<Client>>,
 }
 
 impl AuditLog {
     /// Connect and create/upgrade the schema.
     pub async fn connect(conn: &str) -> Result<AuditLog, AuditError> {
-        let (mut client, connection) = tokio_postgres::connect(conn, tokio_postgres::NoTls).await?;
-        tokio::spawn(async move {
-            if let Err(e) = connection.await {
-                tracing::warn!(error = %e, "audit database connection closed");
-            }
-        });
-        migrate(&mut client).await?;
-        Ok(AuditLog {
-            client: Mutex::new(client),
-        })
+        let log = AuditLog::lazy(conn);
+        drop(log.client().await?);
+        Ok(log)
+    }
+
+    /// A log that connects on first use (and reconnects after a lost
+    /// connection), so a runtime can start while the audit database is down.
+    pub fn lazy(conn: &str) -> AuditLog {
+        AuditLog {
+            conn: conn.to_string(),
+            client: Mutex::new(None),
+        }
+    }
+
+    /// Whether the last call had a working connection.
+    pub async fn is_connected(&self) -> bool {
+        self.client
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|c| !c.is_closed())
+    }
+
+    async fn client(&self) -> Result<MappedMutexGuard<'_, Client>, AuditError> {
+        let mut g = self.client.lock().await;
+        if g.as_ref().is_none_or(|c| c.is_closed()) {
+            *g = None;
+            let (mut client, connection) =
+                tokio_postgres::connect(&self.conn, tokio_postgres::NoTls).await?;
+            tokio::spawn(async move {
+                if let Err(e) = connection.await {
+                    tracing::warn!(error = %e, "audit database connection closed");
+                }
+            });
+            migrate(&mut client).await?;
+            *g = Some(client);
+        }
+        Ok(MutexGuard::map(g, |c| match c {
+            Some(c) => c,
+            None => unreachable!("connected above"),
+        }))
     }
 
     /// Append an event. Returns its id. The call returns only after the row is committed.
     pub async fn record(&self, e: &AuditEvent) -> Result<i64, AuditError> {
-        let mut c = self.client.lock().await;
+        let mut c = self.client().await?;
         let tx = c.transaction().await?;
         // One writer at a time keeps the hash chain linear.
         tx.execute("SELECT pg_advisory_xact_lock(7_202_613)", &[])
@@ -281,7 +315,7 @@ impl AuditLog {
         if events.is_empty() {
             return Ok(Vec::new());
         }
-        let mut c = self.client.lock().await;
+        let mut c = self.client().await?;
         let tx = c.transaction().await?;
         tx.execute("SELECT pg_advisory_xact_lock(7_202_613)", &[])
             .await?;
@@ -326,7 +360,7 @@ impl AuditLog {
 
     /// Recompute the hash chain. Returns the id of the first row that does not match, or `None` if intact.
     pub async fn verify(&self) -> Result<Option<i64>, AuditError> {
-        let c = self.client.lock().await;
+        let c = self.client().await?;
         let row = c
             .query_opt(
                 "SELECT id FROM (
@@ -345,7 +379,7 @@ impl AuditLog {
 
     /// Newest first.
     pub async fn query(&self, q: &AuditQuery) -> Result<Vec<StoredEvent>, AuditError> {
-        let c = self.client.lock().await;
+        let c = self.client().await?;
         let limit = if q.limit <= 0 { 1000 } else { q.limit };
         let cat = q.category.map(|c| c.as_str().to_string());
         let rows = c

@@ -287,6 +287,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::trend::routes())
         .merge(crate::i18n::routes())
         .merge(crate::hmi::routes())
+        .merge(crate::users::routes())
         .with_state(state)
 }
 

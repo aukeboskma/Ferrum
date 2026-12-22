@@ -793,7 +793,8 @@
     "objects": "Objecten",
     "operate": "Bedienen",
     "operator_screen": "Bedienscherm",
-    "trend": "Trend"
+    "trend": "Trend",
+    "users": "Gebruikers"
   },
   "node": {
     "active": "actief",
@@ -972,5 +973,54 @@
     "whole_object_tip": "Alle gelogde tags van het object toevoegen",
     "zoom_back": "Vorige zoom (dubbelklik in de grafiek)",
     "zoom_out": "Uitzoomen"
+  },
+  "users": {
+    "title": "Gebruikers",
+    "list": "Gebruikersaccounts",
+    "new": "+ Nieuwe gebruiker",
+    "own_password": "Mijn wachtwoord wijzigen",
+    "file_hint": "Noodaccounts komen uit het configuratiebestand van de runtime. Ze blijven werken als de configuratiedatabase niet bereikbaar is en kunnen hier niet worden gewijzigd.",
+    "col": {
+      "name": "Gebruikersnaam",
+      "full_name": "Volledige naam",
+      "role": "Rol",
+      "language": "Taal",
+      "state": "Status",
+      "changed": "Laatste wijziging"
+    },
+    "role": {
+      "viewer": "Kijker (alleen kijken)",
+      "operator": "Operator (installatie bedienen)",
+      "engineer": "Engineer (alles)"
+    },
+    "role_short": {
+      "viewer": "Kijker",
+      "operator": "Operator",
+      "engineer": "Engineer"
+    },
+    "source": {
+      "file": "noodaccount"
+    },
+    "state": {
+      "enabled": "actief",
+      "disabled": "uitgeschakeld"
+    },
+    "you": "jij",
+    "edit": "Wijzigen",
+    "edit_title": "Gebruiker {name} wijzigen",
+    "new_title": "Nieuwe gebruiker",
+    "password": "Wachtwoord",
+    "password_keep": "leeg laten om het wachtwoord te houden",
+    "password_min": "minstens {n} tekens",
+    "enabled": "Account actief",
+    "comment": "Reden (audit trail)",
+    "delete": "Verwijderen",
+    "delete_confirm": "Klik nogmaals om te verwijderen",
+    "current_password": "Huidig wachtwoord",
+    "new_password": "Nieuw wachtwoord",
+    "repeat_password": "Herhaal nieuw wachtwoord",
+    "mismatch": "De nieuwe wachtwoorden zijn niet gelijk.",
+    "password_changed": "Wachtwoord gewijzigd. Je browser vraagt je opnieuw in te loggen met het nieuwe wachtwoord.",
+    "lang_default": "Standaard (browser)"
   }
 }

@@ -318,6 +318,7 @@ mod tests {
             ("hmi.html", include_str!("../web/hmi.html")),
             ("hmi-edit.html", include_str!("../web/hmi-edit.html")),
             ("hmi-render.js", include_str!("../web/hmi-render.js")),
+            ("users.html", include_str!("../web/users.html")),
             ("i18n.js", JS),
         ];
         let mut unknown = Vec::new();

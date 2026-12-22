@@ -83,7 +83,14 @@ modules instead of loose tag lists.
 ### Availability
 - **Active/standby redundancy:** two runtime nodes compete for a lease in the
   configuration database (database clock, self-fencing), so there is never more than one
-  node polling and writing.
+  node polling and writing. The alarm list, with its acknowledgements, carries over to the
+  node that takes over, and survives a restart.
+- **Store-and-forward:** process data, alarm transitions and audit events that cannot reach
+  their database are kept on local disk and written later, in order, oldest first. Survives
+  a restart of the runtime.
+- **User management in the browser:** accounts and roles in the configuration database,
+  every change in the audit trail, emergency accounts in the configuration file for when the
+  database is down.
 
 ## Screenshots
 
