@@ -24,7 +24,11 @@ whole block folder (Generate Source, including the unit DBs) from the SIMATIC Ma
 | Transfer logic | FB `<from>_<to>_Xfer` (e.g. `PL110100_TA111100_Xfer`, FB/DB 3030); Ferrum uses the same name for the object |
 | WorkID, BatchID, MaterialID | Unit DB: `WorkID`, `BatchID` (= allocation by the batch engine, > 10), `MaterialID` |
 
-A `_USR_Xfer` struct without its FB is a spare and is skipped.
+A `_USR_Xfer` struct without its FB is a spare and is skipped. Units that are not tanks
+(WW units, separators, some lines) can hold the same structs for the lines connected to
+them, e.g. `"WW123500".PL123100_XferIn`; those transfers hang under that unit, and the
+unit becomes a `TP_Lijn` object. A transfer between two units that has no `_USR_Xfer`
+struct in either DB (e.g. a line-to-line FB) is not created.
 
 ## Templates
 
@@ -32,15 +36,16 @@ A `_USR_Xfer` struct without its FB is a spare and is skipped.
 |---|---|---|---|
 | `TP_Tank` | unit | `db`, `fill`, `empt`, `agit` (byte of `<phase>_C`) | `Level`, `Temp`, `Weight`, `Volume`, `MaterialID`, `WorkID`, `BatchID`, `Allocated`, level switches, `SumFault`; per phase `Fill_/Empt_/Agit_` `State`, `StepNo`, `C`, `IL`, `RF` |
 | `TP_Lijn` | unit | `db` | `Prod_State`, `Prod_StepNo`, `Prod_C`, `Prod_IL`, `Prod_RF`, `MaterialID`, `WorkID`, `BatchID` |
-| `TP_Xfer` | equipment module | `db` (tank DB), `byte` (start of the struct) | `Status`, `Actief`, `Held`, `Gevraagd` (queued), `Geselecteerd`, `Interlock`, `RF`, `Volgorde` (QueIndex), `Storing` (SumFault), `Hoeveelheid`, `Doel`, `Gealloceerd`, `Acquired`, `Commando` |
+| `TP_Xfer` | equipment module | `db` (DB holding the struct), `byte` (start of the struct) | `Status`, `Actief`, `Held`, `Gevraagd` (queued), `Geselecteerd`, `Interlock`, `RF`, `Volgorde` (QueIndex), `Storing` (SumFault), `Hoeveelheid`, `Doel`, `Gealloceerd`, `Acquired`, `Commando` |
 
 The template addresses follow the most common DB layout; a DB that differs gets I/O
 overrides, and a member a DB does not have is disconnected (override with an empty
 address). Attribute names follow the PLC; the xfer names follow the built-in xfer symbols.
 
-**Lines:** the line DBs (`PL…`, `WW…`) were not in the first AWL export, so `TP_Lijn`
-objects are created without addresses. Generate the source again including those DBs
-and rerun; the addresses then come in as overrides.
+**Lines:** line addresses come from the line DB (`PL…`, `WW…`) as overrides. A line
+whose DB is not in the AWL sources gets a `TP_Lijn` object without addresses. Generate
+the source of every DB (SIMATIC Manager may need several selections) and pass all files
+to `ferrum step7`; blocks that appear in more than one file are fine.
 
 ## Phase state and commands
 

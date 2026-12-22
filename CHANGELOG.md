@@ -22,6 +22,9 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   stap, WorkID, BatchID). Afwijkende DB's krijgen I/O-overrides. Ingebouwde faceplates
   *TP Tank*, *TP Lijn* en *TP Xfer*; `routes` kan met `checked` een ander attribuut voor
   het vinkje lezen dan het schrijft. Zie `docs/plantmaster.md`.
+- `ferrum step7 --plantmaster` leest ook xfer-structs in units die geen tank zijn
+  (WW-units, lijnen), zoals `"WW123500".PL123100_XferIn`. Zo komen lijnen die alleen op
+  een WW-unit aangesloten zijn ook in het importbestand.
 - Store-and-forward naar schijf (nieuwe crate `ferrum-spool`, `[storage] spool_dir`):
   procesdata, alarmovergangen en audit-events die hun database niet bereiken gaan naar
   de lokale schijf en worden later in volgorde weggeschreven, ook na een herstart.
