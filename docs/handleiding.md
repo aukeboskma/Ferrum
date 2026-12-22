@@ -304,6 +304,13 @@ audit trail.
   (start, pauze, hervat, hold, stop, abort, reset; nummers en toegestane toestanden
   instelbaar), alarmen en trend. Het menu onder de rechtermuisknop op een symbool komt
   ook uit de faceplate. De editor toont een voorbeeld met live waarden.
+- **Animaties en acties.** Elk element kan van kleur veranderen op condities of naar
+  waarde, knipperen, deels gevuld worden, verschuiven of draaien naar een waarde, een
+  tekst tonen bij aanwijzen en alleen klikbaar zijn als iets klopt. Een klik op elk
+  element kan een beeld of faceplate openen, een waarde schrijven of een bit omzetten.
+- **Ontwikkelen.** Groeperen (Ctrl+G), een elementenlijst per laag, zoeken en vervangen
+  van objectnamen en tags (Ctrl+H, handig om een stuk beeld voor een andere tank te
+  hergebruiken), kopiëren en plakken tussen beelden, verdelen en gelijke maten.
 - **Tanks, lijnen en xfers.** Objectkaarten tonen een tank of lijn als blok met
   status, product, temperatuur, gewicht en niveaubalk. De knop *Tank/lijn-matrix…* tekent
   tanks als kolommen en lijnen als rijen met een xfer-blokje (▽ naar de tank, △ uit de

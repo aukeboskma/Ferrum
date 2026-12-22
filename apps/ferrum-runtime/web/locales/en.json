@@ -408,13 +408,17 @@
     "standard_faceplate": "standard faceplate",
     "values": "Values",
     "zoom_in": "Zoom in",
-    "zoom_out": "Zoom out"
+    "zoom_out": "Zoom out",
+    "toggle": "toggle"
   },
   "hmie": {
     "act": {
       "display": "open another process display",
       "faceplate": "open faceplate",
-      "write": "write value"
+      "write": "write value",
+      "help": "What a click on this element does. Without an action, objects open their faceplate.",
+      "none": "none (faceplate of the object)",
+      "toggle": "Toggle a value (on/off)"
     },
     "action": "Action",
     "active_when": "Active when",
@@ -728,7 +732,83 @@
       "need": "Enter at least one tank and one line.",
       "done": "Drew {tanks} tanks and {lines} lines",
       "missing": "{count} xfer(s) skipped because the object does not exist"
-    }
+    },
+    "anim": {
+      "add": "Add animation…",
+      "angle": "Angle from / to (°)",
+      "dir": "Direction",
+      "down": "downwards",
+      "up": "upwards",
+      "left": "to the left",
+      "right": "to the right",
+      "else": "Otherwise",
+      "enable_help": "Clicks and menus only work while this holds.",
+      "fast": "fast",
+      "from_color": "Colour at min",
+      "to_color": "Colour at max",
+      "help": "Animations change the element live: colour, blinking, filling, moving, rotating, hover text, or whether it can be clicked. They show only in the viewer and in Preview.",
+      "move_help": "Offset in pixels at max; at min the element stays where it is.",
+      "offset": "Offset x / y at max",
+      "rule_error": "Rule not understood: {line} (format: condition: #colour)",
+      "rules": "Rules",
+      "rules_help": "One per line, \"condition: colour\", e.g. \"Draait == true: #5cb85c\". The first rule that holds wins; * always holds.",
+      "src_help": "An attribute of the element's object, or a full tag of another object.",
+      "target": "Applies to",
+      "text_color": "Text colour",
+      "title": "Animations",
+      "tooltip_help": "Shown when hovering. {value} = value of the attribute or tag below, {object} and {description} of the object.",
+      "t": {
+        "color": "Colour by condition",
+        "gradient": "Colour by value",
+        "blink": "Blink",
+        "fillpct": "Fill by value",
+        "move": "Move by value",
+        "rotate": "Rotate by value",
+        "tooltip": "Hover text",
+        "enable": "Clickable when"
+      }
+    },
+    "click_action": "Action on click",
+    "copied": "{count} copied",
+    "dist": {
+      "h": "Distribute horizontally",
+      "v": "Distribute vertically",
+      "same_w": "Same width",
+      "same_h": "Same height",
+      "same_tip": "Make all selected elements as large as the first one selected"
+    },
+    "fr": {
+      "count": "Count",
+      "do": "Replace",
+      "done": "{count} replaced",
+      "find": "Find",
+      "found": "{count} found in {elements} elements",
+      "intro": "Replaces object names, tags and texts, for example to reuse a part of a display for another tank.",
+      "only_sel": "only in the selection",
+      "open": "Find & replace…",
+      "replace": "Replace with",
+      "tip": "Replace object names and tags (Ctrl+H)",
+      "title": "Find and replace",
+      "word": "whole names only (T101 does not match T1010)"
+    },
+    "grp": {
+      "default": "Group {n}",
+      "group": "Group",
+      "make": "Group (Ctrl+G)",
+      "member": "Part of group {name}.",
+      "need": "Select at least two elements to group.",
+      "object_help": "Object for the visibility condition of the group.",
+      "select": "Select group",
+      "ungroup": "Ungroup (Ctrl+Shift+G)",
+      "visible_help": "The whole group is hidden while this does not hold."
+    },
+    "name": "Name",
+    "tree": {
+      "filter": "Filter elements…",
+      "hint": "All elements per layer, top first. Click selects, Shift+click adds. A click on the canvas selects a whole group, Ctrl+click one element in it.",
+      "tab": "Elements"
+    },
+    "visibility": "Visibility"
   },
   "level": {
     "area": "area",

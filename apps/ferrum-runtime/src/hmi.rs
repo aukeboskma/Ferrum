@@ -191,6 +191,11 @@ fn array<'a>(doc: &'a Value, key: &str, errs: &mut Vec<String>) -> &'a [Value] {
 }
 
 /// Check a list of elements (display elements or symbol shapes).
+/// Animation types an element may carry (see `animate` in web/hmi-render.js).
+const ANIM_TYPES: &[&str] = &[
+    "color", "gradient", "blink", "fillpct", "move", "rotate", "tooltip", "enable",
+];
+
 fn check_elements(
     list: &[Value],
     allowed: &[&str],
@@ -223,6 +228,22 @@ fn check_elements(
                 if !v.as_f64().is_some_and(f64::is_finite) {
                     errs.push(format!("element '{id}': '{k}' moet een getal zijn"));
                 }
+            }
+        }
+        if let Some(anim) = e.get("anim") {
+            match anim.as_array() {
+                Some(list) => {
+                    for a in list {
+                        match str_of(a, "type") {
+                            Some(t) if ANIM_TYPES.contains(&t) => {}
+                            Some(t) => {
+                                errs.push(format!("element '{id}': onbekende animatie '{t}'"))
+                            }
+                            None => errs.push(format!("element '{id}': animatie zonder type")),
+                        }
+                    }
+                }
+                None => errs.push(format!("element '{id}': 'anim' moet een lijst zijn")),
             }
         }
         if let Some(href) = str_of(e, "href") {
@@ -958,6 +979,21 @@ mod tests {
         assert!(validate(DocKind::Display, &d).is_err());
         d["elements"][2]["href"] = json!("data:image/png;base64,iVBORw0KGgo=");
         assert_eq!(validate(DocKind::Display, &d), Ok(()));
+    }
+
+    #[test]
+    fn animations_need_known_types() {
+        let mut d = display();
+        d["elements"][0]["anim"] = json!([
+            { "type": "color", "target": "fill", "rules": [] },
+            { "type": "rotate", "attr": "Toerental", "min": 0, "max": 1500 }
+        ]);
+        assert_eq!(validate(DocKind::Display, &d), Ok(()));
+        d["elements"][0]["anim"][1]["type"] = json!("script");
+        assert_eq!(
+            validate(DocKind::Display, &d).expect_err("invalid").len(),
+            1
+        );
     }
 
     #[test]

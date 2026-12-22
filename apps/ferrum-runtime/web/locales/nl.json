@@ -408,13 +408,17 @@
     "standard_faceplate": "standaard faceplate",
     "values": "Waarden",
     "zoom_in": "Inzoomen",
-    "zoom_out": "Uitzoomen"
+    "zoom_out": "Uitzoomen",
+    "toggle": "omzetten"
   },
   "hmie": {
     "act": {
       "display": "ander procesbeeld openen",
       "faceplate": "faceplate openen",
-      "write": "waarde schrijven"
+      "write": "waarde schrijven",
+      "help": "Wat een klik op dit element doet. Zonder actie openen objecten hun faceplate.",
+      "none": "geen (faceplate van het object)",
+      "toggle": "Waarde omzetten (aan/uit)"
     },
     "action": "Actie",
     "active_when": "Actief als",
@@ -728,7 +732,83 @@
       "need": "Vul minstens één tank en één lijn in.",
       "done": "{tanks} tanks en {lines} lijnen getekend",
       "missing": "{count} xfer(s) overgeslagen omdat het object niet bestaat"
-    }
+    },
+    "anim": {
+      "add": "Animatie toevoegen…",
+      "angle": "Hoek van / tot (°)",
+      "dir": "Richting",
+      "down": "naar beneden",
+      "up": "naar boven",
+      "left": "naar links",
+      "right": "naar rechts",
+      "else": "Anders",
+      "enable_help": "Klikken en menu werken alleen zolang dit klopt.",
+      "fast": "snel",
+      "from_color": "Kleur bij min",
+      "to_color": "Kleur bij max",
+      "help": "Animaties veranderen het element live: kleur, knipperen, vullen, verplaatsen, draaien, tekst bij aanwijzen of of het klikbaar is. Ze werken alleen in het operatorbeeld en in Voorbeeld.",
+      "move_help": "Verschuiving in pixels bij max; bij min blijft het element staan.",
+      "offset": "Verschuiving x / y bij max",
+      "rule_error": "Regel niet begrepen: {line} (vorm: conditie: #kleur)",
+      "rules": "Regels",
+      "rules_help": "Eén per regel, \"conditie: kleur\", bijv. \"Draait == true: #5cb85c\". De eerste regel die klopt wint; * klopt altijd.",
+      "src_help": "Een attribuut van het object van het element, of een volledige tag van een ander object.",
+      "target": "Geldt voor",
+      "text_color": "Tekstkleur",
+      "title": "Animaties",
+      "tooltip_help": "Verschijnt bij aanwijzen. {value} = waarde van het attribuut of de tag hieronder, {object} en {description} van het object.",
+      "t": {
+        "color": "Kleur op conditie",
+        "gradient": "Kleur op waarde",
+        "blink": "Knipperen",
+        "fillpct": "Vullen op waarde",
+        "move": "Verplaatsen op waarde",
+        "rotate": "Draaien op waarde",
+        "tooltip": "Tekst bij aanwijzen",
+        "enable": "Klikbaar als"
+      }
+    },
+    "click_action": "Actie bij klikken",
+    "copied": "{count} gekopieerd",
+    "dist": {
+      "h": "Horizontaal verdelen",
+      "v": "Verticaal verdelen",
+      "same_w": "Zelfde breedte",
+      "same_h": "Zelfde hoogte",
+      "same_tip": "Maak alle geselecteerde elementen even groot als het eerst geselecteerde"
+    },
+    "fr": {
+      "count": "Tellen",
+      "do": "Vervangen",
+      "done": "{count} vervangen",
+      "find": "Zoeken",
+      "found": "{count} gevonden in {elements} elementen",
+      "intro": "Vervangt objectnamen, tags en teksten, bijvoorbeeld om een deel van een beeld te hergebruiken voor een andere tank.",
+      "only_sel": "alleen in de selectie",
+      "open": "Zoeken en vervangen…",
+      "replace": "Vervangen door",
+      "tip": "Objectnamen en tags vervangen (Ctrl+H)",
+      "title": "Zoeken en vervangen",
+      "word": "alleen hele namen (T101 vindt geen T1010)"
+    },
+    "grp": {
+      "default": "Groep {n}",
+      "group": "Groep",
+      "make": "Groeperen (Ctrl+G)",
+      "member": "Onderdeel van groep {name}.",
+      "need": "Selecteer minstens twee elementen om te groeperen.",
+      "object_help": "Object voor de zichtbaarheidsconditie van de groep.",
+      "select": "Groep selecteren",
+      "ungroup": "Groep opheffen (Ctrl+Shift+G)",
+      "visible_help": "De hele groep is verborgen zolang dit niet klopt."
+    },
+    "name": "Naam",
+    "tree": {
+      "filter": "Elementen filteren…",
+      "hint": "Alle elementen per laag, bovenste eerst. Klik selecteert, Shift+klik voegt toe. Een klik op het beeld selecteert een hele groep, Ctrl+klik één element daarin.",
+      "tab": "Elementen"
+    },
+    "visibility": "Zichtbaarheid"
   },
   "level": {
     "area": "gebied",

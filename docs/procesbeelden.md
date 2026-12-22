@@ -67,6 +67,54 @@ niveaubalk (`level`: `attr`, `min`, `max`, `fill`), een waarde in de kop (`headV
 Een waarde of kaartrij met `steptext: true` toont `nummer - staptekst` uit de
 staptekstcatalogus (scope: object, dan template, dan `*`).
 
+### Animaties
+
+Elk element kan een lijst `anim` hebben. Een waarde komt uit `tag` (volledige tag) of
+`attr` (attribuut van het `object` van het element); voorwaarden (`when`) zijn zoals
+hierboven. Animaties werken alleen in het operatorbeeld en in *Voorbeeld*.
+
+| Type       | Velden | Effect |
+|------------|--------|--------|
+| `color`    | `target` (`fill`, `stroke`, `color`), `rules`: `{ when, color }`, `else` | kleur van de eerste regel die klopt |
+| `gradient` | `target`, `tag`/`attr`, `min`, `max`, `from`, `to` | kleur tussen twee kleuren naar waarde |
+| `blink`    | `when`, `fast` | knipperen zolang de voorwaarde klopt |
+| `fillpct`  | `tag`/`attr`, `min`, `max`, `dir` (`up`, `down`, `left`, `right`), `color` | vorm deels vullen (rechthoek, ellips, gesloten lijn, knop) |
+| `move`     | `tag`/`attr`, `min`, `max`, `dx`, `dy` | verschuiven: 0 bij min, (`dx`, `dy`) bij max |
+| `rotate`   | `tag`/`attr`, `min`, `max`, `from`, `to` | draaien om het midden, hoek in graden |
+| `tooltip`  | `text`, `tag`/`attr`, `decimals` | tekst bij aanwijzen; `{value}`, `{object}`, `{description}` |
+| `enable`   | `when` | klikken en menu alleen zolang de voorwaarde klopt |
+
+In de editor staan ze onder *Animaties* in het eigenschappenpaneel; kleurregels typ je
+als `Draait == true: #5cb85c`, één per regel.
+
+### Klikacties
+
+Elk element (niet alleen een knop) kan een `action` hebben: `display` (`target`),
+`faceplate` (`object`), `write` (`tag`, `value`, `confirm`) of `toggle` (`tag`,
+`confirm`: zet een bit om). Een actie gaat voor de faceplate van het object. Schrijven
+gaat zoals altijd via `/api/write` en komt in de audit trail.
+
+### Groepen
+
+Elementen met dezelfde `group` horen bij elkaar; `groups` in het beeld geeft per groep
+`name` en optioneel `object` en `visibleWhen` (dan is de hele groep verborgen zolang de
+voorwaarde niet klopt). In de editor: Ctrl+G groepeert, Ctrl+Shift+G heft op, een klik
+selecteert de hele groep en Ctrl+klik één element erin. Kopiëren en plakken neemt
+groepen mee.
+
+### Werken in de editor
+
+- **Elementen** (tab links): alle elementen per laag met hun naam (`name`, of type en
+  object/tag), groepen ingesprongen, met filter. Klik selecteert, Shift+klik voegt toe.
+- **Zoeken en vervangen** (Ctrl+H): vervangt objectnamen, tags en teksten in het hele beeld
+  of in de selectie, standaard alleen hele namen (`T101` vindt geen `T1010`). Zo kopieer je
+  een deel van een beeld voor een andere tank: kopiëren, plakken, `T101` → `T201`.
+- **Kopiëren en plakken** (Ctrl+C/Ctrl+V) werkt ook tussen beelden en browsertabbladen.
+- Meerdere elementen: uitlijnen, **horizontaal/verticaal verdelen**, zelfde breedte of
+  hoogte, groeperen, naar een andere laag.
+- `/hmi/edit?d=<naam>` opent direct een beeld; *Beelden bewerken* in het operatorbeeld
+  opent het beeld dat je bekijkt.
+
 ### Xfers en de tank/lijn-matrix
 
 Een xfer is de koppeling tussen een tank en een lijn. De ingebouwde symbolen
