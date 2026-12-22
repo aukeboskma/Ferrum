@@ -412,6 +412,7 @@ function pending() {
   const pts = S.points.filter(changed), links = S.attrs.filter(a => a.link);
   const bad = pts.filter(p => problem(p)), badLinks = links.filter(a => view(a).bad);
   $('#pending').hidden = !pts.length && !links.length;
+  tell('dirty', { dirty: !$('#pending').hidden });
   const n = { new: pts.filter(isNew).length, del: pts.filter(p => p.del).length }; n.chg = pts.length - n.new - n.del;
   $('#pend-text').textContent = [n.new && T('io.pend.new', { count: n.new }), n.chg && T('io.pend.chg', { count: n.chg }), n.del && T('io.pend.del', { count: n.del }), links.length && T('io.pend.links', { count: links.length })].filter(Boolean).join(' · ');
   const e = [bad.length && T('io.pend.errors', { count: bad.length }), badLinks.length && T('io.pend.bad_links', { count: badLinks.length })].filter(Boolean);
@@ -432,11 +433,17 @@ $('#save').onclick = async () => {
   try {
     const r = await api('/api/eng/io/save', { ...collect(), comment: $('#comment').value });
     $('#comment').value = '';
-    await load();
+    await load(); tell('changed');
     toast(T('io.saved', { tags: r.tags, objects: r.objects }) + (r.objects ? ' ' + T('io.deploy_hint') : ''));
   } catch (e) { $('#errors').textContent = e.message; $('#errors').dataset.server = '1'; $('#save').disabled = false; }
 };
 $('#discard').onclick = () => { if (confirm(T('io.discard_confirm'))) load(); };
+// As a tab of the development environment (/ide): same messages as ide-frame.js.
+const tell = (ferrum, data) => { if (ARG.has('embed') && parent !== window) parent.postMessage({ ferrum, ...data }, location.origin); };
+addEventListener('message', e => {
+  if (e.origin !== location.origin || e.source !== parent || parent === window) return;
+  if (e.data?.ferrum === 'reload' && $('#pending').hidden) load().catch(x => toast(x.message));
+});
 addEventListener('beforeunload', e => { if (!$('#pending').hidden) e.preventDefault(); });
 
 function removeRows() {

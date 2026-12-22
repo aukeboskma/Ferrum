@@ -6,7 +6,7 @@ and when an address changes in the PLC you change it in one place.
 
 ![I/O list](images/io-list.png)
 
-Open it with **I/O list** in the engineering screen, or at `/io` (role *engineer*,
+Open it with **I/O list** in the development environment (`/ide`) or the engineering screen, or at `/io` (role *engineer*,
 `[config_db]` needed). The list belongs to the configuration database, so systems with
 their own database have their own list.
 

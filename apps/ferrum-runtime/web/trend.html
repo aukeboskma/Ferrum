@@ -71,7 +71,7 @@
   <h1>Ferrum</h1>
   <span class="meta" id="meta"></span>
   <span class="spacer"></span>
-  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/trend" class="on" data-i18n="nav.trend">Trend</a><a href="/eng" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/trend" class="on" data-i18n="nav.trend">Trend</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
 <div class="wrap">
@@ -162,6 +162,7 @@
 
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/trend-objects.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -898,7 +899,7 @@ async function loadLibrary() { try { library = await api('/api/trend/sets'); } c
 function showSetName() { $('#set-name').innerHTML = st.set ? `<span class="pill">${st.set.shared ? '👥 ' : ''}${esc((st.set.folder ? st.set.folder + ' / ' : '') + st.set.name)}</span>` : ''; }
 function renderLibrary() {
   const q = $('#lib-search').value.trim().toLowerCase(); const body = $('#lib-rows'); body.textContent = '';
-  const list = library.filter(x => !q || `${x.folder} ${x.name} ${x.owner}`.toLowerCase().includes(q));
+  const list = library.filter(x => !x.definition?.group && (!q || `${x.folder} ${x.name} ${x.owner}`.toLowerCase().includes(q)));
   let folder = null;
   for (const x of list) {
     if (x.folder !== folder) { folder = x.folder; const h = document.createElement('tr'); h.innerHTML = `<td colspan="4" class="small muted" style="padding-top:10px"><b>${esc(folder || T('trend.lib.no_folder'))}</b></td>`; body.appendChild(h); }
@@ -1118,11 +1119,10 @@ $('#tag-input').onkeydown = e => {
   else if (e.key === 'Enter') { const t = list[hl >= 0 ? hl : 0]; if (t) { addPen(t.name); e.target.value = ''; $('#suggest').hidden = true; } }
   else if (e.key === 'Escape') $('#suggest').hidden = true;
 };
-$('#add-object').onclick = () => {
-  let q = $('#tag-input').value.trim(); if (!q) return; if (!q.endsWith('.')) q += '.';
-  const list = catalog.filter(t => t.name.startsWith(q)); for (const t of list) addPen(t.name, { silent: true });
+$('#add-object').onclick = () => TrendObjects.open({ catalog, query: $('#tag-input').value.trim(), room: MAX_PENS - st.pens.length, add: list => {
+  for (const t of list) addPen(t, { silent: true });
   $('#tag-input').value = ''; $('#suggest').hidden = true; renderPens(); updateComparePenList(); saveUrl(); load();
-};
+} });
 $('#save-set').onclick = () => {
   $('#save-name').value = st.set?.name ?? ''; $('#save-folder').value = st.set?.folder ?? ''; $('#save-shared').checked = st.set?.shared ?? false; $('#save-err').textContent = '';
   $('#save-copy-row').hidden = !st.set?.can_edit; $('#save-copy').checked = false;

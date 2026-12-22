@@ -348,7 +348,11 @@ async fn deployments(State(st): State<St>, headers: HeaderMap, Query(q): Query<N
 #[derive(Deserialize)]
 struct AvevaReq {
     /// The dump file, base64 encoded (it is often UTF-16).
+    #[serde(default)]
     data: String,
+    /// Several dump files read as one (a unit and its contained objects), base64.
+    #[serde(default)]
+    files: Vec<String>,
     #[serde(default)]
     options: ferrum_aveva::Options,
     /// Leave out templates and objects that already exist in Ferrum.
@@ -370,11 +374,22 @@ async fn import_aveva(
         Err(r) => return r,
     };
     let bad = |m: String| (StatusCode::BAD_REQUEST, Json(json!({ "errors": [m] }))).into_response();
-    let bytes = match base64::engine::general_purpose::STANDARD.decode(req.data.trim()) {
-        Ok(b) => b,
-        Err(e) => return bad(format!("file: {e}")),
-    };
-    let dump = match ferrum_aveva::parse(&bytes) {
+    let mut files = req.files;
+    if !req.data.trim().is_empty() {
+        files.insert(0, req.data);
+    }
+    if files.is_empty() {
+        return bad("no file".to_string());
+    }
+    let mut contents = Vec::with_capacity(files.len());
+    for (n, f) in files.iter().enumerate() {
+        match base64::engine::general_purpose::STANDARD.decode(f.trim()) {
+            Ok(b) => contents.push(b),
+            Err(e) => return bad(format!("file {}: {e}", n + 1)),
+        }
+    }
+    let refs: Vec<&[u8]> = contents.iter().map(Vec::as_slice).collect();
+    let dump = match ferrum_aveva::parse_many(&refs) {
         Ok(d) => d,
         Err(e) => return bad(e.to_string()),
     };

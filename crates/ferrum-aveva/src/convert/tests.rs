@@ -124,7 +124,8 @@ fn names_follow_the_plant_convention() {
         .renamed
         .iter()
         .any(|r| r.from == "YV-110313" && r.to == "YV110313"));
-    assert_eq!(c.report.tag_convention_other, vec!["A1101", "Valve_Spare"]);
+    // Areas are no equipment tags.
+    assert_eq!(c.report.tag_convention_other, vec!["Valve_Spare"]);
     let c = conv(&Options {
         normalize_names: false,
         ..Default::default()

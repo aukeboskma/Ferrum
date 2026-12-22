@@ -14,6 +14,7 @@
 //! change bumps every instance whose tags change because of it.
 
 pub mod io;
+mod recreate;
 
 use chrono::{DateTime, Utc};
 use ferrum_core::version::{bump, ChangeKind};
@@ -45,7 +46,7 @@ pub enum ConfigError {
 }
 
 /// Kinds of versioned objects.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Template,
@@ -476,6 +477,7 @@ impl ConfigStore {
             device_versions.get(n).cloned()
         }));
 
+        recreate::continue_versions(&*self.client.lock().await, &mut saved, &mut new).await?;
         if dry_run {
             return Ok((saved, linked.saved));
         }

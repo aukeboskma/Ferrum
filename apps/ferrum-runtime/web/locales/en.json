@@ -185,6 +185,7 @@
       "tpl_same": "unchanged {version}",
       "use_tip": "Import this template and its objects",
       "pattern_tip": "PLC addresses follow a regular layout: one address pattern on the template, DB number and base offset per object",
+      "db_groups": "{count} DBs",
       "used_by": {
         "one": "{count} existing object uses this template: check it still fits, or give the template another name",
         "other": "{count} existing objects use this template: check they still fit, or give the template another name"
@@ -199,6 +200,10 @@
         "other": "{count} existing objects left alone"
       },
       "sum_names": "names: {ok} follow the tag convention, {other} do not",
+      "sum_contained": {
+        "one": "{count} contained object",
+        "other": "{count} contained objects"
+      },
       "sum_errors": {
         "one": "{count} error",
         "other": "{count} errors"
@@ -206,6 +211,9 @@
       "errors": "Errors",
       "errors_help": "Fix them by choosing another name or level above, or after the import in the editor. The import can only be added once these are solved.",
       "templates": "Templates",
+      "merge": "Templates that could be one",
+      "merge_help": "These AVEVA templates have exactly the same attributes (for example one per transfer). Merge them into one Ferrum template; the objects keep their own addresses.",
+      "merge_btn": "Merge as {name}",
       "plcs": "PLCs",
       "plcs_help": "Each AVEVA DI object (PLC connection) becomes a Ferrum PLC. Pick an existing one or give a new name and IP address.",
       "col": {
@@ -218,7 +226,10 @@
         "overrides": "Deviations",
         "overrides_tip": "Attribute settings on objects that differ from the template (other address, limit, unit...): kept per object",
         "plc": "Ferrum PLC",
+        "scope": "Template / object",
+        "step": "Step",
         "tags": "I/O points",
+        "text": "Text",
         "version": "Version after saving"
       },
       "warnings": "Points of attention",
@@ -235,6 +246,17 @@
         "other": "{count} QuickScripts not converted"
       },
       "scripts_help": "Ferrum scripts are Python. The AVEVA scripts are shown here so they can be rewritten on the template.",
+      "scripts_no_code": "scripts whose code is not in the dump (locked in a parent template):",
+      "step_texts": {
+        "one": "{count} step text found",
+        "other": "{count} step texts found"
+      },
+      "step_texts_help": "Text arrays such as StepNum_Steps hold a text per PLC step number (element n = step n). They are stored as step texts for the template, in the base language, and overwrite an existing text for the same step.",
+      "step_texts_save": "Save step texts now",
+      "step_texts_done": {
+        "one": "{count} step text saved",
+        "other": "{count} step texts saved"
+      },
       "other_names": {
         "one": "{count} name does not follow the tag convention",
         "other": "{count} names do not follow the tag convention"
@@ -904,6 +926,12 @@
       "visible_help": "The whole group is hidden while this does not hold."
     },
     "name": "Name",
+    "tpl": {
+      "title": "Template",
+      "help_display": "For which objects this display is. Write {me} for the object, e.g. {me}.Level or {me}_CIP. Open it from a button as a popup and fill in the object there.",
+      "help_symbol": "Objects of this template, and of the ones derived from it, get this symbol when you drag them onto a display.",
+      "help_popup": "Only for a display of a template: the object that {me} stands for."
+    },
     "tree": {
       "filter": "Filter elements…",
       "hint": "All elements per layer, top first. Click selects, Shift+click adds. A click on the canvas selects a whole group, Ctrl+click one element in it.",
@@ -1073,6 +1101,132 @@
       "title": "Valve drawing",
       "utility": "Utility type",
       "utility_help": "With a utility type the port lines are not drawn."
+    }
+  },
+  "ide": {
+    "title": "Development",
+    "bulk": "All objects",
+    "bulk_tip": "Lists of all objects, bulk import from CSV or a Galaxy dump",
+    "close_confirm": "{name} has changes that are not saved. Close it anyway?",
+    "copy_of": "Copy of {name} v{version}",
+    "count": {
+      "one": "{count} object",
+      "other": "{count} objects"
+    },
+    "create": "Create",
+    "deploy": "Deploy",
+    "derive": "Derive from {name}",
+    "derive_title": "New template derived from {name}",
+    "duplicate": "Duplicate",
+    "duplicate_title": "Duplicate {name}",
+    "empty": {
+      "deployment": "Nothing yet.",
+      "derivation": "No templates yet.",
+      "model": "No objects yet. Drag a template to here, or choose New.",
+      "templates": "No templates yet. Choose New, or import them.",
+      "visuals": "No visuals yet. Choose New, or import them."
+    },
+    "err": {
+      "folder_exists": "There already is a folder with this name.",
+      "folder_gone": "This folder no longer exists. Choose Refresh.",
+      "folder_in_itself": "A folder cannot be moved into itself.",
+      "folder_name": "Give a name without / and without spaces around it.",
+      "items": "Too many items at once.",
+      "no_config_db": "This Ferrum has no configuration database ([config_db])."
+    },
+    "export": "Export",
+    "export_tip": "What you selected, as a JSON file",
+    "filter_attrs": "Filter attributes…",
+    "for_template": "For objects of {name}",
+    "gone": "Deleted, still running",
+    "imp": {
+      "bad": "{file} holds no templates, objects or visuals.",
+      "comment": "Imported",
+      "done": "Imported.",
+      "new": "new",
+      "new_version": "exists: becomes a new version",
+      "text": "Nothing starts running yet: deploy objects and release visuals when they are right. You can give a visual another name.",
+      "title": "Import"
+    },
+    "import": "Import",
+    "import_tip": "A file that was made with Export",
+    "in_use": "{name} is still used by {count}: {list}. Change or delete those first.",
+    "kind": "Kind of visual",
+    "kind_one": {
+      "display": "Display",
+      "faceplate": "Faceplate",
+      "symbol": "Symbol"
+    },
+    "kinds": {
+      "all": "All",
+      "display": "Displays",
+      "faceplate": "Faceplates",
+      "symbol": "Symbols"
+    },
+    "more": "And {count} more. Search for something more precise.",
+    "new": "+ New ▾",
+    "new_device": "New PLC",
+    "new_folder": "New folder",
+    "new_object": "New object",
+    "new_template": "New template",
+    "new_under": "New object under this one",
+    "no_changes": "Nothing has changed.",
+    "no_plc": "Without a PLC",
+    "off": "off",
+    "open": "Open",
+    "open_template": "Open its template",
+    "part": {
+      "general": "General"
+    },
+    "remove": "Delete",
+    "remove_folder": "Delete folder {name}",
+    "remove_folder_text": "Only the folder and the folders in it go. What is in them moves one folder up.",
+    "remove_text": "The old versions stay in the history. A running object stops at the next deploy.",
+    "remove_title": "Delete ({count})",
+    "remove_visual_text": "Operators no longer see it. All versions are kept in the database.",
+    "rename": "Rename",
+    "rename_folder": "Rename folder",
+    "rename_title": "Rename {name}",
+    "save_tab": "Save or close {name} first.",
+    "search": "Search…",
+    "show": "Show on the operator screen",
+    "start": {
+      "title": "Open something on the left",
+      "open": "Double-click opens a template, visual, object or PLC as a tab. The right mouse button shows what you can do with it.",
+      "folders": "Group templates and visuals in folders: make one with 📁+ and drag them into it. Hold Ctrl or Shift to take several.",
+      "drag": "Drag a template to the model to make an object of it.",
+      "state": "Dot: green is running, orange has a newer version than what is running, open is not running yet."
+    },
+    "state": {
+      "changed": "Changed since the last deploy",
+      "draft": "Not released",
+      "newer": "Newer version than the released one",
+      "none": "Not deployed",
+      "ok": "Deployed",
+      "released": "Released",
+      "removed": "Deleted, stops at the next deploy"
+    },
+    "summary": "{templates} templates · {instances} objects · {visuals} visuals",
+    "to_deploy": "{count} to deploy",
+    "under": "In {name}",
+    "used_in": "{name} is used in: {list}. Change it there too.",
+    "variant_of": "Variant of {name}",
+    "variant_title": "Variant of {name} for {template}",
+    "view": {
+      "deployment": "Deployment",
+      "derivation": "Derivation",
+      "model": "Model",
+      "templates": "Templates",
+      "visuals": "Visuals"
+    },
+    "visuals": {
+      "from": "Inherited from {name}",
+      "none": "None yet.",
+      "own": "Of this template",
+      "replaced": "replaced",
+      "used": "opens on a click",
+      "variant": "Make variant",
+      "variant_tip": "A copy of its own for {name}"
     }
   },
   "io": {
@@ -1504,6 +1658,36 @@
       "title": "Note"
     },
     "now": "now",
+    "obj": {
+      "add": {
+        "one": "Add {count} tag",
+        "other": "Add {count} tags"
+      },
+      "all": "Select shown",
+      "attr": "Attribute",
+      "below": "Including objects below",
+      "by_name": "Phases and xfers by name",
+      "by_name_tip": "Also objects that carry the name as a part, such as WW100100_CIP or TA100101_WW100100_Xfer",
+      "desc": "Description",
+      "filter": "Filter attributes",
+      "group": "Group…",
+      "group_name": "Name of the group, e.g. Temperatures",
+      "group_other": "Other templates",
+      "group_save": "Save as group",
+      "group_shared": "Share with everyone",
+      "group_tip": "A saved selection that works for every object of the same template",
+      "groups_folder": "Groups",
+      "kind": "Kind",
+      "more": "{count} more: filter by kind or text",
+      "no_object": "No object found.",
+      "no_tags": "No logged tags for this filter.",
+      "none": "Select none",
+      "pick": "Pick an object on the left.",
+      "refine": "More objects: refine the search.",
+      "room": "{count} of at most {room} pens selected",
+      "search": "Search object, description or template",
+      "title": "Add tags of an object"
+    },
     "off0": "off (0)",
     "on1": "on (1)",
     "only_unit": "only {unit}",
@@ -1590,8 +1774,8 @@
     "texts_unit": "Step texts {unit}",
     "texts_unit_sub": "Steps that occur in this window.",
     "truncated": "truncated",
-    "whole_object": "Whole object",
-    "whole_object_tip": "Add all logged tags of the object",
+    "whole_object": "Object…",
+    "whole_object_tip": "Pick an object and add tags of it and of everything below it",
     "zoom_back": "Previous zoom (double-click in the chart)",
     "zoom_out": "Zoom out"
   },
