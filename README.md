@@ -74,7 +74,8 @@ modules instead of loose tag lists.
 - **Trend tool** with step-line rendering, steps shown as background, batch and phase
   bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
   pixel column keeps short peaks visible over long periods.
-- **Process displays** with layers, SVG symbols and faceplates: an editor for displays,
+- **Process displays** with layers, faceplates and a library of over 100 SVG symbols
+  ([docs/symbolen.md](docs/symbolen.md), Dutch): an editor for displays,
   symbols and faceplates (per template, with ISA-88 phase commands), each versioned with
   SemVer and released to operators. Tank/line overviews with object cards and transfer
   (xfer) blocks, generated from a matrix; line faceplates with tabs, source/destination

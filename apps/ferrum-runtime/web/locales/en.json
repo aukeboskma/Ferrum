@@ -730,6 +730,24 @@
       "missing": "{count} xfer(s) skipped because the object does not exist"
     }
   },
+  "hmis": {
+    "cat": {
+      "agitator": "Agitators and mixers",
+      "general": "General",
+      "heat": "Heating and cooling",
+      "instrument": "Instruments",
+      "machine": "Machines and handling",
+      "own": "Own symbols",
+      "piping": "Piping parts",
+      "pump": "Pumps, motors and fans",
+      "separation": "Separation and filtration",
+      "tank": "Tanks and vessels",
+      "transfer": "Transfers (xfer)",
+      "valve": "Valves"
+    },
+    "none": "No symbol found",
+    "search": "Search symbols…"
+  },
   "level": {
     "area": "area",
     "control_module": "control module",

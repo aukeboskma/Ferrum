@@ -501,6 +501,7 @@ window.FerrumHMI = (() => {
   }
 
   // ---- symbol instance ----
+  let clipSeq = 0;
   function drawSymbol(e, g, ctx) {
     const sym = symbolOf(e.symbol, ctx.lib);
     const w = e.w || sym?.w || 40, h = e.h || sym?.h || 40;
@@ -515,7 +516,34 @@ window.FerrumHMI = (() => {
     const fillC = badQ ? C.bad : (state?.fill || C.fill);
     const inv = (fillC === C.on || fillC === C.dark) ? '#ffffff' : C.line;
     const inner = el('g', { transform: `scale(${w / sym.w} ${h / sym.h})` }, g);
-    if (sym.level) {
+    // Tag letters and number for instrument bubbles (PT110311 -> PT / 110311); centred
+    // text stays upright when the symbol is turned or mirrored.
+    const tagParts = String(e.object || (ctx.editor ? 'XX000000' : '')).match(/^([A-Za-z]*)-?(.*)$/);
+    const part = sh => {
+      if (sh.type !== 'text') return shape(sh, inner, { fill: fillC, inv });
+      const t = shape(Object.assign({}, sh, { text: fill(sh.text, { object: e.object || '', letters: tagParts?.[1] || '', number: tagParts?.[2] || '' }) }), inner, { fill: fillC, inv });
+      if (sh.anchor === 'middle' && (e.rot || e.flip)) {
+        // Tag letters and number turn back together, around the centre of the bubble.
+        const tagged = /\{(letters|number)\}/.test(sh.text);
+        const cx = tagged ? sym.w / 2 : sh.x, cy = tagged ? sym.h / 2 : sh.y - (sh.size || 14) * 0.36;
+        t.setAttribute('transform', `translate(${cx} ${cy})${e.flip ? ' scale(-1 1)' : ''} rotate(${-(e.rot || 0)}) translate(${-cx} ${-cy})`);
+      }
+      return t;
+    };
+    const lvShape = sym.level?.shape && sym.shapes.find(sh => sh.id === sym.level.shape);
+    if (lvShape) {
+      // Level fill clipped to the outline of the vessel; the other shapes stay visible on top.
+      const lv = sym.level, s = ctx.editor ? { v: (lv.max - lv.min) * 0.6 + lv.min } : ctx.value(tagOf(e.object, lv.attr, map));
+      const frac = s && s.v !== null && s.v !== undefined ? Math.max(0, Math.min(1, (num(s.v) - lv.min) / ((lv.max - lv.min) || 1))) : 0;
+      const b = bbox(lvShape), ins = lv.inset || 0, ih = b.h - 2 * ins, id = 'hmi-clip-' + (++clipSeq);
+      for (const sh of sym.shapes) {
+        part(sh);
+        if (sh !== lvShape) continue;
+        shape(Object.assign({}, sh, { stroke: 'none' }), el('clipPath', { id }, inner), { fill: fillC, inv });
+        if (frac > 0) el('rect', { x: b.x + ins, y: b.y + ins + ih * (1 - frac), width: b.w - 2 * ins, height: ih * frac, fill: lv.fill, 'clip-path': `url(#${id})` }, inner);
+        shape(Object.assign({}, sh, { fill: 'none' }), inner, { fill: fillC, inv });
+      }
+    } else if (sym.level) {
       // Level fill behind the outline, clipped to the inset box.
       const lv = sym.level, s = ctx.editor ? { v: (lv.max - lv.min) * 0.6 + lv.min } : ctx.value(tagOf(e.object, lv.attr, map));
       const frac = s && s.v !== null && s.v !== undefined ? Math.max(0, Math.min(1, (num(s.v) - lv.min) / ((lv.max - lv.min) || 1))) : 0;
@@ -523,7 +551,7 @@ window.FerrumHMI = (() => {
       const ih = sym.h - 2 * lv.inset;
       el('rect', { x: lv.inset, y: lv.inset + ih * (1 - frac), width: sym.w - 2 * lv.inset, height: ih * frac, fill: lv.fill, opacity: 0.85 }, inner);
     } else {
-      for (const sh of sym.shapes) shape(sh, inner, { fill: fillC, inv });
+      for (const sh of sym.shapes) part(sh);
     }
     if (state?.blink && !ctx.editor) g.classList.add('hmi-blink');
     if (sym.badge?.attr) {
