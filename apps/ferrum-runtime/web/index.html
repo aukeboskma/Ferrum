@@ -130,7 +130,7 @@ let info = {}, selected = null;
 let objects = new Map(), children = new Map(), openNodes = new Set(), currentObj = null, lastAlarms = [];
 const tileEls = new Map();
 
-function fmt(v) { if (v === null || v === undefined) return '–'; if (typeof v === 'number') return I18n.num(v); if (typeof v === 'boolean') return t(v ? 'common.on' : 'common.off'); return String(v); }
+function fmt(v) { if (v === null || v === undefined) return '–'; if (typeof v === 'number') return I18n.num(v); if (typeof v === 'boolean') return T(v ? 'common.on' : 'common.off'); return String(v); }
 function qclass(s) { return !s ? 'q-unc' : s.good ? 'q-good' : (s.q.startsWith('bad') ? 'q-bad' : 'q-unc'); }
 function time(ts) { return ts ? I18n.time(ts) : ''; }
 async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(await r.text() || r.status); return r.json(); }
@@ -294,7 +294,7 @@ function showObject(name) {
 }
 function updateTile(tag) {
   const d = tileEls.get(tag); if (!d) return; const s = values.get(tag);
-  const v = d.querySelector('.val'); v.textContent = s ? (typeof s.v === 'boolean' ? t(s.v ? 'common.on' : 'common.off') : fmt(s.v)) : '–'; v.className = 'val ' + qclass(s);
+  const v = d.querySelector('.val'); v.textContent = s ? (typeof s.v === 'boolean' ? T(s.v ? 'common.on' : 'common.off') : fmt(s.v)) : '–'; v.className = 'val ' + qclass(s);
   d.querySelector('.q').textContent = s ? `${s.q} · ${time(s.ts)}` : T('common.no_value');
   d.classList.toggle('alarm', lastAlarms.some(a => a.tag === tag));
 }
@@ -322,7 +322,7 @@ async function start() {
     info = await api('/api/info');
     const list = await api('/api/tags'); tags.clear(); list.forEach(t => tags.set(t.name, t));
     const devs = info.devices.map(d => `<span class="dot" style="background:${d.status.state.state === 'connected' ? 'var(--good)' : 'var(--bad)'}"></span>${esc(d.name)}`).join(' ');
-    $('#meta').innerHTML = esc(T('live.meta', { node: info.node, role: info.role && info.role !== 'single' ? ` (${t(info.role === 'active' ? 'node.active' : 'node.standby')})` : '', version: info.version, deployment: String(info.deployment ?? '–'), tags: info.tags })) + ` · ${devs}${info.mqtt ? ` · <span class="dot" style="background:${info.mqtt.connected ? 'var(--good)' : 'var(--bad)'}" title="${esc(info.mqtt.last_error || info.mqtt.broker)}"></span>${esc(T('live.mqtt', { topics: info.mqtt.topics, published: info.mqtt.published }))}` : ''}`;
+    $('#meta').innerHTML = esc(T('live.meta', { node: info.node, role: info.role && info.role !== 'single' ? ` (${T(info.role === 'active' ? 'node.active' : 'node.standby')})` : '', version: info.version, deployment: String(info.deployment ?? '–'), tags: info.tags })) + ` · ${devs}${info.mqtt ? ` · <span class="dot" style="background:${info.mqtt.connected ? 'var(--good)' : 'var(--bad)'}" title="${esc(info.mqtt.last_error || info.mqtt.broker)}"></span>${esc(T('live.mqtt', { topics: info.mqtt.topics, published: info.mqtt.published }))}` : ''}`;
     $('#who').textContent = info.user; $('#tab-audit').hidden = !info.can_audit; $('#tab-eng').hidden = !info.can_engineer;
     render(); connect(); loadObjects();
   } catch (e) { $('#meta').textContent = T('common.error', { msg: e.message }); setTimeout(start, 5000); }

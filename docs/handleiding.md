@@ -570,7 +570,8 @@ Op het voorbeeldbestand (44 P&ID's, 25 MB): inlezen in 0,2 s, 3.005 voorgestelde
 
 ## Testmachine inrichten
 
-Op een kale Ubuntu 24.04 (minimaal 4 cores, 8 GB RAM, 50 GB SSD):
+Voor het eerst en zonder PLC? Volg [installatie-ubuntu.md](installatie-ubuntu.md), stap voor
+stap. Op een kale Ubuntu 24.04 of 26.04 (minimaal 4 cores, 8 GB RAM, 50 GB SSD):
 
 ```bash
 sudo apt install -y git
@@ -580,7 +581,7 @@ sudo deploy/install-test-ubuntu.sh --demo \
      --with-claude
 ```
 
-Het script installeert PostgreSQL 16 met TimescaleDB en maakt de databases
+Het script installeert PostgreSQL (met TimescaleDB als dat er voor deze Ubuntu is) en maakt de databases
 (`ferrum_history`, `ferrum_audit`, `ferrum_config`, `ferrum_dwh`, `ferrum_test`) met een
 eigen wachtwoord in `/etc/ferrum/ferrum.env`. Daarna installeert het Rust, bouwt Ferrum
 en zet de binaries in `/usr/local/bin` en de systemd-units klaar. Met `--plc-nic`/`--plc-ip`
