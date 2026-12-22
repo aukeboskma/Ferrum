@@ -373,7 +373,14 @@ async fn main() -> Result<()> {
             audit: audit.clone(),
             audit_log: audit_log.clone(),
             historian_conn: historian_conn.clone(),
-            config: store.as_ref().map(|s| s.0.clone()),
+            // Its own connection: a long engineering save must not hold up the lease
+            // renewal (and with it the fencing) on the runtime's connection.
+            config: match &cfg.config_db {
+                Some(c) => Some(Arc::new(
+                    ConfigStore::connect(&config::expand_env(&c.conn)?).await?,
+                )),
+                None => None,
+            },
             config_conn: match &cfg.config_db {
                 Some(c) => Some(config::expand_env(&c.conn)?),
                 None => None,
@@ -405,8 +412,15 @@ async fn main() -> Result<()> {
     let mut lease_tick = tokio::time::interval(
         redundancy
             .as_ref()
-            .map_or(Duration::from_secs(3600), |r| r.2 / 3),
+            // Every 1/5 ttl: the fencing check below then falls at 4/5 ttl, not at the
+            // end of the lease, when the standby may already take over.
+            .map_or(Duration::from_secs(3600), |r| r.2 / 5),
     );
+    // Longest wait for one configuration database call in this loop: well inside the
+    // fencing margin (1/5 ttl), so a database that hangs cannot hold up fencing.
+    let db_wait = redundancy
+        .as_ref()
+        .map_or(Duration::from_secs(5), |r| r.2 / 15);
     let stop = shutdown_signal();
     tokio::pin!(stop);
     loop {
@@ -426,9 +440,18 @@ async fn main() -> Result<()> {
             }
             _ = lease_tick.tick(), if redundancy.is_some() => {
                 let (Some((s, _, _)), Some((group, me, ttl))) = (&store, &redundancy) else { continue };
-                match s.lease(group, me, *ttl).await {
+                // A connection that hangs (network gone, no reset) must still end in an
+                // error, or the fencing below never runs.
+                // The lease runs from when the database handled the request, which is
+                // after this moment: counting from here keeps fencing on the safe side.
+                let sent = tokio::time::Instant::now();
+                let renewed = match tokio::time::timeout(db_wait, s.lease(group, me, *ttl)).await {
+                    Ok(r) => r.map_err(|e| e.to_string()),
+                    Err(_) => Err("configuration database does not answer".to_string()),
+                };
+                match renewed {
                     Ok(true) => {
-                        last_renew = tokio::time::Instant::now();
+                        last_renew = sent;
                         if !active {
                             info!(group = %group, node = %me, "lease acquired: becoming ACTIVE");
                             active = true;
@@ -469,7 +492,11 @@ async fn main() -> Result<()> {
             }
             _ = poll.tick(), if store.is_some() => {
                 let Some((s, node, _)) = &store else { continue };
-                match s.latest_deployment(node).await {
+                let latest = match tokio::time::timeout(db_wait, s.latest_deployment(node)).await {
+                    Ok(r) => r.map_err(|e| e.to_string()),
+                    Err(_) => Err("configuration database does not answer".to_string()),
+                };
+                match latest {
                     Ok(id) if id != plan.deployment => match plan_from_db(s, node).await {
                         Ok(p) => {
                             info!(from = ?plan.deployment, to = ?p.deployment, "new deployment, restarting drivers");

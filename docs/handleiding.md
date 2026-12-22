@@ -382,7 +382,11 @@ De nodes strijden om een lease in de configuratiedatabase; de tijd komt van de
 databaseklok, dus de servers hoeven niet exact gelijk te lopen. Alleen de actieve node
 verbindt met de PLC's en schrijft naar de historian. Verliest de actieve node de database,
 dan stopt hij zelf met pollen voordat de lease verloopt (fencing), zodat er nooit twee
-nodes tegelijk schrijven. Bij netjes stoppen geeft hij de lease direct vrij. In het
+nodes tegelijk schrijven. Dat geldt ook als de database niet meer antwoordt zonder dat
+de verbinding verbroken wordt (netwerk weg): elke aanroep heeft een korte maximale
+wachttijd. Komt de database terug (bijvoorbeeld na een herstart van PostgreSQL), dan
+verbindt de runtime zelf opnieuw en strijden de nodes weer om de lease; nieuwe
+deployments worden dan weer opgemerkt. Bij netjes stoppen geeft hij de lease direct vrij. In het
 bedienscherm staat achter de nodenaam of de node actief of stand-by is; schrijven kan
 alleen via de actieve node.
 
