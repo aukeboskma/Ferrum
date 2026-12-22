@@ -17,7 +17,7 @@
   header .spacer { flex:1; }
   header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; }
   header nav a.on { color:var(--text); background:var(--bg); }
-  input, select, button { font:inherit; color:var(--text); }
+  input, select, button, textarea { font:inherit; color:var(--text); }
   input, select { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
   .btn { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:4px 10px; cursor:pointer; white-space:nowrap; }
   .btn:hover { border-color:var(--muted); }
@@ -84,9 +84,12 @@
       <span class="seg"><button class="btn" id="pan-l" data-i18n-title="trend.pan_back">‹</button><button class="btn" id="zoom-out" data-i18n-title="trend.zoom_out">−</button><button class="btn" id="zoom-back" data-i18n-title="trend.zoom_back">↶</button><button class="btn" id="pan-r" data-i18n-title="trend.pan_fwd">›</button></span>
       <button class="btn" id="live" data-i18n-title="trend.live_tip" data-i18n="trend.live">● Live</button>
       <span class="small muted" id="range-text"></span>
+      <span class="small" id="set-name"></span>
       <span class="grow"></span>
       <label class="small"><input type="checkbox" id="show-batches" checked> <span data-i18n="trend.batches">Batches</span></label>
-      <select id="sets" data-i18n-title="trend.saved_sets_tip"><option value="" data-i18n="trend.saved_sets">Saved trends…</option></select>
+      <button class="btn" id="stacked" data-i18n-title="trend.stacked_tip" data-i18n="trend.stacked">Stacked</button>
+      <button class="btn" id="add-note" data-i18n-title="trend.note.add_tip" data-i18n="trend.note.add">Note</button>
+      <button class="btn" id="open-lib" data-i18n-title="trend.lib.tip" data-i18n="trend.lib.open">Trends…</button>
       <button class="btn" id="save-set" data-i18n="common.save">Save</button>
       <button class="btn" id="missing" hidden data-i18n-title="trend.step_texts_tip" data-i18n="trend.step_texts">Step texts</button>
       <button class="btn" id="csv" data-i18n="trend.csv">CSV</button>
@@ -134,9 +137,27 @@
 </form></dialog>
 <datalist id="phase-list"></datalist>
 <dialog id="save-dlg"><form method="dialog">
-  <strong data-i18n="trend.save_title">Save trend</strong><p class="small muted" data-i18n="trend.save_help"></p>
-  <input id="save-name" data-i18n-ph="trend.save_name" style="width:300px" required>
+  <strong data-i18n="trend.save_title">Save trend</strong><p class="small muted" data-i18n="trend.lib.save_help"></p>
+  <label class="small muted" data-i18n="trend.lib.name">Name</label><br><input id="save-name" data-i18n-ph="trend.save_name" style="width:320px" required maxlength="120"><br>
+  <label class="small muted" data-i18n="trend.lib.folder">Folder</label><br><input id="save-folder" list="folder-list" data-i18n-ph="trend.lib.folder_ph" style="width:320px" maxlength="120"><datalist id="folder-list"></datalist><br>
+  <label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="save-shared"> <span data-i18n="trend.lib.shared_label">Share with everyone</span></label>
+  <label class="small" id="save-copy-row" hidden style="display:block;margin-top:4px"><input type="checkbox" id="save-copy"> <span data-i18n="trend.lib.save_copy">Save as a new trend</span></label>
+  <p class="small" id="save-err" style="color:var(--bad)"></p>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button><button class="btn on" value="ok" data-i18n="common.save">Save</button></div>
+</form></dialog>
+<dialog id="lib-dlg" style="min-width:640px"><form method="dialog">
+  <div style="display:flex;gap:8px;align-items:center"><strong data-i18n="trend.lib.title">Trends</strong><span class="grow" style="flex:1"></span><input id="lib-search" data-i18n-ph="trend.lib.search" style="width:220px"></div>
+  <div style="max-height:60vh;overflow:auto;margin-top:8px"><table class="pens"><thead><tr><th data-i18n="trend.lib.name">Name</th><th data-i18n="trend.lib.owner">Owner</th><th data-i18n="trend.lib.changed">Changed</th><th></th></tr></thead><tbody id="lib-rows"></tbody></table></div>
+  <p class="small muted" id="lib-local"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" type="button" id="lib-import" hidden data-i18n="trend.lib.import">Import from this browser</button><button class="btn" value="cancel" formnovalidate data-i18n="common.close">Close</button></div>
+</form></dialog>
+<dialog id="note-dlg" style="min-width:420px"><form method="dialog">
+  <strong id="note-title" data-i18n="trend.note.title">Note</strong><p class="small muted" id="note-when"></p>
+  <div id="note-view"></div>
+  <div id="note-edit"><textarea id="note-text" rows="4" style="width:100%" maxlength="2000" data-i18n-ph="trend.note.text_ph"></textarea>
+    <label class="small muted" data-i18n="trend.note.tag">About tag (optional)</label><br><select id="note-tag" style="width:100%"></select></div>
+  <p class="small" id="note-err" style="color:var(--bad)"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" type="button" id="note-delete" hidden data-i18n="trend.note.remove">Remove note</button><button class="btn" value="cancel" formnovalidate data-i18n="common.close">Close</button><button class="btn on" type="button" id="note-save" data-i18n="common.save">Save</button></div>
 </form></dialog>
 
 <script src="/i18n.js"></script>
@@ -171,6 +192,10 @@ const st = {
   comparePen: null,
   alarms: [],             // folded alarm spans
   phase: null,            // {unit, name, start, end, batch} when opened from the phase timeline
+  stacked: false,         // every fact pen in its own strip
+  actions: [],            // operator actions on the pens (audit trail)
+  notes: [],              // notes on the time axis
+  set: null,              // saved trend that is open {id, name, folder, shared, can_edit}
 };
 // Step texts and phases from the configuration database.
 const ctxInfo = { texts: new Map(), views: [], templates: {}, canEdit: false };
@@ -191,6 +216,11 @@ function fmtNum(v, span) {
   return I18n.num(v, d);
 }
 const unitOf = tag => tag.split('.')[0];
+// A pen is a tag, optionally shifted in time ("same tag, yesterday").
+const pk = p => p.shift ? `${p.tag}@${p.shift}` : p.tag;
+const SHIFTS = [3600e3, 8 * 3600e3, 86400e3, 7 * 86400e3, 28 * 86400e3];
+function shiftLabel(ms) { return ms % 86400e3 === 0 ? T('trend.shift.days', { count: ms / 86400e3 }) : T('trend.shift.hours', { count: ms / 3600e3 }); }
+const penName = p => p.shift ? `${p.tag} (−${shiftLabel(p.shift)})` : p.tag;
 function stepInfo(unit, no) {
   if (no === null || no === undefined) return null;
   const tpl = ctxInfo.templates[unit];
@@ -252,14 +282,22 @@ function layout() {
   const rows = [];
   for (const u of units) { rows.push({ type: 'batch', unit: u }); if (phasesOf(u).length) rows.push({ type: 'phase', unit: u }); }
   if (st.mode === 'time' && visibleAlarms().length) rows.push({ type: 'alarm' });
+  if (st.mode === 'time' && (st.actions.length || st.notes.length)) rows.push({ type: 'events' });
   const groups = scaleGroups();
-  const nAxes = Math.max(1, Math.min(groups.length, 3));
-  const left = 10 + nAxes * M.axisW;
+  const stacked = st.stacked && st.mode === 'time' && groups.length > 1;
+  const nAxes = stacked ? 1 : Math.max(1, Math.min(groups.length, 3));
+  const left = Math.max(10 + nAxes * M.axisW, rows.length || lanes.length ? 128 : 0);
   const batchTop = M.top, mainTop = batchTop + rows.length * M.batchH + (rows.length ? 4 : 0) + 16;
-  const mainH = Math.max(260, Math.min(460, window.innerHeight - 420));
+  let mainH = Math.max(260, Math.min(460, window.innerHeight - 420));
+  if (stacked) {
+    // One strip per fact pen, a small gap between strips.
+    const gap = 8, sh = Math.max(70, Math.floor((mainH - gap * (groups.length - 1)) / groups.length));
+    mainH = sh * groups.length + gap * (groups.length - 1);
+    groups.forEach((g, i) => { g.top = mainTop + i * (sh + gap); g.h = sh; });
+  } else groups.forEach(g => { g.top = mainTop; g.h = mainH; });
   const lanesTop = mainTop + mainH + 6;
   const timeTop = lanesTop + lanes.length * M.laneH + (lanes.length ? 4 : 0);
-  return { w, h: timeTop + M.timeH, left, right: w - M.r, batchTop, units, rows, bgs, mainTop, mainH, lanesTop, lanes, timeTop, groups, nAxes };
+  return { w, h: timeTop + M.timeH, left, right: w - M.r, batchTop, units, rows, bgs, mainTop, mainH, lanesTop, lanes, timeTop, groups, nAxes, stacked };
 }
 function windowRange() {
   if (st.mode === 'compare') {
@@ -273,7 +311,7 @@ function scaleGroups() {
   const groups = new Map();
   const pens = st.mode === 'compare' ? st.pens.filter(p => p.tag === st.comparePen) : st.pens.filter(p => p.visible && !LANE_KINDS.has(p.kind));
   for (const p of pens) {
-    const key = p.min !== null && p.max !== null ? 'pen:' + p.tag : (p.unit ? 'unit:' + p.unit : 'pen:' + p.tag);
+    const key = st.stacked && st.mode === 'time' ? 'pen:' + pk(p) : p.min !== null && p.max !== null ? 'pen:' + pk(p) : (p.unit ? 'unit:' + p.unit : 'pen:' + p.tag);
     if (!groups.has(key)) groups.set(key, { key, pens: [], unit: p.unit });
     groups.get(key).pens.push(p);
   }
@@ -283,7 +321,7 @@ function scaleGroups() {
     const fixed = g.pens.find(p => p.min !== null && p.max !== null);
     if (fixed) { lo = fixed.min; hi = fixed.max; }
     else {
-      const all = st.mode === 'compare' ? [...st.compareData.values()] : g.pens.map(p => st.data.get(p.tag));
+      const all = st.mode === 'compare' ? [...st.compareData.values()] : g.pens.map(p => st.data.get(pk(p)));
       for (const s of all) for (const [t, v, g2, l, h] of seriesPoints(s)) {
         if (typeof v !== 'number' || !g2) continue;
         lo = Math.min(lo, l ?? v, v); hi = Math.max(hi, h ?? v, v);
@@ -296,7 +334,7 @@ function scaleGroups() {
     g.lo = lo; g.hi = hi;
   }
   // The selected pen's group first, so its axis is closest to the plot.
-  return [...groups.values()].sort((a, b) => (b.pens.some(p => p.tag === st.sel) ? 1 : 0) - (a.pens.some(p => p.tag === st.sel) ? 1 : 0));
+  return [...groups.values()].sort((a, b) => (b.pens.some(p => pk(p) === st.sel) ? 1 : 0) - (a.pens.some(p => pk(p) === st.sel) ? 1 : 0));
 }
 function niceStep(raw) { const e = Math.pow(10, Math.floor(Math.log10(raw || 1))); const f = raw / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; }
 const TSTEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800].map(s => s * 1000);
@@ -316,7 +354,8 @@ function draw() {
   const cText = css('--text'), cMuted = css('--muted'), cGrid = css('--grid'), cPlot = css('--plot'), cLine = css('--line');
 
   // plot backgrounds
-  ctx.fillStyle = cPlot; ctx.fillRect(L.left, L.mainTop, L.right - L.left, L.mainH);
+  ctx.fillStyle = cPlot;
+  if (L.stacked) for (const g of L.groups) ctx.fillRect(L.left, g.top, L.right - L.left, g.h); else ctx.fillRect(L.left, L.mainTop, L.right - L.left, L.mainH);
   L.lanes.forEach((p, i) => { ctx.fillRect(L.left, L.lanesTop + i * M.laneH + 1, L.right - L.left, M.laneH - 2); });
   L.rows.forEach((r, i) => { ctx.fillRect(L.left, L.batchTop + i * M.batchH + 1, L.right - L.left, M.batchH - 4); });
 
@@ -337,20 +376,29 @@ function draw() {
 
   // value axes and horizontal grid (first group)
   ctx.textAlign = 'right';
-  L.groups.slice(0, 3).forEach((g, gi) => {
-    const ax = L.left - 6 - gi * M.axisW; const ys = v => L.mainTop + L.mainH - (v - g.lo) / (g.hi - g.lo) * L.mainH;
-    const nice = niceStep((g.hi - g.lo) / 6);
-    ctx.fillStyle = g.pens.length === 1 || gi === 0 ? g.pens[0].color : cText;
+  (L.stacked ? L.groups : L.groups.slice(0, 3)).forEach((g, gi) => {
+    const col = L.stacked ? 0 : gi;
+    const ax = L.left - 6 - col * M.axisW; const ys = v => g.top + g.h - (v - g.lo) / (g.hi - g.lo) * g.h;
+    const nice = niceStep((g.hi - g.lo) / (L.stacked ? Math.max(3, Math.round(g.h / 28)) : 6));
+    ctx.fillStyle = g.pens.length === 1 || col === 0 ? g.pens[0].color : cText;
     for (let v = Math.ceil(g.lo / nice) * nice; v <= g.hi + nice / 1000; v += nice) {
       const y = Math.round(ys(v)) + .5;
-      if (gi === 0) { ctx.strokeStyle = cGrid; ctx.beginPath(); ctx.moveTo(L.left, y); ctx.lineTo(L.right, y); ctx.stroke(); }
+      if (col === 0) { ctx.strokeStyle = cGrid; ctx.beginPath(); ctx.moveTo(L.left, y); ctx.lineTo(L.right, y); ctx.stroke(); }
+      if (L.stacked && (y < g.top + 6 || y > g.top + g.h - 6)) continue;
       ctx.fillText(fmtNum(v, nice), ax, y);
     }
-    ctx.save(); ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
-    const title = g.unit || (g.pens.length === 1 ? g.pens[0].tag.split('.').slice(-2).join('.') : '');
-    ctx.fillText(title.length > 9 ? title.slice(0, 8) + '…' : title, ax - M.axisW / 2 + 8, L.mainTop - 8);
+    ctx.save(); ctx.font = '11px system-ui, sans-serif';
+    if (L.stacked) {
+      // strip title inside the strip, top left
+      ctx.textAlign = 'left'; ctx.fillStyle = g.pens[0].color;
+      ctx.fillText(g.pens.map(penName).join(', ') + (g.unit ? ` [${g.unit}]` : ''), L.left + 6, g.top + g.h - 9);
+    } else {
+      ctx.textAlign = 'center';
+      const title = g.unit || (g.pens.length === 1 ? g.pens[0].tag.split('.').slice(-2).join('.') : '');
+      ctx.fillText(title.length > 9 ? title.slice(0, 8) + '…' : title, ax - M.axisW / 2 + 8, L.mainTop - 8);
+    }
     ctx.restore();
-    ctx.strokeStyle = cLine; ctx.beginPath(); ctx.moveTo(ax + 3.5, L.mainTop); ctx.lineTo(ax + 3.5, L.mainTop + L.mainH); ctx.stroke();
+    ctx.strokeStyle = cLine; ctx.beginPath(); ctx.moveTo(ax + 3.5, g.top); ctx.lineTo(ax + 3.5, g.top + g.h); ctx.stroke();
     g.ys = ys;
   });
 
@@ -365,7 +413,13 @@ function draw() {
 
   ctx.save(); ctx.beginPath(); ctx.rect(L.left, L.mainTop, L.right - L.left, L.mainH); ctx.clip();
   if (st.mode === 'time') {
-    for (const g of L.groups) for (const p of g.pens) drawLine(L, p, st.data.get(p.tag), g, p.color, p.tag === st.sel ? 2.4 : st.sel ? 1.1 : 1.6, 0);
+    for (const g of L.groups) {
+      ctx.save(); ctx.beginPath(); ctx.rect(L.left, g.top, L.right - L.left, g.h); ctx.clip();
+      for (const p of g.pens) drawLimits(L, p, g);
+      for (const p of g.pens) drawLine(L, p, st.data.get(pk(p)), g, p.color, pk(p) === st.sel ? 2.4 : st.sel ? 1.1 : 1.6, 0);
+      ctx.restore();
+    }
+    drawEventLines(L);
   } else {
     const g = L.groups[0]; const p = st.pens.find(q => q.tag === st.comparePen);
     st.compare.forEach((c, i) => { const s = st.compareData.get(c.key); if (g && p) drawLine(L, p, s, g, COLORS[i % COLORS.length], i === 0 ? 2.4 : 1.5, c.batch.start, c.batch.end ?? Date.now()); });
@@ -376,7 +430,9 @@ function draw() {
   L.lanes.forEach((p, i) => drawLane(L, p, L.lanesTop + i * M.laneH));
 
   // borders
-  ctx.strokeStyle = cLine; ctx.lineWidth = 1; ctx.strokeRect(L.left + .5, L.mainTop + .5, L.right - L.left - 1, L.mainH - 1);
+  ctx.strokeStyle = cLine; ctx.lineWidth = 1;
+  if (L.stacked) for (const g of L.groups) ctx.strokeRect(L.left + .5, g.top + .5, L.right - L.left - 1, g.h - 1);
+  else ctx.strokeRect(L.left + .5, L.mainTop + .5, L.right - L.left - 1, L.mainH - 1);
 
   // now marker
   const now = Date.now();
@@ -400,7 +456,7 @@ function drawLine(L, p, s, g, color, width, offset, endAt) {
   const ys = g.ys, X = t => L.X(t - offset);
   const end = Math.min(endAt ?? Date.now(), (offset ? offset : 0) + L.to);
   const linear = p.interp === 'linear' && p.kind !== 'counter';
-  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round';
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.setLineDash(p.shift && !offset ? [6, 4] : []);
   ctx.beginPath(); let pen = false, prevY = null;
   const bad = [];
   for (let i = 0; i < pts.length; i++) {
@@ -416,16 +472,57 @@ function drawLine(L, p, s, g, color, width, offset, endAt) {
     prevY = yl;
   }
   if (pen && prevY !== null) ctx.lineTo(X(end), prevY);
-  ctx.stroke();
+  ctx.stroke(); ctx.setLineDash([]);
   // Bad or missing quality: hatched band at the bottom (subtle, ISA-101), the line is interrupted.
   if (bad.length) { ctx.fillStyle = css('--bad'); ctx.globalAlpha = .35; for (const [a, b] of bad) ctx.fillRect(a, L.mainTop + L.mainH - 4, Math.max(2, b - a), 4); ctx.globalAlpha = 1; }
 }
 
+// Alarm limits of the pen as dashed lines (ISA-18.2 priority colours, muted).
+function drawLimits(L, p, g) {
+  if (p.shift || !p.limits?.length || !g.ys) return;
+  ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'right';
+  for (const lim of p.limits) {
+    if (lim.value < g.lo || lim.value > g.hi) continue;
+    const y = Math.round(g.ys(lim.value)) + .5; const c = PRIO_COLORS[lim.priority] || PRIO_COLORS[4];
+    ctx.strokeStyle = c; ctx.globalAlpha = .7; ctx.setLineDash([2, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(L.left, y); ctx.lineTo(L.right, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = c; ctx.fillText(`${lim.name} ${fmtNum(lim.value)}`, L.right - 4, y + (lim.side === 'above' ? -6 : 7)); ctx.globalAlpha = 1;
+  }
+}
+const NOTE_COLOR = '#c08a00';
+function drawEventLines(L) {
+  ctx.save(); ctx.setLineDash([1, 3]); ctx.lineWidth = 1;
+  for (const a of st.actions) { if (a.t < L.from || a.t > L.to) continue; const x = Math.round(L.X(a.t)) + .5; ctx.strokeStyle = css('--accent'); ctx.globalAlpha = .45; ctx.beginPath(); ctx.moveTo(x, L.mainTop); ctx.lineTo(x, L.mainTop + L.mainH); ctx.stroke(); }
+  for (const n of st.notes) { if (n.t_end) { const a = Math.max(L.left, L.X(n.t)), z = Math.min(L.right, L.X(n.t_end)); ctx.fillStyle = NOTE_COLOR; ctx.globalAlpha = .07; ctx.fillRect(a, L.mainTop, z - a, L.mainH); } }
+  ctx.restore();
+}
+function eventsNear(L, x) {
+  const near = t => Math.abs(L.X(t) - x) <= 6;
+  return { actions: st.actions.filter(a => near(a.t)), notes: st.notes.filter(n => near(n.t) || (n.t_end && x >= L.X(n.t) && x <= L.X(n.t_end))) };
+}
+function drawEventsRow(L, y, h) {
+  rowLabel(L, T('trend.row.events'), y, h);
+  for (const n of st.notes) {
+    const x0 = L.X(n.t); if (n.t_end) { ctx.fillStyle = NOTE_COLOR; ctx.globalAlpha = .3; ctx.fillRect(Math.max(L.left, x0), y + 7, Math.min(L.right, L.X(n.t_end)) - Math.max(L.left, x0), h - 12); ctx.globalAlpha = 1; }
+    if (x0 < L.left || x0 > L.right) continue;
+    ctx.fillStyle = NOTE_COLOR; ctx.fillRect(Math.round(x0), y + 1, 1.5, h - 1); ctx.beginPath(); ctx.moveTo(x0 + 1, y + 1); ctx.lineTo(x0 + 9, y + 4); ctx.lineTo(x0 + 1, y + 8); ctx.closePath(); ctx.fill();
+  }
+  for (const a of st.actions) {
+    const x = L.X(a.t); if (x < L.left || x > L.right) continue;
+    ctx.fillStyle = a.outcome && a.outcome !== 'success' ? css('--bad') : css('--accent');
+    ctx.beginPath(); ctx.moveTo(x, y + h / 2 - 5); ctx.lineTo(x + 5, y + h / 2); ctx.lineTo(x, y + h / 2 + 5); ctx.lineTo(x - 5, y + h / 2); ctx.closePath(); ctx.fill();
+  }
+}
+function actionText(a) {
+  const v = x => x === null || x === undefined ? '' : typeof x === 'object' ? JSON.stringify(x) : String(x);
+  const what = a.action === 'write' ? `${v(a.old)} → ${v(a.new)}` : a.action;
+  return `${a.user}: ${a.tag} ${what}${a.comment ? ` “${a.comment}”` : ''}${a.outcome && a.outcome !== 'success' ? ` (${a.outcome})` : ''}`;
+}
 function hashColor(v) { let h = 0; for (const c of String(v)) h = (h * 31 + c.charCodeAt(0)) | 0; const hues = [210, 30, 150, 270, 50, 185, 330, 100]; return `hsl(${hues[Math.abs(h) % hues.length]} 35% 62%)`; }
 function drawLane(L, p, y) {
-  const s = st.data.get(p.tag); const h = M.laneH - 2; y += 1;
-  ctx.fillStyle = p.tag === st.sel ? css('--text') : css('--muted'); ctx.textAlign = 'right'; ctx.font = '11px system-ui, sans-serif';
-  ctx.fillText(p.tag.length > 22 ? '…' + p.tag.slice(-21) : p.tag, L.left - 6, y + h / 2);
+  const s = st.data.get(pk(p)); const h = M.laneH - 2; y += 1;
+  ctx.fillStyle = pk(p) === st.sel ? css('--text') : css('--muted'); ctx.textAlign = 'right'; ctx.font = '11px system-ui, sans-serif';
+  const nm = penName(p); ctx.fillText(nm.length > 22 ? '…' + nm.slice(-21) : nm, L.left - 6, y + h / 2);
   ctx.font = '12px system-ui, sans-serif';
   const pts = seriesPoints(s); const end = Math.min(Date.now(), L.to);
   ctx.save(); ctx.beginPath(); ctx.rect(L.left, y, L.right - L.left, h); ctx.clip();
@@ -480,6 +577,7 @@ function drawRows(L) {
     const y = L.batchTop + i * M.batchH, h = M.batchH - 4;
     if (r.type === 'batch') drawBatchRow(L, r.unit, y, h);
     else if (r.type === 'phase') drawPhaseRow(L, r.unit, y, h);
+    else if (r.type === 'events') drawEventsRow(L, y, h);
     else drawAlarmRow(L, y, h);
   });
 }
@@ -561,7 +659,7 @@ function drawRefSteps(L, b) {
   ctx.restore();
 }
 function drawBackground(L, p) {
-  const s = st.data.get(p.tag); const pts = seriesPoints(s); const end = Math.min(Date.now(), L.to);
+  const s = st.data.get(pk(p)); const pts = seriesPoints(s); const end = Math.min(Date.now(), L.to);
   const unit = unitOf(p.tag);
   ctx.save(); ctx.beginPath(); ctx.rect(L.left, L.mainTop, L.right - L.left, L.mainH); ctx.clip();
   const runs = runsOf(pts, end);
@@ -589,12 +687,12 @@ function updateReadout(L) {
   const t = st.hover; let rows = '';
   if (st.mode === 'time') {
     for (const p of st.pens.filter(p => p.visible)) {
-      const pt = valueAt(st.data.get(p.tag), t); const v = pt ? pt[1] : null;
+      const pt = valueAt(st.data.get(pk(p)), t); const v = pt ? pt[1] : null;
       let txt = LANE_KINDS.has(p.kind) ? stateText(p, v) : fmtNum(v);
       if (pt && !pt[2]) txt = `<span style="color:var(--bad)">${T('trend.bad')}</span>`;
       let delta = '';
-      if (st.ref !== null && typeof v === 'number' && !LANE_KINDS.has(p.kind)) { const r = valueAt(st.data.get(p.tag), st.ref); if (r && typeof r[1] === 'number') delta = `<td class="v muted">Δ ${fmtNum(v - r[1])}</td>`; }
-      rows += `<tr><td><span class="sw" style="background:${p.color}"></span> ${esc(p.tag)}</td><td class="v">${txt}</td><td class="muted">${esc(p.unit || '')}</td>${delta}</tr>`;
+      if (st.ref !== null && typeof v === 'number' && !LANE_KINDS.has(p.kind)) { const r = valueAt(st.data.get(pk(p)), st.ref); if (r && typeof r[1] === 'number') delta = `<td class="v muted">Δ ${fmtNum(v - r[1])}</td>`; }
+      rows += `<tr><td><span class="sw" style="background:${p.color}${p.shift ? ';opacity:.6' : ''}"></span> ${esc(penName(p))}</td><td class="v">${txt}</td><td class="muted">${esc(p.unit || '')}</td>${delta}</tr>`;
     }
     if (st.showBatches) for (const u of L.units) { const b = batchAt(u, t); if (!b) continue;
       const s = [...b.steps].reverse().find(s => s.start <= t); const ph = phaseAt(u, t);
@@ -602,6 +700,9 @@ function updateReadout(L) {
       rows += `<tr><td class="muted">${esc(u)}</td><td colspan="3">${esc(b.batch_id)}${b.work_id ? ' · ' + esc(b.work_id) : ''}${ph ? ' · <b>' + esc(ph.label) + '</b>' : ''}${stx ? ' · ' + esc(stx) : ''}</td></tr>`; }
     const act = visibleAlarms().filter(a => t >= a.start && t <= (a.end ?? Date.now())).slice(0, 5);
     for (const a of act) rows += `<tr><td><span class="sw" style="background:${PRIO_COLORS[a.priority] || PRIO_COLORS[4]};height:8px;width:8px"></span> ${esc(a.tag)}</td><td colspan="3">${esc(I18n.text(a, 'message') || a.alarm)}</td></tr>`;
+    const ev = eventsNear(L, L.X(t));
+    for (const a of ev.actions.slice(0, 4)) rows += `<tr><td><span class="sw" style="background:var(--accent);height:8px;width:8px;transform:rotate(45deg)"></span> ${esc(fmtTime(a.t))}</td><td colspan="3">${esc(actionText(a))}</td></tr>`;
+    for (const n of ev.notes.slice(0, 3)) rows += `<tr><td><span class="sw" style="background:${NOTE_COLOR};height:8px;width:8px"></span> ${esc(n.user)}</td><td colspan="3" style="white-space:normal;max-width:360px">${esc(n.text)}${n.tag ? ` <span class="muted">(${esc(n.tag)})</span>` : ''}</td></tr>`;
   } else {
     const p = st.pens.find(q => q.tag === st.comparePen);
     st.compare.forEach((c, i) => { const pt = valueAt(st.compareData.get(c.key), c.batch.start + t); const ref = i > 0 ? valueAt(st.compareData.get(st.compare[0].key), st.compare[0].batch.start + t) : null;
@@ -618,23 +719,24 @@ function updateReadout(L) {
 function renderPens() {
   const body = $('#pen-rows'); body.textContent = '';
   for (const p of st.pens) {
-    const tr = document.createElement('tr'); if (p.tag === st.sel) tr.className = 'sel';
+    const tr = document.createElement('tr'); if (pk(p) === st.sel) tr.className = 'sel';
     const scale = p.kind === 'state' ? `<select data-f="display" title="${esc(T('trend.display_tip'))}"><option value="background">${T('trend.background')}</option><option value="lane"${p.display === 'lane' ? ' selected' : ''}>${T('trend.own_lane')}</option></select>${isStepPen(p) ? ` <button class="btn small" data-f="texts">${T('trend.texts_btn')}</button>` : ''}` :
       LANE_KINDS.has(p.kind) ? `<span class="muted small">${T('trend.own_lane')}</span>` :
       `<input class="num" data-f="min" placeholder="auto" value="${p.min ?? ''}"> – <input class="num" data-f="max" placeholder="auto" value="${p.max ?? ''}">` +
       (p.kind === 'counter' ? '' : ` <select data-f="interp" title="${esc(T('trend.interp_tip'))}"><option value="step">${T('trend.interp_step')}</option><option value="linear"${p.interp === 'linear' ? ' selected' : ''}>${T('trend.interp_line')}</option></select>`);
     tr.innerHTML = `<td><input type="checkbox" data-f="visible" ${p.visible ? 'checked' : ''} title="${esc(T('trend.show'))}"></td>
       <td><input type="color" data-f="color" value="${p.color}"></td>
-      <td title="${esc(p.desc || '')}">${esc(p.tag)}${p.live ? '' : ` <span class="pill" title="${esc(T('trend.history_only_tip'))}">${T('trend.history_only')}</span>`}</td>
+      <td title="${esc(p.desc || '')}">${esc(penName(p))}${p.live ? '' : ` <span class="pill" title="${esc(T('trend.history_only_tip'))}">${T('trend.history_only')}</span>`}</td>
       <td><select data-f="kind">${kindOptions(p.kind)}</select>${p.kindSource === 'model' ? '' : ` <span class="muted small" title="${esc(T('trend.kind_guess_tip'))}">?</span>`}</td>
       <td>${scale}</td><td class="v" data-c="cur"></td><td class="v" data-c="min"></td><td class="v" data-c="avg"></td><td class="v" data-c="max"></td>
-      <td class="muted">${esc(p.unit || '')}</td><td><button class="btn small" data-f="remove" title="${esc(T('trend.remove'))}">✕</button></td>`;
-    tr.onclick = e => { if (e.target.closest('input,select,button')) return; st.sel = st.sel === p.tag ? null : p.tag; renderPens(); draw(); };
+      <td class="muted">${esc(p.unit || '')}</td><td style="white-space:nowrap">${LANE_KINDS.has(p.kind) || p.shift ? '' : `<select data-f="shift" class="small" title="${esc(T('trend.shift.tip'))}"><option value="">${T('trend.shift.add')}</option>${SHIFTS.map(ms => `<option value="${ms}">−${esc(shiftLabel(ms))}</option>`).join('')}</select> `}<button class="btn small" data-f="remove" title="${esc(T('trend.remove'))}">✕</button></td>`;
+    tr.onclick = e => { if (e.target.closest('input,select,button')) return; st.sel = st.sel === pk(p) ? null : pk(p); renderPens(); draw(); };
     tr.querySelectorAll('[data-f]').forEach(el => {
       const f = el.dataset.f;
       const apply = () => {
         if (f === 'texts') { openTexts(p); return; }
-        if (f === 'remove') { st.pens = st.pens.filter(q => q !== p); st.data.delete(p.tag); if (st.sel === p.tag) st.sel = null; }
+        if (f === 'shift') { const ms = +el.value; el.value = ''; if (ms) addPen(p.tag, { kind: p.kind, shift: ms, interp: p.interp, min: p.min, max: p.max }); return; }
+        if (f === 'remove') { st.pens = st.pens.filter(q => q !== p); st.data.delete(pk(p)); if (st.sel === pk(p)) st.sel = null; }
         else if (f === 'visible') p.visible = el.checked;
         else if (f === 'min' || f === 'max') { const v = el.value.trim().replace(',', '.'); p[f] = v === '' || Number.isNaN(+v) ? null : +v; }
         else p[f] = el.value;
@@ -655,7 +757,7 @@ function kindOptions(cur) {
 function updatePenValues() {
   const L = draw.L; if (!L) return;
   for (const p of st.pens) {
-    if (!p._tr) continue; const s = st.data.get(p.tag); const c = k => p._tr.querySelector(`[data-c=${k}]`);
+    if (!p._tr) continue; const s = st.data.get(pk(p)); const c = k => p._tr.querySelector(`[data-c=${k}]`);
     const t = st.hover ?? Math.min(Date.now(), L.to); const pt = st.mode === 'time' ? valueAt(s, t) : null;
     c('cur').textContent = pt ? (LANE_KINDS.has(p.kind) ? stateText(p, pt[1]) : fmtNum(pt[1])) : '–';
     const S = st.mode === 'time' ? stats(p, s, L.from, L.to) : null;
@@ -675,13 +777,19 @@ async function load() {
     setMsg(T('trend.loading'));
     if (st.mode === 'time') {
       const tags = st.pens.map(p => p.tag);
+      const shifts = [...new Set(st.pens.map(p => p.shift || 0))];
+      const iso = t => new Date(t).toISOString();
       const [data, batches] = await Promise.all([
-        tags.length ? api(`/api/trend/data?tags=${encodeURIComponent(tags.join(','))}&from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}&width=${width}`) : { series: [] },
+        Promise.all(shifts.map(sh => api(`/api/trend/data?tags=${encodeURIComponent([...new Set(st.pens.filter(p => (p.shift || 0) === sh).map(p => p.tag))].join(','))}&from=${iso(from - sh)}&to=${iso(to - sh)}&width=${width}`)
+          .then(d => { for (const x of d.series) { x.key = sh ? `${x.tag}@${sh}` : x.tag; if (sh) { if (x.before) x.before.t += sh; for (const q of x.points) { q.t += sh; if (q.lt) q.lt += sh; } } } return d; })))
+          .then(list => ({ series: list.flatMap(d => d.series), bucket_ms: list[0]?.bucket_ms ?? 0 })),
         st.showBatches ? api(`/api/trend/batches?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`).catch(() => []) : [],
-        tags.length ? api(`/api/trend/alarms?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`).catch(() => []) : [],
-      ]).then(([d, b, a]) => { st.alarms = foldAlarms(a); return [d, b]; });
+        tags.length ? api(`/api/trend/alarms?from=${iso(from)}&to=${iso(to)}`).catch(() => []) : [],
+        tags.length ? api(`/api/trend/actions?tags=${encodeURIComponent([...new Set(tags)].join(','))}&from=${iso(from)}&to=${iso(to)}`).catch(() => []) : [],
+        api(`/api/trend/notes?from=${iso(from)}&to=${iso(to)}`).catch(() => []),
+      ]).then(([d, b, a, act, notes]) => { st.alarms = foldAlarms(a); st.actions = act; st.notes = notes; return [d, b]; });
       if (seq !== reqSeq) return;
-      st.data.clear(); for (const s of data.series) { s.from = from; st.data.set(s.tag, s); }
+      st.data.clear(); for (const s of data.series) { s.from = from; st.data.set(s.key, s); }
       st.batches = batches;
       const n = data.series.reduce((a, s) => a + s.points.length, 0), env = data.series.filter(s => s.mode === 'envelope').length;
       setMsg(tags.length ? `${T('trend.points', { count: n })} · ${env ? T('trend.summarized', { count: env, bucket: fmtDur(data.bucket_ms) }) : T('trend.raw')}${data.series.some(s => s.truncated) ? ' · ' + T('trend.truncated') : ''}` : '');
@@ -720,13 +828,15 @@ function suggest() {
   box.querySelectorAll('[data-i]').forEach(d => d.onmousedown = e => { e.preventDefault(); addPen(list[+d.dataset.i].name); $('#tag-input').value = ''; box.hidden = true; });
 }
 function addPen(tag, opts = {}) {
-  if (st.pens.some(p => p.tag === tag)) return;
+  const shift = opts.shift || 0;
+  if (st.pens.some(p => p.tag === tag && (p.shift || 0) === shift)) return;
   if (st.pens.length >= MAX_PENS) { setMsg(T('trend.max_pens', { max: MAX_PENS })); return; }
   const t = catalogByName.get(tag) || { name: tag, kind: 'analog' };
   const used = new Set(st.pens.map(p => p.color));
+  if (shift && !opts.color) { const base = st.pens.find(p => p.tag === tag && !p.shift); if (base) opts = { ...opts, color: base.color }; }
   st.pens.push({ tag, kind: opts.kind || t.kind, kindSource: opts.kind ? 'user' : t.kind_source, color: opts.color || COLORS.find(c => !used.has(c)) || COLORS[st.pens.length % COLORS.length],
     display: opts.display || ((opts.kind || t.kind) === 'state' && !st.pens.some(q => q.kind === 'state' && q.display === 'background') ? 'background' : 'lane'),
-    visible: opts.visible ?? true, min: opts.min ?? null, max: opts.max ?? null, interp: opts.interp || 'step', unit: t.unit, desc: I18n.text(t, 'description'), live: t.live ?? false });
+    visible: opts.visible ?? true, min: opts.min ?? null, max: opts.max ?? null, interp: opts.interp || 'step', shift, unit: t.unit, limits: t.limits || [], desc: I18n.text(t, 'description'), live: t.live ?? false });
   if (!opts.silent) { renderPens(); updateComparePenList(); saveUrl(); load(); }
 }
 
@@ -756,7 +866,7 @@ async function loadBatchList() {
 }
 function updateComparePenList() {
   const sel = $('#compare-pen'); const cur = st.comparePen; sel.textContent = '';
-  const pens = st.pens.filter(p => !LANE_KINDS.has(p.kind));
+  const pens = st.pens.filter(p => !LANE_KINDS.has(p.kind) && !p.shift);
   if (!pens.length) sel.add(new Option(T('trend.add_analog_first'), ''));
   for (const p of pens) sel.add(new Option(p.tag, p.tag));
   st.comparePen = pens.some(p => p.tag === cur) ? cur : pens[0]?.tag ?? null; sel.value = st.comparePen ?? '';
@@ -768,22 +878,93 @@ function setMode(m) {
 }
 
 // ---------- url, saved sets, csv ----------
-function stateObj() { return { pens: st.pens.map(p => ({ tag: p.tag, kind: p.kind, color: p.color, visible: p.visible, min: p.min, max: p.max, interp: p.interp, display: p.display })), span: st.span, to: st.live ? null : st.to, batches: st.showBatches, phase: st.phase ? { unit: st.phase.unit, name: st.phase.name, start: st.phase.start, end: st.phase.end, batch: st.phase.batch } : undefined }; }
+function stateObj() { return { pens: st.pens.map(p => ({ tag: p.tag, kind: p.kind, color: p.color, visible: p.visible, min: p.min, max: p.max, interp: p.interp, display: p.display, shift: p.shift || undefined })), stacked: st.stacked || undefined, span: st.span, to: st.live ? null : st.to, batches: st.showBatches, phase: st.phase ? { unit: st.phase.unit, name: st.phase.name, start: st.phase.start, end: st.phase.end, batch: st.phase.batch } : undefined }; }
 function saveUrl() { history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(stateObj()))); }
 function applyState(o) {
   st.pens = []; st.data.clear(); for (const p of o.pens || []) addPen(p.tag, { ...p, silent: true });
-  st.phase = o.phase || null; showPhaseBar();
+  st.phase = o.phase || null; showPhaseBar(); st.stacked = !!o.stacked; $('#stacked').classList.toggle('on', st.stacked);
   st.span = o.span || 3600000; st.live = !o.to; st.to = o.to || Date.now(); st.showBatches = o.batches !== false; $('#show-batches').checked = st.showBatches;
   renderPens(); updateComparePenList(); load();
 }
-function sets() { try { return JSON.parse(localStorage.getItem('ferrum.trendsets') || '{}'); } catch { return {}; } }
-function renderSets() { const s = $('#sets'); s.length = 1; for (const n of Object.keys(sets()).sort()) s.add(new Option(n, n)); }
+// ---------- trend library (configuration database) ----------
+function localSets() { try { return JSON.parse(localStorage.getItem('ferrum.trendsets') || '{}'); } catch { return {}; } }
+let library = [];
+async function send(method, path, body) {
+  const r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error((await r.text()) || r.status);
+  return r.status === 204 ? null : r.json();
+}
+async function loadLibrary() { try { library = await api('/api/trend/sets'); } catch (e) { library = []; setMsg(T('trend.lib.err', { msg: e.message })); } }
+function showSetName() { $('#set-name').innerHTML = st.set ? `<span class="pill">${st.set.shared ? '👥 ' : ''}${esc((st.set.folder ? st.set.folder + ' / ' : '') + st.set.name)}</span>` : ''; }
+function renderLibrary() {
+  const q = $('#lib-search').value.trim().toLowerCase(); const body = $('#lib-rows'); body.textContent = '';
+  const list = library.filter(x => !q || `${x.folder} ${x.name} ${x.owner}`.toLowerCase().includes(q));
+  let folder = null;
+  for (const x of list) {
+    if (x.folder !== folder) { folder = x.folder; const h = document.createElement('tr'); h.innerHTML = `<td colspan="4" class="small muted" style="padding-top:10px"><b>${esc(folder || T('trend.lib.no_folder'))}</b></td>`; body.appendChild(h); }
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${esc(x.name)}${x.shared ? ` <span class="pill">${T('trend.lib.shared')}</span>` : ''}</td><td class="muted">${esc(x.owner)}</td><td class="muted small">${esc(fmtTime(Date.parse(x.changed_at), true))}</td>
+      <td style="text-align:right;white-space:nowrap">${x.can_edit ? `<button class="btn small" type="button" data-a="del">${T('trend.lib.delete')}</button> ` : ''}<button class="btn small on" type="button" data-a="open">${T('trend.lib.open_one')}</button></td>`;
+    tr.querySelector('[data-a=open]').onclick = () => { openSet(x); $('#lib-dlg').close(); };
+    tr.ondblclick = () => { openSet(x); $('#lib-dlg').close(); };
+    const del = tr.querySelector('[data-a=del]');
+    if (del) del.onclick = async () => { if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = T('trend.lib.delete_sure'); return; }
+      try { await send('DELETE', `/api/trend/sets/${x.id}`); if (st.set?.id === x.id) { st.set = null; showSetName(); } await loadLibrary(); renderLibrary(); } catch (e) { setMsg(e.message); } };
+    body.appendChild(tr);
+  }
+  if (!list.length) body.innerHTML = `<tr><td colspan="4" class="muted">${T('trend.lib.empty')}</td></tr>`;
+  const local = Object.keys(localSets());
+  $('#lib-local').textContent = local.length ? T('trend.lib.local', { count: local.length }) : '';
+  $('#lib-import').hidden = !local.length;
+}
+function openSet(x) {
+  applyState(x.definition); st.set = { id: x.id, name: x.name, folder: x.folder, shared: x.shared, can_edit: x.can_edit };
+  history.replaceState(null, '', `?set=${x.id}` + location.hash); showSetName();
+}
+async function saveSet() {
+  const name = $('#save-name').value.trim(), folder = $('#save-folder').value.trim(), shared = $('#save-shared').checked;
+  const def = stateObj(); def.to = null; delete def.phase;
+  const asNew = !st.set || !st.set.can_edit || $('#save-copy').checked || name !== st.set.name || folder !== st.set.folder;
+  try {
+    if (asNew) { const r = await send('POST', '/api/trend/sets', { name, folder, shared, definition: def }); st.set = { id: r.id, name, folder, shared, can_edit: true }; }
+    else { await send('PUT', `/api/trend/sets/${st.set.id}`, { name, folder, shared, definition: def }); Object.assign(st.set, { shared }); }
+    $('#save-dlg').close(); showSetName(); history.replaceState(null, '', `?set=${st.set.id}` + location.hash);
+    setMsg(T('trend.lib.saved', { name })); loadLibrary();
+  } catch (e) { $('#save-err').textContent = e.message; }
+}
+async function importLocal() {
+  const local = localSets(); let n = 0;
+  for (const [name, def] of Object.entries(local)) { try { await send('POST', '/api/trend/sets', { name, folder: T('trend.lib.imported_folder'), shared: false, definition: def }); n++; } catch (e) { setMsg(e.message); return; } }
+  localStorage.removeItem('ferrum.trendsets'); await loadLibrary(); renderLibrary(); setMsg(T('trend.lib.imported', { count: n }));
+}
+
+// ---------- notes ----------
+let noteCtx = null;
+function openNote(t, note) {
+  noteCtx = { t, note, end: !note && st.ref !== null && st.ref !== t ? Math.max(st.ref, t) : null };
+  if (noteCtx.end) noteCtx.t = Math.min(st.ref, t);
+  const n = note;
+  $('#note-when').textContent = n ? `${fmtTime(n.t, true)}${n.t_end ? ' – ' + fmtTime(n.t_end, true) : ''} · ${n.user}` : `${fmtTime(noteCtx.t, true)}${noteCtx.end ? ' – ' + fmtTime(noteCtx.end, true) : ''}`;
+  $('#note-view').innerHTML = n ? `<p style="white-space:pre-wrap">${esc(n.text)}</p>${n.tag ? `<p class="small muted">${esc(n.tag)}</p>` : ''}` : '';
+  $('#note-edit').hidden = !!n; $('#note-save').hidden = !!n; $('#note-delete').hidden = !(n && n.can_delete); $('#note-err').textContent = '';
+  if (!n) { $('#note-text').value = ''; $('#note-tag').innerHTML = `<option value="">—</option>` + [...new Set(st.pens.map(p => p.tag))].map(tg => `<option>${esc(tg)}</option>`).join(''); }
+  $('#note-dlg').showModal(); if (!n) $('#note-text').focus();
+}
+async function saveNote() {
+  const text = $('#note-text').value.trim(); if (!text) return;
+  try { await send('POST', '/api/trend/notes', { ts: new Date(noteCtx.t).toISOString(), ts_end: noteCtx.end ? new Date(noteCtx.end).toISOString() : null, tag: $('#note-tag').value || null, text });
+    $('#note-dlg').close(); st.ref = null; load(); }
+  catch (e) { $('#note-err').textContent = e.message.includes('role') ? T('trend.note.need_operator') : e.message; }
+}
+async function deleteNote() {
+  try { await send('DELETE', `/api/trend/notes/${noteCtx.note.id}`); $('#note-dlg').close(); load(); } catch (e) { $('#note-err').textContent = e.message; }
+}
 function exportCsv() {
   const [from, to] = windowRange(); const pens = st.pens.filter(p => p.visible);
-  const times = new Set([from]); for (const p of pens) for (const pt of seriesPoints(st.data.get(p.tag))) if (pt[0] >= from) times.add(pt[0]);
+  const times = new Set([from]); for (const p of pens) for (const pt of seriesPoints(st.data.get(pk(p)))) if (pt[0] >= from) times.add(pt[0]);
   const sep = I18n.csvSep(), dec = I18n.decimalSep();
-  const rows = [[T('trend.csv_time'), ...pens.map(p => p.tag + (p.unit ? ` [${p.unit}]` : ''))].join(sep)];
-  for (const t of [...times].sort((a, b) => a - b)) rows.push([new Date(t).toISOString(), ...pens.map(p => { const v = valueAt(st.data.get(p.tag), t); return v === null || v[1] === null ? '' : String(v[1]).replace('.', dec); })].join(sep));
+  const rows = [[T('trend.csv_time'), ...pens.map(p => penName(p) + (p.unit ? ` [${p.unit}]` : ''))].join(sep)];
+  for (const t of [...times].sort((a, b) => a - b)) rows.push([new Date(t).toISOString(), ...pens.map(p => { const v = valueAt(st.data.get(pk(p)), t); return v === null || v[1] === null ? '' : String(v[1]).replace('.', dec); })].join(sep));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv' }));
   a.download = `trend-${new Date(from).toISOString().slice(0, 16).replace(/[:T]/g, '')}.csv`; a.click();
 }
@@ -900,7 +1081,8 @@ cv.addEventListener('pointerup', e => {
     const y = e.offsetY;
     if (st.mode === 'time' && y < L.mainTop) { const r = L.rows[Math.floor((y - L.batchTop) / M.batchH)]; const t = tAt(d.x0);
       if (r?.type === 'batch') { const b = batchAt(r.unit, t); if (b) { st.live = false; const pad = ((b.end ?? Date.now()) - b.start) * .05; setWindow((b.end ?? Date.now()) + pad, (b.end ?? Date.now()) - b.start + 2 * pad); return; } }
-      if (r?.type === 'phase') { const ph = phaseAt(r.unit, t); if (ph) { openPhase(ph); return; } } }
+      if (r?.type === 'phase') { const ph = phaseAt(r.unit, t); if (ph) { openPhase(ph); return; } }
+      if (r?.type === 'events') { const ev = eventsNear(L, d.x0); if (ev.notes.length) { openNote(null, ev.notes[0]); return; } } }
     st.ref = st.ref === null ? tAt(d.x0) : null; draw(); return;
   }
   if (d.mode === 'pan') { if (st.mode === 'time') { st.history.push([d.to0, d.span0, false]); saveUrl(); load(); } return; }
@@ -941,9 +1123,21 @@ $('#add-object').onclick = () => {
   const list = catalog.filter(t => t.name.startsWith(q)); for (const t of list) addPen(t.name, { silent: true });
   $('#tag-input').value = ''; $('#suggest').hidden = true; renderPens(); updateComparePenList(); saveUrl(); load();
 };
-$('#save-set').onclick = () => { $('#save-name').value = $('#sets').value; $('#save-dlg').showModal(); };
-$('#save-dlg').onclose = () => { if ($('#save-dlg').returnValue !== 'ok') return; const n = $('#save-name').value.trim(); if (!n) return; const s = sets(); s[n] = stateObj(); s[n].to = null; localStorage.setItem('ferrum.trendsets', JSON.stringify(s)); renderSets(); $('#sets').value = n; };
-$('#sets').onchange = e => { const s = sets()[e.target.value]; if (s) applyState(s); };
+$('#save-set').onclick = () => {
+  $('#save-name').value = st.set?.name ?? ''; $('#save-folder').value = st.set?.folder ?? ''; $('#save-shared').checked = st.set?.shared ?? false; $('#save-err').textContent = '';
+  $('#save-copy-row').hidden = !st.set?.can_edit; $('#save-copy').checked = false;
+  $('#folder-list').innerHTML = [...new Set(library.map(x => x.folder).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join('');
+  $('#save-dlg').showModal();
+};
+$('#save-dlg').querySelector('form').onsubmit = e => { if (e.submitter?.value === 'ok') { e.preventDefault(); saveSet(); } };
+$('#open-lib').onclick = async () => { await loadLibrary(); $('#lib-search').value = ''; renderLibrary(); $('#lib-dlg').showModal(); };
+$('#lib-search').oninput = renderLibrary;
+$('#lib-import').onclick = importLocal;
+$('#stacked').onclick = () => { st.stacked = !st.stacked; $('#stacked').classList.toggle('on', st.stacked); saveUrl(); draw(); };
+$('#add-note').onclick = () => openNote(st.hover ?? Math.min(Date.now(), st.to), null);
+$('#note-save').onclick = saveNote;
+$('#note-delete').onclick = deleteNote;
+cv.addEventListener('contextmenu', e => { if (st.mode !== 'time') return; e.preventDefault(); const L = draw.L; if (e.offsetX < L.left || e.offsetX > L.right) return; openNote(tAt(e.offsetX), null); });
 $('#csv').onclick = exportCsv;
 $('#missing').onclick = () => openTexts(null);
 $('#texts-save').onclick = saveTexts;
@@ -967,9 +1161,12 @@ setInterval(() => { if (st.live && st.mode === 'time' && !drag) { st.to = Date.n
   $('#phase-list').innerHTML = T('trend.phases').split(',').map(p => `<option value="${esc(p.trim())}">`).join('');
   try { [catalog] = await Promise.all([api('/api/trend/tags'), loadContext()]); } catch (e) { setMsg(T('trend.tags_err', { msg: e.message })); }
   catalogByName = new Map(catalog.map(t => [t.name, t]));
-  renderSets();
+  await loadLibrary();
   let o = null; try { if (location.hash.length > 1) o = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { /* ignore */ }
   const q = new URLSearchParams(location.search);
+  // ?set=<id>: a saved trend; the hash (if any) holds unsaved changes on top of it.
+  const saved = q.get('set') && library.find(x => String(x.id) === q.get('set'));
+  if (saved) { st.set = { id: saved.id, name: saved.name, folder: saved.folder, shared: saved.shared, can_edit: saved.can_edit }; showSetName(); if (!o) o = saved.definition; }
   if (!o && q.get('tag')) o = { pens: q.get('tag').split(',').map(tag => ({ tag })) };
   if (o) applyState(o); else { renderPens(); updateComparePenList(); load(); }
 })();

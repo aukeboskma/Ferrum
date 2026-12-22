@@ -71,6 +71,9 @@ modules instead of loose tag lists.
   and faceplates.
 - **Alarms according to ISA-18.2:** limit and discrete alarms with priorities, deadband,
   acknowledgement and an alarm journal.
+- **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
+  and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
+  strips and pens shifted back in time to compare with yesterday or last week.
 - **Trend tool** with step-line rendering, steps shown as background, batch and phase
   bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
   pixel column keeps short peaks visible over long periods.
