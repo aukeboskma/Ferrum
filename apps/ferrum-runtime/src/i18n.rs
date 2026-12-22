@@ -312,6 +312,7 @@ mod tests {
             ("eng.html", include_str!("../web/eng.html")),
             ("trend.html", include_str!("../web/trend.html")),
             ("hmi.html", include_str!("../web/hmi.html")),
+            ("hmi-nav.js", include_str!("../web/hmi-nav.js")),
             ("hmi-edit.html", include_str!("../web/hmi-edit.html")),
             (
                 "hmi-edit-shell.js",

@@ -986,6 +986,7 @@ function renderProps() {
   if (!sel.size) {
     box.append(h('h4', {}, T('hmie.display')));
     for (const f of [['title', T('hmie.title'), 'text'], ['width', 'Breedte', 'num'], ['height', 'Hoogte', 'num'], ['background', 'Achtergrond', 'color', H.C.bg]]) box.append(...field(doc, f, () => { draw(); fit(); }));
+    if (kind === 'display') { box.append(h('h4', {}, T('hmie.nav.title'))); for (const f of [['area', T('hmie.nav.area'), 'text'], ['order', T('hmie.nav.order'), 'num'], ['home', T('hmie.nav.home'), 'check']]) box.append(...field(doc, f, () => {})); box.append(h('div', { class: 'help' }, T('hmie.nav.help'))); }
     box.append(h('p', { class: 'hint', style: 'padding:0' }, T('hmie.select_hint')));
     box.append(h('h4', {}, T('hmie.stats')), h('div', { class: 'meta' }, T('hmie.stats_text', { elements: doc.elements.length, symbols: doc.elements.filter(e => e.type === 'symbol').length, objects: new Set(doc.elements.map(e => e.object || (e.tag || '').split('.')[0]).filter(Boolean)).size })));
     const unknown = doc.elements.filter(e => (e.object && objects.size && !objects.has(e.object)) || (e.tag && tags.size && !tags.has(e.tag)));
@@ -1176,10 +1177,11 @@ function renderProps() {
 
 // Click action: on a button always, on other elements optional (then it wins over the faceplate).
 function actionFields(e, add, optional) {
-  const opts = [['display', T('hmie.act.display')], ['faceplate', T('hmie.act.faceplate')], ['write', T('hmie.act.write')], ['toggle', T('hmie.act.toggle')]];
+  const opts = [['display', T('hmie.act.display')], ['popup', T('hmie.act.popup')], ['back', T('hmie.act.back')], ['forward', T('hmie.act.forward')], ['home', T('hmie.act.home')], ['close', T('hmie.act.close')], ['faceplate', T('hmie.act.faceplate')], ['write', T('hmie.act.write')], ['toggle', T('hmie.act.toggle')]];
   add(['action.type', T('hmie.action'), 'select', optional ? [['', T('hmie.act.none')]].concat(opts) : opts], optional ? T('hmie.act.help') : undefined);
   const t = e.action?.type || (optional ? '' : 'display');
   if (t === 'display') add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]);
+  if (t === 'popup') { add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]); add(['action.title', T('hmie.title'), 'text'], T('hmie.act.popup_help')); }
   if (t === 'faceplate') { add(['action.object', T('eng.col.object'), 'text', { list: 'dl-obj' }]); }
   if (t === 'write' || t === 'toggle') { add(['action.tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); if (t === 'write') add(['action.value', T('hmie.t.value'), 'value']); add(['action.confirm', T('hmie.confirm'), 'check', { defaultOn: true }]); }
   if (optional && e.action && !e.action.type) delete e.action;
