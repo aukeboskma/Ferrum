@@ -154,8 +154,9 @@ enum Cmd {
         /// Output file (default: standard output).
         #[arg(long)]
         csv: Option<PathBuf>,
-        /// Program with standard unit blocks: write templates and instances for tanks, lines
-        /// and transfers to this JSON file (for `ferrum import`) instead of a tag CSV.
+        /// Program with standard unit blocks: write templates and instances for tanks, lines,
+        /// transfers and control modules (valves, motors, I/O, PID, totalisers) to this JSON
+        /// file (for `ferrum import`) instead of a tag CSV.
         #[arg(long)]
         units: Option<PathBuf>,
         /// Program with standard unit blocks: write the parameters of valves, motors, units,
@@ -800,6 +801,30 @@ fn step7_parameters(
     Ok(())
 }
 
+/// Per kind of control module: how many objects, and what was left out.
+fn print_control_modules(report: &[ferrum_step7::control_modules::KindReport]) {
+    for k in report {
+        if k.db_missing {
+            println!("  {}: status DB {} not in the sources", k.template, k.db);
+            continue;
+        }
+        print!("  {}: {} objects from {}", k.template, k.objects, k.db);
+        if !k.spares.is_empty() {
+            print!(", {} spare structs skipped", k.spares.len());
+        }
+        if !k.renamed.is_empty() {
+            print!(
+                ", tag already used by another kind: {}",
+                k.renamed.join(", ")
+            );
+        }
+        if !k.incomplete.is_empty() {
+            print!(", incomplete: {}", k.incomplete.join(", "));
+        }
+        println!();
+    }
+}
+
 /// `ferrum step7 --units`: tanks, lines and transfers as a library JSON.
 fn step7_units(
     sources: &[PathBuf],
@@ -829,6 +854,9 @@ fn step7_units(
     };
     let mut conv = units::convert(&dbs, &symbols, &opts);
     conv.devices.extend(plc);
+    let cms = ferrum_step7::control_modules::convert(&dbs, &opts);
+    conv.templates.extend(cms.templates);
+    conv.instances.extend(cms.instances);
     let r = &conv.report;
     println!(
         "{} tanks, {} lines ({} with a DB layout), {} transfers",
@@ -864,6 +892,7 @@ fn step7_units(
             r.disconnected.len()
         );
     }
+    print_control_modules(&cms.report);
     let json = serde_json::to_string_pretty(&conv).context("serialize")?;
     std::fs::write(out, json).with_context(|| format!("write {}", out.display()))?;
     println!("written to {} (load with `ferrum import`)", out.display());
