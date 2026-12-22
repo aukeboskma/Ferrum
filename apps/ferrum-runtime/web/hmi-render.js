@@ -502,6 +502,23 @@ window.FerrumHMI = (() => {
 
   // ---- symbol instance ----
   let clipSeq = 0;
+  // A display is drawn in PlantMaster colours (open/running green, rest light grey) unless its
+  // `symbolStyle` is 'isa101' (open/running dark, rest white).
+  function styleFill(c, style, sym, state) {
+    if (style === 'isa101') return c;
+    if (sym?.markers && /^(storing|beide eindstanden)$/.test(state?.name)) return '#ffff00';
+    return c === C.on ? '#00ff00' : c === C.off ? '#e6e6e6' : c;
+  }
+  // PlantMaster marks: dots on the corners (alarm suppressed, manual, simulation, fault bit).
+  const MARKS = { sup: ['#ff8000', 0, 0], man: ['#0000ff', 1, 0], sim: ['#ffffff', 0, 1], flt: ['#ffff00', 1, 1] };
+  function drawMarks(e, g, sym, ctx, w, h) {
+    if (ctx.editor || !e.object) return;
+    for (const [k, attr] of Object.entries(sym.markers || {})) {
+      const [color, x, y] = MARKS[k];
+      if (test([{ attr, op: '==', value: true }], e.object, ctx, e.attrMap)) el('circle', { cx: x ? w + 3 : -3, cy: y ? h + 3 : -3, r: 2.5, fill: color, stroke: '#000', 'stroke-width': 0.7, class: 'hmi-mark' }, g);
+    }
+  }
+  const triangle = (g, x, fill, cls) => el('polygon', { points: `${x - 5},-12 ${x + 5},-12 ${x},-3`, fill, stroke: '#000', 'stroke-width': 0.8, class: cls }, g);
   function drawSymbol(e, g, ctx) {
     const sym = symbolOf(e.symbol, ctx.lib);
     const w = e.w || sym?.w || 40, h = e.h || sym?.h || 40;
@@ -513,13 +530,14 @@ window.FerrumHMI = (() => {
     if (!ctx.editor) state = (sym.states || []).find(s => test(s.when, e.object, ctx, map)) || null;
     else state = (sym.states || [])[e.previewState ?? (sym.states || []).length - 1] || null;
     const badQ = !ctx.editor && e.object && sym.states?.some(s => (s.when || []).some(c => { const v = ctx.value(tagOf(e.object, c.attr, map)); return v && !v.good; }));
-    const fillC = badQ ? C.bad : (state?.fill || C.fill);
+    const fillC = badQ ? C.bad : styleFill(state?.fill || C.fill, ctx.symbolStyle, sym, state);
     const inv = (fillC === C.on || fillC === C.dark) ? '#ffffff' : C.line;
     const inner = el('g', { transform: `scale(${w / sym.w} ${h / sym.h})` }, g);
     // Tag letters and number for instrument bubbles (PT110311 -> PT / 110311); centred
     // text stays upright when the symbol is turned or mirrored.
     const tagParts = String(e.object || (ctx.editor ? 'XX000000' : '')).match(/^([A-Za-z]*)-?(.*)$/);
     const part = sh => {
+      if (sh.showIn?.length && !sh.showIn.includes(state?.name)) return null; // e.g. the flow path of an open valve
       if (sh.type !== 'text') return shape(sh, inner, { fill: fillC, inv });
       const t = shape(Object.assign({}, sh, { text: fill(sh.text, { object: e.object || '', letters: tagParts?.[1] || '', number: tagParts?.[2] || '' }) }), inner, { fill: fillC, inv });
       if (sh.anchor === 'middle' && (e.rot || e.flip)) {
@@ -530,6 +548,9 @@ window.FerrumHMI = (() => {
       }
       return t;
     };
+    // A configurable valve draws the lines set for this object (hmi-valve.js).
+    const valve = sym.valve && window.FerrumHMI.valve;
+    const shapes = valve ? valve.shapes(ctx.lib?.objects?.[e.object], state?.name === 'open') : sym.shapes;
     const lvShape = sym.level?.shape && sym.shapes.find(sh => sh.id === sym.level.shape);
     if (lvShape) {
       // Level fill clipped to the outline of the vessel; the other shapes stay visible on top.
@@ -551,8 +572,9 @@ window.FerrumHMI = (() => {
       const ih = sym.h - 2 * lv.inset;
       el('rect', { x: lv.inset, y: lv.inset + ih * (1 - frac), width: sym.w - 2 * lv.inset, height: ih * frac, fill: lv.fill, opacity: 0.85 }, inner);
     } else {
-      for (const sh of sym.shapes) part(sh);
+      for (const sh of shapes) part(sh);
     }
+    drawMarks(e, g, sym, ctx, w, h);
     if (state?.blink && !ctx.editor) g.classList.add('hmi-blink');
     if (sym.badge?.attr) {
       const b = ctx.editor ? null : ctx.value(tagOf(e.object, sym.badge.attr, map));
@@ -570,8 +592,9 @@ window.FerrumHMI = (() => {
   }
 
   // Tag label of a symbol/value: position below/above/left/right or free (dx, dy).
-  function labelPos(e, w, h) {
+  function labelPos(e, w, h, cfg) {
     const L = e.label || {}, s = L.size || 12;
+    if (L.pos === 'object') { const p = window.FerrumHMI.valve?.labelPos(cfg, w, h, s); if (p) return p; }
     if (L.pos !== 'custom' && (e.rot == 90 || e.rot == 270)) {
       // Quarter turn: place the label around the box as it looks on screen.
       const p = labelPos(Object.assign({}, e, { rot: 0 }), h, w);
@@ -590,13 +613,17 @@ window.FerrumHMI = (() => {
     if (L.show === false) return;
     const text = fill(lbl(L, 'text') || '{object}', { object: e.object || '', description: lbl(ctx.objects?.get?.(e.object), 'description') });
     if (!text.trim()) return;
-    const p = labelPos(e, w, h);
+    const p = labelPos(e, w, h, ctx.lib?.objects?.[e.object]);
     const t = el('text', { x: p.x, y: p.y, 'font-size': L.size || 12, fill: L.color || C.text, 'text-anchor': p.anchor, 'font-family': 'system-ui, sans-serif', 'font-weight': L.bold ? 700 : 400, class: 'hmi-label', 'data-label': e.id }, g);
     t.textContent = text;
   }
   function drawAlarm(e, g, ctx, w) {
     if (ctx.editor || !e.object) return;
-    const a = alarmPrio(e.object, ctx); if (!a) return;
+    const a = alarmPrio(e.object, ctx);
+    const marked = e.type === 'symbol' && symbolOf(e.symbol, ctx.lib)?.markers;
+    if (marked && ctx.selected?.(e.object)) triangle(g, w / 2 - (a?.unacked ? 6 : 0), '#0000ff', 'hmi-mark');
+    if (!a) return;
+    if (marked && a.unacked && ctx.symbolStyle !== 'isa101') { triangle(g, w / 2 + (ctx.selected?.(e.object) ? 6 : 0), '#ffff00', 'hmi-mark hmi-blink'); return; }
     // ISA-101 alarm indicator: priority-coloured shape with the priority number.
     const col = C['alarm' + Math.min(4, a.prio)] || C.alarm4;
     const ag = el('g', { transform: `translate(${-14} ${-14})`, class: a.unacked ? 'hmi-blink' : '' }, g);
@@ -764,6 +791,7 @@ window.FerrumHMI = (() => {
       const map = e.attrMap || {};
       for (const s of sym?.states || []) for (const c of s.when || []) d.add(tagOf(e.object, c.attr, map));
       if (sym?.level) d.add(tagOf(e.object, sym.level.attr, map));
+      for (const a of Object.values(sym?.markers || {})) d.add(tagOf(e.object, a, map));
       if (e.manualAttr) d.add(tagOf(e.object, e.manualAttr, map));
       if (sym?.badge?.attr) d.add(tagOf(e.object, sym.badge.attr, map));
     }
@@ -779,6 +807,7 @@ window.FerrumHMI = (() => {
   // Render a whole display into an <svg>. Returns { redraw(tags), redrawAll(), nodes }.
   function renderDisplay(svg, doc, ctx) {
     svg.textContent = '';
+    ctx.symbolStyle = doc.symbolStyle;
     svg.setAttribute('viewBox', `0 0 ${doc.width} ${doc.height}`);
     el('rect', { x: 0, y: 0, width: doc.width, height: doc.height, fill: doc.background || C.bg, class: 'hmi-bg' }, svg);
     const layerG = new Map(), nodes = new Map(), deps = new Map();

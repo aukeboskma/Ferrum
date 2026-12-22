@@ -23,6 +23,7 @@ mod batch;
 mod config;
 mod eng;
 mod hmi;
+mod hmi_object;
 mod i18n;
 mod logfilter;
 mod mqtt;

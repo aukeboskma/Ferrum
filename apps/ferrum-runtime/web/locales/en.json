@@ -739,6 +739,7 @@
       "machine": "Machines and handling",
       "own": "Own symbols",
       "piping": "Piping parts",
+      "pm": "PlantMaster style",
       "pump": "Pumps, motors and fans",
       "separation": "Separation and filtration",
       "tank": "Tanks and vessels",
@@ -746,7 +747,38 @@
       "valve": "Valves"
     },
     "none": "No symbol found",
-    "search": "Search symbols…"
+    "search": "Search symbols…",
+    "show_in": "Only in states",
+    "show_in_all": "always",
+    "show_in_help": "Names of states, separated by commas: the shape is only drawn in those. Pick a state with 👁 to see its shapes.",
+    "style": "Symbol style",
+    "style_help": "PlantMaster: open or running is green. ISA-101: open or running is dark, colour only for faults.",
+    "v": {
+      "changed": "not saved yet",
+      "closed": "Deactivated",
+      "hint": "Click a line to switch it on or off.",
+      "name": "Tag name (drag it)",
+      "object_help": "Belongs to the object: applies to every display at once, without saving the display.",
+      "open": "Activated",
+      "p": {
+        "angle": "Angle",
+        "branch": "Branch on a line",
+        "butterfly": "Butterfly valve",
+        "changeover": "Change-over valve",
+        "mixproof": "Mixproof, two lines",
+        "mixproof_corner": "Mixproof, line and corner",
+        "straight": "Straight",
+        "utility": "Utility valve"
+      },
+      "pos_object": "as set for the object",
+      "preset": "Start from…",
+      "reset": "Undo",
+      "save": "Save to database",
+      "tab": "Config",
+      "title": "Valve drawing",
+      "utility": "Utility type",
+      "utility_help": "With a utility type the port lines are not drawn."
+    }
   },
   "level": {
     "area": "area",

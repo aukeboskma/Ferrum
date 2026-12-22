@@ -109,6 +109,8 @@ symbool met dezelfde naam als een ingebouwd symbool vervangt dat.
   afgesneden; de vulling volgt dan een kegel of bolle bodem en vormen erna blijven zichtbaar.
 - Een tekstvorm kent `{object}`, `{letters}` en `{number}`: bij `PT110311` zijn dat
   `PT110311`, `PT` en `110311`. Gecentreerde tekst blijft rechtop bij draaien en spiegelen.
+- `showIn` (lijst met toestandsnamen) op een vorm: alleen in die toestanden tekenen, zoals
+  de stroomweg in een open klep.
 - `category` bepaalt de groep van een ingebouwd symbool in de editor.
 
 De ingebouwde symbolen staan beschreven in [symbolen.md](symbolen.md).

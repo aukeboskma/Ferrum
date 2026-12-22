@@ -10,7 +10,7 @@
 'use strict';
 (() => {
   const H = window.FerrumHMI, C = H.C;
-  const CATEGORIES = ['valve', 'pump', 'tank', 'agitator', 'heat', 'separation', 'instrument', 'piping', 'machine', 'general', 'transfer'];
+  const CATEGORIES = ['pm', 'valve', 'pump', 'tank', 'agitator', 'heat', 'separation', 'instrument', 'piping', 'machine', 'general', 'transfer'];
 
   // ---- shapes ----
   const line = (points, o) => Object.assign({ type: 'line', points, stroke: C.line, sw: 1.5 }, o);
@@ -228,11 +228,13 @@
     WW: 'Platenwarmtewisselaar', HE: 'Platenwarmtewisselaar', EH: 'Elektrische verwarmer', CF: 'Separator', PD: 'Pulsatiedemper',
     FT: 'Flowmeter magnetisch', MFT: 'Massaflowmeter',
   };
-  function forTag(name) {
+  function forTag(name, style) {
     const m = String(name || '').match(/^([A-Z]{2,4})-?\d{4,}/);
     if (!m) return null;
+    const pm = style !== 'isa101', own = pm && H.symbolLibrary.PM_LETTERS?.[m[1]];
+    if (own) return own;
     if (BY_LETTERS[m[1]]) return BY_LETTERS[m[1]];
-    if (/^(LS|PS|FS|TS|DPS|BS|BZ|ZS)/.test(m[1])) return 'Schakelaar instrument';
+    if (/^(LS|PS|FS|TS|DPS|BS|BZ|ZS)/.test(m[1])) return pm ? 'PM schakelaar' : 'Schakelaar instrument';
     if (/^[A-Z]{1,2}[TEI]$/.test(m[1])) return 'Instrument veld';
     return null;
   }
@@ -257,5 +259,14 @@
     }
     return [...out].filter(([, l]) => l.length);
   }
-  H.symbolLibrary = { CATEGORIES, forTag, attrMapFor, groups };
+  // State shown in the palette: the PlantMaster valves only show their flow path when open.
+  function previewState(sym) {
+    const i = sym.category === 'pm' ? (sym.states || []).findIndex(s => /^(open|draait|aan|actief)$/.test(s.name)) : -1;
+    return i < 0 ? undefined : i;
+  }
+  H.symbolLibrary = {
+    add: (c, key, ...rest) => { add(c, key, ...rest); if (!H.BUILTIN_SYMBOLS[key]) H.BUILTIN_SYMBOLS[key] = lib[key]; },
+    draw: { line, poly, rect, oval, text, arc }, states: { VALVE, MOTOR, SWITCH, FAULT }, previewState,
+    CATEGORIES, forTag, attrMapFor, groups,
+  };
 })();

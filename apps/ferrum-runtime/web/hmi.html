@@ -135,6 +135,8 @@
 <script src="/session.js"></script>
 <script src="/hmi/render.js"></script>
 <script src="/hmi/symbols.js"></script>
+<script src="/hmi/symbols-pm.js"></script>
+<script src="/hmi/valve.js"></script>
 <script>
 'use strict';
 const H = window.FerrumHMI;
@@ -176,6 +178,7 @@ const ctx = {
   get objects() { return objects; },
   get lib() { return lib; },
   alarms: obj => alarmsByObj.get(obj) || [],
+  selected: obj => openFps.has(obj),
   stepText: (obj, step) => stepText(obj, step),
   layerVisible: l => layerOn.has(l.id) ? layerOn.get(l.id) : l.visible !== false,
 };
@@ -198,6 +201,7 @@ async function open(name, version) {
   try {
     const r = await api(`/api/hmi/doc?kind=display&name=${encodeURIComponent(name)}${version ? '&version=' + encodeURIComponent(version) : ''}`);
     doc = r.doc; docName = name;
+    lib.objects = await H.valve.load().catch(() => lib.objects || {});
     history.replaceState(null, '', '/hmi?d=' + encodeURIComponent(name) + (version ? '&version=' + encodeURIComponent(version) : ''));
     $('#banner').hidden = !version;
     if (version) $('#banner').textContent = T('hmi.preview_banner', { version: r.version, released: r.released ?? T('hmi.none') });
@@ -316,7 +320,12 @@ function openFaceplate(obj, explicit, ev) {
   if (x + nr.width > cr.width - 10) node.style.left = Math.max(10, cr.width - nr.width - 10) + 'px';
   if (y + nr.height > cr.height - 10) node.style.top = Math.max(10, cr.height - nr.height - 10) + 'px';
   openFps.set(obj, { node, view: fview });
-  x0.onclick = () => { node.remove(); openFps.delete(obj); };
+  const mark = () => view?.redrawObjects(new Set([obj]));
+  mark();
+  x0.onclick = () => { node.remove(); openFps.delete(obj); mark(); };
+  // Engineers set how a valve is drawn on the tab Config.
+  const valve = info.can_engineer && doc?.elements.find(x => x.type === 'symbol' && x.object === obj && H.symbolOf(x.symbol, lib)?.valve);
+  if (valve) H.valve.addTab(content, obj, { rot: valve.rot, get: () => lib.objects?.[obj], saved: cfg => { (lib.objects ||= {})[obj] = cfg; mark(); } });
   let drag = null;
   head.addEventListener('pointerdown', ev => { if (ev.target === x0) return; drag = { x: ev.clientX - node.offsetLeft, y: ev.clientY - node.offsetTop }; head.setPointerCapture(ev.pointerId); node.style.zIndex = 11 + openFps.size; });
   head.addEventListener('pointermove', ev => { if (drag) { node.style.left = (ev.clientX - drag.x) + 'px'; node.style.top = (ev.clientY - drag.y) + 'px'; } });

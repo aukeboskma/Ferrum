@@ -1,14 +1,17 @@
 # Symbolenbibliotheek
 
 De editor (`/hmi/edit`, tab *Toevoegen*) heeft ruim honderd ingebouwde symbolen, in groepen
-en met een zoekveld. Ze staan in `apps/ferrum-runtime/web/hmi-symbols.js`.
+en met een zoekveld. Ze staan in
+`apps/ferrum-runtime/web/hmi-symbols.js` en, voor de PlantMaster-stijl, `hmi-symbols-pm.js`.
 
 ![Alle symbolen, met bij veel symbolen links de rusttoestand en rechts aan/open](images/symbol-library.png)
 
 ## Uitgangspunten
 
-- **ISA-101:** grijs en wit in normale toestand, donker gevuld = open of draait. Kleur en
-  knipperen alleen bij een storing (en knipperen terwijl een klep loopt).
+- **Symboolstijl** (eigenschap van een beeld, `symbolStyle`). Standaard is *PlantMaster*:
+  open of draait is groen, rust lichtgrijs, een klep- of pompfout geel. *ISA-101*
+  (`isa101`): open of draait is donker, rust wit, kleur alleen bij een storing. Een
+  object op het beeld slepen kiest in de eerste stijl ook de PlantMaster-symbolen.
 - **ISA-5.1** is de basis voor de instrumentbollen en kleppen; waar een andere tekening op
   het scherm duidelijker is, wijkt de bibliotheek af. Instrumenten tonen de letters en het
   nummer van hun tag.
@@ -49,6 +52,40 @@ template gaat altijd voor.
 
 Overige meetletters (`TE`, `PT`, `LT`, `PI`, …) worden een instrument in het veld. De
 indeling volgt de tags op de P&ID's; hij staat in `BY_LETTERS` in `hmi-symbols.js`.
+
+In de PlantMaster-stijl geldt: `PV` een instelbaar klepblokje, `HV` handklep, `CV` regelklep
+(NC), `YV` ventiel, `PU` pomp, `TA` tank, `WW` en `HE` platensectie, schakelaars een
+vierkantje met cirkel, en een meting met `PV`, `Value` of `Waarde` een waarde in een kader.
+
+## Klep per object instellen
+
+Bij het symbool *Klep, per object instelbaar* bepaalt een engineer welke lijntjes in het
+blokje staan, apart voor geactiveerd en gedeactiveerd, en waar de tagnaam staat. Dat kan op
+de tab *Config* van de faceplate en in de editor bij de eigenschappen van het symbool. Klik
+op een lijntje, of typ de waarde. De instelling hoort bij het object: ze geldt op elk beeld,
+staat in tabel `hmi_object` en elke wijziging komt in de audit trail.
+
+De getallen zijn die van de tab Config in PlantMaster:
+
+| Waarde | Poort (staand) | Utility type |
+|---|---|---|
+| 1 | boven | driehoek boven |
+| 2, 4, 8 | rechts: boven, midden, onder | driehoek rechts, onder, links |
+| 16 | onder | bediening boven |
+| 32, 64, 128 | links: onder, midden, boven | bediening rechts, onder, links |
+| 256 | middenlijn | |
+| 512 | cirkel (vlinderklep) | |
+
+Een liggende klep is dezelfde klep, 90 graden gedraaid. Veel kleppen tegelijk instellen kan
+met `POST /api/hmi/objects` (rol `engineer`, hoogstens 5000 per keer):
+
+```json
+{ "objects": { "PV174621": { "open": 426, "closed": 170, "utility": 0, "h": 5, "v": 33 } } }
+```
+
+Merktekens bij kleppen en pompen: blauwe driehoek = faceplate open, gele driehoek =
+onbevestigd alarm. Stippen op de hoeken: oranje `Onderdrukt`, blauw `Hand`, wit `Simulatie`,
+geel `Fout`. Een object zonder die attributen toont ze niet.
 
 ## Een symbool toevoegen
 
