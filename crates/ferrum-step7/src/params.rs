@@ -37,9 +37,10 @@ pub struct Parameter {
     pub at: S7Address,
 }
 
-/// Is this a parameter DB by the PlantMaster naming?
+/// Is this a parameter or recipe DB by the PlantMaster naming? `CipRecipe` is not one:
+/// its slots also hold results of the running CIP.
 pub fn is_parameter_db(name: &str) -> bool {
-    name.ends_with("Par") || name.contains("_Par_")
+    name.ends_with("Par") || name.contains("_Par_") || name.ends_with("_Recipes")
 }
 
 /// Values in the `BEGIN` part of every data block: DB key -> member path -> literal.
@@ -84,7 +85,7 @@ pub fn list(
         });
         let of_unit = is_unit_db(&db.name);
         for m in &db.members {
-            if m.path.split('.').any(is_spare) {
+            if m.path.split('.').any(is_spare) || is_working_copy(&m.path) {
                 continue;
             }
             let (object, name) = match m.path.split_once('.') {
@@ -248,6 +249,14 @@ fn is_unit_db(name: &str) -> bool {
     name.split('_').next().is_some_and(is_tag)
 }
 
+/// `ActiveRecipe`, `QueuedRecipe`, `Stack2Recipe`: copies the PLC makes for each batch.
+fn is_working_copy(path: &str) -> bool {
+    let first = path.split('.').next().unwrap_or(path);
+    first
+        .strip_suffix("Recipe")
+        .is_some_and(|k| ["Active", "Queued"].contains(&k) || k.starts_with("Stack"))
+}
+
 fn is_spare(part: &str) -> bool {
     part.get(..5)
         .is_some_and(|p| p.eq_ignore_ascii_case("spare"))
@@ -323,6 +332,9 @@ BEGIN
 END_DATA_BLOCK
 DATA_BLOCK "WW123500_Recipes"
   STRUCT
+   ActiveRecipe : STRUCT
+    Temp : REAL ;	//Setpoint [C]
+   END_STRUCT ;
    Recipe01 : STRUCT
     Temp : REAL ;	//Setpoint [C]
    END_STRUCT ;
@@ -353,7 +365,7 @@ END_DATA_BLOCK
 
     #[test]
     fn lists_parameters_with_object_unit_and_value() {
-        let p: Vec<_> = params(|d| is_parameter_db(&d.name))
+        let p: Vec<_> = params(|d| is_parameter_db(&d.name) && !d.name.ends_with("Recipes"))
             .into_iter()
             .filter(|p| p.object != "Reset_227K1")
             .collect();
@@ -415,7 +427,8 @@ END_DATA_BLOCK
         );
         // Both valves share one template.
         let names: Vec<_> = lib.templates.iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names, ["TP_TA_Par", "TP_Valve_Par"]);
+        assert_eq!(names, ["TP_TA_Par", "TP_Valve_Par", "TP_WW_Recipes"]);
+        assert!(!list.iter().any(|p| p.name.starts_with("ActiveRecipe")));
         let r = ferrum_model::Resolver::new(&lib.templates, &lib.instances)
             .unwrap_or_else(|e| panic!("{e}"));
         let tags = r.all_tags().unwrap_or_else(|e| panic!("{e}"));

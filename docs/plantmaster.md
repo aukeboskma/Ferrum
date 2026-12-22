@@ -79,8 +79,11 @@ ferrum step7 --symbols PLC1100.ASC --parameters parameters.csv \
 The CSV has one line per parameter: object, name, value, unit, kind, type, address, DB and
 description. Spare members are left out; `kind` is `counter` for the operation and fault
 counters the PLC keeps itself. Values are those in the AWL source, so as old as the
-offline project or its last upload: use them to compare, not as the live setting. Add
-`--db WW123500_Recipes` to list other DBs, such as recipes.
+offline project or its last upload: use them to compare, not as the live setting.
+
+The recipes in `<unit>_Recipes` are included, without the copies the PLC makes per batch
+(`ActiveRecipe`, `QueuedRecipe`, `Stack2Recipe`). `CipRecipe` is not, because it also holds
+results of the running CIP; `--db CipRecipe` lists it, or any other DB, on its own.
 
 With a name ending in `.json` the same command writes templates and objects instead, every
 attribute marked as a parameter, so that Ferrum backs them up daily and records what
