@@ -65,6 +65,23 @@ All attributes are **read-only** as generated. To operate from Ferrum, make the 
 attributes `read_write` in the template once the reading has been checked against the
 running PLC.
 
+## Parameters
+
+The settings of valves, motors, analog inputs, PID loops and units are in the PLC, in
+DBs named `..._Par`: one DB per kind of device with a struct per tag (`Valve_Par_110xxx`,
+`Motor_Par`, `AI_Par`, `PID_Par`, ...) and one per unit (`TA111100_Par`). List them with:
+
+```text
+ferrum step7 --symbols PLC1100.ASC --parameters parameters.csv \
+       PLC1100.AWL "PLC1100 DBs 1800.AWL"
+```
+
+The CSV has one line per parameter: object, name, value, unit, kind, type, address, DB and
+description. Spare members are left out; `kind` is `counter` for the operation and fault
+counters the PLC keeps itself. Values are those in the AWL source, so as old as the
+offline project or its last upload: use them to compare, not as the live setting. Add
+`--db WW123500_Recipes` to list other DBs, such as recipes.
+
 ## Screens
 
 The built-in faceplates *TP Tank*, *TP Lijn* and *TP Xfer* apply to these templates
