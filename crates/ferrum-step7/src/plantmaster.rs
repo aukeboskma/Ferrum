@@ -156,6 +156,20 @@ const TANK_UNIT: &[Spec] = &[
     spec("AnyPhaseRunning", "AnyPhaseRunning", Kind::Bool),
     spec("AnyPhaseHeld", "AnyPhaseHeld", Kind::Bool),
     spec("CIP_Tank", "CIP_Tank", Kind::Bool),
+    // Unit timers (M_UnitTimer): the clean timer counts down in minutes and is shown in
+    // hours; the product time counts up in minutes (Par_Type_Day false in PLC1100).
+    spec("RemainTimeCleaned", "RemainTimeCleaned", Kind::Real)
+        .unit("h")
+        .deadband(0.1)
+        .desc("Time left before the cleaned status expires"),
+    spec("ActualProductTime", "ActualProductTime", Kind::DInt)
+        .unit("min")
+        .desc("Time product has been in the tank"),
+    spec("CleanedTimeWarning", "CleanedTimeWarning", Kind::Bool)
+        .desc("Cleaned time almost elapsed"),
+    spec("ProductTimeWarning", "ProductTimeWarning", Kind::Bool)
+        .desc("Maximum product time almost reached"),
+    spec("ProductTimeFault", "ProductTimeFault", Kind::Bool).desc("Maximum product time reached"),
 ];
 
 /// Phases of a tank DB that get attributes, with their template parameter.
