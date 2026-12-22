@@ -191,6 +191,48 @@ fn array<'a>(doc: &'a Value, key: &str, errs: &mut Vec<String>) -> &'a [Value] {
 }
 
 /// Check a list of elements (display elements or symbol shapes).
+/// Parameter types of a symbol and names that are placeholders of their own.
+const PARAM_TYPES: &[&str] = &["attr", "tag", "text", "number", "color"];
+const PARAM_RESERVED: &[&str] = &[
+    "object",
+    "description",
+    "value",
+    "unit",
+    "letters",
+    "number",
+    "label",
+    "tag",
+    "count",
+];
+
+/// `params` of a symbol: unique names (letters, digits, `_`), known types.
+fn check_params(doc: &Value, errs: &mut Vec<String>) {
+    let Some(ps) = doc.get("params") else { return };
+    let Some(ps) = ps.as_array() else {
+        errs.push("'params' moet een lijst zijn".into());
+        return;
+    };
+    let mut seen = BTreeSet::new();
+    for p in ps {
+        let name = str_of(p, "name").unwrap_or("");
+        let ok = name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if !ok || PARAM_RESERVED.contains(&name) {
+            errs.push(format!("parameter '{name}': ongeldige naam"));
+        } else if !seen.insert(name) {
+            errs.push(format!("parameter '{name}' komt meer dan eens voor"));
+        }
+        if let Some(t) = str_of(p, "type") {
+            if !PARAM_TYPES.contains(&t) {
+                errs.push(format!("parameter '{name}': onbekend type '{t}'"));
+            }
+        }
+    }
+}
+
 /// Animation types an element may carry (see `animate` in web/hmi-render.js).
 const ANIM_TYPES: &[&str] = &[
     "color", "gradient", "blink", "fillpct", "move", "rotate", "tooltip", "enable",
@@ -319,6 +361,7 @@ pub fn validate(kind: DocKind, doc: &Value) -> Result<(), Vec<String>> {
                 errs.push("een symbool heeft minstens één vorm".into());
             }
             check_elements(shapes, SYMBOL_SHAPES, None, &mut ids, &mut errs);
+            check_params(doc, &mut errs);
             for (i, s) in array(doc, "states", &mut errs).iter().enumerate() {
                 if str_of(s, "name").is_none_or(|n| n.trim().is_empty()) {
                     errs.push(format!("toestand {} heeft geen naam", i + 1));
@@ -979,6 +1022,26 @@ mod tests {
         assert!(validate(DocKind::Display, &d).is_err());
         d["elements"][2]["href"] = json!("data:image/png;base64,iVBORw0KGgo=");
         assert_eq!(validate(DocKind::Display, &d), Ok(()));
+    }
+
+    #[test]
+    fn symbol_params_need_valid_names() {
+        let mut sym = json!({
+            "w": 20, "h": 20,
+            "shapes": [{ "id": "s1", "type": "rect", "x": 0, "y": 0, "w": 20, "h": 20, "fill": "{Kleur}" }],
+            "states": [{ "name": "Aan", "when": [{ "attr": "{Status}", "op": "==", "value": true }], "fill": "#5cb85c" }],
+            "params": [{ "name": "Status", "type": "attr", "default": "Draait" }, { "name": "Kleur", "type": "color" }]
+        });
+        assert_eq!(validate(DocKind::Symbol, &sym), Ok(()));
+        sym["params"][1]["name"] = json!("object");
+        sym["params"]
+            .as_array_mut()
+            .expect("array")
+            .push(json!({ "name": "Status", "type": "script" }));
+        assert_eq!(
+            validate(DocKind::Symbol, &sym).expect_err("invalid").len(),
+            3
+        );
     }
 
     #[test]

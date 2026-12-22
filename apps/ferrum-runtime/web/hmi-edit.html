@@ -389,10 +389,11 @@ function afterRestore() { const ids = new Set(items().map(e => e.id)); sel = new
 function items() { return kind === 'symbol' ? doc.shapes : doc.elements; }
 function canvasDoc() {
   if (kind === 'display') return doc;
-  const st = doc.states?.[previewState] || doc.states?.[0];
+  const sd = H.withParams(doc, H.paramValues(doc, null));
+  const st = sd.states?.[previewState] || sd.states?.[0];
   const fillC = st?.fill || H.C.fill, inv = (fillC === H.C.on || fillC === H.C.dark) ? '#ffffff' : H.C.line;
   const map = v => v === 'state' ? fillC : v === 'state-inv' ? inv : v;
-  return { width: doc.w, height: doc.h, background: '#ffffff', layers: [{ id: 's', name: T('hmie.layer_symbol') }], elements: doc.shapes.map(s => Object.assign({}, s, { layer: 's', fill: map(s.fill), stroke: map(s.stroke), color: map(s.color) })) };
+  return { width: doc.w, height: doc.h, background: '#ffffff', layers: [{ id: 's', name: T('hmie.layer_symbol') }], elements: sd.shapes.map(s => Object.assign({}, s, { layer: 's', fill: map(s.fill), stroke: map(s.stroke), color: map(s.color) })) };
 }
 let previewState = 0;
 const layerOf = e => kind === 'symbol' ? null : doc.layers.find(l => l.id === e.layer);
@@ -1129,6 +1130,7 @@ function renderProps() {
   if (kind === 'display') {
     box.append(h('h4', {}, T('hmie.visibility')));
     add(['visibleWhen', T('hmie.visible_when'), 'conds', T('hmie.eg_visible')], T('hmie.visible_help'));
+    if (e.type === 'symbol') paramFields(box, e);
     if (e.type !== 'button') { box.append(h('h4', {}, T('hmie.click_action'))); actionFields(e, add, true); }
     animEditor(box, e);
   }
@@ -1289,6 +1291,46 @@ function symbolProps(box) {
     box.append(card);
   });
   box.append(h('button', { onclick: () => { checkpoint(); doc.states = doc.states || []; doc.states.unshift({ name: T('hmie.new_state'), when: [], fill: H.C.on }); renderProps(); updateState(); } }, T('hmie.add_state')));
+  symbolParamsEditor(box);
+}
+
+// Parameters of a symbol, one per line: "Name (type) = default". Types: attr, tag, text,
+// number, color. Use {Name} in conditions, texts, colours and the level attribute.
+const PARAM_TYPES = ['attr', 'tag', 'text', 'number', 'color'];
+function paramsText(ps) { return (ps || []).map(p => `${p.name} (${p.type || 'text'})${p.default !== undefined && p.default !== '' ? ' = ' + p.default : ''}`).join('\n'); }
+function parseParams(text) {
+  const out = [];
+  for (const line of String(text).split('\n').map(l => l.trim()).filter(Boolean)) {
+    const m = line.match(/^([A-Za-z_]\w*)\s*(?:\((\w+)\))?\s*(?:=\s*(.*))?$/);
+    if (!m || (m[2] && !PARAM_TYPES.includes(m[2])) || H.PARAM_RESERVED.includes(m[1])) throw new Error(T('hmie.par.error', { line }));
+    const type = m[2] || 'text';
+    const p = { name: m[1], type };
+    if (m[3] !== undefined && m[3].trim() !== '') p.default = type === 'number' ? Number(m[3]) : m[3].trim();
+    out.push(p);
+  }
+  return out;
+}
+function symbolParamsEditor(box) {
+  box.append(h('h4', {}, T('hmie.par.title')));
+  const ta = h('textarea', { rows: 3, placeholder: 'Status (attr) = Draait\nStoring (attr) = Storing\nKleur (color) = #5cb85c' }, paramsText(doc.params));
+  ta.onchange = () => { try { checkpoint(); const ps = parseParams(ta.value); if (ps.length) doc.params = ps; else delete doc.params; ta.style.borderColor = ''; draw(); updateState(); } catch (err) { ta.style.borderColor = 'var(--bad)'; toast(err.message, true); } };
+  box.append(ta, h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.par.help')));
+}
+// Fields for the parameters of the symbol an element shows.
+function paramFields(box, e) {
+  const sym = H.symbolOf(e.symbol, lib);
+  if (!sym?.params?.length) return;
+  box.append(h('h4', {}, T('hmie.par.values')));
+  for (const p of sym.params) {
+    const ph = p.default !== undefined ? String(p.default) : '';
+    const spec = p.type === 'attr' ? ['params.' + p.name, p.label || p.name, 'text', { list: attrList(e.object), placeholder: ph }]
+      : p.type === 'tag' ? ['params.' + p.name, p.label || p.name, 'text', { list: 'dl-tag', placeholder: ph }]
+      : p.type === 'number' ? ['params.' + p.name, p.label || p.name, 'num']
+      : p.type === 'color' ? ['params.' + p.name, p.label || p.name, 'color', ph]
+      : ['params.' + p.name, p.label || p.name, 'text', { placeholder: ph }];
+    box.append(...field(e, spec, () => { if (e.params && !Object.keys(e.params).length) delete e.params; draw(); }));
+  }
+  box.append(h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.par.values_help')));
 }
 
 // ---------------------------------------------------------------- faceplate editor

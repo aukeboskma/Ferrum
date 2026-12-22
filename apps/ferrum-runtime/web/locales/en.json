@@ -808,7 +808,14 @@
       "hint": "All elements per layer, top first. Click selects, Shift+click adds. A click on the canvas selects a whole group, Ctrl+click one element in it.",
       "tab": "Elements"
     },
-    "visibility": "Visibility"
+    "visibility": "Visibility",
+    "par": {
+      "title": "Parameters",
+      "error": "Parameter not understood: {line} (format: Name (attr|tag|text|number|color) = default; not object, value, letters, number …)",
+      "help": "One per line: \"Name (type) = default\", e.g. \"Status (attr) = Draait\". Use {Name} in conditions, texts, colours and the level attribute; every display element that shows this symbol can fill in its own value.",
+      "values": "Symbol parameters",
+      "values_help": "Empty = the default of the symbol. An attribute is relative to the object; a name with a dot is a full tag."
+    }
   },
   "level": {
     "area": "area",

@@ -808,7 +808,14 @@
       "hint": "Alle elementen per laag, bovenste eerst. Klik selecteert, Shift+klik voegt toe. Een klik op het beeld selecteert een hele groep, Ctrl+klik één element daarin.",
       "tab": "Elementen"
     },
-    "visibility": "Zichtbaarheid"
+    "visibility": "Zichtbaarheid",
+    "par": {
+      "title": "Parameters",
+      "error": "Parameter niet begrepen: {line} (vorm: Naam (attr|tag|text|number|color) = standaard; niet object, value, letters, number …)",
+      "help": "Eén per regel: \"Naam (type) = standaard\", bijv. \"Status (attr) = Draait\". Gebruik {Naam} in condities, teksten, kleuren en het niveau-attribuut; elk element dat dit symbool toont kan een eigen waarde invullen.",
+      "values": "Symboolparameters",
+      "values_help": "Leeg = de standaardwaarde van het symbool. Een attribuut is relatief aan het object; een naam met een punt is een volledige tag."
+    }
   },
   "level": {
     "area": "gebied",

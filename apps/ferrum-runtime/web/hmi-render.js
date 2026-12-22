@@ -632,6 +632,40 @@ window.FerrumHMI = (() => {
   }
 
   // ---- one display element; returns its <g> ----
+  // ---- symbol parameters ----
+  // A symbol can declare params: [{ name, type: attr|tag|text|number|color, default, label }].
+  // "{Name}" anywhere in its shapes, states and level is replaced by the value the
+  // display element gives in e.params (or the default), so one symbol serves objects
+  // with different attribute names, other colours or texts. A whole-string "{Name}"
+  // keeps the value's type (numbers stay numbers).
+  const PARAM_RESERVED = ['object', 'description', 'value', 'unit', 'letters', 'number', 'label', 'tag', 'count'];
+  function paramValues(sym, e) {
+    const v = {};
+    for (const p of sym?.params || []) {
+      const g = e?.params?.[p.name]; let x = g !== undefined && g !== '' ? g : p.default ?? '';
+      if (typeof x === 'string' && e?.object) x = x.replace(/\{object\}/g, e.object);
+      v[p.name] = x;
+    }
+    return v;
+  }
+  function withParams(sym, vals) {
+    if (!sym?.params?.length) return sym;
+    const sub = str => {
+      const m = str.match(/^\{(\w+)\}$/);
+      if (m && m[1] in vals) return vals[m[1]];
+      return str.replace(/\{(\w+)\}/g, (all, k) => k in vals ? String(vals[k]) : all);
+    };
+    const walk = x => typeof x === 'string' ? sub(x) : Array.isArray(x) ? x.map(walk) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'params' ? v : walk(v)])) : x;
+    return walk(sym);
+  }
+  function resolvedSymbol(e, lib) { const sym = symbolOf(e.symbol, lib); return sym?.params?.length ? withParams(sym, paramValues(sym, e)) : sym; }
+  function symbolCtx(e, ctx) {
+    const sym = symbolOf(e.symbol, ctx.lib);
+    if (!sym?.params?.length) return ctx;
+    const lib = { symbols: Object.assign({}, ctx.lib?.symbols, { [e.symbol]: withParams(sym, paramValues(sym, e)) }), faceplates: ctx.lib?.faceplates };
+    return Object.assign({}, ctx, { lib });
+  }
+
   // ---- animations (like the animation links of a graphic in other HMI tools) ----
   // e.anim = [{ type, ... }]. A value comes from `tag` (full tag) or `attr` (attribute
   // of e.object); conditions (`when`) work like everywhere else.
@@ -725,7 +759,7 @@ window.FerrumHMI = (() => {
         else el('rect', { width: e.w, height: e.h, fill: 'none', stroke: C.muted, 'stroke-dasharray': '6 4' }, g);
         break;
       case 'symbol':
-        drawSymbol(e, g, ctx); if (ownLabel) drawLabel(e, outer, ctx, b.w, b.h); drawAlarm(e, outer, ctx, b.w); break;
+        drawSymbol(e, g, symbolCtx(e, ctx)); if (ownLabel) drawLabel(e, outer, ctx, b.w, b.h); drawAlarm(e, outer, ctx, b.w); break;
       case 'value': {
         const s = e.size || 14, w = e.w || 90, h = e.h || s + 10;
         const tag = e.tag || '';
@@ -794,8 +828,8 @@ window.FerrumHMI = (() => {
       const t = animTag(e, a); if (t) d.add(t);
       for (const c of (a.when || []).concat(...(a.rules || []).map(r => r.when || []))) d.add(c.tag || tagOf(e.object, c.attr));
     }
-    if (e.type === 'symbol' && e.object) {
-      const sym = symbolOf(e.symbol, lib);
+    if (e.type === 'symbol') {
+      const sym = resolvedSymbol(e, lib);
       const map = e.attrMap || {};
       for (const s of sym?.states || []) for (const c of s.when || []) d.add(tagOf(e.object, c.attr, map));
       if (sym?.level) d.add(tagOf(e.object, sym.level.attr, map));
@@ -1061,5 +1095,5 @@ window.FerrumHMI = (() => {
     return { update };
   }
 
-  return { L, ANIM_TYPES, animate, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
+  return { L, ANIM_TYPES, animate, PARAM_RESERVED, paramValues, withParams, resolvedSymbol, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
 })();
