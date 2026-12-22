@@ -157,7 +157,7 @@
   <h1>Ferrum</h1>
   <span class="meta" data-i18n="nav.edit_displays">Edit process displays</span>
   <span class="spacer"></span>
-  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/hmi/edit" class="on" data-i18n="hmi.edit_displays">Edit displays</a><a href="/eng" data-i18n="nav.engineering">Engineering</a></nav>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/hmi/edit" class="on" data-i18n="hmi.edit_displays">Edit displays</a><a href="/ide" data-i18n="nav.engineering">Engineering</a></nav>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
 <div class="bar">
@@ -567,9 +567,9 @@ $('#obj-filter').oninput = renderObjects;
 // The tag letters (HV = hand valve) pick a more specific symbol than the template, as long
 // as it belongs to the same kind of object. An own symbol named after the template wins.
 function symbolForObject(name) {
-  const tpl = objects.get(name)?.template;
-  if (tpl && lib.symbols[tpl]) return tpl;
-  const generic = symbolForTemplate(tpl), byTag = H.symbolLibrary.forTag(name, doc.symbolStyle);
+  const tpls = H.templatesOf(objects.get(name));
+  for (const t of tpls) { const own = lib.symbols[t] ? t : Object.keys(lib.symbols).find(n => lib.symbols[n].template === t); if (own) return own; }
+  const generic = tpls.map(symbolForTemplate).find(s => s !== 'Instrument') || 'Instrument', byTag = H.symbolLibrary.forTag(name, doc.symbolStyle);
   const fpOf = n => H.symbolOf(n, lib)?.faceplate;
   return byTag && (generic === 'Instrument' || fpOf(byTag) === fpOf(generic)) ? byTag : generic;
 }
@@ -1000,7 +1000,7 @@ function renderProps() {
     box.append(h('p', { class: 'hint', style: 'padding:0' }, T('hmie.select_hint')));
     if (kind === 'display') { box.append(h('h4', {}, T('hmie.nav.title'))); for (const f of [['area', T('hmie.nav.area'), 'text'], ['order', T('hmie.nav.order'), 'num'], ['home', T('hmie.nav.home'), 'check']]) box.append(...field(doc, f, () => {})); box.append(h('div', { class: 'help' }, T('hmie.nav.help'))); }
     box.append(h('h4', {}, T('hmie.stats')), h('div', { class: 'meta' }, T('hmie.stats_text', { elements: doc.elements.length, symbols: doc.elements.filter(e => e.type === 'symbol').length, objects: new Set(doc.elements.map(e => e.object || (e.tag || '').split('.')[0]).filter(Boolean)).size })));
-    const unknown = doc.elements.filter(e => (e.object && objects.size && !objects.has(e.object)) || (e.tag && tags.size && !tags.has(e.tag)));
+    const unknown = doc.elements.filter(e => !`${e.object}${e.tag}`.includes('{me}') && ((e.object && objects.size && !objects.has(e.object)) || (e.tag && tags.size && !tags.has(e.tag))));
     if (unknown.length) box.append(h('div', { class: 'err', style: 'margin-top:6px' }, T('hmie.unknown_refs', { count: unknown.length, list: unknown.slice(0, 5).map(e => e.object || e.tag).join(', ') + (unknown.length > 5 ? '…' : '') })));
     return;
   }
@@ -1212,7 +1212,7 @@ function actionFields(e, add, optional) {
   add(['action.type', T('hmie.action'), 'select', optional ? [['', T('hmie.act.none')]].concat(opts) : opts], optional ? T('hmie.act.help') : undefined);
   const t = e.action?.type || (optional ? '' : 'display');
   if (t === 'display') add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]);
-  if (t === 'popup') { add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]); add(['action.title', T('hmie.title'), 'text'], T('hmie.act.popup_help')); }
+  if (t === 'popup') { add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]); add(['action.title', T('hmie.title'), 'text'], T('hmie.act.popup_help')); add(['action.object', T('eng.col.object'), 'text', { list: 'dl-obj' }], T('hmie.tpl.help_popup')); }
   if (t === 'faceplate') { add(['action.object', T('eng.col.object'), 'text', { list: 'dl-obj' }]); }
   if (t === 'write' || t === 'toggle') { add(['action.tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); if (t === 'write') add(['action.value', T('hmie.t.value'), 'value']); add(['action.confirm', T('hmie.confirm'), 'check', { defaultOn: true }]); }
   if (optional && e.action && !e.action.type) delete e.action;
@@ -1545,7 +1545,7 @@ function menuTable(menu, re) {
 function fillFpObjects() {
   const s = $('#fp-obj'), cur = s.value;
   const tpls = new Set(doc?.appliesTo || []);
-  const list = [...objects.values()].filter(o => !tpls.size || tpls.has(o.template));
+  const list = [...objects.values()].filter(o => !tpls.size || H.templatesOf(o).some(t => tpls.has(t)));
   s.replaceChildren(h('option', { value: '' }, list.length ? T('hmie.pick_object') : T('hmie.no_object')), ...list.map(o => h('option', { value: o.name }, `${o.name} (${o.template})`)));
   s.value = list.some(o => o.name === cur) ? cur : (list[0]?.name || '');
 }
@@ -1719,5 +1719,7 @@ async function start() {
 I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
 <script src="/hmi/edit-shell.js"></script>
+<script src="/hmi/template.js"></script>
+<script src="/ide/frame.js"></script>
 </body>
 </html>

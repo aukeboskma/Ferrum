@@ -38,7 +38,7 @@ const SCHEMA: &str = "
     COMMENT ON TABLE hmi_object IS 'How an object is drawn on every display (valve lines, tag name place)';
 ";
 
-async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
+pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
     let tx = client.transaction().await?;
     tx.execute("SELECT pg_advisory_xact_lock(7_202_614)", &[])
         .await?;

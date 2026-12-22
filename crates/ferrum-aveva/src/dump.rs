@@ -5,6 +5,10 @@
 //! quoted with `"` when they contain a comma, a quote or a line break (scripts do).
 //! A line `:TEMPLATE=<name>` starts a block; the next row starting with `:` is its
 //! header (`:Tagname,Area,...`). Lines starting with `;` are comments.
+//!
+//! Since System Platform 2014 every column name carries its AVEVA data type:
+//! `CMD(MxInteger)`, `Level.InputSource(MxReferenceType)`. The type is split off into
+//! [`Section::types`]; [`Section::columns`] holds the bare names.
 
 use thiserror::Error;
 
@@ -23,8 +27,10 @@ pub enum DumpError {
 pub struct Section {
     /// Template name as in AVEVA, including the `$`.
     pub template: String,
-    /// Column names, without the leading `:` of the first one.
+    /// Column names, without the leading `:` of the first one and without the type.
     pub columns: Vec<String>,
+    /// AVEVA data type per column (`MxInteger`, ...) when the header names it.
+    pub types: Vec<Option<String>>,
     pub rows: Vec<Row>,
 }
 
@@ -36,6 +42,13 @@ pub struct Row {
 }
 
 impl Section {
+    /// AVEVA type of a column, ignoring case of the name.
+    pub fn col_type(&self, name: &str) -> Option<&str> {
+        self.col(name)
+            .and_then(|i| self.types.get(i))
+            .and_then(|t| t.as_deref())
+    }
+
     /// Index of a column, ignoring case.
     pub fn col(&self, name: &str) -> Option<usize> {
         self.columns
@@ -198,6 +211,7 @@ pub fn parse_text(text: &str) -> Result<Dump, DumpError> {
                 Section {
                     template: t.trim().to_string(),
                     columns: Vec::new(),
+                    types: Vec::new(),
                     rows: Vec::new(),
                 },
                 false,
@@ -211,7 +225,9 @@ pub fn parse_text(text: &str) -> Result<Dump, DumpError> {
             if let Some(h) = first.strip_prefix(':') {
                 let mut cols: Vec<String> = rec.iter().map(|c| c.trim().to_string()).collect();
                 cols[0] = h.trim().to_string();
-                sec.columns = cols;
+                let (names, types) = cols.iter().map(|c| split_type(c)).unzip();
+                sec.columns = names;
+                sec.types = types;
                 *has_header = true;
                 continue;
             }
@@ -227,6 +243,31 @@ pub fn parse_text(text: &str) -> Result<Dump, DumpError> {
         return Err(DumpError::NotADump);
     }
     Ok(dump)
+}
+
+/// `CMD(MxInteger)` -> (`CMD`, `MxInteger`).
+fn split_type(c: &str) -> (String, Option<String>) {
+    if let Some(open) = c.rfind('(') {
+        let ty = &c[open + 1..];
+        if let Some(ty) = ty.strip_suffix(')') {
+            // `MxString[]` is an array.
+            let base = ty.strip_suffix("[]").unwrap_or(ty);
+            if base.starts_with("Mx") && base.chars().all(|ch| ch.is_ascii_alphanumeric()) {
+                return (c[..open].trim().to_string(), Some(ty.to_string()));
+            }
+        }
+    }
+    (c.to_string(), None)
+}
+
+/// Parse several dump files (e.g. a unit and its contained objects, exported
+/// separately) as one: their blocks are put after each other.
+pub fn parse_many(files: &[&[u8]]) -> Result<Dump, DumpError> {
+    let mut all = Dump::default();
+    for f in files {
+        all.sections.extend(parse(f)?.sections);
+    }
+    Ok(all)
 }
 
 fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
@@ -254,6 +295,26 @@ mod tests {
         assert_eq!(r.values[4], "me.X = 1;\nme.Y = \"a\";");
         assert_eq!(d.sections[1].rows[0].line, 9);
         assert_eq!(d.instance_count(), 2);
+    }
+
+    #[test]
+    fn typed_columns() {
+        let d = parse_text(":TEMPLATE=$U.Phase\n:Tagname,UDAs(MxBigString),CMD(MxInteger),CMD.InputSource(MxReferenceType),Odd(name)\nX,<UDAInfo/>,0,---,1\n")
+            .unwrap_or_else(|e| panic!("{e}"));
+        let s = &d.sections[0];
+        assert_eq!(s.template, "$U.Phase");
+        assert_eq!(
+            s.columns,
+            vec!["Tagname", "UDAs", "CMD", "CMD.InputSource", "Odd(name)"]
+        );
+        assert_eq!(s.col_type("cmd"), Some("MxInteger"));
+        assert_eq!(s.col_type("Tagname"), None);
+        let two = parse_many(&[
+            b":TEMPLATE=$A\n:Tagname\nA1\n",
+            b":TEMPLATE=$B\n:Tagname\nB1\n",
+        ])
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(two.sections.len(), 2);
     }
 
     #[test]

@@ -185,6 +185,7 @@
       "tpl_same": "ongewijzigd {version}",
       "use_tip": "Deze template en zijn objecten importeren",
       "pattern_tip": "PLC-adressen volgen een vaste indeling: één adrespatroon op de template, DB-nummer en basisoffset per object",
+      "db_groups": "{count} DB's",
       "used_by": {
         "one": "{count} bestaand object gebruikt deze template: controleer of het nog past, of geef de template een andere naam",
         "other": "{count} bestaande objecten gebruiken deze template: controleer of ze nog passen, of geef de template een andere naam"
@@ -199,6 +200,10 @@
         "other": "{count} bestaande objecten met rust gelaten"
       },
       "sum_names": "namen: {ok} volgens de tagconventie, {other} niet",
+      "sum_contained": {
+        "one": "{count} contained object",
+        "other": "{count} contained objecten"
+      },
       "sum_errors": {
         "one": "{count} fout",
         "other": "{count} fouten"
@@ -206,6 +211,9 @@
       "errors": "Fouten",
       "errors_help": "Los ze op door hierboven een andere naam of ander niveau te kiezen, of na de import in de editor. De import kan pas worden toegevoegd als deze zijn opgelost.",
       "templates": "Templates",
+      "merge": "Templates die één kunnen worden",
+      "merge_help": "Deze AVEVA-templates hebben precies dezelfde attributen (bijvoorbeeld één per transfer). Voeg ze samen tot één Ferrum-template; de objecten houden hun eigen adressen.",
+      "merge_btn": "Samenvoegen als {name}",
       "plcs": "PLC's",
       "plcs_help": "Elk AVEVA DI-object (PLC-verbinding) wordt een Ferrum-PLC. Kies een bestaande of geef een nieuwe naam en IP-adres.",
       "col": {
@@ -218,7 +226,10 @@
         "overrides": "Afwijkingen",
         "overrides_tip": "Attribuutinstellingen op objecten die afwijken van de template (ander adres, grens, eenheid...): per object bewaard",
         "plc": "Ferrum-PLC",
+        "scope": "Template / object",
+        "step": "Stap",
         "tags": "I/O-punten",
+        "text": "Tekst",
         "version": "Versie na opslaan"
       },
       "warnings": "Aandachtspunten",
@@ -235,6 +246,17 @@
         "other": "{count} QuickScripts niet omgezet"
       },
       "scripts_help": "Ferrum-scripts zijn Python. De AVEVA-scripts staan hier zodat ze op de template herschreven kunnen worden.",
+      "scripts_no_code": "scripts waarvan de code niet in de dump staat (vergrendeld in een bovenliggende template):",
+      "step_texts": {
+        "one": "{count} stap-tekst gevonden",
+        "other": "{count} stap-teksten gevonden"
+      },
+      "step_texts_help": "Tekstarrays zoals StepNum_Steps bevatten een tekst per PLC-stapnummer (element n = stap n). Ze worden opgeslagen als stap-teksten voor de template, in de basistaal, en overschrijven een bestaande tekst voor dezelfde stap.",
+      "step_texts_save": "Stap-teksten nu opslaan",
+      "step_texts_done": {
+        "one": "{count} stap-tekst opgeslagen",
+        "other": "{count} stap-teksten opgeslagen"
+      },
       "other_names": {
         "one": "{count} naam volgt de tagconventie niet",
         "other": "{count} namen volgen de tagconventie niet"
@@ -372,6 +394,66 @@
       "other": "Er zijn {count} wijzigingen nog niet opgeslagen; die gaan niet mee met deze deploy."
     },
     "versions": "Versies"
+  },
+  "envs": {
+    "all": "Alle omgevingen",
+    "choose": "Kies een omgeving",
+    "copied_from": "Inhoud",
+    "copy": "Kopie van {name}",
+    "copy_help": "Kopieert templates, objecten, procesbeelden, trends en accounts. Historie en inlogsessies gaan niet mee. Daarna delen de omgevingen niets meer.",
+    "create": "Maken",
+    "creating": "Databases maken en starten. Dit duurt een paar seconden.",
+    "edit": "Wijzigen",
+    "empty": "Leeg (alleen de accounts)",
+    "err": {
+      "confirm": "De naam is niet gelijk.",
+      "exists": "Er is al een omgeving met deze naam.",
+      "failed": "Het is niet gelukt: {message}",
+      "kind_fixed": "Een simulatie blijft een simulatie, en een andere omgeving kan er geen worden.",
+      "name": "Geef een naam van hoogstens 40 tekens.",
+      "no_manager": "Omgevingen beheer je vanuit de eerste omgeving.",
+      "unknown": "Deze omgeving bestaat niet (meer)."
+    },
+    "grant": "Ferrum mag nog geen databases maken. Geef dit commando één keer op de server en laad deze pagina daarna opnieuw:",
+    "grant_done": "Opnieuw laden",
+    "help": "Omgevingen delen niets: geen templates, objecten, procesbeelden, IO, historie of gebruikers. Je logt per omgeving in.",
+    "here": "hier ben je nu",
+    "intro_child": "Omgevingen beheer je vanuit de eerste omgeving.",
+    "kind": {
+      "none": "Soort niet ingesteld",
+      "production": "Productie",
+      "simulation": "Simulatie",
+      "test": "Test"
+    },
+    "kind_help": {
+      "production": "De draaiende fabriek, met echte PLC's.",
+      "simulation": "Geen PLC. Ferrum bootst elke PLC na, dus een echte PLC wordt nooit benaderd. Dit kun je later niet wijzigen.",
+      "test": "Echte PLC's, bijvoorbeeld een test-PLC of een nieuwe afdeling."
+    },
+    "kind_label": "Soort",
+    "manage": "Beheren",
+    "name": "Naam",
+    "name_ph": "Bijvoorbeeld Simulatie, Test-PLC of Afdeling 2",
+    "new": "Nieuwe omgeving",
+    "note": {
+      "devices_off": "De PLC's in de kopie staan uit, zodat niet twee omgevingen met dezelfde PLC praten. Zet ze aan onder Engineering > PLC's.",
+      "not_deployed": "De gekopieerde objecten konden niet gedeployd worden. Kijk onder Engineering > Deploy."
+    },
+    "open": "Openen",
+    "open_eng": "Engineering",
+    "open_hmi": "Bedienen",
+    "remove": "Verwijderen…",
+    "remove_help": "De omgeving stopt en verdwijnt uit de lijst. De databases blijven op de server staan. Typ de naam {name} ter bevestiging.",
+    "removed": "Verwijderd. Deze databases staan nog op de server: {names}",
+    "start": "Starten",
+    "state": {
+      "failed": "start niet",
+      "running": "draait",
+      "starting": "start…",
+      "stopped": "gestopt"
+    },
+    "stop": "Stoppen",
+    "title": "Omgevingen"
   },
   "hmi": {
     "alarms": "Alarmen",
@@ -844,6 +926,12 @@
       "visible_help": "De hele groep is verborgen zolang dit niet klopt."
     },
     "name": "Naam",
+    "tpl": {
+      "title": "Template",
+      "help_display": "Voor welke objecten dit beeld is. Schrijf {me} voor het object, bijvoorbeeld {me}.Level of {me}_CIP. Open het met een knop als popup en vul daar het object in.",
+      "help_symbol": "Objecten van deze template en van afgeleiden krijgen dit symbool als je ze op een beeld sleept.",
+      "help_popup": "Alleen voor een beeld van een template: het object waar {me} voor staat."
+    },
     "tree": {
       "filter": "Elementen filteren…",
       "hint": "Alle elementen per laag, bovenste eerst. Klik selecteert, Shift+klik voegt toe. Een klik op het beeld selecteert een hele groep, Ctrl+klik één element daarin.",
@@ -1013,6 +1101,132 @@
       "title": "Klep tekenen",
       "utility": "Utility type",
       "utility_help": "Met een utility type worden de poortlijntjes niet getekend."
+    }
+  },
+  "ide": {
+    "title": "Ontwikkelomgeving",
+    "bulk": "Alle objecten",
+    "bulk_tip": "Lijsten van alle objecten, in bulk importeren uit CSV of een Galaxy-dump",
+    "close_confirm": "{name} heeft wijzigingen die niet zijn opgeslagen. Toch sluiten?",
+    "copy_of": "Kopie van {name} v{version}",
+    "count": {
+      "one": "{count} object",
+      "other": "{count} objecten"
+    },
+    "create": "Aanmaken",
+    "deploy": "Deploy",
+    "derive": "Afgeleide van {name}",
+    "derive_title": "Nieuwe template, afgeleid van {name}",
+    "duplicate": "Dupliceren",
+    "duplicate_title": "{name} dupliceren",
+    "empty": {
+      "deployment": "Nog niets.",
+      "derivation": "Nog geen templates.",
+      "model": "Nog geen objecten. Sleep een template hierheen of kies Nieuw.",
+      "templates": "Nog geen templates. Kies Nieuw of importeer ze.",
+      "visuals": "Nog geen visualisaties. Kies Nieuw of importeer ze."
+    },
+    "err": {
+      "folder_exists": "Er is al een map met deze naam.",
+      "folder_gone": "Deze map bestaat niet meer. Kies Verversen.",
+      "folder_in_itself": "Een map kan niet in zichzelf.",
+      "folder_name": "Geef een naam zonder / en zonder spaties eromheen.",
+      "items": "Te veel tegelijk.",
+      "no_config_db": "Deze Ferrum heeft geen configuratiedatabase ([config_db])."
+    },
+    "export": "Exporteren",
+    "export_tip": "Wat je hebt geselecteerd, als JSON-bestand",
+    "filter_attrs": "Attributen filteren…",
+    "for_template": "Voor objecten van {name}",
+    "gone": "Verwijderd, draait nog",
+    "imp": {
+      "bad": "In {file} staan geen templates, objecten of visualisaties.",
+      "comment": "Geïmporteerd",
+      "done": "Geïmporteerd.",
+      "new": "nieuw",
+      "new_version": "bestaat al: wordt een nieuwe versie",
+      "text": "Er gaat nog niets draaien: deploy objecten en geef visualisaties vrij als ze goed zijn. Een visualisatie kun je een andere naam geven.",
+      "title": "Importeren"
+    },
+    "import": "Importeren",
+    "import_tip": "Een bestand dat met Exporteren is gemaakt",
+    "in_use": "{name} wordt nog gebruikt door {count}: {list}. Wijzig of verwijder die eerst.",
+    "kind": "Soort visualisatie",
+    "kind_one": {
+      "display": "Beeld",
+      "faceplate": "Faceplate",
+      "symbol": "Symbool"
+    },
+    "kinds": {
+      "all": "Alles",
+      "display": "Beelden",
+      "faceplate": "Faceplates",
+      "symbol": "Symbolen"
+    },
+    "more": "En nog {count}. Zoek preciezer.",
+    "new": "+ Nieuw ▾",
+    "new_device": "Nieuwe PLC",
+    "new_folder": "Nieuwe map",
+    "new_object": "Nieuw object",
+    "new_template": "Nieuwe template",
+    "new_under": "Nieuw object hieronder",
+    "no_changes": "Er is niets gewijzigd.",
+    "no_plc": "Zonder PLC",
+    "off": "uit",
+    "open": "Openen",
+    "open_template": "Template openen",
+    "part": {
+      "general": "Algemeen"
+    },
+    "remove": "Verwijderen",
+    "remove_folder": "Map {name} verwijderen",
+    "remove_folder_text": "Alleen de map en de mappen erin verdwijnen. Wat erin zit, gaat naar de map erboven.",
+    "remove_text": "De oude versies blijven in de historie. Een draaiend object stopt bij de volgende deploy.",
+    "remove_title": "Verwijderen ({count})",
+    "remove_visual_text": "Operators zien het daarna niet meer. Alle versies blijven bewaard in de database.",
+    "rename": "Hernoemen",
+    "rename_folder": "Map hernoemen",
+    "rename_title": "{name} hernoemen",
+    "save_tab": "Sla {name} eerst op of sluit het.",
+    "search": "Zoeken…",
+    "show": "Bekijken in het bedienscherm",
+    "start": {
+      "title": "Open links iets",
+      "open": "Dubbelklikken opent een template, visualisatie, object of PLC als tabblad. De rechtermuisknop laat zien wat je ermee kunt.",
+      "folders": "Groepeer templates en visualisaties in mappen: maak er een met 📁+ en sleep ze erin. Houd Ctrl of Shift ingedrukt om er meer te kiezen.",
+      "drag": "Sleep een template naar het model om er een object van te maken.",
+      "state": "Stip: groen draait, oranje heeft een nieuwere versie dan wat er draait, open draait nog niet."
+    },
+    "state": {
+      "changed": "Gewijzigd sinds de laatste deploy",
+      "draft": "Niet vrijgegeven",
+      "newer": "Nieuwere versie dan de vrijgegeven versie",
+      "none": "Niet gedeployd",
+      "ok": "Gedeployd",
+      "released": "Vrijgegeven",
+      "removed": "Verwijderd, stopt bij de volgende deploy"
+    },
+    "summary": "{templates} templates · {instances} objecten · {visuals} visualisaties",
+    "to_deploy": "{count} te deployen",
+    "under": "In {name}",
+    "used_in": "{name} wordt gebruikt in: {list}. Pas het daar ook aan.",
+    "variant_of": "Variant van {name}",
+    "variant_title": "Variant van {name} voor {template}",
+    "view": {
+      "deployment": "Deployment",
+      "derivation": "Afgeleiden",
+      "model": "Model",
+      "templates": "Templates",
+      "visuals": "Visualisaties"
+    },
+    "visuals": {
+      "from": "Geërfd van {name}",
+      "none": "Nog geen.",
+      "own": "Van deze template",
+      "replaced": "vervangen",
+      "used": "opent bij een klik",
+      "variant": "Variant maken",
+      "variant_tip": "Een eigen kopie voor {name}"
     }
   },
   "level": {
@@ -1289,6 +1503,36 @@
       "title": "Notitie"
     },
     "now": "nu",
+    "obj": {
+      "add": {
+        "one": "{count} tag toevoegen",
+        "other": "{count} tags toevoegen"
+      },
+      "all": "Getoonde kiezen",
+      "attr": "Attribuut",
+      "below": "Inclusief onderliggende objecten",
+      "by_name": "Fasen en xfers op naam",
+      "by_name_tip": "Ook objecten met de naam als deel, zoals WW100100_CIP of TA100101_WW100100_Xfer",
+      "desc": "Omschrijving",
+      "filter": "Attributen filteren",
+      "group": "Groep…",
+      "group_name": "Naam van de groep, bv. Temperaturen",
+      "group_other": "Andere templates",
+      "group_save": "Opslaan als groep",
+      "group_shared": "Delen met iedereen",
+      "group_tip": "Een opgeslagen selectie die werkt voor elk object van hetzelfde template",
+      "groups_folder": "Groepen",
+      "kind": "Soort",
+      "more": "Nog {count}: filter op soort of tekst",
+      "no_object": "Geen object gevonden.",
+      "no_tags": "Geen gelogde tags voor dit filter.",
+      "none": "Niets kiezen",
+      "pick": "Kies links een object.",
+      "refine": "Meer objecten: verfijn de zoekopdracht.",
+      "room": "{count} van maximaal {room} pennen gekozen",
+      "search": "Zoek object, omschrijving of template",
+      "title": "Tags van een object toevoegen"
+    },
     "off0": "uit (0)",
     "on1": "aan (1)",
     "only_unit": "alleen {unit}",
@@ -1375,8 +1619,8 @@
     "texts_unit": "Stapteksten {unit}",
     "texts_unit_sub": "Stappen die in dit venster voorkomen.",
     "truncated": "afgekapt",
-    "whole_object": "Heel object",
-    "whole_object_tip": "Alle gelogde tags van het object toevoegen",
+    "whole_object": "Object…",
+    "whole_object_tip": "Kies een object en voeg tags toe van het object en alles eronder",
     "zoom_back": "Vorige zoom (dubbelklik in de grafiek)",
     "zoom_out": "Uitzoomen"
   },

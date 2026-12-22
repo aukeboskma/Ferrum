@@ -61,9 +61,10 @@ pub const MAX_DOC_BYTES: usize = 8 * 1024 * 1024;
 /// Most elements on one display.
 pub const MAX_ELEMENTS: usize = 20_000;
 
-const MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    r#"
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
+        1,
+        r#"
     CREATE TABLE hmi_doc (
         kind      text NOT NULL CHECK (kind IN ('display', 'symbol', 'faceplate')),
         name      text NOT NULL,
@@ -87,7 +88,9 @@ const MIGRATIONS: &[(i32, &str)] = &[(
     );
     COMMENT ON TABLE hmi_release IS 'Version of each HMI document that operators see';
     "#,
-)];
+    ),
+    (2, crate::hmi_manage::SCHEMA),
+];
 
 pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
     let tx = client.transaction().await?;
@@ -499,15 +502,15 @@ pub fn routes() -> Router<St> {
         .route("/api/hmi/release", post(release))
 }
 
-fn err(status: StatusCode, msg: impl Into<String>) -> Response {
+pub fn err(status: StatusCode, msg: impl Into<String>) -> Response {
     (status, Json(json!({ "errors": [msg.into()] }))).into_response()
 }
 
-fn db_err(e: tokio_postgres::Error) -> Response {
+pub fn db_err(e: tokio_postgres::Error) -> Response {
     err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
 }
 
-async fn client(st: &ApiState) -> Result<Client, Response> {
+pub async fn client(st: &ApiState) -> Result<Client, Response> {
     let Some(conn) = &st.config_conn else {
         return Err(err(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -599,6 +602,8 @@ struct ListEntry {
     latest: String,
     saved_by: String,
     saved_at: chrono::DateTime<chrono::Utc>,
+    /// Templates it belongs to.
+    templates: Vec<String>,
 }
 
 async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
@@ -613,7 +618,9 @@ async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
     let rows = match c
         .query(
             "SELECT DISTINCT ON (d.kind, d.name) d.kind, d.name, d.major, d.minor, d.patch,
-                    coalesce(rd.doc->>'title', d.doc->>'title', d.name), r.version, d.saved_by, d.saved_at
+                    coalesce(rd.doc->>'title', d.doc->>'title', d.name), r.version, d.saved_by, d.saved_at,
+                    CASE WHEN d.kind = 'faceplate' THEN d.doc->'appliesTo'
+                         ELSE jsonb_build_array(d.doc->'template') END
              FROM hmi_doc d
              LEFT JOIN hmi_release r ON r.kind = d.kind AND r.name = d.name
              LEFT JOIN hmi_doc rd ON rd.kind = r.kind AND rd.name = r.name
@@ -652,6 +659,13 @@ async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
                 .to_string(),
                 saved_by: r.get(7),
                 saved_at: r.get(8),
+                templates: r
+                    .get::<_, Option<Value>>(9)
+                    .iter()
+                    .filter_map(Value::as_array)
+                    .flatten()
+                    .filter_map(|t| t.as_str().map(String::from))
+                    .collect(),
             })
         })
         .collect();

@@ -33,5 +33,5 @@ pub mod convert;
 pub mod dump;
 pub mod item;
 
-pub use convert::{convert, Conversion, DeviceMap, Options, Report};
-pub use dump::{parse, Dump, DumpError, Section};
+pub use convert::{convert, Conversion, DeviceMap, Options, Report, StepTextHint};
+pub use dump::{parse, parse_many, Dump, DumpError, Section};

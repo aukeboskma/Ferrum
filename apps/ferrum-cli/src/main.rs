@@ -120,8 +120,10 @@ enum Cmd {
     /// PLCs. Writes a JSON file for `ferrum import` (or the Import button in /eng) and
     /// prints what could not be mapped one to one. Needs no database.
     Aveva {
-        /// Galaxy dump file (Galaxy > Export > Galaxy Dump in the AVEVA IDE).
-        file: PathBuf,
+        /// Galaxy dump file(s) (Galaxy > Export > Galaxy Dump in the AVEVA IDE); a unit and
+        /// its contained objects exported separately are read together.
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
         /// Options (JSON): DI object -> PLC mapping, template names, levels, ...
         #[arg(long)]
         options: Option<PathBuf>,
@@ -247,13 +249,13 @@ async fn main() -> Result<()> {
         );
     }
     if let Cmd::Aveva {
-        file,
+        files,
         options,
         out,
         report,
     } = &cli.cmd
     {
-        return aveva(file, options.as_deref(), out.as_deref(), report.as_deref());
+        return aveva(files, options.as_deref(), out.as_deref(), report.as_deref());
     }
     let Some(config_db) = &cli.config_db else {
         bail!("set --config-db or FERRUM_CONFIG_DB");
@@ -869,13 +871,17 @@ fn step7_units(
 }
 
 fn aveva(
-    file: &std::path::Path,
+    files: &[PathBuf],
     options: Option<&std::path::Path>,
     out: Option<&std::path::Path>,
     report: Option<&std::path::Path>,
 ) -> Result<()> {
-    let bytes = std::fs::read(file).with_context(|| format!("read {}", file.display()))?;
-    let dump = ferrum_aveva::parse(&bytes)?;
+    let mut contents = Vec::new();
+    for f in files {
+        contents.push(std::fs::read(f).with_context(|| format!("read {}", f.display()))?);
+    }
+    let refs: Vec<&[u8]> = contents.iter().map(Vec::as_slice).collect();
+    let dump = ferrum_aveva::parse_many(&refs)?;
     let opts: ferrum_aveva::Options = match options {
         Some(p) => serde_json::from_str(
             &std::fs::read_to_string(p).with_context(|| format!("read {}", p.display()))?,
@@ -908,6 +914,15 @@ fn aveva(
         if !t.unmapped_columns.is_empty() {
             println!("    not imported: {}", t.unmapped_columns.join(", "));
         }
+        for n in &t.notes {
+            println!("    note: {n}");
+        }
+        if !t.scripts_without_code.is_empty() {
+            println!(
+                "    scripts without code in the dump: {}",
+                t.scripts_without_code.join(", ")
+            );
+        }
         for s in &t.skipped_attributes {
             println!("    skipped: {s}");
         }
@@ -922,9 +937,25 @@ fn aveva(
         );
     }
     println!(
-        "  names: {} follow the plant convention, {} do not",
-        r.tag_convention_ok, r.tag_convention_other_count
+        "  names: {} follow the plant convention, {} do not, {} contained objects",
+        r.tag_convention_ok, r.tag_convention_other_count, r.contained
     );
+    if !r.step_texts.is_empty() {
+        let scopes: std::collections::BTreeSet<&str> =
+            r.step_texts.iter().map(|t| t.scope.as_str()).collect();
+        println!(
+            "  step texts: {} for {} templates/objects (in the report; /eng imports them)",
+            r.step_texts.len(),
+            scopes.len()
+        );
+    }
+    for m in &r.merge_suggestions {
+        println!(
+            "  same attributes, could be one template `{}`: {}",
+            m.name,
+            m.templates.join(", ")
+        );
+    }
     for w in &r.warnings {
         println!("  ! {w}");
     }

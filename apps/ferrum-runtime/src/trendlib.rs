@@ -117,6 +117,11 @@ const NOTE_MIGRATIONS: &[(i32, &str)] = &[(
     "#,
 )];
 
+/// Tables for saved trends, in the configuration database.
+pub async fn migrate_sets(c: &mut Client) -> Result<(), tokio_postgres::Error> {
+    migrate(c, "trendset", 7_202_614, SET_MIGRATIONS).await
+}
+
 async fn config_db(st: &ApiState) -> Result<Client, Response> {
     let Some(conn) = &st.config_conn else {
         return Err((
@@ -128,9 +133,7 @@ async fn config_db(st: &ApiState) -> Result<Client, Response> {
     let mut c = ferrum_historian::connect(conn)
         .await
         .map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response())?;
-    migrate(&mut c, "trendset", 7_202_614, SET_MIGRATIONS)
-        .await
-        .map_err(internal)?;
+    migrate_sets(&mut c).await.map_err(internal)?;
     Ok(c)
 }
 

@@ -1,0 +1,395 @@
+//! Databases of an environment: make them, and fill the configuration database.
+
+use super::{EnvKind, Meta};
+use crate::config::expand_env;
+use anyhow::{bail, Context, Result};
+use ferrum_config::{Changes, ConfigStore};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+use tokio_postgres::Client;
+
+/// Tables that belong to one environment and are never copied: logins, what is or was
+/// running, and the administration of the schema itself.
+const NOT_COPIED: &[&str] = &[
+    "app_session",
+    "app_user",
+    "deployment",
+    "deployment_object",
+    "ferrum_schema",
+    "runtime_lease",
+    "runtime_object",
+];
+
+/// Where the database name stands in a connection string: `dbname=x` or `postgres://../x`.
+fn name_range(conn: &str) -> Option<std::ops::Range<usize>> {
+    if let Some(at) = conn.find("://") {
+        let path = at + 3 + conn[at + 3..].find('/')? + 1;
+        let end = conn[path..].find('?').map_or(conn.len(), |i| path + i);
+        return (end > path).then_some(path..end);
+    }
+    let start = conn
+        .match_indices("dbname=")
+        .map(|(i, _)| i)
+        .find(|i| *i == 0 || conn[..*i].ends_with(char::is_whitespace))?
+        + "dbname=".len();
+    let len = conn[start..]
+        .find(char::is_whitespace)
+        .unwrap_or(conn.len() - start);
+    (len > 0).then_some(start..start + len)
+}
+
+/// Name of the database in a connection string.
+pub fn name(conn: &str) -> Option<String> {
+    name_range(conn).map(|r| conn[r].to_string())
+}
+
+/// The same connection, to the database of environment `id`.
+pub fn for_env(conn: &str, id: &str) -> Result<String> {
+    let r = name_range(conn).context("the connection string has no dbname")?;
+    let db = &conn[r.clone()];
+    if !db
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        bail!("database name `{db}`: only letters, digits, - and _ can be used with environments");
+    }
+    let new = format!("{db}_{id}");
+    if new.len() > 63 {
+        bail!("database name `{new}` is too long");
+    }
+    Ok(format!("{}{new}{}", &conn[..r.start], &conn[r.end..]))
+}
+
+async fn connect(conn: &str) -> Result<Client> {
+    let c = expand_env(conn)?;
+    Ok(ferrum_historian::connect(&c).await?)
+}
+
+/// The command that lets the role of `conn` make databases, when it cannot yet.
+pub async fn missing_right(conn: &str) -> Result<Option<String>> {
+    let row = connect(conn)
+        .await?
+        .query_one(
+            "SELECT rolcreatedb OR rolsuper, format('ALTER ROLE %I CREATEDB', rolname)
+               FROM pg_roles WHERE rolname = current_user",
+            &[],
+        )
+        .await?;
+    Ok((!row.get::<_, bool>(0)).then(|| row.get(1)))
+}
+
+/// Whether any database of environment `id` exists.
+pub async fn exist(conns: &[&str], id: &str) -> Result<bool> {
+    for conn in conns {
+        let db = name(&for_env(conn, id)?);
+        let c = connect(conn).await?;
+        if c.query_opt("SELECT 1 FROM pg_database WHERE datname = $1", &[&db])
+            .await?
+            .is_some()
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Make the databases of environment `id`; `made` gets what was made, also on an error.
+pub async fn create(conns: &[&str], id: &str, made: &mut Vec<String>) -> Result<()> {
+    for conn in conns {
+        let db = name(&for_env(conn, id)?).context("no database name")?;
+        // Plain letters, digits, - and _ (checked in `for_env`), so quoting is enough.
+        connect(conn)
+            .await?
+            .batch_execute(&format!("CREATE DATABASE \"{db}\" TEMPLATE template0"))
+            .await
+            .with_context(|| format!("make database {db}"))?;
+        made.push(db);
+    }
+    Ok(())
+}
+
+/// Drop databases that [`create`] just made for an environment that failed.
+pub async fn drop_new(conn: &str, made: &[String]) {
+    let Ok(c) = connect(conn).await else { return };
+    for db in made {
+        if let Err(e) = c
+            .batch_execute(&format!("DROP DATABASE IF EXISTS \"{db}\" WITH (FORCE)"))
+            .await
+        {
+            tracing::warn!(database = %db, error = %e, "cannot drop the database of a failed environment");
+        }
+    }
+}
+
+/// Fill a new configuration database from that of another environment: always the
+/// accounts, and with `copy` everything an engineer made. Returns codes of remarks for
+/// the screen (`envs.note.<code>`).
+pub async fn fill(
+    from: &str,
+    to: &str,
+    copy: bool,
+    meta: &Meta,
+    user: &str,
+) -> Result<Vec<String>> {
+    let store = ConfigStore::connect(&expand_env(to)?).await?;
+    let mut src = connect(from).await?;
+    let mut dst = connect(to).await?;
+    for c in [&mut src, &mut dst] {
+        crate::users::migrate(c).await?;
+        crate::hmi::migrate(c).await?;
+        crate::hmi_object::migrate(c).await?;
+        crate::ide::migrate(c).await?;
+        crate::steptext::migrate(c).await?;
+        crate::trendlib::migrate_sets(c).await?;
+    }
+    let src = src
+        .build_transaction()
+        .isolation_level(tokio_postgres::IsolationLevel::RepeatableRead)
+        .read_only(true)
+        .start()
+        .await?;
+    let dst = dst.transaction().await?;
+    copy_table(&src, &dst, "app_user").await?;
+    let mut notes = Vec::new();
+    if copy {
+        for t in tables(&src, &dst).await? {
+            copy_table(&src, &dst, &t).await?;
+        }
+    }
+    dst.commit().await?;
+    if !copy {
+        return Ok(notes);
+    }
+    let model = store.configured().await?;
+    if meta.kind == EnvKind::Simulation {
+        // Safe: this environment only knows simulated PLCs. So it can run right away.
+        if !model.instances.is_empty() {
+            let comment = format!("Environment {}", meta.name);
+            if let Err(e) = store.deploy(&meta.id, user, Some(&comment), false).await {
+                tracing::warn!(environment = %meta.id, error = %e, "copy cannot be deployed");
+                notes.push("not_deployed".into());
+            }
+        }
+    } else {
+        // Two environments on one PLC: only when an engineer says so.
+        let devices: Vec<_> = model
+            .devices
+            .into_iter()
+            .filter(|d| d.enabled)
+            .map(|mut d| {
+                d.enabled = false;
+                d
+            })
+            .collect();
+        if !devices.is_empty() {
+            let changes = Changes {
+                devices,
+                ..Default::default()
+            };
+            store
+                .save(&changes, user, Some("Environment copied: PLCs off"))
+                .await?;
+            notes.push("devices_off".into());
+        }
+    }
+    Ok(notes)
+}
+
+type Tx<'a> = tokio_postgres::Transaction<'a>;
+
+/// Tables to copy, those that others refer to first.
+async fn tables(src: &Tx<'_>, dst: &Tx<'_>) -> Result<Vec<String>> {
+    const TABLES: &str = "SELECT c.relname::text FROM pg_class c
+          WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+            AND NOT c.relispartition";
+    let set = |rows: Vec<tokio_postgres::Row>| -> BTreeSet<String> {
+        rows.iter().map(|r| r.get(0)).collect()
+    };
+    let have = set(dst.query(TABLES, &[]).await?);
+    let mut todo = set(src.query(TABLES, &[]).await?);
+    todo.retain(|t| !NOT_COPIED.contains(&t.as_str()));
+    if let Some(t) = todo.iter().find(|t| !have.contains(*t)) {
+        // Better no copy than one that silently misses something.
+        bail!("table `{t}` of the configuration database cannot be copied");
+    }
+    let mut needs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for r in dst
+        .query(
+            "SELECT conrelid::regclass::text, confrelid::regclass::text FROM pg_constraint
+              WHERE contype = 'f' AND conrelid <> confrelid",
+            &[],
+        )
+        .await?
+    {
+        needs.entry(r.get(0)).or_default().insert(r.get(1));
+    }
+    let mut out = Vec::new();
+    while !todo.is_empty() {
+        let Some(next) = todo
+            .iter()
+            .find(|t| {
+                needs
+                    .get(*t)
+                    .is_none_or(|n| n.iter().all(|x| !todo.contains(x)))
+            })
+            .cloned()
+        else {
+            bail!("tables of the configuration database refer to each other in a circle");
+        };
+        todo.remove(&next);
+        out.push(next);
+    }
+    Ok(out)
+}
+
+/// Copy all rows of a table (both databases have the same migrations).
+async fn copy_table(src: &Tx<'_>, dst: &Tx<'_>, table: &str) -> Result<()> {
+    let ident: String = dst
+        .query_one("SELECT quote_ident($1)", &[&table])
+        .await?
+        .get(0);
+    let columns: Vec<String> = dst
+        .query(
+            "SELECT quote_ident(attname) FROM pg_attribute
+              WHERE attrelid = $1::text::regclass AND attnum > 0 AND NOT attisdropped
+                AND attgenerated = '' ORDER BY attnum",
+            &[&ident],
+        )
+        .await?
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    let list = columns.join(", ");
+    let insert = format!(
+        "INSERT INTO {ident} ({list}) OVERRIDING SYSTEM VALUE
+         SELECT {list} FROM jsonb_populate_recordset(NULL::{ident}, $1)"
+    );
+    let read = src
+        .prepare(&format!("SELECT to_jsonb(t) FROM {ident} t"))
+        .await?;
+    let portal = src.bind(&read, &[]).await?;
+    loop {
+        let rows = src.query_portal(&portal, 500).await?;
+        if rows.is_empty() {
+            break;
+        }
+        let rows: Vec<Value> = rows.iter().map(|r| r.get(0)).collect();
+        dst.execute(&insert, &[&Value::Array(rows)])
+            .await
+            .with_context(|| format!("copy table {table}"))?;
+    }
+    // New rows must not get a number that a copied row already has.
+    for r in dst
+        .query(
+            "SELECT format('SELECT setval(%L, max(%I)) FROM %s HAVING max(%I) IS NOT NULL',
+                           pg_get_serial_sequence($1, attname), attname, $1, attname)
+               FROM pg_attribute
+              WHERE attrelid = $1::text::regclass AND attnum > 0 AND NOT attisdropped
+                AND pg_get_serial_sequence($1, attname) IS NOT NULL",
+            &[&ident],
+        )
+        .await?
+    {
+        dst.batch_execute(r.get(0)).await?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ferrum_core::DataType;
+    use ferrum_model::{Attribute, Device, DeviceKind, EquipmentLevel, Instance, Template};
+
+    #[test]
+    fn database_names() {
+        let c = "host=h password=dbname=x dbname=ferrum_config user=u";
+        assert_eq!(name(c).as_deref(), Some("ferrum_config"));
+        assert_eq!(
+            for_env(c, "sim").ok().as_deref(),
+            Some("host=h password=dbname=x dbname=ferrum_config_sim user=u")
+        );
+        assert_eq!(
+            for_env("postgres://u:${P}@h:5432/cfg?sslmode=disable", "sim")
+                .ok()
+                .as_deref(),
+            Some("postgres://u:${P}@h:5432/cfg_sim?sslmode=disable")
+        );
+        assert!(for_env("host=h", "sim").is_err());
+        assert!(for_env("dbname='a b'", "sim").is_err());
+    }
+
+    /// Needs FERRUM_TEST_PG with a role that may make databases; skipped otherwise.
+    #[tokio::test]
+    async fn copy_is_complete_and_separate() -> Result<()> {
+        let Ok(base) = std::env::var("FERRUM_TEST_PG") else {
+            return Ok(());
+        };
+        let run = format!("envtest{}", std::process::id());
+        let mut made = Vec::new();
+        let result = async {
+            create(&[&base], &run, &mut made).await?;
+            let from = for_env(&base, &run)?;
+            let store = ConfigStore::connect(&from).await?;
+            let changes = Changes {
+                templates: vec![Template::new("Tank", EquipmentLevel::Unit)
+                    .attr(Attribute::new("PV", DataType::Real).io("DB1.DBD0"))],
+                devices: vec![Device {
+                    name: "PLC1".into(),
+                    kind: DeviceKind::S7 {
+                        address: "10.0.0.1".into(),
+                        rack: 0,
+                        slot: 2,
+                        pdu_size: None,
+                    },
+                    scan_groups: [("default".to_string(), 1000)].into(),
+                    enabled: true,
+                }],
+                instances: vec![Instance::new("TA1", "Tank").on_device("PLC1")],
+                ..Default::default()
+            };
+            store.save(&changes, "eng", None).await?;
+            store.deploy("demo", "eng", None, false).await?;
+
+            for (kind, suffix) in [(EnvKind::Simulation, "s"), (EnvKind::Test, "t")] {
+                let id = format!("{run}_{suffix}");
+                create(&[&base], &id, &mut made).await?;
+                let to = for_env(&base, &id)?;
+                let meta = Meta {
+                    id: id.clone(),
+                    name: "Copy".into(),
+                    kind,
+                    port: 1,
+                    enabled: true,
+                    created_by: "eng".into(),
+                    created_at: chrono::Utc::now(),
+                };
+                let notes = fill(&from, &to, true, &meta, "eng").await?;
+                let copy = ConfigStore::connect(&to).await?;
+                let m = copy.configured().await?;
+                assert_eq!(m.instances.len(), 1);
+                assert!(copy.latest_deployment("demo").await?.is_none());
+                if kind == EnvKind::Simulation {
+                    // Runs at once; the PLC keeps its settings, the runtime redirects it.
+                    assert!(notes.is_empty(), "{notes:?}");
+                    assert!(copy.latest_deployment(&id).await?.is_some());
+                } else {
+                    assert_eq!(notes, ["devices_off"]);
+                    assert!(m.devices.iter().all(|d| !d.enabled));
+                    assert!(copy.latest_deployment(&id).await?.is_none());
+                }
+                // A change in the copy stays there.
+                let del = Changes {
+                    delete_instances: vec!["TA1".into()],
+                    ..Default::default()
+                };
+                copy.save(&del, "eng", None).await?;
+                assert_eq!(store.configured().await?.instances.len(), 1);
+            }
+            Ok(())
+        }
+        .await;
+        drop_new(&base, &made).await;
+        result
+    }
+}

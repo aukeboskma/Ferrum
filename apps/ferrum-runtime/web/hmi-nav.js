@@ -126,17 +126,17 @@
 
   // ---------------------------------------------------------------- popups
   async function openPopup(a, ev) {
-    const name = a.target, key = 'popup:' + name;
+    const name = a.target, key = 'popup:' + name + '/' + (a.object || '');
     if (openFps.has(key)) { openFps.get(key).node.style.zIndex = 11 + openFps.size; return; }
     let pdoc;
-    try { pdoc = (await api('/api/hmi/doc?kind=display&name=' + encodeURIComponent(name))).doc; } catch (e) { toast(T('hmi.load_failed', { msg: e.message })); return; }
+    try { pdoc = (await api('/api/hmi/doc?kind=display&name=' + encodeURIComponent(name))).doc; pdoc = H.forObject(pdoc, a.object); } catch (e) { toast(T('hmi.load_failed', { msg: e.message })); return; }
     const c = $('#canvas'), cr = c.getBoundingClientRect();
     // Real size, smaller if it does not fit in the canvas.
     const s = Math.min(1, (cr.width - 40) / pdoc.width, (cr.height - 80) / pdoc.height);
     const w = Math.round(pdoc.width * s), hh = Math.round(pdoc.height * s);
     const node = mk('div', { class: 'fp hmi-popup' });
     const x0 = mk('button', { title: T('common.close') }, '✕');
-    const head = mk('div', { class: 'fp-head' }, mk('b', {}, a.title ? H.L(a, 'title') : (H.L(pdoc, 'title') || name)), x0);
+    const head = mk('div', { class: 'fp-head' }, mk('b', {}, a.title ? H.L(a, 'title') : (H.L(pdoc, 'title') || name) + (a.object ? ' · ' + a.object : '')), x0);
     const svg = document.createElementNS(H.NS, 'svg'); svg.style.width = w + 'px'; svg.style.height = hh + 'px';
     const body = mk('div', { class: 'pop-body' }, svg);
     node.append(head, body); c.appendChild(node);

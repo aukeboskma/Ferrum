@@ -93,6 +93,8 @@ pub struct Live {
 pub struct ObjectInfo {
     pub name: String,
     pub template: String,
+    /// Its template and the ones that is derived from, nearest first.
+    pub templates: Vec<String>,
     pub template_version: String,
     pub version: String,
     pub parent: Option<String>,
@@ -281,6 +283,8 @@ pub struct ApiState {
     pub i18n: Arc<crate::i18n::Catalogs>,
     /// MQTT topic prefix of this node (to show topics in the engineering screen).
     pub mqtt_prefix: Option<String>,
+    /// This environment, and the manager of the others.
+    pub environments: Arc<crate::environments::Environments>,
 }
 
 type St = Arc<ApiState>;
@@ -301,10 +305,13 @@ pub fn router(state: St) -> Router {
         .route("/api/alarms/ack", post(ack))
         .route("/api/alarms/journal", get(journal))
         .merge(crate::eng::routes())
+        .merge(crate::environments::routes())
         .merge(crate::trend::routes())
         .merge(crate::i18n::routes())
         .merge(crate::hmi::routes())
+        .merge(crate::hmi_manage::routes())
         .merge(crate::hmi_object::routes())
+        .merge(crate::ide::routes())
         .merge(crate::parameters::routes())
         .merge(crate::session::routes())
         .merge(crate::users::routes())
