@@ -224,11 +224,14 @@ fn condition_attributes(instances: &[Instance], template: &str) -> Vec<Attribute
 }
 
 fn template_attribute(s: &Spec) -> Attribute {
-    let mut a = attribute(s.name, s.kind);
-    if s.name == "C" {
-        a = a.simulated_command(crate::commands::phase("State"));
-    }
-    finish(a, s.unit, s.role, s.historize, s.deadband, s.description)
+    finish(
+        attribute(s.name, s.kind),
+        s.unit,
+        s.role,
+        s.historize,
+        s.deadband,
+        s.description,
+    )
 }
 
 /// Phase prefixes of a unit DB in the order of the DB: `X_C` with `X_PL` and `X_HMI`.

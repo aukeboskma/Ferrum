@@ -347,6 +347,13 @@ pub(crate) fn finish(
         a = a.deadband(d);
     }
     a.description = desc.to_string();
+    // The command word of a phase: `<phase>_C`, or `C` when the phase is an object itself.
+    if let Some(p) = a.name.strip_suffix('C') {
+        if p.is_empty() || p.ends_with('_') {
+            let command = commands::phase(&format!("{p}State"));
+            a = a.simulated_command(command);
+        }
+    }
     a
 }
 
@@ -517,9 +524,6 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
                 "C" => "Phase command (CtrlID << 16 | operator id)",
                 _ => "",
             };
-            if *suffix == "C" {
-                a = a.simulated_command(commands::phase(&format!("{p}_State")));
-            }
             tank = tank.attr(finish(a, "", *role, *hist, None, desc));
             phase_rel.push((
                 name,
@@ -632,10 +636,7 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
     let mut line = Template::new(LINE, EquipmentLevel::Unit).param("db");
     line.description = "Line or production unit (unit DB)".into();
     for s in LINE_UNIT {
-        let mut a = attribute(s.name, s.kind);
-        if let Some(p) = s.name.strip_suffix("_C") {
-            a = a.simulated_command(commands::phase(&format!("{p}_State")));
-        }
+        let a = attribute(s.name, s.kind);
         line = line.attr(finish(
             a,
             s.unit,
