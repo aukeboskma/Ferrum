@@ -167,7 +167,7 @@
       "inherit": "Attributen, parameters en scripts van de oudertemplate worden geërfd.",
       "inst_name": "Wordt het voorvoegsel van de tags, bv. P101 → P101.Running.",
       "ip": "Adres van de CP (of CPU met PN-poort).",
-      "isa95": "ISA-95-boom: alleen objecten van een hoger niveau worden getoond.",
+      "isa95": "ISA-95-boom: alleen objecten van een hoger niveau worden getoond. Een control module mag ook onder een andere control module.",
       "params": "Elke instantie moet deze invullen; gebruik ze in adressen als {db} of {base+4}.",
       "rack": "S7-300: meestal 0/2. S7-400: kijk in HW Config welke slot de CPU heeft.",
       "tpl_name": "Begint met een letter; letters, cijfers, _ en -."

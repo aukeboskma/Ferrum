@@ -416,7 +416,7 @@ function instanceForm(i) {
       ${field(T('eng.f.name'), `<input id="f-name" value="${esc(i.name)}" ${S.isNew ? '' : 'disabled'}>`, S.isNew ? T('eng.hint.inst_name') : '')}
       ${field(T('eng.f.template'), `<select id="f-template">${opt('', i.template, T('eng.choose_opt'))}${tpls.map(t => opt(t.name, i.template, `${t.name} (${levelName(t.level)})`)).join('')}</select>`)}
       ${field(T('eng.f.description'), `<span style="display:flex;gap:6px"><input id="f-description" value="${esc(i.description || '')}" style="flex:1">${trButton('desc', 0, i.description_i18n)}</span>`)}
-      ${field(T('eng.f.parent_obj'), `<select id="f-parent">${opt('', i.parent, T('eng.top_opt'))}${parents.map(p => { const pl = find('templates', p.template)?.level; const ok = !tl || !pl || LEVELS.indexOf(pl) < LEVELS.indexOf(tl); return ok ? opt(p.name, i.parent, `${p.name} (${levelName(pl)})`) : ''; }).join('')}</select>`, T('eng.hint.isa95'))}
+      ${field(T('eng.f.parent_obj'), `<select id="f-parent">${opt('', i.parent, T('eng.top_opt'))}${parents.map(p => { const pl = find('templates', p.template)?.level; const ok = !tl || !pl || LEVELS.indexOf(pl) < LEVELS.indexOf(tl) || (pl === 'control_module' && tl === pl); return ok ? opt(p.name, i.parent, `${p.name} (${levelName(pl)})`) : ''; }).join('')}</select>`, T('eng.hint.isa95'))}
       ${field(T('eng.f.plc'), `<select id="f-device">${opt('', i.device, T('eng.none_opt'))}${list('devices').map(d => opt(d.name, i.device, `${d.name} (${d.address})`)).join('')}</select>`)}
       ${params.map(p => field(`${T('eng.f.parameter')} <code>${esc(p)}</code>`, `<input data-p="${esc(p)}" value="${esc((i.parameters || {})[p] ?? '')}">`)).join('')}
     </div>

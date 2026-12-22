@@ -167,7 +167,7 @@
       "inherit": "Attributes, parameters and scripts of the parent template are inherited.",
       "inst_name": "Becomes the prefix of the tags, e.g. P101 → P101.Running.",
       "ip": "Address of the CP (or CPU with PN port).",
-      "isa95": "ISA-95 tree: only objects of a higher level are shown.",
+      "isa95": "ISA-95 tree: only objects of a higher level are shown. A control module may also be in another control module.",
       "params": "Every instance must fill these in; use them in addresses as {db} or {base+4}.",
       "rack": "S7-300: usually 0/2. S7-400: check the CPU slot in HW Config.",
       "tpl_name": "Starts with a letter; letters, digits, _ and -."

@@ -15,6 +15,7 @@ use ferrum_s7::S7Address;
 use serde::Serialize;
 
 use crate::awl::DbLayout;
+use crate::control_modules;
 use crate::units::{Conversion, Options};
 
 /// One parameter of one object.
@@ -116,8 +117,16 @@ pub fn list(
 ///
 /// Objects with the same members at the same offsets share a template (`TP_Valve_Par`,
 /// `TP_TA_Par`, ...). An object is called `<device>_Par`, so that `PV300621` itself stays
-/// free for the valve.
-pub fn library(params: &[Parameter], opts: &Options) -> Conversion {
+/// free for the valve. The name does not depend on the parent: the backups are stored
+/// under it, so a library with parents can be loaded over one without.
+///
+/// `parent` gives the object to put the parameters of a device under, from the DB and
+/// [`Parameter::object`] (see [`status_object`]); without one they go in the area.
+pub fn library(
+    params: &[Parameter],
+    opts: &Options,
+    parent: impl Fn(&str, &str) -> Option<String>,
+) -> Conversion {
     let mut objects: BTreeMap<(&str, &str), Vec<&Parameter>> = BTreeMap::new();
     for p in params.iter().filter(|p| !p.counter) {
         objects.entry((&p.db, &p.object)).or_default().push(p);
@@ -187,10 +196,31 @@ pub fn library(params: &[Parameter], opts: &Options) -> Conversion {
             .on_device(&opts.device)
             .param("db", list[0].at.db)
             .param("base", base);
-        i.parent.clone_from(&opts.area);
+        i.parent = parent(db, object).or_else(|| opts.area.clone());
         out.instances.push(i);
     }
     out
+}
+
+/// The object with the status of the device or unit that the parameters are of:
+/// `PV300621` for its struct in `Valve_Par_300-302`, `TA100100` for `TA100100_Par`.
+pub fn status_object(
+    units: &[Instance],
+    modules: &control_modules::Conversion,
+    db: &str,
+    object: &str,
+) -> Option<String> {
+    if is_unit_db(db) {
+        let unit = db.split('_').next()?;
+        return units
+            .iter()
+            .find(|i| i.name.eq_ignore_ascii_case(unit))
+            .map(|i| i.name.clone());
+    }
+    let (kind, _) = db.split_once("_Par")?;
+    modules
+        .object_name(&format!("{kind}_S"), object)
+        .map(str::to_string)
 }
 
 /// `Valve_Par_110xxx` -> `Valve_Par`, `TA100100_Par` -> `TA_Par`.
@@ -424,6 +454,7 @@ END_DATA_BLOCK
                 device: "PLC1".into(),
                 area: None,
             },
+            |_, _| None,
         );
         // Both valves share one template.
         let names: Vec<_> = lib.templates.iter().map(|t| t.name.as_str()).collect();
@@ -441,6 +472,54 @@ END_DATA_BLOCK
         assert_eq!(got, want.map(|p| p.address.clone()).collect());
         assert!(tags.iter().any(|t| t.name == "TA100100_Par.Lim_2"));
         assert!(!tags.iter().any(|t| t.name.contains("op_count")));
+    }
+
+    #[test]
+    fn parameters_go_under_the_object_with_the_status() {
+        let mut modules = control_modules::Conversion::default();
+        for (db, tag, name) in [
+            ("Valve_S", "PV300621", "pv300621"),
+            ("AI_S", "FT100101", "FT100101"),
+            ("FQ_S", "FT100101", "FT100101_FQ"),
+        ] {
+            modules.report.push(control_modules::KindReport {
+                db: db.into(),
+                names: [(tag.to_string(), name.to_string())].into(),
+                ..Default::default()
+            });
+        }
+        let units = [Instance::new("TA100100", "TP_Tank")];
+        let under = |db: &str, object: &str| status_object(&units, &modules, db, object);
+        assert_eq!(
+            under("Valve_Par_300-302", "PV300621").as_deref(),
+            Some("pv300621")
+        );
+        assert_eq!(under("AI_Par", "FT100101").as_deref(), Some("FT100101"));
+        assert_eq!(under("FQ_Par", "FT100101").as_deref(), Some("FT100101_FQ"));
+        assert_eq!(
+            under("TA100100_Par", "TA100100").as_deref(),
+            Some("TA100100")
+        );
+        assert_eq!(under("WW200500_Recipes", "WW200500"), None);
+        assert_eq!(under("Valve_Par_300-302", "Reset_227K1"), None);
+
+        let list = params(|d| is_parameter_db(&d.name));
+        let opts = Options {
+            device: "PLC1".into(),
+            area: Some("Hall".into()),
+        };
+        let loose = library(&list, &opts, |_, _| None);
+        let lib = library(&list, &opts, under);
+        let names = |c: &Conversion| -> Vec<String> {
+            c.instances.iter().map(|i| i.name.clone()).collect()
+        };
+        assert_eq!(names(&loose), names(&lib));
+        let parent = |n: &str| {
+            let i = lib.instances.iter().find(|i| i.name == n);
+            i.and_then(|i| i.parent.clone())
+        };
+        assert_eq!(parent("PV300621_Par").as_deref(), Some("pv300621"));
+        assert_eq!(parent("Reset_227K1_Par").as_deref(), Some("Hall"));
     }
 
     #[test]
