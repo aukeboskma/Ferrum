@@ -152,6 +152,24 @@ enum Cmd {
         /// Output file (default: standard output).
         #[arg(long)]
         csv: Option<PathBuf>,
+        /// Tetra Pak PlantMaster program: write templates and instances for tanks, lines
+        /// and transfers to this JSON file (for `ferrum import`) instead of a tag CSV.
+        #[arg(long)]
+        plantmaster: Option<PathBuf>,
+        /// PLC name for the instances (with --plantmaster).
+        #[arg(long, default_value = "PLC1")]
+        device: String,
+        /// Area instance to put tanks and lines in (with --plantmaster).
+        #[arg(long)]
+        area: Option<String>,
+        /// PLC IP address: also write the device (with --plantmaster).
+        #[arg(long)]
+        address: Option<String>,
+        /// PLC rack and slot (S7-400 CPUs are usually in slot 3).
+        #[arg(long, default_value_t = 0)]
+        rack: u8,
+        #[arg(long, default_value_t = 3)]
+        slot: u8,
     },
     /// Which object versions a node reports as running.
     Running {
@@ -175,8 +193,35 @@ async fn main() -> Result<()> {
         operands,
         group,
         csv,
+        plantmaster,
+        device,
+        area,
+        address,
+        rack,
+        slot,
     } = &cli.cmd
     {
+        if let Some(out) = plantmaster {
+            let plc = address.as_ref().map(|a| ferrum_model::Device {
+                name: device.clone(),
+                kind: ferrum_model::DeviceKind::S7 {
+                    address: a.clone(),
+                    rack: *rack,
+                    slot: *slot,
+                    pdu_size: None,
+                },
+                scan_groups: [("default".to_string(), 1000)].into(),
+                enabled: true,
+            });
+            return step7_plantmaster(
+                sources,
+                symbols.as_deref(),
+                out,
+                device,
+                area.as_deref(),
+                plc,
+            );
+        }
         return step7(
             sources,
             symbols.as_deref(),
@@ -650,6 +695,76 @@ fn step7(
         }
         None => print!("{out}"),
     }
+    Ok(())
+}
+
+/// `ferrum step7 --plantmaster`: Tetra Pak tanks, lines and transfers as a library JSON.
+fn step7_plantmaster(
+    sources: &[PathBuf],
+    symbols: Option<&std::path::Path>,
+    out: &std::path::Path,
+    device: &str,
+    area: Option<&str>,
+    plc: Option<ferrum_model::Device>,
+) -> Result<()> {
+    use ferrum_step7::{plantmaster, symbols as sym, Source};
+    let Some(symbols) = symbols else {
+        bail!("--plantmaster needs --symbols (DB numbers and xfer FB names)");
+    };
+    let symbols = sym::parse(&read_text(symbols)?);
+    let mut src = Source::default();
+    for p in sources {
+        src.add(&read_text(p)?)
+            .with_context(|| format!("{}", p.display()))?;
+    }
+    let (dbs, problems) = ferrum_step7::layouts(&src, &symbols);
+    for p in &problems {
+        eprintln!("warning: {p}");
+    }
+    let opts = plantmaster::Options {
+        device: device.to_string(),
+        area: area.map(str::to_string),
+    };
+    let mut conv = plantmaster::convert(&dbs, &symbols, &opts);
+    conv.devices.extend(plc);
+    let r = &conv.report;
+    println!(
+        "{} tanks, {} lines ({} with a DB layout), {} transfers",
+        r.tanks, r.lines, r.lines_with_layout, r.xfers
+    );
+    if r.lines > r.lines_with_layout {
+        println!(
+            "  lines without a DB in the sources (no addresses yet): {}",
+            r.lines - r.lines_with_layout
+        );
+    }
+    if !r.unknown_lines.is_empty() {
+        println!(
+            "  lines without a DB symbol: {}",
+            r.unknown_lines.join(", ")
+        );
+    }
+    if !r.xfers_without_fb.is_empty() {
+        println!(
+            "  spare xfer structs without an FB (skipped): {}",
+            r.xfers_without_fb.join(", ")
+        );
+    }
+    if !r.overridden.is_empty() {
+        println!(
+            "  units with a different DB layout (I/O overrides): {}",
+            r.overridden.join(", ")
+        );
+    }
+    if !r.disconnected.is_empty() {
+        println!(
+            "  attributes the DB does not have: {}",
+            r.disconnected.len()
+        );
+    }
+    let json = serde_json::to_string_pretty(&conv).context("serialize")?;
+    std::fs::write(out, json).with_context(|| format!("write {}", out.display()))?;
+    println!("written to {} (load with `ferrum import`)", out.display());
     Ok(())
 }
 

@@ -191,6 +191,26 @@ window.FerrumHMI = (() => {
     { text: 'Reset', value: 8, allowedIn: [2, 9, 11] },
   ];
 
+  // ---- Tetra Pak PlantMaster (TPM6): the phase status word is _STD_PLI_Stat read as WORD,
+  // the command is CtrlID << 16 (operator id in the low word). See ferrum-step7 plantmaster.
+  const TP_STATES = [
+    { value: 512, text: 'Idle' }, { value: 1152, text: 'Running' }, { value: 2048, text: 'Complete' },
+    { value: 4224, text: 'Held' }, { value: 8192, text: 'Aborted' }, { value: 16384, text: 'Stopped' },
+  ];
+  const TP_COMMANDS = [
+    { text: 'Start', value: 65536, allowedIn: [512], confirm: true, interlocked: true },
+    { text: 'Hold', value: 262144, allowedIn: [1152] },
+    { text: 'Restart', value: 524288, allowedIn: [4224] },
+    { text: 'Finalize', value: 2097152, allowedIn: [1152, 4224], confirm: true },
+    { text: 'Stop', value: 4194304, allowedIn: [1152, 4224], confirm: true },
+    { text: 'Abort', value: 1048576, allowedIn: [1152, 4224], confirm: true, danger: true },
+    { text: 'Reset', value: 131072, allowedIn: [2048, 8192, 16384] },
+  ];
+  const tpPhase = (label, nl, p) => ({ label, label_i18n: { nl }, stateAttr: p + '_State', commandAttr: p + '_C',
+    states: TP_STATES, commands: TP_COMMANDS, interlocks: [
+      { text: 'No interlock', text_i18n: { nl: 'Geen interlock' }, when: [{ attr: p + '_IL', op: '==', value: false }] },
+      { text: 'No running fault', text_i18n: { nl: 'Geen running fault' }, when: [{ attr: p + '_RF', op: '==', value: false }] }] });
+
   // ---- Built-in faceplates ----
   const BUILTIN_FACEPLATES = {
     'Klep': {
@@ -279,6 +299,70 @@ window.FerrumHMI = (() => {
             { text: 'Request', text_i18n: { nl: 'Aanvragen' }, attr: 'Gevraagd', value: true, activeWhen: [{ attr: 'Gevraagd', op: '==', value: true }] },
             { text: 'Release', text_i18n: { nl: 'Vrijgeven' }, attr: 'Gevraagd', value: false, confirm: true, activeWhen: [{ attr: 'Gevraagd', op: '!=', value: true }] }] },
         ] },
+      ],
+    },
+    // Tetra Pak transfer: status from the _USR_Xfer struct in the tank DB. Requesting is
+    // the Acquire command (toggle, 16384 << 16) on Commando, which is read-only until
+    // the template allows writing.
+    'TP Xfer': {
+      title: '{object}', appliesTo: ['TP_Xfer'], builtin: true,
+      sections: [
+        { title: 'Status', controls: [
+          { id: 'c1', type: 'state', label: 'Transfer', label_i18n: { nl: 'Xfer' }, map: [
+            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Fault', text_i18n: { nl: 'Storing' }, color: C.alarm2 },
+            { when: [{ attr: 'Held', op: '==', value: true }], text: 'Held', color: '#2f6fb5' },
+            { when: [{ attr: 'Actief', op: '==', value: true }], text: 'Active', text_i18n: { nl: 'Actief' }, color: '#3f9a3f' },
+            { when: [{ attr: 'Geselecteerd', op: '==', value: true }], text: 'Selected', text_i18n: { nl: 'Geselecteerd' } },
+            { when: [{ attr: 'Gevraagd', op: '==', value: true }], text: 'Queued', text_i18n: { nl: 'Gevraagd (queue)' } },
+            { when: [], text: 'Free', text_i18n: { nl: 'Vrij' } }] },
+          { id: 'c2', type: 'value', label: 'Order', label_i18n: { nl: 'Volgorde' }, attr: 'Volgorde', decimals: 0 },
+          { id: 'c3', type: 'state', label: 'Interlock', map: [
+            { when: [{ attr: 'Interlock', op: '==', value: true }], text: 'Interlocked', text_i18n: { nl: 'Vergrendeld' }, color: C.alarm2 },
+            { when: [], text: 'Free', text_i18n: { nl: 'Vrij' } }] },
+          { id: 'c4', type: 'value', label: 'Amount', label_i18n: { nl: 'Hoeveelheid' }, attr: 'Hoeveelheid', decimals: 0 },
+          { id: 'c5', type: 'value', label: 'Target', label_i18n: { nl: 'Doel' }, attr: 'Doel', decimals: 0 },
+          { id: 'c6', type: 'value', label: 'Allocated (batch id)', label_i18n: { nl: 'Gealloceerd (batch-id)' }, attr: 'Gealloceerd', decimals: 0 },
+        ] },
+        { title: 'Control', title_i18n: { nl: 'Bediening' }, controls: [
+          { id: 'c7', type: 'buttons', label: 'Transfer', label_i18n: { nl: 'Xfer' }, buttons: [
+            { text: 'Request / release', text_i18n: { nl: 'Aanvragen / vrijgeven' }, attr: 'Commando', value: 1073741824, confirm: true }] },
+        ] },
+      ],
+    },
+    'TP Tank': {
+      title: '{object}', appliesTo: ['TP_Tank'], builtin: true, tabs: true, width: 520,
+      sections: [
+        { title: 'Values', title_i18n: { nl: 'Waarden' }, controls: [
+          { id: 'c1', type: 'value', label: 'Level', label_i18n: { nl: 'Niveau' }, attr: 'Level', decimals: 1 },
+          { id: 'c2', type: 'value', label: 'Volume', attr: 'Volume', decimals: 0 },
+          { id: 'c3', type: 'value', label: 'Weight', label_i18n: { nl: 'Gewicht' }, attr: 'Weight', decimals: 0 },
+          { id: 'c4', type: 'value', label: 'Temperature', label_i18n: { nl: 'Temperatuur' }, attr: 'Temp', decimals: 1 },
+          { id: 'c5', type: 'value', label: 'Material', label_i18n: { nl: 'Materiaal' }, attr: 'MaterialID', decimals: 0 },
+          { id: 'c6', type: 'value', label: 'Batch id', label_i18n: { nl: 'Batch-id' }, attr: 'BatchID', decimals: 0 },
+          { id: 'c7', type: 'value', label: 'Work id', label_i18n: { nl: 'Work-id' }, attr: 'WorkID', decimals: 0 },
+          { id: 'c8', type: 'value', label: 'Fill step', label_i18n: { nl: 'Stap vullen' }, attr: 'Fill_StepNo', steptext: true },
+          { id: 'c9', type: 'value', label: 'Empty step', label_i18n: { nl: 'Stap legen' }, attr: 'Empt_StepNo', steptext: true },
+        ] },
+        { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
+          { id: 'c10', type: 'phaselist', phases: [tpPhase('Fill', 'Vullen', 'Fill'), tpPhase('Empty', 'Legen', 'Empt'), tpPhase('Agitate', 'Roeren', 'Agit')] },
+        ] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c11', type: 'alarms' }, { id: 'c12', type: 'trend', attrs: ['Level', 'Temp'] }] },
+      ],
+    },
+    'TP Lijn': {
+      title: '{object}', appliesTo: ['TP_Lijn'], builtin: true, tabs: true, width: 560,
+      sections: [
+        { title: 'Production', title_i18n: { nl: 'Productie' }, controls: [
+          { id: 'c1', type: 'value', label: 'Step', label_i18n: { nl: 'Stap' }, attr: 'Prod_StepNo', steptext: true },
+          { id: 'c2', type: 'value', label: 'Material', label_i18n: { nl: 'Materiaal' }, attr: 'MaterialID', decimals: 0 },
+          { id: 'c3', type: 'value', label: 'Batch id', label_i18n: { nl: 'Batch-id' }, attr: 'BatchID', decimals: 0 },
+          { id: 'c4', type: 'routes', label: 'Source', label_i18n: { nl: 'Bron' }, pattern: '*_{object}_Xfer', select: 'Commando', selectValue: 1073741824, deselectValue: 1073741824, checked: 'Acquired', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Interlock', op: '==', value: false }] },
+          { id: 'c5', type: 'routes', label: 'Destination', label_i18n: { nl: 'Bestemming' }, pattern: '{object}_*_Xfer', select: 'Commando', selectValue: 1073741824, deselectValue: 1073741824, checked: 'Acquired', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Interlock', op: '==', value: false }] },
+        ] },
+        { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
+          { id: 'c6', type: 'phaselist', phases: [tpPhase('Production', 'Productie', 'Prod')] },
+        ] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c7', type: 'alarms' }, { id: 'c8', type: 'trend', attrs: ['Prod_StepNo'] }] },
       ],
     },
     // A line (route) in the style of the tank/line matrix: sources and destinations are
@@ -815,12 +899,14 @@ window.FerrumHMI = (() => {
               h('span', 'fp-route-name', it.text, r);
               const blk = h('span', 'fp-blocked', '⛔', r);
               const sel = tagOf(it.object, c.select || 'Gevraagd');
+              // What shows the tick can differ from what is written (e.g. a command word).
+              const chk = c.checked ? tagOf(it.object, c.checked) : sel;
               cb.onchange = () => { const on = cb.checked; cb.checked = !on; ctx.write(sel, on ? (c.selectValue ?? true) : (c.deselectValue ?? false), { text: `${label || T('hmi.fp.route')}: ${it.text} ${on ? T('hmi.fp.select') : T('hmi.fp.deselect')}`, confirm: !!c.confirm }); };
-              return { it, cb, prio, blk, r, sel };
+              return { it, cb, prio, blk, r, sel, chk };
             });
             updaters.push(() => {
               for (const x of rows) {
-                const v = ctx.value(x.sel)?.v;
+                const v = ctx.value(x.chk)?.v;
                 const on = v === true || (typeof v === 'number' && v !== 0);
                 x.cb.checked = on; x.r.classList.toggle('on', on);
                 const p = c.prio ? ctx.value(tagOf(x.it.object, c.prio))?.v : null;

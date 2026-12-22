@@ -16,6 +16,12 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
+- `ferrum step7 --plantmaster`: Tetra Pak PlantMaster-programma's (TPM6) worden
+  templates `TP_Tank`, `TP_Lijn` en `TP_Xfer` met objecten op de echte adressen uit de
+  AWL (xfer-status uit de `_USR_Xfer`-structs in het tank-DB, fasestatus als woord,
+  stap, WorkID, BatchID). Afwijkende DB's krijgen I/O-overrides. Ingebouwde faceplates
+  *TP Tank*, *TP Lijn* en *TP Xfer*; `routes` kan met `checked` een ander attribuut voor
+  het vinkje lezen dan het schrijft. Zie `docs/plantmaster.md`.
 - Store-and-forward naar schijf (nieuwe crate `ferrum-spool`, `[storage] spool_dir`):
   procesdata, alarmovergangen en audit-events die hun database niet bereiken gaan naar
   de lokale schijf en worden later in volgorde weggeschreven, ook na een herstart.

@@ -6,8 +6,12 @@
 //! * the symbol table (Symbol Editor > Export: `.SDF`, `.ASC` or `.SEQ`), see [`symbols`];
 //! * AWL sources of UDTs, DBs and FBs (Generate Source), see [`awl`], from which every DB
 //!   member gets its absolute address.
+//!
+//! [`plantmaster`] turns the layouts of a Tetra Pak PlantMaster program into Ferrum
+//! templates and instances for tanks, lines and transfers.
 
 pub mod awl;
+pub mod plantmaster;
 pub mod symbols;
 
 pub use awl::{layouts, AwlError, DbLayout, Member, Source};

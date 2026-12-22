@@ -534,6 +534,8 @@ function addSymbol(sym, obj, x, y) {
 // ISA-88 colours for a status square fed by a phase state: running green, paused and
 // held blue, stopped/aborted red, the rest grey.
 const CARD_STATUS = [{ value: 1, text: '', color: '#5cb85c' }, { value: 4, text: '', color: '#2f6fb5' }, { value: 6, text: '', color: '#2f6fb5' }, { value: 9, text: '', color: '#d4202a' }, { value: 11, text: '', color: '#d4202a' }];
+// Tetra Pak PlantMaster phase status word (_STD_PLI_Stat as WORD): Running, Held, Aborted, Stopped.
+const CARD_STATUS_TP = [{ value: 1152, text: '', color: '#5cb85c' }, { value: 4224, text: '', color: '#2f6fb5' }, { value: 8192, text: '', color: '#d4202a' }, { value: 16384, text: '', color: '#d4202a' }];
 // A card in the style of a tank overview: status square from the state attribute,
 // level bar from a percentage, then the text attribute (product) and a few values
 // with their unit and without a label.
@@ -547,7 +549,7 @@ function defaultCard(obj, x, y, w) {
     .concat(own.filter(t => !isText(t) && t.data_type !== 'BOOL' && t !== state && t !== level).slice(0, 3)
       .map(t => ({ attr: attr(t), decimals: t.data_type === 'REAL' && !/^(kg|l|t)$/.test(t.unit || '') ? 1 : 0 })));
   const card = { type: 'card', object: obj || undefined, title: '{object}', x: snapG(x), y: snapG(y), w: w || 150, rows };
-  if (state) { card.statusAttr = attr(state); card.statusMap = clone(CARD_STATUS); }
+  if (state) { card.statusAttr = attr(state); card.statusMap = clone(objects.get(obj)?.template?.startsWith('TP_') ? CARD_STATUS_TP : CARD_STATUS); }
   if (level) card.level = { attr: attr(level), min: 0, max: 100 };
   return card;
 }
@@ -1127,7 +1129,7 @@ function controlEditor(sec, c, ci, re) {
     case 'interlocks': grid.append(h('label', {}, T('hmie.il.items')), ilEditor(c, 'items')); break;
     case 'routes':
       grid.append(...g(c, ['pattern', T('hmie.rt.pattern'), 'text', { placeholder: '*_{object}_Xfer' }], T('hmie.rt.pattern_help')),
-        ...g(c, ['select', T('hmie.rt.select'), 'text', { placeholder: 'Gevraagd' }]), ...g(c, ['prio', T('hmie.rt.prio'), 'text', { placeholder: 'Volgorde' }]),
+        ...g(c, ['select', T('hmie.rt.select'), 'text', { placeholder: 'Gevraagd' }]), ...g(c, ['checked', T('hmie.rt.checked'), 'text', { placeholder: T('hmie.rt.checked_ph') }]), ...g(c, ['prio', T('hmie.rt.prio'), 'text', { placeholder: 'Volgorde' }]),
         ...g(c, ['active', T('hmie.rt.active'), 'text', { placeholder: 'Actief' }]), ...g(c, ['available', T('hmie.rt.available'), 'conds', 'Vrij == true']),
         ...g(c, ['confirm', T('hmie.confirm'), 'check']));
       break;
