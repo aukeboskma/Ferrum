@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrum · Environments</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --unc:#a15c07; --sim:#7a3fc4; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --unc:#f0a33a; --sim:#b388f0; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  main { padding:24px 16px; max-width:900px; margin:0 auto; }
+  h2 { font-size:18px; margin:0 0 4px; }
+  .muted { color:var(--muted); }
+  .err { color:var(--bad); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .top { display:flex; gap:16px; align-items:flex-start; margin-bottom:16px; }
+  .top > div { flex:1; }
+  .env { background:var(--panel); border:1px solid var(--line); border-left:5px solid var(--muted); border-radius:8px; padding:14px 16px; margin-bottom:12px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .env.production { border-left-color:var(--good); } .env.test { border-left-color:var(--unc); } .env.simulation { border-left-color:var(--sim); }
+  .env .what { flex:1; min-width:240px; }
+  .env b { font-size:16px; }
+  .env .err { flex-basis:100%; margin:0; font-size:12px; font-family:ui-monospace, Consolas, monospace; }
+  .running { color:var(--good); } .failed { color:var(--bad); } .starting { color:var(--unc); }
+  .btn { display:inline-block; background:var(--accent); color:#fff; border:1px solid var(--accent); border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; text-decoration:none; }
+  .btn.sec { background:none; color:var(--text); border-color:var(--line); }
+  .btn.danger { background:none; color:var(--bad); border-color:var(--line); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 16px; margin-bottom:16px; }
+  code { display:block; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; margin:8px 0; overflow-x:auto; user-select:all; }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); width:480px; max-width:92vw; }
+  dialog h3 { margin:0 0 8px; }
+  dialog label.f { display:block; margin:12px 0 4px; color:var(--muted); font-size:12px; }
+  dialog input:not([type=radio]), dialog select { width:100%; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  .kind { display:flex; gap:8px; padding:6px 0; align-items:baseline; cursor:pointer; }
+  .kind small { display:block; color:var(--muted); }
+  dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ferrum</h1>
+  <span class="spacer"></span>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<main>
+  <div class="top">
+    <div><h2 data-i18n="envs.choose">Choose an environment</h2><span class="muted" data-i18n="envs.help"></span></div>
+    <button class="btn" id="new" hidden data-i18n="envs.new">New environment</button>
+  </div>
+  <div class="box" id="grant" hidden>
+    <span data-i18n="envs.grant"></span>
+    <code id="grant-cmd"></code>
+    <button class="btn sec" id="grant-done" data-i18n="envs.grant_done">Reload</button>
+  </div>
+  <p class="box" id="note" hidden></p>
+  <div id="list"></div>
+  <p class="err" id="err"></p>
+</main>
+
+<dialog id="dlg">
+  <form id="form">
+    <h3 id="dlg-title"></h3>
+    <label class="f" for="f-name" data-i18n="envs.name">Name</label>
+    <input id="f-name" maxlength="40" required autocomplete="off" data-i18n-ph="envs.name_ph">
+    <label class="f" data-i18n="envs.kind_label">Kind</label>
+    <div id="f-kinds"></div>
+    <div id="f-copy-row">
+      <label class="f" for="f-copy" data-i18n="envs.copied_from">Contents</label>
+      <select id="f-copy"></select>
+      <small class="muted" data-i18n="envs.copy_help"></small>
+    </div>
+    <p class="err" id="dlg-err"></p>
+    <p class="muted" id="busy" hidden data-i18n="envs.creating"></p>
+    <div class="row">
+      <button class="btn danger" type="button" id="remove" data-i18n="envs.remove">Remove…</button>
+      <span style="flex:1"></span>
+      <button class="btn sec" type="button" id="cancel" data-i18n="common.cancel">Cancel</button>
+      <button class="btn" id="ok"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="rm">
+  <form id="rm-form">
+    <h3 data-i18n="envs.remove">Remove…</h3>
+    <p id="rm-text"></p>
+    <input id="rm-name" autocomplete="off">
+    <p class="err" id="rm-err"></p>
+    <div class="row">
+      <button class="btn sec" type="button" id="rm-cancel" data-i18n="common.cancel">Cancel</button>
+      <button class="btn danger" data-i18n="envs.remove">Remove…</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KINDS = ['simulation', 'test', 'production'];
+let S = { environments: [] }, editing = null, timer = null;
+
+async function api(path, data) {
+  const r = await fetch(path, data ? { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) } : undefined);
+  const text = await r.text();
+  let b; try { b = JSON.parse(text); } catch { b = {}; }
+  if (!r.ok) throw new Error(b.error && I18n.has('envs.err.' + b.error) ? T('envs.err.' + b.error, { message: b.message || '' }) : text || r.status);
+  return b;
+}
+function link(e, path) {
+  const u = new URL(path, location.href); u.port = e.port; return u.href;
+}
+const eng = () => S.can_manage;
+
+async function load() {
+  clearTimeout(timer);
+  try { S = await api('/api/environments'); $('#err').textContent = ''; } catch (e) { $('#err').textContent = e.message; }
+  render();
+  if (S.environments.some(e => e.state === 'starting' || e.state === 'failed')) timer = setTimeout(load, 2000);
+}
+
+function render() {
+  if (S.manager === false) $('#note').hidden = false, $('#note').textContent = T('envs.intro_child');
+  $('#new').hidden = !eng(); $('#new').disabled = !!S.grant_sql;
+  $('#grant').hidden = !S.grant_sql;
+  if (S.grant_sql) $('#grant-cmd').textContent = `sudo -u postgres psql -c '${S.grant_sql}'`;
+  $('#list').innerHTML = S.environments.map(e => `
+    <div class="env ${esc(e.kind || '')}" data-id="${esc(e.id)}">
+      <div class="what"><b>${esc(e.name)}</b> ${e.this ? `<span class="muted">(${T('envs.here')})</span>` : ''}<br>
+        <span class="muted">${T('envs.kind.' + (e.kind || 'none'))}</span> · <span class="${esc(e.state)}">${T('envs.state.' + e.state)}</span></div>
+      ${e.state === 'running' ? `<a class="btn" href="${esc(link(e, '/eng'))}">${T('envs.open_eng')}</a><a class="btn sec" href="${esc(link(e, '/'))}">${T('envs.open_hmi')}</a>` : ''}
+      ${eng() && !e.this ? `<button class="btn sec" data-do="${e.state === 'stopped' ? 'start' : 'stop'}">${T(e.state === 'stopped' ? 'envs.start' : 'envs.stop')}</button>` : ''}
+      ${eng() ? `<button class="btn sec" data-do="edit">${T('envs.edit')}</button>` : ''}
+      ${e.error ? `<p class="err">${esc(e.error)}</p>` : ''}
+    </div>`).join('');
+}
+
+$('#list').onclick = async ev => {
+  const b = ev.target.closest('[data-do]'); if (!b) return;
+  const e = S.environments.find(x => x.id === b.closest('.env').dataset.id);
+  if (b.dataset.do === 'edit') return edit(e);
+  b.disabled = true;
+  try { await api('/api/environments/' + b.dataset.do, { id: e.id }); await load(); }
+  catch (x) { $('#err').textContent = x.message; b.disabled = false; }
+};
+
+function edit(e) {
+  editing = e;
+  $('#dlg-title').textContent = T(e ? 'envs.edit' : 'envs.new');
+  $('#ok').textContent = T(e ? 'common.save' : 'envs.create');
+  $('#f-name').value = e ? e.name : '';
+  const kinds = !e ? KINDS : e.kind === 'simulation' ? ['simulation'] : ['test', 'production'];
+  const cur = e ? e.kind : 'simulation';
+  $('#f-kinds').innerHTML = kinds.map(k => `<label class="kind"><input type="radio" name="kind" value="${k}" ${k === cur ? 'checked' : ''} required><span>${T('envs.kind.' + k)}<small>${T('envs.kind_help.' + k)}</small></span></label>`).join('');
+  $('#f-copy-row').hidden = !!e;
+  $('#f-copy').innerHTML = S.environments.map(x => `<option value="${esc(x.id)}">${esc(T('envs.copy', { name: x.name }))}</option>`).join('') + `<option value="">${T('envs.empty')}</option>`;
+  $('#remove').hidden = !e || e.this;
+  $('#dlg-err').textContent = ''; $('#busy').hidden = true; $('#ok').disabled = false;
+  $('#dlg').showModal();
+}
+$('#new').onclick = () => edit(null);
+$('#cancel').onclick = () => $('#dlg').close();
+$('#grant-done').onclick = () => location.reload();
+$('#form').onsubmit = async ev => {
+  ev.preventDefault();
+  const kind = document.querySelector('[name=kind]:checked').value, name = $('#f-name').value;
+  $('#ok').disabled = true; $('#busy').hidden = !!editing; $('#dlg-err').textContent = '';
+  try {
+    if (editing) {
+      await api('/api/environments/update', { id: editing.id, name, kind });
+      if (editing.this) return location.reload();
+    } else {
+      const r = await api('/api/environments/create', { name, kind, copy_from: $('#f-copy').value || null });
+      $('#note').hidden = !r.notes.length;
+      $('#note').textContent = r.notes.map(n => T('envs.note.' + n)).join(' ');
+    }
+    $('#dlg').close(); await load();
+  } catch (e) { $('#dlg-err').textContent = e.message; }
+  finally { $('#ok').disabled = false; $('#busy').hidden = true; }
+};
+$('#remove').onclick = () => {
+  $('#dlg').close();
+  $('#rm-text').textContent = T('envs.remove_help', { name: editing.name });
+  $('#rm-name').value = ''; $('#rm-err').textContent = '';
+  $('#rm').showModal();
+};
+$('#rm-cancel').onclick = () => $('#rm').close();
+$('#rm-form').onsubmit = async ev => {
+  ev.preventDefault();
+  try {
+    const r = await api('/api/environments/remove', { id: editing.id, confirm: $('#rm-name').value });
+    $('#rm').close(); $('#note').hidden = false;
+    $('#note').textContent = T('envs.removed', { names: r.databases.join(', ') });
+    await load();
+  } catch (e) { $('#rm-err').textContent = e.message; }
+};
+(async () => {
+  await I18n.init();
+  $('#lang').append(I18n.picker());
+  try { $('#who').textContent = (await api('/api/info')).user; } catch { /* shown by load */ }
+  await load();
+})();
+</script>
+</body>
+</html>

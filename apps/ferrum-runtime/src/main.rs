@@ -22,6 +22,7 @@ mod auth;
 mod batch;
 mod config;
 mod eng;
+mod environments;
 mod hmi;
 mod hmi_object;
 mod i18n;
@@ -32,6 +33,7 @@ mod mqtt;
 mod parameters;
 mod scripts;
 mod session;
+mod simplc;
 mod steptext;
 mod storage;
 mod tls;
@@ -295,6 +297,9 @@ async fn main() -> Result<()> {
         .await;
     info!(plcs = plan.drivers.len(), tags = tag_count, deployment = ?plan.deployment, "ferrum-runtime starting");
 
+    let environments = environments::Environments::new(&cfg);
+    session::set_environment(environments.id());
+    let simulator = environments.simulation().then(simplc::Simulator::default);
     let live = api::Live::new();
     storage::spawn_alarm_journal(
         &live,
@@ -326,7 +331,9 @@ async fn main() -> Result<()> {
             &historian_conn,
             &audit,
             &live,
+            simulator.as_ref(),
         )
+        .await
     } else {
         Vec::new()
     };
@@ -373,9 +380,12 @@ async fn main() -> Result<()> {
                 .map_or_else(|| "local".to_string(), |s| s.1.clone()),
             i18n: Arc::new(i18n::Catalogs::load(&cfg.i18n)?),
             mqtt_prefix: cfg.mqtt.as_ref().map(|m| m.prefix.clone()),
+            environments: environments.clone(),
         });
         users::spawn_refresh(state.clone());
         tls::serve(a, api::router(state)).await?;
+        // After this one listens, so a shared self-signed certificate exists.
+        environments.start_all().await;
     }
     if let Some((s, node, _)) = &store {
         if let Err(e) = s.report_running(node, &plan.running).await {
@@ -420,7 +430,7 @@ async fn main() -> Result<()> {
                             info!(group = %group, node = %me, "lease acquired: becoming ACTIVE");
                             active = true;
                             storage::restore_alarms(&live, &historian_conn).await;
-                            handles = start(max_interval, &plan, &historian, &historian_conn, &audit, &live);
+                            handles = start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await;
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             set_role(&live, true, true);
                             host = start_scripts(&plan, &cfg.scripts, true, &live, &script_tx);
@@ -466,7 +476,7 @@ async fn main() -> Result<()> {
                                 d.shutdown().await;
                             }
                             plan = p;
-                            handles = if active { start(max_interval, &plan, &historian, &historian_conn, &audit, &live) } else { Vec::new() };
+                            handles = if active { start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await } else { Vec::new() };
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
                             publisher = if active { mqtt.start(&plan.mqtt) } else { None };
@@ -487,6 +497,7 @@ async fn main() -> Result<()> {
     }
 
     info!("stopping");
+    environments.stop_all().await;
     stop_scripts(&mut host).await;
     for (_, d) in &handles {
         d.shutdown().await;
@@ -511,14 +522,16 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-/// Spawn drivers and their forwarding tasks.
-fn start(
+/// Spawn drivers and their forwarding tasks. With a `simulator` (a simulation environment)
+/// every driver gets a simulated PLC instead of the configured address.
+async fn start(
     max_interval: Duration,
     plan: &Plan,
     historian: &Historian,
     historian_conn: &str,
     audit: &Arc<Audit>,
     live: &Arc<api::Live>,
+    simulator: Option<&simplc::Simulator>,
 ) -> Vec<(String, S7Driver)> {
     let mut handles = Vec::new();
     // Batch context tags of all drivers go to one tracker; it stops with the drivers.
@@ -526,7 +539,14 @@ fn start(
     let batch_tx = (!plan.batch.is_empty()).then_some(batch_tx);
     for dcfg in &plan.drivers {
         let name = dcfg.name.clone();
-        let driver = S7Driver::spawn(dcfg.clone());
+        let dcfg = match simulator {
+            None => dcfg.clone(),
+            Some(s) => match s.redirect(dcfg.clone(), &plan.tags).await {
+                Some(d) => d,
+                None => continue,
+            },
+        };
+        let driver = S7Driver::spawn(dcfg);
         if let Some(tx) = batch_tx.clone() {
             let mut rx = driver.subscribe();
             tokio::spawn(async move {
@@ -623,6 +643,7 @@ async fn shutdown_signal() {
                 tokio::select! {
                     _ = tokio::signal::ctrl_c() => {}
                     _ = term.recv() => {}
+                    () = environments::manager_gone() => {}
                 }
             }
             Err(_) => {

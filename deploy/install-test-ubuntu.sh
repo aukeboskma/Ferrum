@@ -112,6 +112,8 @@ if [[ "$(q -c "SELECT 1 FROM pg_roles WHERE rolname = 'ferrum'")" != "1" ]]; the
 else
     q -c "ALTER ROLE ferrum PASSWORD '$FERRUM_DB_PASSWORD'"
 fi
+# Nodig om in het scherm omgevingen te maken; elke omgeving krijgt eigen databases.
+q -c "ALTER ROLE ferrum CREATEDB"
 for db in ferrum_history ferrum_audit ferrum_config ferrum_dwh ferrum_test; do
     [[ "$(q -c "SELECT 1 FROM pg_database WHERE datname = '$db'")" == "1" ]] || q -c "CREATE DATABASE $db OWNER ferrum"
     if [[ $TIMESCALE -eq 1 ]]; then

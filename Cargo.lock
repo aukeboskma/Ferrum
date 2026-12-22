@@ -789,6 +789,7 @@ dependencies = [
  "axum",
  "axum-server",
  "base64 0.22.1",
+ "bytes",
  "calamine",
  "chrono",
  "clap",
