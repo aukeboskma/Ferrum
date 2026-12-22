@@ -373,6 +373,66 @@
     },
     "versions": "Versies"
   },
+  "envs": {
+    "all": "Alle omgevingen",
+    "choose": "Kies een omgeving",
+    "copied_from": "Inhoud",
+    "copy": "Kopie van {name}",
+    "copy_help": "Kopieert templates, objecten, procesbeelden, trends en accounts. Historie en inlogsessies gaan niet mee. Daarna delen de omgevingen niets meer.",
+    "create": "Maken",
+    "creating": "Databases maken en starten. Dit duurt een paar seconden.",
+    "edit": "Wijzigen",
+    "empty": "Leeg (alleen de accounts)",
+    "err": {
+      "confirm": "De naam is niet gelijk.",
+      "exists": "Er is al een omgeving met deze naam.",
+      "failed": "Het is niet gelukt: {message}",
+      "kind_fixed": "Een simulatie blijft een simulatie, en een andere omgeving kan er geen worden.",
+      "name": "Geef een naam van hoogstens 40 tekens.",
+      "no_manager": "Omgevingen beheer je vanuit de eerste omgeving.",
+      "unknown": "Deze omgeving bestaat niet (meer)."
+    },
+    "grant": "Ferrum mag nog geen databases maken. Geef dit commando één keer op de server en laad deze pagina daarna opnieuw:",
+    "grant_done": "Opnieuw laden",
+    "help": "Omgevingen delen niets: geen templates, objecten, procesbeelden, IO, historie of gebruikers. Je logt per omgeving in.",
+    "here": "hier ben je nu",
+    "intro_child": "Omgevingen beheer je vanuit de eerste omgeving.",
+    "kind": {
+      "none": "Soort niet ingesteld",
+      "production": "Productie",
+      "simulation": "Simulatie",
+      "test": "Test"
+    },
+    "kind_help": {
+      "production": "De draaiende fabriek, met echte PLC's.",
+      "simulation": "Geen PLC. Ferrum bootst elke PLC na, dus een echte PLC wordt nooit benaderd. Dit kun je later niet wijzigen.",
+      "test": "Echte PLC's, bijvoorbeeld een test-PLC of een nieuwe afdeling."
+    },
+    "kind_label": "Soort",
+    "manage": "Beheren",
+    "name": "Naam",
+    "name_ph": "Bijvoorbeeld Simulatie, Test-PLC of Afdeling 2",
+    "new": "Nieuwe omgeving",
+    "note": {
+      "devices_off": "De PLC's in de kopie staan uit, zodat niet twee omgevingen met dezelfde PLC praten. Zet ze aan onder Engineering > PLC's.",
+      "not_deployed": "De gekopieerde objecten konden niet gedeployd worden. Kijk onder Engineering > Deploy."
+    },
+    "open": "Openen",
+    "open_eng": "Engineering",
+    "open_hmi": "Bedienen",
+    "remove": "Verwijderen…",
+    "remove_help": "De omgeving stopt en verdwijnt uit de lijst. De databases blijven op de server staan. Typ de naam {name} ter bevestiging.",
+    "removed": "Verwijderd. Deze databases staan nog op de server: {names}",
+    "start": "Starten",
+    "state": {
+      "failed": "start niet",
+      "running": "draait",
+      "starting": "start…",
+      "stopped": "gestopt"
+    },
+    "stop": "Stoppen",
+    "title": "Omgevingen"
+  },
   "hmi": {
     "alarms": "Alarmen",
     "button": "Knop",

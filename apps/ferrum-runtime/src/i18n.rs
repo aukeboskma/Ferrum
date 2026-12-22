@@ -310,6 +310,11 @@ mod tests {
         let pages = [
             ("index.html", include_str!("../web/index.html")),
             ("eng.html", include_str!("../web/eng.html")),
+            (
+                "environments.html",
+                include_str!("../web/environments.html"),
+            ),
+            ("environment.js", include_str!("../web/environment.js")),
             ("trend.html", include_str!("../web/trend.html")),
             ("trend-embed.js", include_str!("../web/trend-embed.js")),
             ("hmi.html", include_str!("../web/hmi.html")),

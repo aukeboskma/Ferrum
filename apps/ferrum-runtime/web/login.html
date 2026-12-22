@@ -23,6 +23,7 @@
 <body>
 <form id="f" autocomplete="on">
   <h1>Ferrum</h1>
+  <div id="env"></div>
   <p class="sub" data-i18n="session.title">Log in to continue</p>
   <label for="user" data-i18n="session.user">User name</label>
   <input id="user" name="username" autocomplete="username" autocapitalize="none" required autofocus>
@@ -33,6 +34,7 @@
   <div class="lang" id="lang"></div>
 </form>
 <script src="/i18n.js"></script>
+<script src="/environment.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
