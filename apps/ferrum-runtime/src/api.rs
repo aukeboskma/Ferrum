@@ -288,6 +288,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::trend::routes())
         .merge(crate::i18n::routes())
         .merge(crate::hmi::routes())
+        .merge(crate::hmi_object::routes())
         .merge(crate::session::routes())
         .merge(crate::users::routes())
         .layer(axum::middleware::from_fn_with_state(

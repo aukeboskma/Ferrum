@@ -25,45 +25,53 @@ impl Drop for Broker {
 }
 
 fn broker() -> Option<Broker> {
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .ok()?
-        .local_addr()
-        .ok()?
-        .port();
-    let dir = std::env::temp_dir().join(format!("ferrum-mqtt-test-{port}"));
-    std::fs::create_dir_all(&dir).ok()?;
-    let conf = dir.join("mosquitto.conf");
-    std::fs::write(
-        &conf,
-        format!("listener {port} 127.0.0.1\nallow_anonymous true\npersistence false\n"),
-    )
-    .ok()?;
-    let child = Command::new("mosquitto")
-        .arg("-c")
-        .arg(&conf)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
-    match child {
-        Ok(c) => {
-            wait_port(port);
-            Some(Broker(c, port))
-        }
-        Err(_) if std::env::var("FERRUM_MQTT_TEST_REQUIRE").is_ok() => {
-            panic!("mosquitto not installed")
-        }
-        Err(_) => None,
+    if Command::new("mosquitto").arg("-h").output().is_err() {
+        assert!(
+            std::env::var("FERRUM_MQTT_TEST_REQUIRE").is_err(),
+            "mosquitto not installed"
+        );
+        return None;
     }
+    let dir = std::env::temp_dir().join(format!("ferrum-mqtt-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    Some(start(&dir, "allow_anonymous true\npersistence false\n"))
 }
 
-fn wait_port(port: u16) {
-    for _ in 0..100 {
-        if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            return;
+/// Start Mosquitto on a free port with `conf` added to the listener line.
+///
+/// Ready means that Mosquitto says so in its log. A port that accepts a connection proves
+/// nothing: a process forked by the other test holds a copy of the socket that was used to
+/// find the free port until it calls exec, and that also keeps the port taken for a moment.
+fn start(dir: &std::path::Path, conf: &str) -> Broker {
+    let (file, log) = (dir.join("mosquitto.conf"), dir.join("mosquitto.log"));
+    for _ in 0..5 {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .unwrap()
+            .port();
+        std::fs::write(&file, format!("listener {port} 127.0.0.1\n{conf}")).unwrap();
+        let child = Command::new("mosquitto")
+            .arg("-c")
+            .arg(&file)
+            .stdout(Stdio::null())
+            .stderr(std::fs::File::create(&log).unwrap())
+            .spawn()
+            .unwrap();
+        let mut b = Broker(child, port);
+        for _ in 0..200 {
+            if std::fs::read_to_string(&log).is_ok_and(|l| l.contains(" running")) {
+                return b;
+            }
+            if b.0.try_wait().unwrap().is_some() {
+                break; // port taken after all: try another one
+            }
+            std::thread::sleep(Duration::from_millis(20));
         }
-        std::thread::sleep(Duration::from_millis(30));
     }
-    panic!("broker on port {port} did not start");
+    panic!(
+        "broker did not start: {}",
+        std::fs::read_to_string(&log).unwrap_or_default()
+    );
 }
 
 /// Subscribe to everything below `ferrum/#` and collect the last message per topic.
@@ -226,7 +234,7 @@ async fn publishes_values_alarms_and_status() {
     // Inside the deadband: not sent. Several changes in one flush window: only the last.
     send(vec![update("Tank1.Temp", 72.3)]);
     send(vec![update("Tank1.Temp", 73.0), update("Tank1.Temp", 74.0)]);
-    wait_for(&seen, "ferrum/Ontvangst/Tank1/Temp", "74").await;
+    wait_for(&seen, "ferrum/Ontvangst/Tank1/Temp", "\"v\":74").await;
     let st = status.borrow().clone();
     assert!(st.suppressed >= 1 && st.coalesced >= 1, "{st:?}");
 
@@ -255,7 +263,7 @@ async fn publishes_values_alarms_and_status() {
 
     // A late subscriber gets the retained value straight away.
     let late = listen_as(b.1, "late").await;
-    wait_for(&late, "ferrum/Ontvangst/Tank1/Temp", "74").await;
+    wait_for(&late, "ferrum/Ontvangst/Tank1/Temp", "\"v\":74").await;
     assert!(
         late.lock().unwrap()["ferrum/Ontvangst/Tank1/Temp"].1,
         "retained flag"
@@ -312,12 +320,7 @@ async fn tls_with_login_and_read_only_consumer() {
         eprintln!("mosquitto/openssl not installed; skipped");
         return;
     }
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let dir = std::env::temp_dir().join(format!("ferrum-mqtt-tls-{port}"));
+    let dir = std::env::temp_dir().join(format!("ferrum-mqtt-tls-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let sh = |cmd: &str| {
         let ok = Command::new("sh")
@@ -342,26 +345,15 @@ async fn tls_with_login_and_read_only_consumer() {
         "user ferrum\ntopic readwrite ferrum/#\n\nuser camera\ntopic read ferrum/#\n",
     )
     .unwrap();
-    std::fs::write(
-        dir.join("mosquitto.conf"),
-        format!(
-            "listener {port} 127.0.0.1\ncafile {d}/ca.crt\ncertfile {d}/server.crt\nkeyfile {d}/server.key\n\
+    let b = start(
+        &dir,
+        &format!(
+            "cafile {d}/ca.crt\ncertfile {d}/server.crt\nkeyfile {d}/server.key\n\
              allow_anonymous false\npassword_file {d}/passwd\nacl_file {d}/acl\npersistence false\n",
             d = dir.display()
         ),
-    )
-    .unwrap();
-    let _b = Broker(
-        Command::new("mosquitto")
-            .arg("-c")
-            .arg(dir.join("mosquitto.conf"))
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap(),
-        port,
     );
-    wait_port(port);
+    let port = b.1;
 
     let cfg: MqttConfig = serde_json::from_value(serde_json::json!({
         "host": "localhost", "port": port, "username": "ferrum", "password": "geheim1",

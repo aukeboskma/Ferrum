@@ -972,6 +972,7 @@
       "machine": "Machines en transport",
       "own": "Eigen symbolen",
       "piping": "Leidingdelen",
+      "pm": "PlantMaster-stijl",
       "pump": "Pompen, motoren en ventilatoren",
       "separation": "Scheiden en filteren",
       "tank": "Tanks en vaten",
@@ -979,7 +980,38 @@
       "valve": "Kleppen"
     },
     "none": "Geen symbool gevonden",
-    "search": "Zoek symbool…"
+    "search": "Zoek symbool…",
+    "show_in": "Alleen in toestand",
+    "show_in_all": "altijd",
+    "show_in_help": "Namen van toestanden, met komma's ertussen: de vorm wordt alleen dan getekend. Kies met 👁 een toestand om de vormen ervan te zien.",
+    "style": "Symboolstijl",
+    "style_help": "PlantMaster: open of draait is groen. ISA-101: open of draait is donker, kleur alleen bij een storing.",
+    "v": {
+      "changed": "nog niet opgeslagen",
+      "closed": "Gedeactiveerd",
+      "hint": "Klik op een lijntje om het aan of uit te zetten.",
+      "name": "Tagnaam (sleep hem)",
+      "object_help": "Hoort bij het object: geldt meteen op elk beeld, los van het opslaan van het beeld.",
+      "open": "Geactiveerd",
+      "p": {
+        "angle": "Haaks",
+        "branch": "Aftakking op een lijn",
+        "butterfly": "Vlinderklep",
+        "changeover": "Omstelklep",
+        "mixproof": "Mixproof, twee lijnen",
+        "mixproof_corner": "Mixproof, lijn en hoek",
+        "straight": "Recht",
+        "utility": "Utility-klep"
+      },
+      "pos_object": "zoals ingesteld bij het object",
+      "preset": "Begin met…",
+      "reset": "Ongedaan maken",
+      "save": "Opslaan in database",
+      "tab": "Config",
+      "title": "Klep tekenen",
+      "utility": "Utility type",
+      "utility_help": "Met een utility type worden de poortlijntjes niet getekend."
+    }
   },
   "level": {
     "area": "gebied",

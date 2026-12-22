@@ -274,6 +274,8 @@
 <script src="/trend-embed.js"></script>
 <script src="/hmi/render.js"></script>
 <script src="/hmi/symbols.js"></script>
+<script src="/hmi/symbols-pm.js"></script>
+<script src="/hmi/valve.js"></script>
 <script>
 'use strict';
 const H = window.FerrumHMI;
@@ -357,7 +359,7 @@ function fillDocSel() {
   s.value = cur ?? '';
 }
 async function refreshList() { const r = await api('/api/hmi/list'); docs = r.docs; fillDocSel(); }
-async function loadLib() { lib = await api('/api/hmi/library?drafts=1'); }
+async function loadLib() { const [l, objs] = await Promise.all([api('/api/hmi/library?drafts=1'), H.valve.load().catch(() => ({}))]); lib = Object.assign(l, { objects: objs }); }
 
 async function openDoc(n) {
   if (dirty() && !confirm(T('hmie.discard_confirm'))) { fillDocSel(); return; }
@@ -399,7 +401,7 @@ function canvasDoc() {
   const st = sd.states?.[previewState] || sd.states?.[0];
   const fillC = st?.fill || H.C.fill, inv = (fillC === H.C.on || fillC === H.C.dark) ? '#ffffff' : H.C.line;
   const map = v => v === 'state' ? fillC : v === 'state-inv' ? inv : v;
-  return { width: doc.w, height: doc.h, background: '#ffffff', layers: [{ id: 's', name: T('hmie.layer_symbol') }], elements: sd.shapes.map(s => Object.assign({}, s, { layer: 's', fill: map(s.fill), stroke: map(s.stroke), color: map(s.color) })) };
+  return { width: doc.w, height: doc.h, background: '#ffffff', layers: [{ id: 's', name: T('hmie.layer_symbol') }], elements: sd.shapes.filter(s => !s.showIn?.length || s.showIn.includes(st?.name)).map(s => Object.assign({}, s, { layer: 's', fill: map(s.fill), stroke: map(s.stroke), color: map(s.color) })) };
 }
 let previewState = 0;
 const layerOf = e => kind === 'symbol' ? null : doc.layers.find(l => l.id === e.layer);
@@ -439,7 +441,7 @@ function drawOverlay() {
       for (const [hx, hy, cur] of [[0, 0, 'nwse'], [1, 0, 'nesw'], [0, 1, 'nesw'], [1, 1, 'nwse']]) add('rect', { x: b.x + hx * b.w - 4 * k, y: b.y + hy * b.h - 4 * k, width: 8 * k, height: 8 * k, fill: '#fff', stroke: '#2a7de1', 'stroke-width': 1.5 * k, 'data-handle': `${hx}${hy}`, style: `cursor:${cur}-resize` });
     }
     if ((e.type === 'symbol' || (e.type === 'value' && e.label?.show)) && e.label?.show !== false) {
-      const p = H.labelPos(e, b.w, b.h), s = e.label?.size || 12;
+      const p = H.labelPos(e, b.w, b.h, lib.objects?.[e.object]), s = e.label?.size || 12;
       add('rect', { x: b.x + p.x - 30 * k, y: b.y + p.y - s, width: 60 * k, height: s + 3, fill: 'rgba(42,125,225,.12)', stroke: '#2a7de1', 'stroke-width': 0.8 * k, 'data-labelhandle': e.id, style: 'cursor:move' });
     }
   }
@@ -508,7 +510,7 @@ function renderTools() {
   renderSyms();
 }
 // Symbol library: one collapsible group per category; searching opens every group with a hit.
-const symOpen = new Set(['own', 'valve']);
+const symOpen = new Set(['own', 'pm']);
 function renderSyms() {
   const sb = $('#syms'); sb.textContent = '';
   const f = $('#sym-filter').value;
@@ -526,7 +528,7 @@ function renderSyms() {
 }
 $('#sym-filter').oninput = renderSyms;
 function symCard(n, s) {
-    const svg = document.createElementNS(H.NS, 'svg'); H.renderSymbolPreview(svg, s);
+    const svg = document.createElementNS(H.NS, 'svg'); H.renderSymbolPreview(svg, s, H.symbolLibrary.previewState(s));
     const card = h('div', { class: 'sym', draggable: 'true', title: n }, svg, H.L(s, 'title') || n);
     card.ondragstart = ev => ev.dataTransfer.setData('text/x-ferrum', JSON.stringify({ symbol: n }));
     card.onclick = () => { const c = [vb[0] + vb[2] / 2, vb[1] + vb[3] / 2]; addSymbol(n, null, c[0], c[1]); };
@@ -567,7 +569,7 @@ $('#obj-filter').oninput = renderObjects;
 function symbolForObject(name) {
   const tpl = objects.get(name)?.template;
   if (tpl && lib.symbols[tpl]) return tpl;
-  const generic = symbolForTemplate(tpl), byTag = H.symbolLibrary.forTag(name);
+  const generic = symbolForTemplate(tpl), byTag = H.symbolLibrary.forTag(name, doc.symbolStyle);
   const fpOf = n => H.symbolOf(n, lib)?.faceplate;
   return byTag && (generic === 'Instrument' || fpOf(byTag) === fpOf(generic)) ? byTag : generic;
 }
@@ -589,7 +591,7 @@ function addElement(e) {
 function addSymbol(sym, obj, x, y) {
   const s = H.symbolOf(sym, lib) || { w: 40, h: 40 };
   const layer = doc.layers.find(l => /tank|machine|equip|lijn/i.test(l.name))?.id;
-  const e = { type: 'symbol', symbol: sym, x: snapG(x - s.w / 2), y: snapG(y - s.h / 2), w: s.w, h: s.h, label: { show: true, text: '{object}', pos: 'below', size: 12 } };
+  const e = { type: 'symbol', symbol: sym, x: snapG(x - s.w / 2), y: snapG(y - s.h / 2), w: s.w, h: s.h, label: Object.assign({ show: true, text: '{object}', pos: 'below', size: 12 }, s.label) };
   if (obj) { e.object = obj; const m = H.symbolLibrary.attrMapFor(s, a => tags.has(obj + '.' + a)); if (m) e.attrMap = m; }
   const ll = labelLayer(); if (ll) e.label.layer = ll;
   const prev = activeLayer; if (layer && activeLayer !== layer && doc.layers.find(l => l.id === activeLayer)?.name.match(/waard|value|tagnam/i)) activeLayer = layer;
@@ -637,8 +639,9 @@ function addCard(obj, x, y) {
 function addValue(tag, x, y) {
   const layer = doc.layers.find(l => /waard|value/i.test(l.name))?.id;
   const prev = activeLayer; if (layer) activeLayer = layer;
-  addElement({ type: 'value', tag, x: snapG(x), y: snapG(y), w: 90, h: 24, size: 14, format: '{value} {unit}', align: 'end' });
+  const e = addElement({ type: 'value', tag, x: snapG(x), y: snapG(y), w: 90, h: 24, size: 14, format: '{value} {unit}', align: 'end' });
   activeLayer = prev;
+  return e;
 }
 $('#canvas').addEventListener('dragover', ev => { if (kind === 'display' && doc) ev.preventDefault(); });
 $('#canvas').addEventListener('drop', ev => {
@@ -647,7 +650,12 @@ $('#canvas').addEventListener('drop', ev => {
   const [x, y] = toDoc(ev);
   if (d.symbol) addSymbol(d.symbol, null, x, y);
   else if (d.object && ev.shiftKey) addCard(d.object, x, y);
-  else if (d.object) addSymbol(symbolForObject(d.object), d.object, x, y);
+  else if (d.object) {
+    // PlantMaster shows a measurement as a framed value under its tag name.
+    const pv = doc.symbolStyle !== 'isa101' && /^(Instrument|.*[Ff]lowmeter)/.test(H.symbolLibrary.forTag(d.object) || '') && ['PV', 'Value', 'Waarde'].map(a => d.object + '.' + a).find(t => tags.has(t));
+    if (pv) { const e = addValue(pv, x, y); e.label = { show: true, text: '{object}', pos: 'above', size: 12 }; draw(); renderProps(); }
+    else addSymbol(symbolForObject(d.object), d.object, x, y);
+  }
   else if (d.tag) addValue(d.tag, x, y);
 });
 function pickImage() {
@@ -699,7 +707,7 @@ svgEl.addEventListener('pointerdown', ev => {
   if (t.dataset.handle) { const e = items().find(i => sel.has(i.id)); checkpoint(); drag = { mode: 'resize', e, hd: t.dataset.handle, b: H.bbox(e), x0: x, y0: y, ratio: (e.w || 1) / (e.h || 1) }; return; }
   if (t.dataset.labelhandle || t.classList.contains('hmi-label')) {
     const id = t.dataset.labelhandle || t.dataset.label; const e = items().find(i => i.id === id);
-    if (e && editable(e)) { checkpoint(); sel = new Set([e.id]); const b = H.bbox(e); const p = H.labelPos(e, b.w, b.h); drag = { mode: 'label', e, ox: x - (b.x + p.x), oy: y - (b.y + p.y) }; renderProps(); return; }
+    if (e && editable(e)) { checkpoint(); sel = new Set([e.id]); const b = H.bbox(e); const p = H.labelPos(e, b.w, b.h, lib.objects?.[e.object]); drag = { mode: 'label', e, ox: x - (b.x + p.x), oy: y - (b.y + p.y) }; renderProps(); return; }
   }
   const e = hitElement(t);
   if (e) {
@@ -988,6 +996,7 @@ function renderProps() {
   if (!sel.size) {
     box.append(h('h4', {}, T('hmie.display')));
     for (const f of [['title', T('hmie.title'), 'text'], ['width', 'Breedte', 'num'], ['height', 'Hoogte', 'num'], ['background', 'Achtergrond', 'color', H.C.bg]]) box.append(...field(doc, f, () => { draw(); fit(); }));
+    box.append(...field(doc, ['symbolStyle', T('hmis.style'), 'select', [['', 'PlantMaster'], ['isa101', 'ISA-101']]], () => draw(), T('hmis.style_help')));
     box.append(h('p', { class: 'hint', style: 'padding:0' }, T('hmie.select_hint')));
     if (kind === 'display') { box.append(h('h4', {}, T('hmie.nav.title'))); for (const f of [['area', T('hmie.nav.area'), 'text'], ['order', T('hmie.nav.order'), 'num'], ['home', T('hmie.nav.home'), 'check']]) box.append(...field(doc, f, () => {})); box.append(h('div', { class: 'help' }, T('hmie.nav.help'))); }
     box.append(h('h4', {}, T('hmie.stats')), h('div', { class: 'meta' }, T('hmie.stats_text', { elements: doc.elements.length, symbols: doc.elements.filter(e => e.type === 'symbol').length, objects: new Set(doc.elements.map(e => e.object || (e.tag || '').split('.')[0]).filter(Boolean)).size })));
@@ -1063,6 +1072,11 @@ function renderProps() {
   }
   if (e.type !== 'line') { box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.pos_xy')), h('div', { class: 'pair' }, field(e, ['x', '', 'num'], redraw)[0].lastChild, field(e, ['y', '', 'num'], redraw)[0].lastChild))); }
   if (!['line', 'text'].includes(e.type)) { box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.size_wh')), h('div', { class: 'pair' }, field(e, ['w', '', 'num'], redraw)[0].lastChild, field(e, ['h', '', 'num'], redraw)[0].lastChild))); }
+  if (kind === 'symbol') {
+    const inp = h('input', { value: (e.showIn || []).join(', '), placeholder: T('hmis.show_in_all') });
+    inp.onchange = () => { checkpoint(); const l = inp.value.split(',').map(s => s.trim()).filter(Boolean); if (l.length) e.showIn = l; else delete e.showIn; draw(); updateState(); };
+    box.append(h('div', { class: 'row' }, h('label', {}, T('hmis.show_in')), inp), h('div', { class: 'help' }, T('hmis.show_in_help')));
+  }
   const objNames = [['', '—']];
   switch (e.type) {
     case 'symbol': {
@@ -1075,11 +1089,15 @@ function renderProps() {
       box.append(h('h4', {}, 'Tagnaam'));
       add(['label.show', T('hmie.show'), 'check', { defaultOn: true }]);
       add(['label.text', T('hmie.t.text'), 'text', { placeholder: '{object}' }], T('hmie.label_help'));
-      add(['label.pos', T('hmie.position'), 'select', [['below', T('hmie.pos.below')], ['above', T('hmie.pos.above')], ['left', T('hmie.pos.left')], ['right', T('hmie.pos.right')], ['custom', T('hmie.pos.custom')]]]);
+      add(['label.pos', T('hmie.position'), 'select', [['below', T('hmie.pos.below')], ['above', T('hmie.pos.above')], ['left', T('hmie.pos.left')], ['right', T('hmie.pos.right')], ['custom', T('hmie.pos.custom')], ['object', T('hmis.v.pos_object')]]]);
       add(['label.size', T('hmie.font_size'), 'num']);
       add(['label.color', T('hmie.color'), 'color', H.C.text]);
       add(['label.bold', T('hmie.bold'), 'check']);
       if (kind === 'display') add(['label.layer', T('hmie.on_layer'), 'select', [['', T('hmie.same_as_symbol')]].concat(doc.layers.map(l => [l.id, l.name]))], T('hmie.label_layer_help'));
+      if (e.object && H.symbolOf(e.symbol, lib)?.valve) {
+        const panel = h('div', {}); box.append(h('h4', {}, T('hmis.v.title')), h('div', { class: 'help', style: 'margin-left:0' }, T('hmis.v.object_help')), panel);
+        H.valve.editor(panel, e.object, { rot: e.rot, get: () => lib.objects?.[e.object], saved: cfg => { (lib.objects ||= {})[e.object] = cfg; draw(); } });
+      }
       box.append(h('h4', {}, 'Gedrag'));
       add(['manualAttr', T('hmie.manual_attr'), 'text', { list: attrList(e.object), placeholder: T('hmie.eg_hand') }], T('hmie.manual_help'));
       {
