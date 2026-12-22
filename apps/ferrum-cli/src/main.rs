@@ -840,9 +840,11 @@ fn step7_units(
     };
     let symbols = sym::parse(&read_text(symbols)?);
     let mut src = Source::default();
+    let mut conditions = ferrum_step7::conditions::Conditions::default();
     for p in sources {
-        src.add(&read_text(p)?)
-            .with_context(|| format!("{}", p.display()))?;
+        let text = read_text(p)?;
+        src.add(&text).with_context(|| format!("{}", p.display()))?;
+        conditions.scan(&text);
     }
     let (dbs, problems) = ferrum_step7::layouts(&src, &symbols);
     for p in &problems {
@@ -853,7 +855,13 @@ fn step7_units(
         area: area.map(str::to_string),
     };
     let mut conv = units::convert(&dbs, &symbols, &opts);
-    conv.devices.extend(plc);
+    conv.devices.extend(plc.map(|mut d| {
+        d.scan_groups
+            .insert(ferrum_step7::unit_phases::CONDITION_GROUP.into(), 2000);
+        d
+    }));
+    let (phases, steps) = ferrum_step7::unit_phases::extend(&mut conv, &dbs, &conditions, &opts);
+    conv.step_texts = steps;
     let cms = ferrum_step7::control_modules::convert(&dbs, &opts);
     conv.templates.extend(cms.templates);
     conv.instances.extend(cms.instances);
@@ -892,11 +900,25 @@ fn step7_units(
             r.disconnected.len()
         );
     }
+    print_unit_phases(&phases, conv.step_texts.len());
     print_control_modules(&cms.report);
     let json = serde_json::to_string_pretty(&conv).context("serialize")?;
     std::fs::write(out, json).with_context(|| format!("write {}", out.display()))?;
     println!("written to {} (load with `ferrum import`)", out.display());
     Ok(())
+}
+
+fn print_unit_phases(r: &ferrum_step7::unit_phases::Report, step_texts: usize) {
+    println!(
+        "{} units with recipes, {} phases, {} interlocks and running faults, {step_texts} step and condition texts",
+        r.units, r.phases, r.conditions
+    );
+    if !r.without_conditions.is_empty() {
+        println!(
+            "  phases and transfers without interlock texts in the sources: {}",
+            r.without_conditions.len()
+        );
+    }
 }
 
 fn aveva(

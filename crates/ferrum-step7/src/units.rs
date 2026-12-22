@@ -46,7 +46,7 @@ pub const PHASE_STATES: [(i64, &str); 6] = [
 
 /// How an attribute is read from the PLC.
 #[derive(Clone, Copy)]
-enum Kind {
+pub(crate) enum Kind {
     Bool,
     Int,
     DInt,
@@ -56,7 +56,7 @@ enum Kind {
 }
 
 impl Kind {
-    fn data_type(self) -> DataType {
+    pub(crate) fn data_type(self) -> DataType {
         match self {
             Kind::Bool => DataType::Bool,
             Kind::Int | Kind::Word => DataType::Int,
@@ -64,7 +64,7 @@ impl Kind {
             Kind::Real => DataType::Real,
         }
     }
-    fn letter(self) -> &'static str {
+    pub(crate) fn letter(self) -> &'static str {
         match self {
             Kind::Bool => "X",
             Kind::Int | Kind::Word => "W",
@@ -74,18 +74,18 @@ impl Kind {
 }
 
 /// One attribute: name, member path in the DB, kind, unit, role, historize, deadband.
-struct Spec {
-    name: &'static str,
-    member: &'static str,
-    kind: Kind,
-    unit: &'static str,
-    role: Option<TagRole>,
-    historize: bool,
-    deadband: Option<f64>,
-    description: &'static str,
+pub(crate) struct Spec {
+    pub(crate) name: &'static str,
+    pub(crate) member: &'static str,
+    pub(crate) kind: Kind,
+    pub(crate) unit: &'static str,
+    pub(crate) role: Option<TagRole>,
+    pub(crate) historize: bool,
+    pub(crate) deadband: Option<f64>,
+    pub(crate) description: &'static str,
 }
 
-const fn spec(name: &'static str, member: &'static str, kind: Kind) -> Spec {
+pub(crate) const fn spec(name: &'static str, member: &'static str, kind: Kind) -> Spec {
     Spec {
         name,
         member,
@@ -99,23 +99,23 @@ const fn spec(name: &'static str, member: &'static str, kind: Kind) -> Spec {
 }
 
 impl Spec {
-    const fn unit(mut self, u: &'static str) -> Self {
+    pub(crate) const fn unit(mut self, u: &'static str) -> Self {
         self.unit = u;
         self
     }
-    const fn role(mut self, r: TagRole) -> Self {
+    pub(crate) const fn role(mut self, r: TagRole) -> Self {
         self.role = Some(r);
         self
     }
-    const fn deadband(mut self, d: f64) -> Self {
+    pub(crate) const fn deadband(mut self, d: f64) -> Self {
         self.deadband = Some(d);
         self
     }
-    const fn plain(mut self) -> Self {
+    pub(crate) const fn plain(mut self) -> Self {
         self.historize = false;
         self
     }
-    const fn desc(mut self, d: &'static str) -> Self {
+    pub(crate) const fn desc(mut self, d: &'static str) -> Self {
         self.description = d;
         self
     }
@@ -292,25 +292,28 @@ pub struct Conversion {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub devices: Vec<ferrum_model::Device>,
     pub instances: Vec<Instance>,
+    /// Step and condition texts, see [`crate::unit_phases`]; loaded by the import in `/ide`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub step_texts: Vec<crate::unit_phases::StepText>,
     #[serde(skip)]
     pub report: Report,
 }
 
-fn is_tag(s: &str) -> bool {
+pub(crate) fn is_tag(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 8
         && b[..2].iter().all(u8::is_ascii_uppercase)
         && b[2..].iter().all(u8::is_ascii_digit)
 }
 
-fn io(kind: Kind, start: &str, bit: u8, db: &str) -> String {
+pub(crate) fn io(kind: Kind, start: &str, bit: u8, db: &str) -> String {
     match kind {
         Kind::Bool => format!("DB{db}.DBX{start}.{bit}"),
         k => format!("DB{db}.DB{}{start}", k.letter()),
     }
 }
 
-fn offset(base: &str, rel: i64) -> String {
+pub(crate) fn offset(base: &str, rel: i64) -> String {
     match rel {
         0 => format!("{{{base}}}"),
         r if r > 0 => format!("{{{base}+{r}}}"),
@@ -318,11 +321,11 @@ fn offset(base: &str, rel: i64) -> String {
     }
 }
 
-fn attribute(name: &str, kind: Kind) -> Attribute {
+pub(crate) fn attribute(name: &str, kind: Kind) -> Attribute {
     Attribute::new(name, kind.data_type())
 }
 
-fn finish(
+pub(crate) fn finish(
     mut a: Attribute,
     unit: &str,
     role: Option<TagRole>,
@@ -347,14 +350,14 @@ fn finish(
 }
 
 /// Member path -> address, per DB.
-fn members(db: &DbLayout) -> HashMap<&str, &S7Address> {
+pub(crate) fn members(db: &DbLayout) -> HashMap<&str, &S7Address> {
     db.members
         .iter()
         .map(|m| (m.path.as_str(), &m.address))
         .collect()
 }
 
-fn most_common(v: impl Iterator<Item = u32>) -> Option<u32> {
+pub(crate) fn most_common(v: impl Iterator<Item = u32>) -> Option<u32> {
     let mut c: BTreeMap<u32, usize> = BTreeMap::new();
     for x in v {
         *c.entry(x).or_default() += 1;
@@ -365,12 +368,12 @@ fn most_common(v: impl Iterator<Item = u32>) -> Option<u32> {
 }
 
 /// Absolute address of a member as an I/O pattern (`DB1201.DBD308`).
-fn absolute(m: &HashMap<&str, &S7Address>, member: &str, kind: Kind) -> Option<String> {
+pub(crate) fn absolute(m: &HashMap<&str, &S7Address>, member: &str, kind: Kind) -> Option<String> {
     m.get(member)
         .map(|a| io(kind, &a.start.to_string(), a.bit, &a.db.to_string()))
 }
 
-fn set_io(inst: &mut Instance, attr: &str, io: String) {
+pub(crate) fn set_io(inst: &mut Instance, attr: &str, io: String) {
     inst.overrides.insert(
         attr.to_string(),
         AttributeOverride {
@@ -677,6 +680,7 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
         templates,
         devices: Vec::new(),
         instances,
+        step_texts: Vec::new(),
         report,
     }
 }

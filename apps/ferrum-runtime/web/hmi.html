@@ -140,6 +140,7 @@
 <script src="/hmi/symbols.js"></script>
 <script src="/hmi/symbols-pm.js"></script>
 <script src="/hmi/faceplates-cm.js"></script>
+<script src="/hmi/unit.js"></script>
 <script src="/hmi/valve.js"></script>
 <script>
 'use strict';
@@ -307,7 +308,7 @@ function openFaceplate(obj, explicit, ev) {
   const fp = fp0 || generic(obj);
   const c = $('#canvas'), cr = c.getBoundingClientRect();
   const node = document.createElement('div'); node.className = 'fp';
-  if (fp.width) node.style.width = Math.max(240, Math.min(640, fp.width)) + 'px';
+  if (fp.width) node.style.width = Math.max(240, Math.min(1100, fp.width)) + 'px';
   const x = Math.min(cr.width - 340, Math.max(10, (ev?.clientX ?? cr.left + 40) - cr.left + 16)), y = Math.max(10, Math.min(cr.height - 300, (ev?.clientY ?? cr.top + 40) - cr.top - 20));
   node.style.left = x + 'px'; node.style.top = y + 'px';
   const head = document.createElement('div'); head.className = 'fp-head';
@@ -320,6 +321,7 @@ function openFaceplate(obj, explicit, ev) {
   const fview = H.renderFaceplate(content, fp, obj, Object.assign({}, ctx, {
     canWrite: !!info.can_write && info.role !== 'standby',
     write: (tag, value, o) => write(tag, value, Object.assign({ obj, fp: fpName }, o)),
+    click: (e, ev) => e.type === 'button' || e.action?.type ? runAction(e, ev) : e.object && openFaceplate(e.object, e.faceplate, ev),
     trend: list => { location.href = '/trend?tag=' + encodeURIComponent(list.join(',')); },
   }));
   // Keep a wide faceplate (tabs, route lists) inside the canvas.
@@ -329,7 +331,7 @@ function openFaceplate(obj, explicit, ev) {
   openFps.set(obj, { node, view: fview });
   const mark = () => view?.redrawObjects(new Set([obj]));
   mark();
-  x0.onclick = () => { node.remove(); openFps.delete(obj); mark(); };
+  x0.onclick = () => { fview.destroy(); node.remove(); openFps.delete(obj); mark(); };
   // Engineers set how a valve is drawn on the tab Config.
   const valve = info.can_engineer && doc?.elements.find(x => x.type === 'symbol' && x.object === obj && H.symbolOf(x.symbol, lib)?.valve);
   if (valve) H.valve.addTab(content, obj, { rot: valve.rot, get: () => lib.objects?.[obj], saved: cfg => { (lib.objects ||= {})[obj] = cfg; mark(); } });

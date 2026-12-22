@@ -1,5 +1,5 @@
 //! A simulated S7 PLC for an import file made by
-//! `ferrum step7 --units` (templates `TP_Tank`, `TP_Lijn`, `TP_Xfer`). It serves
+//! `ferrum step7 --units` (templates `TP_Tank`, `TP_Lijn`, `TP_Unit`, `TP_Fase`, `TP_Xfer`). It serves
 //! every address of that file, so the process displays and faceplates can be tried with
 //! the real PLC layout but without the PLC:
 //!
@@ -20,6 +20,8 @@
 //! * Transfers: the request/release command (1073741824) toggles `Acquired`. An acquired
 //!   transfer is queued (`Gevraagd`) until its line runs production, then active, and
 //!   counts up its amount. A few transfers are interlocked.
+//! * Production units (`TP_Unit`): recipe, material and amounts of the running and queued
+//!   batch, and interlocks and running faults of phases, see `demo_plc/unit_phases.rs`.
 //! * Unit timers: the cleaned time left counts down (hours), the product time counts
 //!   up in minutes while the tank holds product.
 //! * Control modules (valves, motors, I/O, controllers): see `demo_plc/control_modules.rs`.
@@ -34,6 +36,8 @@ use snap7_server::{DataStore, S7Server, ServerConfig};
 
 #[path = "demo_plc/control_modules.rs"]
 mod control_modules;
+#[path = "demo_plc/unit_phases.rs"]
+mod unit_phases;
 
 const ACQUIRE: i32 = 1_073_741_824;
 const IDLE: i16 = 512;
@@ -108,16 +112,22 @@ impl Plc {
     }
 }
 
-/// One phase of a unit: `<prefix>_State`, `_C`, `_StepNo`.
+/// One phase of a unit: `<prefix>_State`, `_C`, `_StepNo`. The prefix is empty for a phase
+/// that is an object of its own (`TP_Fase`).
 struct Phase {
     unit: String,
     prefix: &'static str,
     /// Seconds in the current state.
     t: f64,
+    /// Step numbers of the phase in the PLC program; empty = 10, 20, 30, ...
+    steps: Vec<f64>,
 }
 
 impl Phase {
     fn attr(&self, a: &str) -> String {
+        if self.prefix.is_empty() {
+            return a.to_string();
+        }
         format!("{}_{a}", self.prefix)
     }
     #[allow(clippy::cast_possible_truncation)]
@@ -136,7 +146,8 @@ impl Phase {
         if c != 0 {
             let s = self.state(p);
             let next = match (c >> 16, s) {
-                (1, IDLE) => Some(RUNNING),
+                // An interlocked phase does not start.
+                (1, IDLE) if p.get(&self.unit, &self.attr("IL")) == 0.0 => Some(RUNNING),
                 (2, COMPLETE | ABORTED | STOPPED) => Some(IDLE),
                 (4, RUNNING) => Some(HELD),
                 (8, HELD) => Some(RUNNING),
@@ -151,6 +162,11 @@ impl Phase {
             p.set(&self.unit, &self.attr("C"), 0.0);
         }
         let step = match self.state(p) {
+            RUNNING | HELD if !self.steps.is_empty() => {
+                #[allow(clippy::cast_sign_loss)]
+                let i = (self.t / 20.0) as usize;
+                self.steps[i % self.steps.len()]
+            }
             RUNNING | HELD => 10.0 * (1.0 + (self.t / 20.0).floor().min(8.0)),
             COMPLETE => 99.0,
             _ => 0.0,
@@ -194,7 +210,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let of =
         |tpl: &str| -> Vec<&Instance> { instances.iter().filter(|i| i.template == tpl).collect() };
     let tanks: Vec<String> = of("TP_Tank").iter().map(|i| i.name.clone()).collect();
-    let lines: Vec<String> = of("TP_Lijn").iter().map(|i| i.name.clone()).collect();
+    let lines: Vec<String> = [of("TP_Lijn"), of("TP_Unit")]
+        .concat()
+        .iter()
+        .map(|i| i.name.clone())
+        .collect();
     let xfers: Vec<Xfer> = of("TP_Xfer")
         .iter()
         .filter_map(|i| {
@@ -229,6 +249,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 unit: t.clone(),
                 prefix,
                 t: (h % 60) as f64,
+                steps: Vec::new(),
             });
             p.set(t, &format!("{prefix}_State"), f64::from(IDLE));
         }
@@ -243,11 +264,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     for l in &lines {
         let h = hash(l);
-        phases.push(Phase {
-            unit: l.clone(),
-            prefix: "Prod",
-            t: (h % 60) as f64,
-        });
+        // With phase objects the production phase is one of those, at the same address.
+        if p.addr(&format!("{l}_Prod"), "C").is_none() {
+            phases.push(Phase {
+                unit: l.clone(),
+                prefix: "Prod",
+                t: (h % 60) as f64,
+                steps: Vec::new(),
+            });
+        }
         let running = h % 3 != 0;
         p.set(
             l,
@@ -277,6 +302,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    let mut units = unit_phases::start(&p, &instances, &v["step_texts"], &mut phases);
     let mut cms = control_modules::start(&p, &instances);
 
     let server = S7Server::bind(ServerConfig {
@@ -304,6 +330,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tokio::time::sleep(Duration::from_millis(500)).await;
         clock += dt;
         control_modules::tick(&p, &mut cms, dt, clock);
+        unit_phases::tick(&p, &mut units, dt, clock);
         for ph in &mut phases {
             ph.tick(&p, dt);
         }
