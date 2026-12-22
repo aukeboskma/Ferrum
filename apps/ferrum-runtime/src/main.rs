@@ -39,6 +39,7 @@ mod rights;
 mod scripts;
 mod session;
 mod simplc;
+mod stations;
 mod steptext;
 mod storage;
 mod tls;

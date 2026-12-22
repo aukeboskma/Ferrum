@@ -43,6 +43,9 @@ function target() {
   const n = new URLSearchParams(location.search).get('next') || '/';
   return n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/login') ? n : '/';
 }
+// Logged in on another monitor or tab of this browser: this one follows.
+const others = new BroadcastChannel('ferrum-session');
+others.onmessage = ev => { if (ev.data === 'login') location.replace(target()); };
 (async () => {
   await I18n.init();
   $('#lang').append(I18n.picker());
@@ -58,7 +61,7 @@ $('#f').addEventListener('submit', async ev => {
       body: JSON.stringify({ user: $('#user').value, password: $('#pw').value }),
     });
     const d = await r.json().catch(() => ({}));
-    if (r.ok) { location.replace(target()); return; }
+    if (r.ok) { others.postMessage('login'); location.replace(target()); return; }
     $('#pw').value = '';
     $('#err').textContent = r.status === 429
       ? T('session.locked', { s: d.seconds || 300 })

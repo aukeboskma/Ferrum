@@ -352,6 +352,9 @@ mod tests {
             ("parameters.html", include_str!("../web/parameters.html")),
             ("rights.html", include_str!("../web/rights.html")),
             ("session.js", include_str!("../web/session.js")),
+            ("station.html", include_str!("../web/station.html")),
+            ("station-pane.js", include_str!("../web/station-pane.js")),
+            ("stations.html", include_str!("../web/stations.html")),
             ("users.html", include_str!("../web/users.html")),
             ("i18n.js", JS),
         ];
