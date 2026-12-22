@@ -105,6 +105,7 @@
       "name": "Name",
       "object": "Object",
       "role": "Role",
+      "parameter": "Param.",
       "scan_group": "Scan group",
       "steps": "Steps",
       "tag": "Tag",
@@ -302,6 +303,7 @@
     },
     "overrides": "Attributes and per-object deviations",
     "overrides_help": "Empty = as in the template.",
+    "parameter_tip": "A setting: backed up daily and compared with the previous backup (screen Parameters)",
     "path": "Path: {path}",
     "pending_title": {
       "one": "{count} change, not saved yet",
@@ -1076,6 +1078,7 @@
     "objects": "Objects",
     "operate": "Operate",
     "operator_screen": "Operator screen",
+    "parameters": "Parameters",
     "trend": "Trend",
     "users": "Users"
   },
@@ -1098,6 +1101,58 @@
     "scripts": "Scripts",
     "search": "Search",
     "title": "Objects"
+  },
+  "params": {
+    "title": "Parameters",
+    "daily": "Daily backup",
+    "enabled": "Every day at",
+    "time": "Time",
+    "zone": "Time zone",
+    "run": "Back up now",
+    "next": "Next: {time}",
+    "count": {
+      "one": "{count} parameter",
+      "other": "{count} parameters"
+    },
+    "without_value": "{count} without a value now",
+    "backups": "Backups",
+    "scheduled": "daily",
+    "none_yet": "No backup yet.",
+    "none_marked": "No parameters yet. Tick the Param. column of a template's attributes in Engineering, save and deploy.",
+    "show": "Show",
+    "view_changes": "Differences",
+    "view_values": "All values in the backup",
+    "search": "Search tag or description",
+    "all_backups": "All backups",
+    "no_changes": "No differences found.",
+    "more": "Only the first {count} rows are shown. Search, or download the CSV for everything.",
+    "unread": "not read",
+    "unread_tip": "The PLC gave no value during this backup; this is the last known one.",
+    "source": {
+      "all": "All changes",
+      "outside": "Outside Ferrum",
+      "ferrum": "Ferrum",
+      "address": "Address changed"
+    },
+    "col": {
+      "time": "Time",
+      "by": "Made by",
+      "parameters": "Parameters",
+      "changed": "Different",
+      "added": "New",
+      "removed": "Removed",
+      "unread": "Not read",
+      "found": "Found",
+      "previous": "Previous backup",
+      "tag": "Tag",
+      "old": "Old",
+      "new": "New",
+      "value": "Value",
+      "unit": "Unit",
+      "source": "Changed via",
+      "address": "Address",
+      "description": "Description"
+    }
   },
   "session": {
     "title": "Log in to continue",

@@ -19,6 +19,11 @@ pub enum RuntimeError {
     Address { device: String, address: String },
 }
 
+/// Scan group for parameters. A PLC without its own interval for it reads it every
+/// minute: there can be tens of thousands, and they rarely change.
+pub const PARAMETER_GROUP: &str = "parameters";
+const PARAMETER_INTERVAL_MS: u64 = 60_000;
+
 /// All scripts the runtime's script host must run for this model.
 pub fn scripts(model: &Model) -> Result<Vec<ResolvedScript>, ModelError> {
     Resolver::new(&model.templates, &model.instances)?.all_scripts()
@@ -88,7 +93,9 @@ pub fn driver_configs(
         let mut cfg = DriverConfig::new(dev.name.clone(), link);
         let mut groups: BTreeMap<String, Vec<TagDef>> = BTreeMap::new();
         for t in dtags {
-            let g = if dev.scan_groups.contains_key(&t.scan_group) {
+            let known =
+                t.scan_group == PARAMETER_GROUP || dev.scan_groups.contains_key(&t.scan_group);
+            let g = if known {
                 t.scan_group.clone()
             } else {
                 "default".to_string()
@@ -101,7 +108,17 @@ pub fn driver_configs(
             }
         }
         for (name, tags) in groups {
-            let ms = dev.scan_groups.get(&name).copied().unwrap_or(1000).max(10);
+            let fallback = if name == PARAMETER_GROUP {
+                PARAMETER_INTERVAL_MS
+            } else {
+                1000
+            };
+            let ms = dev
+                .scan_groups
+                .get(&name)
+                .copied()
+                .unwrap_or(fallback)
+                .max(10);
             cfg.groups.push(ScanGroup {
                 name,
                 interval: Duration::from_millis(ms),
@@ -142,6 +159,15 @@ mod tests {
         assert_eq!(cfgs[0].groups[0].tags.len(), 9);
         assert_eq!(cfgs[0].groups[0].interval, Duration::from_millis(500));
         assert_eq!(tags.len(), 9);
+
+        // Parameters never fall back to the fast default group.
+        let mut slow = model.clone();
+        for a in slow.templates.iter_mut().flat_map(|t| &mut t.attributes) {
+            a.scan_group = Some(PARAMETER_GROUP.into());
+        }
+        let (cfgs, _) = driver_configs(&slow).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(cfgs[0].groups.len(), 1);
+        assert_eq!(cfgs[0].groups[0].interval, Duration::from_secs(60));
 
         let model = Model {
             templates: library(),

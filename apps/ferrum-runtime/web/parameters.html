@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrum · Parameters</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --warn:#9a6700; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --warn:#e3b341; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  main { padding:16px; display:grid; gap:16px; grid-template-columns:minmax(0, 1fr); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  section h2 .grow { flex:1; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:12px; }
+  .bar label { display:flex; gap:6px; align-items:center; }
+  .scroll { overflow:auto; max-height:60vh; }
+  #backups { max-height:260px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; position:sticky; top:0; background:var(--panel); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  td.wrap { white-space:normal; min-width:200px; }
+  #backups tr[data-id] { cursor:pointer; }
+  #backups tr.sel td { background:color-mix(in srgb, var(--accent) 14%, transparent); }
+  input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:5px 12px; cursor:pointer; font:inherit; text-decoration:none; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .btn.small { padding:2px 8px; font-size:12px; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .pill { font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .pill.outside { color:var(--warn); border-color:var(--warn); }
+  .muted { color:var(--muted); }
+  .err { color:var(--bad); }
+  .pad { padding:12px; margin:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="params.title">Parameters</h1>
+  <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <a href="/eng" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a>
+  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
+  <span id="lang"></span>
+</header>
+<main>
+  <p class="err pad" id="err" hidden></p>
+  <section>
+    <h2><span class="grow" data-i18n="params.daily">Daily backup</span></h2>
+    <form class="bar" id="form">
+      <label><input type="checkbox" id="f-enabled"> <span data-i18n="params.enabled">Every day at</span></label>
+      <input type="time" id="f-time" required data-i18n-label="params.time" aria-label="Time">
+      <select id="f-zone" data-i18n-label="params.zone" aria-label="Time zone"></select>
+      <button class="btn sec" id="save" data-i18n="common.save">Save</button>
+      <button class="btn" id="run" type="button" data-i18n="params.run">Back up now</button>
+      <span class="muted" id="next"></span>
+    </form>
+  </section>
+  <section>
+    <h2><span class="grow" data-i18n="params.backups">Backups</span></h2>
+    <div class="scroll" id="backups"></div>
+  </section>
+  <section>
+    <h2><span data-i18n="params.show">Show</span>
+      <select id="view" data-i18n-label="params.show" aria-label="Show">
+        <option value="changes" data-i18n="params.view_changes">Differences</option>
+        <option value="values" data-i18n="params.view_values">All values in the backup</option>
+      </select>
+      <select id="source" data-i18n-label="params.col.source" aria-label="Changed via">
+        <option value="" data-i18n="params.source.all">All changes</option>
+        <option value="outside" data-i18n="params.source.outside">Outside Ferrum</option>
+        <option value="ferrum" data-i18n="params.source.ferrum">Ferrum</option>
+        <option value="address" data-i18n="params.source.address">Address changed</option>
+      </select>
+      <input id="q" type="search" data-i18n-ph="params.search" placeholder="Search tag or description">
+      <span class="pill" id="picked" hidden></span>
+      <button class="btn small sec" id="all" hidden data-i18n="params.all_backups">All backups</button>
+      <span class="grow"></span>
+      <a class="btn small sec" id="csv">CSV</a></h2>
+    <div class="scroll" id="rows"></div>
+  </section>
+</main>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when = t => t ? esc(I18n.dateTime(t)) : '';
+let S = { backups: [], sel: null };
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  if (!r.ok) throw new Error(text || r.status);
+  return text ? JSON.parse(text) : null;
+}
+function fail(e) { $('#err').hidden = !e; $('#err').textContent = e ? T('common.error', { msg: e.message }) : ''; }
+
+async function load() {
+  try {
+    const d = await api('/api/parameters');
+    S = { ...S, ...d };
+    $('#meta').textContent = T('params.count', { count: d.parameters }) + (d.without_value ? ' · ' + T('params.without_value', { count: d.without_value }) : '');
+    $('#nav-eng').hidden = !d.can_edit;
+    $('#f-enabled').checked = d.settings.enabled;
+    $('#f-time').value = d.settings.time;
+    const zones = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [];
+    const list = [...new Set([d.settings.time_zone, Intl.DateTimeFormat().resolvedOptions().timeZone, ...zones])];
+    $('#f-zone').innerHTML = list.map(z => `<option>${esc(z)}</option>`).join('');
+    $('#f-zone').value = d.settings.time_zone;
+    for (const el of ['#f-enabled', '#f-time', '#f-zone', '#save']) $(el).disabled = !d.can_edit;
+    $('#save').hidden = $('#run').hidden = !d.can_edit;
+    $('#run').disabled = !d.parameters;
+    $('#next').textContent = d.next && d.parameters ? T('params.next', { time: I18n.dateTime(d.next) }) : '';
+    renderBackups();
+    await loadRows();
+  } catch (e) { fail(e); }
+}
+
+function renderBackups() {
+  if (!S.backups.length) {
+    $('#backups').innerHTML = `<p class="pad muted">${T(S.parameters ? 'params.none_yet' : 'params.none_marked')}</p>`;
+    return;
+  }
+  $('#backups').innerHTML = `<table><thead><tr><th>${T('params.col.time')}</th><th>${T('params.col.by')}</th><th class="num">${T('params.col.parameters')}</th>
+    <th class="num">${T('params.col.changed')}</th><th class="num">${T('params.col.added')}</th><th class="num">${T('params.col.removed')}</th><th class="num">${T('params.col.unread')}</th></tr></thead><tbody>` +
+    S.backups.map(b => `<tr data-id="${b.id}" class="${S.sel === b.id ? 'sel' : ''}"><td>${when(b.ts)}</td><td>${b.kind === 'schedule' ? T('params.scheduled') : esc(b.by)}</td>
+      <td class="num">${I18n.num(b.parameters)}</td><td class="num">${b.changed ? `<b>${I18n.num(b.changed)}</b>` : 0}</td><td class="num">${I18n.num(b.added)}</td>
+      <td class="num">${I18n.num(b.removed)}</td><td class="num ${b.unread ? 'err' : ''}">${I18n.num(b.unread)}</td></tr>`).join('') + '</tbody></table>';
+  document.querySelectorAll('#backups [data-id]').forEach(r => r.onclick = () => pick(+r.dataset.id));
+}
+
+function pick(id) { S.sel = S.sel === id ? null : id; renderBackups(); loadRows(); }
+
+let run = 0;
+async function loadRows() {
+  const me = ++run, values = $('#view').value === 'values';
+  // All values are those of one backup: the latest unless one is picked.
+  const id = S.sel ?? (values ? S.backups[0]?.id : null);
+  const b = S.backups.find(x => x.id === id);
+  $('#picked').hidden = !b; $('#picked').textContent = b ? I18n.dateTime(b.ts) : '';
+  $('#all').hidden = S.sel === null; $('#source').hidden = values;
+  $('#csv').hidden = values && !b;
+  const p = new URLSearchParams({ q: $('#q').value });
+  if (id != null) p.set('backup', id);
+  if (!values) p.set('source', $('#source').value);
+  const url = '/api/parameters/' + (values ? 'values' : 'changes') + '?' + p;
+  $('#csv').href = url + '&format=csv';
+  if (values && !b) { $('#rows').innerHTML = `<p class="pad muted">${T('params.none_yet')}</p>`; return; }
+  try {
+    const rows = await api(url);
+    if (me !== run) return;
+    fail(null);
+    const more = rows.length >= 500 ? `<p class="pad muted">${T('params.more', { count: rows.length })}</p>` : '';
+    if (!rows.length) { $('#rows').innerHTML = `<p class="pad muted">${T(values ? 'common.nothing_found' : 'params.no_changes')}</p>`; return; }
+    $('#rows').innerHTML = values
+      ? `<table><thead><tr><th>${T('params.col.tag')}</th><th class="num">${T('params.col.value')}</th><th>${T('params.col.unit')}</th><th>${T('params.col.address')}</th><th>${T('params.col.description')}</th></tr></thead><tbody>` +
+        rows.map(r => `<tr><td>${esc(r.tag)}</td><td class="num">${esc(r.value ?? '–')}${r.unread ? ` <span class="pill outside" title="${esc(T('params.unread_tip'))}">${T('params.unread')}</span>` : ''}</td><td>${esc(r.unit)}</td><td class="muted">${esc(r.address)}</td><td class="wrap">${esc(r.description)}</td></tr>`).join('') + '</tbody></table>' + more
+      : `<table><thead><tr><th>${T('params.col.found')}</th><th>${T('params.col.tag')}</th><th class="num">${T('params.col.old')}</th><th class="num">${T('params.col.new')}</th><th>${T('params.col.unit')}</th><th>${T('params.col.source')}</th><th>${T('params.col.previous')}</th><th>${T('params.col.description')}</th></tr></thead><tbody>` +
+        rows.map(r => `<tr><td>${when(r.ts)}</td><td title="${esc(r.address)}">${esc(r.tag)}</td><td class="num">${esc(r.old)}</td><td class="num"><b>${esc(r.new)}</b></td><td>${esc(r.unit)}</td>
+          <td><span class="pill ${esc(r.source)}">${T('params.source.' + r.source)}</span>${r.by ? ` ${esc(r.by)} · ${when(r.written_at)}` : ''}</td><td class="muted">${when(r.previous_ts)}</td><td class="wrap">${esc(r.description)}</td></tr>`).join('') + '</tbody></table>' + more;
+  } catch (e) { if (me === run) fail(e); }
+}
+
+$('#form').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  try {
+    await api('/api/parameters/settings', { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ enabled: $('#f-enabled').checked, time: $('#f-time').value, time_zone: $('#f-zone').value }) });
+    fail(null); await load();
+  } catch (e) { fail(e); }
+});
+$('#run').onclick = async () => {
+  $('#run').disabled = true;
+  try { const s = await api('/api/parameters/run', { method:'POST' }); S.sel = s ? s.id : null; $('#view').value = 'changes'; fail(null); await load(); }
+  catch (e) { fail(e); $('#run').disabled = false; }
+};
+$('#all').onclick = () => { S.sel = null; renderBackups(); loadRows(); };
+$('#view').onchange = $('#source').onchange = loadRows;
+let typing; $('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(loadRows, 250); };
+
+(async () => { await I18n.init(); $('#lang').appendChild(I18n.picker()); load(); })();
+</script>
+</body>
+</html>

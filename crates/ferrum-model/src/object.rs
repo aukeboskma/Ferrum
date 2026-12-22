@@ -50,6 +50,10 @@ pub struct Attribute {
     /// published. Independent of the historian deadband.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub publish_deadband: Option<f64>,
+    /// A setting (delay, limit, recipe value) rather than a process value: the runtime
+    /// backs it up every day and records when it differs from the previous backup.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub parameter: bool,
     /// PLC address pattern, e.g. `DB{db}.DBD{base+4}`. Placeholders are
     /// instance parameters; `{name+N}` adds N. The data type is appended
     /// automatically. `None` for attributes not connected to the PLC.
@@ -76,6 +80,7 @@ impl Attribute {
             publish: false,
             publish_deadband: None,
             role: None,
+            parameter: false,
             io: None,
             scan_group: None,
             alarms: Vec::new(),
@@ -96,6 +101,12 @@ impl Attribute {
     pub fn publish(mut self, deadband: Option<f64>) -> Self {
         self.publish = true;
         self.publish_deadband = deadband;
+        self
+    }
+
+    /// Mark as a parameter (see [`Attribute::parameter`]).
+    pub fn parameter(mut self) -> Self {
+        self.parameter = true;
         self
     }
 

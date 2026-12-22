@@ -82,6 +82,20 @@ counters the PLC keeps itself. Values are those in the AWL source, so as old as 
 offline project or its last upload: use them to compare, not as the live setting. Add
 `--db WW123500_Recipes` to list other DBs, such as recipes.
 
+With a name ending in `.json` the same command writes templates and objects instead, every
+attribute marked as a parameter, so that Ferrum backs them up daily and records what
+changed ([parameters.md](parameters.md)):
+
+```text
+ferrum step7 --symbols PLC1100.ASC --parameters parameters.json --device PLC1100 \
+       PLC1100.AWL "PLC1100 DBs 1800.AWL"
+```
+
+`PV174621` in `Valve_Par_174-176` becomes object `PV174621_Par` of template
+`TP_Valve_Par`, `TA111100_Par` keeps its name. Counters are left out and all attributes
+are read-only. Add `--area` for a parent object that exists in Ferrum, and `--address` to
+write the PLC as well.
+
 ## Screens
 
 The built-in faceplates *TP Tank*, *TP Lijn* and *TP Xfer* apply to these templates

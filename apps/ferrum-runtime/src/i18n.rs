@@ -327,6 +327,7 @@ mod tests {
             ),
             ("hmi-valve.js", include_str!("../web/hmi-valve.js")),
             ("login.html", include_str!("../web/login.html")),
+            ("parameters.html", include_str!("../web/parameters.html")),
             ("session.js", include_str!("../web/session.js")),
             ("users.html", include_str!("../web/users.html")),
             ("i18n.js", JS),

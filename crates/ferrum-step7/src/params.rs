@@ -2,14 +2,20 @@
 //! (`Valve_Par_110xxx`, `Motor_Par`, `TA111100_Par`, ...) with its address and the value
 //! it has in the AWL source.
 //!
+//! [`library`] turns the list into templates and objects whose attributes are marked as
+//! parameters, so the runtime backs them up.
+//!
 //! The values are those of the offline project (or of the last upload), not live ones.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ferrum_core::DataType;
+use ferrum_model::{runtime::PARAMETER_GROUP, Attribute, EquipmentLevel, Instance, Template};
+use ferrum_s7::S7Address;
 use serde::Serialize;
 
 use crate::awl::DbLayout;
+use crate::plantmaster::{Conversion, Options};
 
 /// One parameter of one object.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -27,6 +33,8 @@ pub struct Parameter {
     /// Kept by the PLC itself (operation and fault counters), not set by a person.
     pub counter: bool,
     pub description: String,
+    #[serde(skip)]
+    pub at: S7Address,
 }
 
 /// Is this a parameter DB by the PlantMaster naming?
@@ -74,8 +82,7 @@ pub fn list(
             let number = db.number?;
             values.get(&format!("DB {number}"))
         });
-        // `TA111100_Par` belongs to one unit; `DI_Par` has a struct per device.
-        let of_unit = db.name.split('_').next().is_some_and(is_tag);
+        let of_unit = is_unit_db(&db.name);
         for m in &db.members {
             if m.path.split('.').any(is_spare) {
                 continue;
@@ -97,10 +104,148 @@ pub fn list(
                     .map(|v| plain_value(v, dt)),
                 counter: m.comment.contains("since last reset"),
                 description: m.comment.clone(),
+                at: m.address.clone(),
             });
         }
     }
     out
+}
+
+/// Templates and objects for the parameters; counters are left out.
+///
+/// Objects with the same members at the same offsets share a template (`TP_Valve_Par`,
+/// `TP_TA_Par`, ...). An object is called `<device>_Par`, so that `PV174621` itself stays
+/// free for the valve.
+pub fn library(params: &[Parameter], opts: &Options) -> Conversion {
+    let mut objects: BTreeMap<(&str, &str), Vec<&Parameter>> = BTreeMap::new();
+    for p in params.iter().filter(|p| !p.counter) {
+        objects.entry((&p.db, &p.object)).or_default().push(p);
+    }
+    let mut out = Conversion::default();
+    // (family, attributes, template name) and the number of templates per family.
+    let mut known: Vec<(String, Vec<Attribute>, String)> = Vec::new();
+    let mut count: HashMap<String, usize> = HashMap::new();
+    let mut names = HashSet::new();
+    for ((db, object), list) in objects {
+        let Some(base) = list.iter().map(|p| p.at.start).min() else {
+            continue;
+        };
+        let family = family(db);
+        let mut used = HashSet::new();
+        let attributes: Vec<Attribute> = list
+            .iter()
+            .map(|p| {
+                let mut name = identifier(&p.name);
+                while !used.insert(name.clone()) {
+                    name.push('_');
+                }
+                let mut a = Attribute::new(name, p.at.data_type)
+                    .io(io(&p.at, base))
+                    .scan_group(PARAMETER_GROUP)
+                    .parameter();
+                if !p.unit.is_empty() {
+                    a = a.unit(p.unit.clone());
+                }
+                a.description.clone_from(&p.description);
+                a
+            })
+            .collect();
+        let same = known
+            .iter()
+            .find(|(f, a, _)| *f == family && *a == attributes);
+        let template = if let Some((_, _, name)) = same {
+            name.clone()
+        } else {
+            let n = count.entry(family.clone()).or_default();
+            *n += 1;
+            let name = match *n {
+                1 => format!("TP_{family}"),
+                n => format!("TP_{family}_{n}"),
+            };
+            let level = if is_unit_db(db) {
+                EquipmentLevel::EquipmentModule
+            } else {
+                EquipmentLevel::ControlModule
+            };
+            let mut t = Template::new(name.clone(), level).param("db").param("base");
+            t.description = format!("PlantMaster parameters, layout as in {db}");
+            t.attributes.clone_from(&attributes);
+            out.templates.push(t);
+            known.push((family, attributes, name.clone()));
+            name
+        };
+        let mut name = if is_unit_db(db) {
+            identifier(db)
+        } else {
+            format!("{}_Par", identifier(object))
+        };
+        while !names.insert(name.clone()) {
+            name.push('_');
+        }
+        let mut i = Instance::new(name, template)
+            .on_device(&opts.device)
+            .param("db", list[0].at.db)
+            .param("base", base);
+        i.parent.clone_from(&opts.area);
+        out.instances.push(i);
+    }
+    out
+}
+
+/// `Valve_Par_110xxx` -> `Valve_Par`, `TA111100_Par` -> `TA_Par`.
+fn family(db: &str) -> String {
+    let f = match db.split_once('_') {
+        Some((unit, rest)) if is_tag(unit) => {
+            format!(
+                "{}_{rest}",
+                unit.trim_end_matches(|c: char| !c.is_ascii_uppercase())
+            )
+        }
+        _ => db
+            .split_once("_Par_")
+            .map_or_else(|| db.to_string(), |(d, _)| format!("{d}_Par")),
+    };
+    identifier(&f)
+}
+
+/// A name Ferrum accepts: `Lim[1].Hi` -> `Lim_1_Hi`.
+fn identifier(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c);
+        } else if !out.is_empty() && !out.ends_with('_') {
+            out.push('_');
+        }
+    }
+    let out = out.trim_end_matches('_');
+    if out.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        out.to_string()
+    } else {
+        format!("P{out}")
+    }
+}
+
+/// `DB414.DBW344` -> `DB{db}.DBW{base+6}`.
+fn io(a: &S7Address, base: u32) -> String {
+    let start = match a.start - base {
+        0 => "{base}".to_string(),
+        n => format!("{{base+{n}}}"),
+    };
+    let text = a.to_string();
+    let letter = text
+        .split_once(".DB")
+        .and_then(|(_, r)| r.chars().next())
+        .unwrap_or('B');
+    match a.data_type {
+        DataType::Bool => format!("DB{{db}}.DBX{start}.{}", a.bit),
+        _ => format!("DB{{db}}.DB{letter}{start}"),
+    }
+}
+
+/// `TA111100_Par` belongs to one unit, `Valve_Par_110xxx` to many devices.
+fn is_unit_db(name: &str) -> bool {
+    name.split('_').next().is_some_and(is_tag)
 }
 
 fn is_spare(part: &str) -> bool {
@@ -256,6 +401,33 @@ END_DATA_BLOCK
             first(|d| d.name.ends_with("Recipes"), "Recipe01.Temp").as_deref(),
             Some("WW123500_Recipes")
         );
+    }
+
+    #[test]
+    fn library_resolves_to_the_addresses_in_the_plc() {
+        let list = params(|d| is_parameter_db(&d.name));
+        let lib = library(
+            &list,
+            &Options {
+                device: "PLC1100".into(),
+                area: None,
+            },
+        );
+        // Both valves share one template.
+        let names: Vec<_> = lib.templates.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["TP_TA_Par", "TP_Valve_Par"]);
+        let r = ferrum_model::Resolver::new(&lib.templates, &lib.instances)
+            .unwrap_or_else(|e| panic!("{e}"));
+        let tags = r.all_tags().unwrap_or_else(|e| panic!("{e}"));
+        assert!(tags.iter().all(|t| t.parameter));
+        let got: std::collections::BTreeSet<String> = tags
+            .iter()
+            .filter_map(|t| t.address.as_ref().map(ToString::to_string))
+            .collect();
+        let want = list.iter().filter(|p| !p.counter);
+        assert_eq!(got, want.map(|p| p.address.clone()).collect());
+        assert!(tags.iter().any(|t| t.name == "TA111100_Par.Lim_2"));
+        assert!(!tags.iter().any(|t| t.name.contains("op_count")));
     }
 
     #[test]

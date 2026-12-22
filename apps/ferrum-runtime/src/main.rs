@@ -27,6 +27,7 @@ mod hmi_object;
 mod i18n;
 mod logfilter;
 mod mqtt;
+mod parameters;
 mod scripts;
 mod session;
 mod steptext;
@@ -142,6 +143,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
                 writable: t.access == ferrum_model::Access::ReadWrite,
                 historize: t.historize,
                 publish: t.publish,
+                parameter: t.parameter,
                 unit: t.unit.clone(),
                 description: t.description.clone(),
                 description_i18n: t.description_i18n.clone(),
@@ -205,6 +207,7 @@ async fn main() -> Result<()> {
                     writable: false,
                     historize: true,
                     publish: cfg.mqtt.as_ref().is_some_and(|m| m.publish_all_tags),
+                    parameter: false,
                     unit: None,
                     description: String::new(),
                     description_i18n: Default::default(),
@@ -331,6 +334,14 @@ async fn main() -> Result<()> {
     spawn_script_events(&live, &audit, script_rx);
     let mut host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
     let mut publisher = if active { mqtt.start(&plan.mqtt) } else { None };
+    parameters::spawn(
+        live.clone(),
+        historian_conn.clone(),
+        store
+            .as_ref()
+            .map_or_else(|| "local".to_string(), |s| s.1.clone()),
+        audit.clone(),
+    );
     if let Some(a) = &cfg.api {
         if a.users.is_empty() && cfg.config_db.is_none() {
             warn!("[api] has no users and there is no [config_db]; nobody can log in");
@@ -727,7 +738,10 @@ fn spawn_script_events(
                 }
                 E::Write { script, tag, value } => {
                     let text = scripts::value_text(&value);
-                    if let Err(e) = live.write_text(&tag, &text).await {
+                    if let Err(e) = live
+                        .write_text(&tag, &text, &format!("script:{script}"))
+                        .await
+                    {
                         warn!(script = %script, tag = %tag, error = %e, "script write failed");
                         audit
                             .record(

@@ -157,17 +157,19 @@ enum Cmd {
         #[arg(long)]
         plantmaster: Option<PathBuf>,
         /// Tetra Pak PlantMaster program: write the parameters of valves, motors, units,
-        /// ... with address and source value to this CSV instead of a tag CSV.
+        /// ... with address and source value to this CSV instead of a tag CSV. A name
+        /// ending in `.json` gives templates and objects for `ferrum import` instead,
+        /// with every attribute marked as a parameter (daily backup in the runtime).
         /// `--db` picks other DBs than those named `..._Par`.
         #[arg(long, conflicts_with = "plantmaster")]
         parameters: Option<PathBuf>,
-        /// PLC name for the instances (with --plantmaster).
+        /// PLC name for the instances (with --plantmaster or --parameters).
         #[arg(long, default_value = "PLC1")]
         device: String,
-        /// Area instance to put tanks and lines in (with --plantmaster).
+        /// Area instance to put the objects in (with --plantmaster or --parameters).
         #[arg(long)]
         area: Option<String>,
-        /// PLC IP address: also write the device (with --plantmaster).
+        /// PLC IP address: also write the device (with --plantmaster or --parameters).
         #[arg(long)]
         address: Option<String>,
         /// PLC rack and slot (S7-400 CPUs are usually in slot 3).
@@ -207,18 +209,18 @@ async fn main() -> Result<()> {
         slot,
     } = &cli.cmd
     {
+        let plc = address.as_ref().map(|a| ferrum_model::Device {
+            name: device.clone(),
+            kind: ferrum_model::DeviceKind::S7 {
+                address: a.clone(),
+                rack: *rack,
+                slot: *slot,
+                pdu_size: None,
+            },
+            scan_groups: [("default".to_string(), 1000)].into(),
+            enabled: true,
+        });
         if let Some(out) = plantmaster {
-            let plc = address.as_ref().map(|a| ferrum_model::Device {
-                name: device.clone(),
-                kind: ferrum_model::DeviceKind::S7 {
-                    address: a.clone(),
-                    rack: *rack,
-                    slot: *slot,
-                    pdu_size: None,
-                },
-                scan_groups: [("default".to_string(), 1000)].into(),
-                enabled: true,
-            });
             return step7_plantmaster(
                 sources,
                 symbols.as_deref(),
@@ -229,7 +231,11 @@ async fn main() -> Result<()> {
             );
         }
         if let Some(out) = parameters {
-            return step7_parameters(sources, symbols.as_deref(), dbs, out);
+            let opts = ferrum_step7::plantmaster::Options {
+                device: device.clone(),
+                area: area.clone(),
+            };
+            return step7_parameters(sources, symbols.as_deref(), dbs, out, &opts, plc);
         }
         return step7(
             sources,
@@ -713,6 +719,8 @@ fn step7_parameters(
     symbols: Option<&std::path::Path>,
     only: &[String],
     out: &std::path::Path,
+    opts: &ferrum_step7::plantmaster::Options,
+    plc: Option<ferrum_model::Device>,
 ) -> Result<()> {
     use ferrum_step7::{params, symbols as sym, Source};
     let Some(symbols) = symbols else {
@@ -742,6 +750,22 @@ fn step7_parameters(
         only.iter()
             .any(|o| norm(o) == norm(&d.name) || Some(norm(o)) == number)
     });
+    if out
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+    {
+        let mut lib = params::library(&list, opts);
+        lib.devices.extend(plc);
+        let json = serde_json::to_string_pretty(&lib).context("serialize")?;
+        std::fs::write(out, json).with_context(|| format!("write {}", out.display()))?;
+        println!(
+            "{} objects on {} templates written to {} (load with `ferrum import`)",
+            lib.instances.len(),
+            lib.templates.len(),
+            out.display()
+        );
+        return Ok(());
+    }
     let clean = |s: &str| s.replace([';', '\n', '\r'], " ");
     let mut csv = String::from("object;parameter;value;unit;kind;type;address;db;description\n");
     for p in &list {
