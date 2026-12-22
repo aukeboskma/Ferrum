@@ -14,6 +14,7 @@
 //! change bumps every instance whose tags change because of it.
 
 pub mod io;
+mod reconnect;
 mod recreate;
 
 use chrono::{DateTime, Utc};
@@ -26,6 +27,7 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 use thiserror::Error;
 use tokio::sync::Mutex;
 use tokio_postgres::Client;
@@ -193,7 +195,7 @@ const MIGRATIONS: &[(i32, &str)] = &[
 ];
 
 pub struct ConfigStore {
-    client: Mutex<Client>,
+    client: Arc<Mutex<Client>>,
 }
 
 fn json<T: Serialize>(v: &T) -> Json {
@@ -206,16 +208,10 @@ fn parse_version(s: &str) -> Result<Version, ConfigError> {
 
 impl ConfigStore {
     pub async fn connect(conn: &str) -> Result<ConfigStore, ConfigError> {
-        let (mut client, connection) = tokio_postgres::connect(conn, tokio_postgres::NoTls).await?;
-        tokio::spawn(async move {
-            if let Err(e) = connection.await {
-                tracing::warn!(error = %e, "configuration database connection closed");
-            }
-        });
-        migrate(&mut client).await?;
-        Ok(ConfigStore {
-            client: Mutex::new(client),
-        })
+        let (client, connection) = tokio_postgres::connect(conn, tokio_postgres::NoTls).await?;
+        let client = reconnect::keep_connected(conn, client, connection);
+        migrate(&mut *client.lock().await).await?;
+        Ok(ConfigStore { client })
     }
 
     /// The configured model (current version of every object).
