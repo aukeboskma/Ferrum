@@ -889,6 +889,38 @@
     "kind_dimension": "Dimensie",
     "kind_fact": "Feit",
     "kind_guess_tip": "Geschat uit de tagnaam; zet de rol op het template-attribuut",
+    "lib": {
+      "changed": "Gewijzigd",
+      "delete": "Verwijderen",
+      "delete_sure": "Zeker?",
+      "empty": "Nog geen opgeslagen trends.",
+      "err": "Trends: {msg}",
+      "folder": "Map",
+      "folder_ph": "bv. Pasteur of Ploegrapporten",
+      "import": "Importeren uit deze browser",
+      "imported": {
+        "one": "{count} trend geïmporteerd",
+        "other": "{count} trends geïmporteerd"
+      },
+      "imported_folder": "Geïmporteerd",
+      "local": {
+        "one": "{count} trend staat nog alleen in deze browser.",
+        "other": "{count} trends staan nog alleen in deze browser."
+      },
+      "name": "Naam",
+      "no_folder": "(geen map)",
+      "open": "Trends…",
+      "open_one": "Openen",
+      "owner": "Eigenaar",
+      "save_copy": "Opslaan als nieuwe trend",
+      "save_help": "Opgeslagen in Ferrum, dus op elke werkplek te vinden. Een gedeelde trend ziet iedereen.",
+      "saved": "Trend “{name}” opgeslagen",
+      "search": "Zoeken",
+      "shared": "gedeeld",
+      "shared_label": "Delen met iedereen (operator of hoger)",
+      "tip": "Opgeslagen trends: je eigen en de gedeelde",
+      "title": "Trends"
+    },
     "link": "Link",
     "link_copied": "Link gekopieerd",
     "link_tip": "Link naar deze trend kopiëren",
@@ -903,6 +935,15 @@
     },
     "no_batches": "Geen batches gevonden (wordt batch_event gevuld?).",
     "no_tag_found": "Geen gelogde tag gevonden",
+    "note": {
+      "add": "Notitie",
+      "add_tip": "Notitie op de cursor plaatsen (of rechtsklik in de trend). Met een referentiecursor geldt de notitie voor de periode tussen beide cursors.",
+      "need_operator": "Voor notities is de rol operator nodig.",
+      "remove": "Notitie verwijderen",
+      "tag": "Over tag (optioneel)",
+      "text_ph": "Wat gebeurde er? bv. Pomp gewisseld, monster genomen, afwijking verklaard",
+      "title": "Notitie"
+    },
     "now": "nu",
     "off0": "uit (0)",
     "on1": "aan (1)",
@@ -929,16 +970,26 @@
     "row": {
       "alarms": "alarmen",
       "batch": "{unit} batch",
+      "events": "acties",
       "phase": "{unit} fase"
     },
     "save_failed": "Opslaan mislukt: {msg}",
-    "save_help": "Opgeslagen in deze browser. Met “Link” deel je de trend met anderen.",
     "save_name": "Naam, bv. Pasteur temperaturen",
     "save_pens_all": "… voor alle units van dit type",
     "save_pens_unit": "Bewaar pennen voor deze unit",
     "save_title": "Trend opslaan",
-    "saved_sets": "Opgeslagen trends…",
-    "saved_sets_tip": "Opgeslagen trends",
+    "shift": {
+      "add": "Vergelijk…",
+      "days": {
+        "one": "{count} dag",
+        "other": "{count} dagen"
+      },
+      "hours": {
+        "one": "{count} uur",
+        "other": "{count} uur"
+      },
+      "tip": "Dezelfde tag terug in de tijd verschoven toevoegen, gestippeld (bv. vergelijken met gisteren)"
+    },
     "show": "Tonen",
     "span": {
       "15m": "15 min",
@@ -948,6 +999,8 @@
       "7d": "7 d",
       "8h": "8 u"
     },
+    "stacked": "Gestapeld",
+    "stacked_tip": "Elke feit-pen in een eigen strook met een eigen schaal",
     "status": {
       "aborted": "afgebroken",
       "done": "klaar",

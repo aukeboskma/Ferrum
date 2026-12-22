@@ -265,9 +265,25 @@ per pen wijzigen.
   stapnummer, voor één unit, een template of alle units. Staat in de configuratiedatabase
   (`[config_db]` nodig) en elke wijziging komt in de audit trail. De werklijst toont
   stappen die de afgelopen 30 dagen liepen zonder tekst.
+- **Grenslijnen.** De analoge alarmgrenzen van een tag (HI, LO, ...) staan als
+  stippellijn in de kleur van hun prioriteit op de pen.
+- **Bedieningen en notities** staan op een eigen tijdlijn (*acties*). Bedieningen komen
+  uit de audit trail (schrijfacties en alarmbevestigingen op de pennen, mislukte in rood),
+  met wie, oud → nieuw en de opmerking. Een operator zet een **notitie** op een tijdstip
+  met de knop *Notitie* of met rechtsklik in de trend; staat er een referentiecursor, dan
+  geldt de notitie voor de periode tussen beide cursors. Notities staan in de
+  historian-database (`trend_note`), worden nooit gewist (verwijderen markeert ze) en
+  komen in de audit trail.
+- **Vergelijk met gisteren.** *Vergelijk…* bij een pen voegt dezelfde tag toe,
+  verschoven met 1 uur tot 28 dagen, gestippeld getekend.
+- **Gestapeld** zet elke feit-pen in een eigen strook met een eigen schaal.
+- **Trendbibliotheek** (*Trends…* en *Opslaan*): trends staan in de configuratiedatabase
+  (`trend_set`) in mappen, dus op elke werkplek te vinden. Een operator of engineer kan
+  een trend delen met iedereen; een gedeelde trend wijzigt alleen de eigenaar of een
+  engineer. `?set=<id>` in de adresbalk opent een opgeslagen trend. Trends die nog in de
+  browser stonden kun je met één knop importeren.
 - Slepen = inzoomen, Shift+slepen = schuiven, scrollwiel = zoomen, klik = referentie-
-  cursor, dubbelklik = vorige zoom. Opslaan bewaart een trend in de browser; *Link*
-  kopieert een link naar precies deze trend.
+  cursor, dubbelklik = vorige zoom. *Link* kopieert een link naar precies deze trend.
 
 Over lange periodes stuurt de server per schermkolom eerste, laatste, minimum en maximum
 in plaats van gemiddelden, zodat een piek van een seconde in een maand zichtbaar blijft.

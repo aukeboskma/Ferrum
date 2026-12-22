@@ -889,6 +889,38 @@
     "kind_dimension": "Dimension",
     "kind_fact": "Fact",
     "kind_guess_tip": "Guessed from the tag name; set the role on the template attribute",
+    "lib": {
+      "changed": "Changed",
+      "delete": "Delete",
+      "delete_sure": "Sure?",
+      "empty": "No saved trends yet.",
+      "err": "Trends: {msg}",
+      "folder": "Folder",
+      "folder_ph": "e.g. Pasteuriser or Shift reports",
+      "import": "Import from this browser",
+      "imported": {
+        "one": "{count} trend imported",
+        "other": "{count} trends imported"
+      },
+      "imported_folder": "Imported",
+      "local": {
+        "one": "{count} trend is still saved only in this browser.",
+        "other": "{count} trends are still saved only in this browser."
+      },
+      "name": "Name",
+      "no_folder": "(no folder)",
+      "open": "Trends…",
+      "open_one": "Open",
+      "owner": "Owner",
+      "save_copy": "Save as a new trend",
+      "save_help": "Saved in Ferrum, so you find it on every workstation. A shared trend is visible to everyone.",
+      "saved": "Trend “{name}” saved",
+      "search": "Search",
+      "shared": "shared",
+      "shared_label": "Share with everyone (operator or higher)",
+      "tip": "Saved trends: your own and the shared ones",
+      "title": "Trends"
+    },
     "link": "Link",
     "link_copied": "Link copied",
     "link_tip": "Copy a link to this trend",
@@ -903,6 +935,15 @@
     },
     "no_batches": "No batches found (is batch_event being filled?).",
     "no_tag_found": "No logged tag found",
+    "note": {
+      "add": "Note",
+      "add_tip": "Add a note at the cursor (or right-click in the trend). With a reference cursor set, the note covers the period between both cursors.",
+      "need_operator": "Adding notes needs the operator role.",
+      "remove": "Remove note",
+      "tag": "About tag (optional)",
+      "text_ph": "What happened? e.g. Pump changed, sample taken, deviation explained",
+      "title": "Note"
+    },
     "now": "now",
     "off0": "off (0)",
     "on1": "on (1)",
@@ -929,16 +970,26 @@
     "row": {
       "alarms": "alarms",
       "batch": "{unit} batch",
+      "events": "actions",
       "phase": "{unit} phase"
     },
     "save_failed": "Saving failed: {msg}",
-    "save_help": "Saved in this browser. Use “Link” to share the trend with others.",
     "save_name": "Name, e.g. Pasteur temperatures",
     "save_pens_all": "… for all units of this type",
     "save_pens_unit": "Keep pens for this unit",
     "save_title": "Save trend",
-    "saved_sets": "Saved trends…",
-    "saved_sets_tip": "Saved trends",
+    "shift": {
+      "add": "Compare…",
+      "days": {
+        "one": "{count} day",
+        "other": "{count} days"
+      },
+      "hours": {
+        "one": "{count} hour",
+        "other": "{count} hours"
+      },
+      "tip": "Add the same tag shifted back in time, drawn dashed (e.g. compare with yesterday)"
+    },
     "show": "Show",
     "span": {
       "15m": "15 min",
@@ -948,6 +999,8 @@
       "7d": "7 d",
       "8h": "8 h"
     },
+    "stacked": "Stacked",
+    "stacked_tip": "Every fact pen in its own strip with its own scale",
     "status": {
       "aborted": "aborted",
       "done": "done",
