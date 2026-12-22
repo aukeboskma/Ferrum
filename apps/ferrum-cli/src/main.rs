@@ -154,8 +154,9 @@ enum Cmd {
         /// Output file (default: standard output).
         #[arg(long)]
         csv: Option<PathBuf>,
-        /// Program with standard unit blocks: write templates and instances for tanks, lines
-        /// and transfers to this JSON file (for `ferrum import`) instead of a tag CSV.
+        /// Program with standard unit blocks: write templates and instances for tanks, lines,
+        /// transfers and control modules (valves, motors, I/O, PID, totalisers) to this JSON
+        /// file (for `ferrum import`) instead of a tag CSV.
         #[arg(long)]
         units: Option<PathBuf>,
         /// Program with standard unit blocks: write the parameters of valves, motors, units,
