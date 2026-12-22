@@ -143,10 +143,31 @@ fn default_ttl() -> u64 {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ApiConfig {
-    /// e.g. `0.0.0.0:8080`. Put a TLS reverse proxy in front of it.
+    /// e.g. `0.0.0.0:8443` (with `tls`) or `0.0.0.0:8080` (without).
     pub bind: String,
     #[serde(default, rename = "user")]
     pub users: Vec<crate::auth::User>,
+    /// HTTPS. Without `tls_cert`/`tls_key` the runtime makes a self-signed
+    /// certificate in `tls_dir` and keeps it there.
+    #[serde(default)]
+    pub tls: bool,
+    /// PEM certificate (chain) from your own CA; reloaded when the file changes.
+    pub tls_cert: Option<PathBuf>,
+    /// PEM private key belonging to `tls_cert`.
+    pub tls_key: Option<PathBuf>,
+    /// Where the self-signed certificate is kept.
+    #[serde(default = "default_tls_dir")]
+    pub tls_dir: PathBuf,
+    /// Extra host names or IP addresses for the self-signed certificate (the
+    /// host name, `localhost` and the bind address are always in it).
+    #[serde(default)]
+    pub tls_names: Vec<String>,
+    /// Plain HTTP listener that only redirects to HTTPS, e.g. `0.0.0.0:8080`.
+    pub http_redirect: Option<String>,
+}
+
+fn default_tls_dir() -> PathBuf {
+    PathBuf::from("/var/lib/ferrum/tls")
 }
 
 #[derive(Debug, Deserialize)]

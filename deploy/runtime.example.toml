@@ -95,7 +95,12 @@ slot = 2                    # S7-300: CPU in slot 2
 
 # Bedien-API en HTML5-scherm (optioneel). Zet er een TLS-proxy voor.
 # [api]
-# bind = "0.0.0.0:8080"
+# bind = "0.0.0.0:8443"
+# tls = true                        # HTTPS; zonder tls_cert/tls_key een zelfgemaakt certificaat
+# tls_cert = "/etc/ferrum/tls/scada.crt"   # eigen certificaat (PEM), wordt herladen bij vervanging
+# tls_key = "/etc/ferrum/tls/scada.key"
+# tls_names = ["scada-a.fabriek.local", "10.10.1.20"]   # extra namen voor het zelfgemaakte certificaat
+# http_redirect = "0.0.0.0:8080"    # oude http-links doorsturen naar https
 # [[api.user]]
 # name = "auke"
 # password_hash = "<uitvoer van: ferrum-runtime --hash-password 'wachtwoord'>"
