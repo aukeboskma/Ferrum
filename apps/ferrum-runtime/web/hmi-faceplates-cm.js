@@ -1,6 +1,7 @@
-// Read-only faceplates for the control modules made by `ferrum step7` (templates TP_Klep,
+// Faceplates for the control modules made by `ferrum step7` (templates TP_Klep,
 // TP_Motor, TP_AI, TP_AO, TP_DI, TP_DO, TP_PID, TP_FQ). They show status, feedback, fault and
-// mode; they have no command buttons, because these objects are read-only towards the PLC.
+// mode. Valves and motors also have a Control tab. Its commands have access `simulation`:
+// the runtime refuses them for a real PLC, and the buttons are grey there.
 (() => {
   const H = window.FerrumHMI;
   if (!H || !H.BUILTIN_FACEPLATES) return;
@@ -24,6 +25,27 @@
   const graph = (id, attrs) => ({ title: 'Graph', title_i18n: { nl: 'Grafiek' }, controls: [{ id, type: 'trend', inline: true, attrs, span_s: 3600 }] });
   const value = (id, attr, label, nl, decimals) => ({ id, type: 'value', label, label_i18n: nl ? { nl } : undefined, attr, decimals });
 
+  // A command button. Mode commands are toggles in the PLC, so each one only works in the
+  // state it leads out of.
+  const cmd = (text, nl, attr, value, enabledWhen, activeWhen, danger) => ({ text, text_i18n: { nl }, attr, value, enabledWhen, activeWhen, danger });
+  const is = (attr, value) => ({ attr, op: '==', value });
+  const toggle = (attr, status, on, onNl, off, offNl, when) => [
+    cmd(on, onNl, attr, true, [is(status, false), ...(when || [])], [is(status, true)]),
+    cmd(off, offNl, attr, true, [is(status, true)], [is(status, false)])];
+  const buttons = (id, label, nl, list) => ({ id, type: 'buttons', label, label_i18n: { nl }, buttons: list });
+  // A level that counts in manual mode only.
+  const level = (attr, on, onNl, off, offNl, when) => {
+    const w = [is('Hand', true), ...(when || [])];
+    return [cmd(on, onNl, attr, true, w, [is(attr, true)]), cmd(off, offNl, attr, false, w, [is(attr, false)])];
+  };
+  const control = (p, own) => ({ title: 'Control', title_i18n: { nl: 'Bediening' }, controls: [
+    buttons(p + '1', 'Mode', 'Bedrijf', toggle('ManMode', 'Hand', 'Manual', 'Hand', 'Automatic', 'Automaat')),
+    ...own,
+    buttons(p + '7', 'Fault', 'Storing', [cmd('Reset', 'Reset', 'AlarmReset', true, [is('Storing', true)])]),
+    buttons(p + '8', 'Alarms', 'Alarmen', toggle('AlarmSupressMode', 'Onderdrukt', 'Suppress', 'Onderdrukken', 'Normal', 'Normaal')),
+    buttons(p + '9', 'Feedback', 'Terugmelding', toggle('SimMode', 'Simulatie', 'Simulate', 'Simuleren', 'Real', 'Echt')),
+  ] });
+
   Object.assign(H.BUILTIN_FACEPLATES, {
     'TP Klep': {
       title: '{object}', appliesTo: ['TP_Klep'], builtin: true, tabs: true, width: 460,
@@ -40,6 +62,12 @@
           fault('c5', [['Main_Fault', 'Fault: main valve', 'Storing: hoofdklep'], ['UppSeat_Fault', 'Fault: upper seat', 'Storing: bovenzitting'], ['LowSeat_Fault', 'Fault: lower seat', 'Storing: onderzitting']]),
           yesNo('c6', 'Alloc', 'Allocated', 'Gealloceerd'),
         ] },
+        control('b', [
+          buttons('b2', 'Valve (manual)', 'Klep (hand)', level('ManMain1', 'Open', 'Open', 'Close', 'Dicht')),
+          // The seats only lift while the main valve is closed.
+          buttons('b3', 'Upper seat (manual)', 'Bovenzitting (hand)', level('ManMain2UppSeat', 'Lift', 'Lichten', 'Lower', 'Zakken', [is('ManMain1', false)])),
+          buttons('b4', 'Lower seat (manual)', 'Onderzitting (hand)', level('ManLowSeat', 'Lift', 'Lichten', 'Lower', 'Zakken', [is('ManMain1', false)])),
+        ]),
         graph('c7', ['IsOpen', 'IsDicht', 'Open']),
         alarms('c8'),
       ],
@@ -56,6 +84,11 @@
           fault('c3', [['Fwd_Fault', 'Fault: run', 'Storing: draaien'], ['Rev_Fault', 'Fault: reverse', 'Storing: achteruit']]),
           yesNo('c4', 'Alloc', 'Allocated', 'Gealloceerd'),
         ] },
+        control('b', [
+          buttons('b2', 'Motor (manual)', 'Motor (hand)', level('ManRun', 'Start', 'Start', 'Stop', 'Stop')),
+          buttons('b3', 'Speed (manual)', 'Snelheid (hand)', level('ManLow', 'Low', 'Laag', 'Normal', 'Normaal')),
+          buttons('b4', 'Direction (manual)', 'Richting (hand)', level('ManRev', 'Reverse', 'Achteruit', 'Forward', 'Vooruit')),
+        ]),
         graph('c5', ['Draait', 'Fwd_FB']),
         alarms('c6'),
       ],

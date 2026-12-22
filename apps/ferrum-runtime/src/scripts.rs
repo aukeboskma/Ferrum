@@ -421,7 +421,7 @@ mod tests {
             eprintln!("python3 not available; skipped");
             return;
         }
-        let live = Live::new();
+        let live = Live::new(false);
         let (tx, mut rx) = mpsc::channel(256);
         let host = ScriptHost::spawn(
             "python3".into(),

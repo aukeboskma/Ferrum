@@ -16,6 +16,9 @@ const NOT_COPIED: &[&str] = &[
     "deployment",
     "deployment_object",
     "ferrum_schema",
+    // Copied together with the accounts, see `fill`.
+    "operate_function",
+    "operate_right",
     "runtime_lease",
     "runtime_object",
 ];
@@ -139,6 +142,7 @@ pub async fn fill(
         crate::hmi::migrate(c).await?;
         crate::hmi_object::migrate(c).await?;
         crate::ide::migrate(c).await?;
+        crate::rights::migrate(c).await?;
         crate::steptext::migrate(c).await?;
         crate::trendlib::migrate_sets(c).await?;
     }
@@ -150,6 +154,9 @@ pub async fn fill(
         .await?;
     let dst = dst.transaction().await?;
     copy_table(&src, &dst, "app_user").await?;
+    // Without these somebody could do more in the new environment than in this one.
+    copy_table(&src, &dst, "operate_right").await?;
+    copy_table(&src, &dst, "operate_function").await?;
     let mut notes = Vec::new();
     if copy {
         for t in tables(&src, &dst).await? {

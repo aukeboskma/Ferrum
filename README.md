@@ -78,6 +78,7 @@ modules instead of loose tag lists.
   filters, counts per area and history, and shelving with a reason and an end time. See
   [docs/alarms.md](docs/alarms.md).
 - **Environments:** fully separate installations on one server (production, test, simulation), each with its own process and databases; a simulation never reaches a PLC ([docs](docs/omgevingen.md)).
+- **Operating with rights:** commands with a right per function, a confirmation, password or second person for critical ones, and simulation-only commands that the runtime refuses for a real PLC ([docs](docs/operating.md)).
 - **Development environment** (`/ide`): templates and visuals in your own folders, objects by model, deployment and derivation, and every editor in a tab ([docs](docs/ontwikkelomgeving.md)).
 - **Daily parameter backup:** settings read from the PLC every day, with a table of what
   changed, from which value to which, and whether that was done through Ferrum

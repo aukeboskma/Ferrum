@@ -13,6 +13,10 @@ pub enum Access {
     #[default]
     Read,
     ReadWrite,
+    /// Writable in a simulation environment only; everywhere else the runtime refuses it.
+    /// For commands that have not been released for the real PLC. Releasing them is a
+    /// separate, versioned step: change the attribute to [`Access::ReadWrite`].
+    Simulation,
 }
 
 /// One attribute of a template, e.g. `PV`, `Running`, `SP`.
@@ -32,6 +36,9 @@ pub struct Attribute {
     pub unit: Option<String>,
     #[serde(default)]
     pub access: Access,
+    /// Right, confirmation and allowed values when operators write it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operate: Option<crate::operate::Operate>,
     /// Store changes in the historian.
     #[serde(default)]
     pub historize: bool,
@@ -76,6 +83,7 @@ impl Attribute {
             description_i18n: Default::default(),
             unit: None,
             access: Access::Read,
+            operate: None,
             historize: false,
             log_deadband: None,
             publish: false,
@@ -125,6 +133,13 @@ impl Attribute {
 
     pub fn writable(mut self) -> Self {
         self.access = Access::ReadWrite;
+        self
+    }
+
+    /// A command that works in a simulation environment only (see [`Access::Simulation`]).
+    pub fn simulated_command(mut self, o: crate::operate::Operate) -> Self {
+        self.access = Access::Simulation;
+        self.operate = Some(o);
         self
     }
 

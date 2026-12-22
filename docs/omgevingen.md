@@ -29,7 +29,8 @@ ze via Ferrum schrijven blijft in de simulatie, maar een script dat zelf een net
 opent wordt niet tegengehouden.
 
 Wat je schrijft, lees je terug. Metingen (rol `analog` of `flow`, of een `REAL` die je niet
-kunt schrijven) bewegen langzaam, tellers lopen op, de rest blijft staan. Na een herstart
+kunt schrijven) bewegen langzaam, tellers lopen op, de rest blijft staan. Kleppen, motoren,
+fases en transfers reageren op hun commando's, zie [operating.md](operating.md). Na een herstart
 begint het geheugen weer op nul.
 
 ## Techniek

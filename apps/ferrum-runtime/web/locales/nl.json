@@ -140,6 +140,7 @@
   "eng": {
     "access_r": "L",
     "access_rw": "L/S",
+    "access_sim": "Sim",
     "add": "Toevoegen",
     "add_attr": "+ Attribuut",
     "add_group": "+ Groep",
@@ -411,6 +412,22 @@
       "one": "{count} tag",
       "other": "{count} tags"
     },
+    "operate": {
+      "bad_function": "Een functienaam heeft kleine letters, cijfers, punt, streepje of underscore.",
+      "bad_value": "Elke toegestane waarde heeft een waarde nodig.",
+      "button": "Beveiliging",
+      "confirm": "Bevestiging",
+      "function": "Functie (recht)",
+      "help": "Wie de functie heeft, staat op de pagina Rechten. Daar kan ook een strengere bevestiging verplicht worden.",
+      "release": "{attr} wordt na opslaan en uitrollen van dit template ook naar een echte PLC geschreven. Weet je zeker dat het commando tegen het PLC-programma is gecontroleerd?",
+      "status": "Attribuut dat het resultaat toont (audit trail)",
+      "text": "Naam",
+      "tip": "Recht, bevestiging en toegestane waarden",
+      "title": "Bediening van {attr}",
+      "value": "Waarde",
+      "values": "Toegestane waarden",
+      "values_help": "Leeg: elke waarde. Anders kunnen alleen deze geschreven worden, elk met een eigen bevestiging."
+    },
     "ov_alarms_own": {
       "one": "eigen: {count}",
       "other": "eigen: {count}"
@@ -441,6 +458,7 @@
     "raw_help": "Ruwe definitie. Versienummers worden bij opslaan berekend.",
     "read": "lezen",
     "read_write": "lezen/schrijven",
+    "read_write_sim": "lezen/schrijven, alleen simulatie",
     "remove_attr": "Attribuut verwijderen",
     "remove_script": "Script verwijderen",
     "running_v": "draait v{version}",
@@ -1543,6 +1561,7 @@
     "operate": "Bedienen",
     "operator_screen": "Bedienscherm",
     "parameters": "Parameters",
+    "rights": "Rechten",
     "trend": "Trend",
     "users": "Gebruikers"
   },
@@ -1565,6 +1584,27 @@
     "scripts": "Scripts",
     "search": "Zoeken",
     "title": "Objecten"
+  },
+  "operate": {
+    "execute": "Uitvoeren",
+    "info_password": "Kritieke actie: voer je wachtwoord opnieuw in.",
+    "info_second": "Kritieke actie: voer je eigen wachtwoord in en laat een tweede persoon bevestigen.",
+    "level": {
+      "confirm": "bevestigen in een venster",
+      "none": "geen bevestiging",
+      "password": "eigen wachtwoord",
+      "second": "eigen wachtwoord en een tweede persoon"
+    },
+    "no_right": "Je hebt hier geen recht voor ({function}).",
+    "no_tag": "Dit commando is niet verbonden met de PLC.",
+    "not_allowed": "Deze waarde is geen toegestaan commando.",
+    "own_password": "Wachtwoord van {user}",
+    "password": "Wachtwoord",
+    "read_only": "Deze waarde is alleen-lezen.",
+    "second": "Tweede persoon",
+    "sim_only": "Bedienen werkt alleen in een simulatie-omgeving. Voor de echte PLC is het geblokkeerd.",
+    "state_changed": "De toestand is intussen veranderd; het commando is niet verstuurd.",
+    "user": "Gebruikersnaam"
   },
   "params": {
     "title": "Parameters",
@@ -1617,6 +1657,38 @@
       "address": "Adres",
       "description": "Omschrijving"
     }
+  },
+  "rights": {
+    "add_user": "Uitzondering voor gebruiker toevoegen",
+    "as_role": "als rol",
+    "col": {
+      "confirm": "Bevestiging minimaal",
+      "confirm_tip": "Een commando kan zelf meer vragen, nooit minder dan dit.",
+      "function": "Functie",
+      "tags": "Tags"
+    },
+    "comment": "Reden (audit trail)",
+    "env_real": "Deze omgeving praat met echte PLC's. Commando's die alleen voor simulatie zijn vrijgegeven, worden hier geweigerd, wat de rechten ook zeggen.",
+    "env_simulation": "Simulatie-omgeving: commando's gaan naar de gesimuleerde PLC, nooit naar een echte.",
+    "fn": {
+      "alarm_ack": "Alarmen bevestigen",
+      "alarm_shelve": "Alarmen tijdelijk wegzetten",
+      "fault_reset": "Storingen resetten",
+      "mode_manual": "Automaat / hand",
+      "mode_service": "Alarmen onderdrukken, terugmelding simuleren",
+      "motor_operate": "Motoren en pompen bedienen",
+      "phase_command": "Fases: start, hold, stop",
+      "valve_operate": "Kleppen bedienen",
+      "value_write": "Overige waarden en setpunten",
+      "xfer_command": "Transfers: aanvragen, starten, stoppen"
+    },
+    "gone": "geen actief account",
+    "help": "Een rol heeft een functie wel of niet. Een gebruiker kan een uitzondering krijgen; die wint van de rol. Kijkers bedienen nooit.",
+    "matrix": "Wie mag wat bedienen",
+    "no": "nee",
+    "title": "Rechten",
+    "undo": "Ongedaan maken",
+    "yes": "ja"
   },
   "session": {
     "title": "Log in om verder te gaan",

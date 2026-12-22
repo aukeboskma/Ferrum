@@ -119,6 +119,20 @@ impl Authenticator {
             .collect()
     }
 
+    /// Every account that can log in, with its role.
+    pub fn all_users(&self) -> Vec<(String, Role)> {
+        let mut out = self.file_users();
+        if let Ok(d) = self.db_users.read() {
+            // A TOML account wins from a database account with the same name.
+            for u in d.iter() {
+                if !out.iter().any(|(n, _)| *n == u.name) {
+                    out.push((u.name.clone(), u.role));
+                }
+            }
+        }
+        out
+    }
+
     /// Look a user up: TOML accounts first, then the database.
     fn find(&self, name: &str) -> Option<User> {
         if let Some(u) = self.users.iter().find(|u| u.name == name) {

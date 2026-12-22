@@ -90,6 +90,8 @@ pub struct ResolvedTag {
     /// Backed up daily (see [`Attribute::parameter`]).
     pub parameter: bool,
     pub access: Access,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub operate: Option<crate::operate::Operate>,
     pub scan_group: String,
     pub unit: Option<String>,
     pub description: String,
@@ -479,6 +481,9 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             attribute: a.name.clone(),
             msg,
         };
+        if let Some(o) = &a.operate {
+            o.validate(a.data_type).map_err(io_err)?;
+        }
         let link = inst.io_links.get(&a.name);
         let address = match io {
             Some(l) if crate::io::link_pattern(&l).is_some() => match link {
@@ -531,6 +536,7 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             role: a.role,
             parameter: a.parameter,
             access: a.access,
+            operate: a.operate.clone(),
             scan_group: ov
                 .and_then(|o| o.scan_group.clone())
                 .or(a.scan_group.clone())

@@ -62,9 +62,9 @@ The command DINT (`<phase>_C`, `Commando`) is `CtrlID << 16 | operator id`
 1048576, Finalize 2097152, Stop 4194304, GoStep 536870912, Acquire (toggle) 1073741824.
 Requesting or releasing a transfer is the Acquire toggle on its `Commando`.
 
-All attributes are **read-only** as generated. To operate from Ferrum, make the command
-attributes `read_write` in the template once the reading has been checked against the
-running PLC.
+The command attributes work in a **simulation environment only**; everything else is read-only.
+To operate the real PLC, make them read/write in the template once they have been checked
+against the running PLC. See [operating.md](operating.md).
 
 ## Parameters
 
@@ -136,9 +136,8 @@ cargo run -p ferrum-runtime --example units_demo_plc -- plc1.json
 ```
 
 Tanks fill and empty with their phases and transfers, lines run production, and a
-transfer is queued or active depending on its line. All attributes stay read-only (the
-generator writes no writable attributes), so the faceplate buttons are refused until the
-addresses have been checked against the real PLC. In the display editor, *Tank/line
+transfer is queued or active depending on its line. To Ferrum this is a real PLC, so the
+faceplate buttons are refused; to operate, use a simulation environment. In the display editor, *Tank/line
 matrix…* draws the tanks and lines; cards of `TP_Tank` show level, material, temperature
 and weight, cards of `TP_Lijn` the production step, material and batch id.
 
