@@ -267,9 +267,25 @@ per pen wijzigen.
   stapnummer, voor één unit, een template of alle units. Staat in de configuratiedatabase
   (`[config_db]` nodig) en elke wijziging komt in de audit trail. De werklijst toont
   stappen die de afgelopen 30 dagen liepen zonder tekst.
+- **Grenslijnen.** De analoge alarmgrenzen van een tag (HI, LO, ...) staan als
+  stippellijn in de kleur van hun prioriteit op de pen.
+- **Bedieningen en notities** staan op een eigen tijdlijn (*acties*). Bedieningen komen
+  uit de audit trail (schrijfacties en alarmbevestigingen op de pennen, mislukte in rood),
+  met wie, oud → nieuw en de opmerking. Een operator zet een **notitie** op een tijdstip
+  met de knop *Notitie* of met rechtsklik in de trend; staat er een referentiecursor, dan
+  geldt de notitie voor de periode tussen beide cursors. Notities staan in de
+  historian-database (`trend_note`), worden nooit gewist (verwijderen markeert ze) en
+  komen in de audit trail.
+- **Vergelijk met gisteren.** *Vergelijk…* bij een pen voegt dezelfde tag toe,
+  verschoven met 1 uur tot 28 dagen, gestippeld getekend.
+- **Gestapeld** zet elke feit-pen in een eigen strook met een eigen schaal.
+- **Trendbibliotheek** (*Trends…* en *Opslaan*): trends staan in de configuratiedatabase
+  (`trend_set`) in mappen, dus op elke werkplek te vinden. Een operator of engineer kan
+  een trend delen met iedereen; een gedeelde trend wijzigt alleen de eigenaar of een
+  engineer. `?set=<id>` in de adresbalk opent een opgeslagen trend. Trends die nog in de
+  browser stonden kun je met één knop importeren.
 - Slepen = inzoomen, Shift+slepen = schuiven, scrollwiel = zoomen, klik = referentie-
-  cursor, dubbelklik = vorige zoom. Opslaan bewaart een trend in de browser; *Link*
-  kopieert een link naar precies deze trend.
+  cursor, dubbelklik = vorige zoom. *Link* kopieert een link naar precies deze trend.
 
 Over lange periodes stuurt de server per schermkolom eerste, laatste, minimum en maximum
 in plaats van gemiddelden, zodat een piek van een seconde in een maand zichtbaar blijft.
@@ -302,11 +318,28 @@ audit trail.
   zijn ingebouwd, per groep te vinden met een zoekveld, en aan te passen in de symbooleditor:
   vormen tekenen en toestanden met voorwaarden (`IsOpen == true && IsDicht == true`),
   kleur en knipperen. Wie een ingebouwd symbool opslaat, vervangt het overal.
+- **Trend in beelden en faceplates.** Het element *Trend* in de editor zet een kleine
+  trend in een procesbeeld; in een faceplate toont het control *Trend* met *Grafiek hier
+  tonen* de grafiek in een tabblad (TP Tank en TP Lijn hebben een tabblad *Grafiek*). De
+  stap staat als gekleurd vlak op de achtergrond, met 1 u / 8 u / 1 d / 7 d en een link
+  naar de volledige trendtool ([trend-in-beelden.md](trend-in-beelden.md)).
 - **Faceplates** per template: waarden, toestandteksten, knoppen (bv. Auto/Hand,
   open/dicht, alleen als `Hand == true`), setpoints met grenzen, ISA-88-fasebediening
   (start, pauze, hervat, hold, stop, abort, reset; nummers en toegestane toestanden
   instelbaar), alarmen en trend. Het menu onder de rechtermuisknop op een symbool komt
   ook uit de faceplate. De editor toont een voorbeeld met live waarden.
+- **Animaties en acties.** Elk element kan van kleur veranderen op condities of naar
+  waarde, knipperen, deels gevuld worden, verschuiven of draaien naar een waarde, een
+  tekst tonen bij aanwijzen en alleen klikbaar zijn als iets klopt. Een klik op elk
+  element kan een beeld of faceplate openen, een waarde schrijven of een bit omzetten.
+- **Ontwikkelen.** Groeperen (Ctrl+G), een elementenlijst per laag, zoeken en vervangen
+  van objectnamen en tags (Ctrl+H, handig om een stuk beeld voor een andere tank te
+  hergebruiken), kopiëren en plakken tussen beelden, verdelen en gelijke maten. De
+  editor heeft een menubalk en werkbalken zoals een klassieke SCADA-grafische editor
+  (uitlijnen, volgorde, draaien, spiegelen, opmaak op de selectie), een
+  eigenschappenraster, een taalkeuze voor vertalingen en een statusbalk. Symbolen
+  kunnen parameters hebben (`{Status}`), met een eigen waarde per element. Leidingen
+  krijgen een medium (product, CIP, water, stoom, regelsignaal) met vaste kleur.
 - **Tanks, lijnen en xfers.** Objectkaarten tonen een tank of lijn als blok met
   status, product, temperatuur, gewicht en niveaubalk. De knop *Tank/lijn-matrix…* tekent
   tanks als kolommen en lijnen als rijen met een xfer-blokje (▽ naar de tank, △ uit de

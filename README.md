@@ -71,6 +71,10 @@ modules instead of loose tag lists.
   and faceplates.
 - **Alarms according to ISA-18.2:** limit and discrete alarms with priorities, deadband,
   acknowledgement and an alarm journal.
+- **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
+  and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
+  strips and pens shifted back in time to compare with yesterday or last week. The same
+  trend sits in faceplates (a *Graph* tab) and as an element in process displays.
 - **Trend tool** with step-line rendering, steps shown as background, batch and phase
   bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
   pixel column keeps short peaks visible over long periods.
@@ -79,7 +83,7 @@ modules instead of loose tag lists.
   symbols and faceplates (per template, with ISA-88 phase commands), each versioned with
   SemVer and released to operators. Tank/line overviews with object cards and transfer
   (xfer) blocks, generated from a matrix; line faceplates with tabs, source/destination
-  lists and a phase list with interlocks. See [docs/procesbeelden.md](docs/procesbeelden.md).
+  lists and a phase list with interlocks. Animations per element (colour, blink, fill, move, rotate, tooltip), click actions, groups, an element tree and find & replace of tags in the editor, which has a menu bar, arrange and format toolbars, a property grid and symbols with parameters. Pipes can carry a medium colour (product, CIP, water, steam, control signal). See [docs/procesbeelden.md](docs/procesbeelden.md).
 
 ### Availability
 - **Active/standby redundancy:** two runtime nodes compete for a lease in the

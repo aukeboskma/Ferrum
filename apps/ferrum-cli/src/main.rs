@@ -156,6 +156,11 @@ enum Cmd {
         /// and transfers to this JSON file (for `ferrum import`) instead of a tag CSV.
         #[arg(long)]
         plantmaster: Option<PathBuf>,
+        /// Tetra Pak PlantMaster program: write the parameters of valves, motors, units,
+        /// ... with address and source value to this CSV instead of a tag CSV.
+        /// `--db` picks other DBs than those named `..._Par`.
+        #[arg(long, conflicts_with = "plantmaster")]
+        parameters: Option<PathBuf>,
         /// PLC name for the instances (with --plantmaster).
         #[arg(long, default_value = "PLC1")]
         device: String,
@@ -194,6 +199,7 @@ async fn main() -> Result<()> {
         group,
         csv,
         plantmaster,
+        parameters,
         device,
         area,
         address,
@@ -221,6 +227,9 @@ async fn main() -> Result<()> {
                 area.as_deref(),
                 plc,
             );
+        }
+        if let Some(out) = parameters {
+            return step7_parameters(sources, symbols.as_deref(), dbs, out);
         }
         return step7(
             sources,
@@ -694,6 +703,73 @@ fn step7(
             eprintln!("{count} tags written to {}", p.display());
         }
         None => print!("{out}"),
+    }
+    Ok(())
+}
+
+/// `ferrum step7 --parameters`: the parameter DBs as a CSV, one line per parameter.
+fn step7_parameters(
+    sources: &[PathBuf],
+    symbols: Option<&std::path::Path>,
+    only: &[String],
+    out: &std::path::Path,
+) -> Result<()> {
+    use ferrum_step7::{params, symbols as sym, Source};
+    let Some(symbols) = symbols else {
+        bail!("--parameters needs --symbols (DB numbers)");
+    };
+    let symbols = sym::parse(&read_text(symbols)?);
+    let mut src = Source::default();
+    let mut values = HashMap::new();
+    for p in sources {
+        let text = read_text(p)?;
+        src.add(&text).with_context(|| format!("{}", p.display()))?;
+        values.extend(params::values(&text));
+    }
+    let (mut dbs, problems) = ferrum_step7::layouts(&src, &symbols);
+    for p in &problems {
+        eprintln!("warning: {p}");
+    }
+    // The same DB may be in more than one source file.
+    let mut seen = HashSet::new();
+    dbs.retain(|d| seen.insert(d.name.clone()));
+    let norm = |x: &str| x.replace(' ', "").to_ascii_uppercase();
+    let list = params::list(&dbs, &values, |d| {
+        if only.is_empty() {
+            return params::is_parameter_db(&d.name);
+        }
+        let number = d.number.map(|n| format!("DB{n}"));
+        only.iter()
+            .any(|o| norm(o) == norm(&d.name) || Some(norm(o)) == number)
+    });
+    let clean = |s: &str| s.replace([';', '\n', '\r'], " ");
+    let mut csv = String::from("object;parameter;value;unit;kind;type;address;db;description\n");
+    for p in &list {
+        csv.push_str(&format!(
+            "{};{};{};{};{};{};{};{};{}\n",
+            p.object,
+            p.name,
+            clean(p.value.as_deref().unwrap_or("")),
+            clean(&p.unit),
+            if p.counter { "counter" } else { "parameter" },
+            p.data_type,
+            p.address,
+            p.db,
+            clean(&p.description)
+        ));
+    }
+    std::fs::write(out, csv).with_context(|| format!("write {}", out.display()))?;
+    let objects: HashSet<_> = list.iter().map(|p| &p.object).collect();
+    println!(
+        "{} parameters and {} counters of {} objects written to {}",
+        list.iter().filter(|p| !p.counter).count(),
+        list.iter().filter(|p| p.counter).count(),
+        objects.len(),
+        out.display()
+    );
+    let missing = list.iter().filter(|p| p.value.is_none()).count();
+    if missing > 0 {
+        println!("  without a value in the source: {missing}");
     }
     Ok(())
 }

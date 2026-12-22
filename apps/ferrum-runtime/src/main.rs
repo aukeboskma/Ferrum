@@ -33,6 +33,7 @@ mod steptext;
 mod storage;
 mod tls;
 mod trend;
+mod trendlib;
 mod users;
 
 use anyhow::Result;

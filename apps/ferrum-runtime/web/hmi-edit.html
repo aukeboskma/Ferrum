@@ -33,7 +33,7 @@
   .left { width:250px; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; flex:none; }
   .right { width:300px; background:var(--panel); border-left:1px solid var(--line); overflow:auto; flex:none; }
   .tabs { display:flex; border-bottom:1px solid var(--line); }
-  .tabs button { flex:1; border:0; border-radius:0; border-bottom:2px solid transparent; background:none; padding:8px 4px; color:var(--muted); }
+  .tabs button { flex:1; border:0; border-radius:0; border-bottom:2px solid transparent; background:none; padding:8px 2px; color:var(--muted); font-size:12px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .tabs button.on { color:var(--text); border-bottom-color:var(--accent); }
   .pane { overflow:auto; flex:1; }
   h3 { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:12px 10px 6px; font-weight:600; display:flex; align-items:center; gap:6px; }
@@ -137,6 +137,19 @@
   .p1 { background:#d4202a; } .p2 { background:#e8780c; } .p3 { background:#e6c700; color:#000; } .p4 { background:#2f6fb5; }
   .toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#30353b; color:#fff; padding:8px 14px; border-radius:6px; z-index:30; max-width:80vw; }
   .toast.bad { background:#8f1d14; }
+  .anim { border:1px solid var(--line); border-radius:6px; padding:6px; margin:6px 0; background:var(--bg); }
+  .anim-h { display:flex; gap:4px; align-items:center; margin-bottom:4px; }
+  .anim-h b { flex:1; }
+  .anim-h button { padding:1px 6px; }
+  .tree { font-size:12px; }
+  .tree .tl { font-weight:600; color:var(--muted); padding:6px 8px 2px; text-transform:uppercase; font-size:11px; }
+  .tree .ti { padding:2px 8px 2px 14px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius:4px; }
+  .tree .ti.grp { padding-left:8px; font-weight:600; }
+  .tree .ti.in { padding-left:24px; }
+  .tree .ti.on { background:var(--accent); color:#fff; }
+  .tree .ti:hover:not(.on) { background:var(--bg); }
+  .tree .ti .k { color:var(--muted); margin-right:4px; }
+  .tree .ti.on .k { color:#dfe7ff; }
 </style>
 </head>
 <body>
@@ -157,6 +170,7 @@
   <button id="b-versions" data-i18n="hmie.versions">Versions</button>
   <button id="b-preview" data-i18n-title="hmie.preview_tip" data-i18n="hmie.preview">Preview</button>
   <span class="sep"></span>
+  <button id="b-find" class="canvas-only" data-i18n="hmie.fr.open" data-i18n-title="hmie.fr.tip">Find &amp; replace…</button>
   <button id="b-undo" class="icon" data-i18n-title="hmie.undo">↶</button><button id="b-redo" class="icon" data-i18n-title="hmie.redo">↷</button>
   <span class="sep canvas-only"></span>
   <label class="canvas-only meta"><input type="checkbox" id="snap" checked> <span data-i18n="hmie.grid">grid</span></label>
@@ -167,7 +181,7 @@
 </div>
 <div class="wrap" id="wrap-canvas">
   <div class="left">
-    <div class="tabs" id="ltabs"><button data-t="layers" class="on" data-i18n="hmi.layers">Layers</button><button data-t="add" data-i18n="hmie.add">Add</button><button data-t="objects" data-i18n="nav.objects">Objects</button></div>
+    <div class="tabs" id="ltabs"><button data-t="layers" class="on" data-i18n="hmi.layers">Layers</button><button data-t="add" data-i18n="hmie.add">Add</button><button data-t="objects" data-i18n="nav.objects">Objects</button><button data-t="tree" data-i18n="hmie.tree.tab">Elements</button></div>
     <div class="pane" id="p-layers">
       <h3><span class="grow" data-i18n="hmi.layers">Layers</span><button id="l-add" class="icon" data-i18n-title="hmie.add_layer">＋</button></h3>
       <div id="layers"></div>
@@ -181,6 +195,11 @@
       <div class="symfind"><input id="sym-filter" type="search" data-i18n-ph="hmis.search"></div>
       <div id="syms"></div>
       <p class="hint" data-i18n="hmie.symbols_hint"></p>
+    </div>
+    <div class="pane" id="p-tree" hidden>
+      <h3><input id="tree-filter" data-i18n-ph="hmie.tree.filter" style="width:100%"></h3>
+      <div class="tree" id="tree"></div>
+      <p class="hint" data-i18n="hmie.tree.hint"></p>
     </div>
     <div class="pane" id="p-objects" hidden>
       <h3><input id="obj-filter" data-i18n-ph="hmie.obj_filter" style="width:100%"></h3>
@@ -234,6 +253,16 @@
   <div class="err" id="mx-err"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button><button class="pri" value="ok" data-i18n="hmie.mx.make">Draw</button></div>
 </form></dialog>
+<dialog id="d-find"><form method="dialog" id="f-find">
+  <strong data-i18n="hmie.fr.title">Find and replace</strong>
+  <div class="meta" data-i18n="hmie.fr.intro">Replaces object names, tags and texts, for example to reuse a part of a display for another tank.</div>
+  <label data-i18n="hmie.fr.find">Find</label><input id="fr-find" required placeholder="T101">
+  <label data-i18n="hmie.fr.replace">Replace with</label><input id="fr-repl" placeholder="T201">
+  <label style="display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" id="fr-word" checked> <span data-i18n="hmie.fr.word">whole names only (T101 does not match T1010)</span></label>
+  <label style="display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" id="fr-sel"> <span data-i18n="hmie.fr.only_sel">only in the selection</span></label>
+  <div class="meta" id="fr-res"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button value="cancel" formnovalidate data-i18n="common.close">Close</button><button value="count" data-i18n="hmie.fr.count">Count</button><button class="pri" value="ok" data-i18n="hmie.fr.do">Replace</button></div>
+</form></dialog>
 <dialog id="d-versions"><form method="dialog">
   <strong><span data-i18n="hmie.versions_of">Versions of</span> <span id="ver-name"></span></strong>
   <div style="max-height:60vh;overflow:auto;margin-top:8px"><table><thead><tr><th data-i18n="eng.col.version">Version</th><th data-i18n="eng.col.by">By</th><th data-i18n="eng.col.when">When</th><th data-i18n="eng.col.comment">Comment</th><th></th></tr></thead><tbody id="ver-rows"></tbody></table></div>
@@ -242,6 +271,7 @@
 
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/trend-embed.js"></script>
 <script src="/hmi/render.js"></script>
 <script src="/hmi/symbols.js"></script>
 <script src="/hmi/symbols-pm.js"></script>
@@ -367,10 +397,11 @@ function afterRestore() { const ids = new Set(items().map(e => e.id)); sel = new
 function items() { return kind === 'symbol' ? doc.shapes : doc.elements; }
 function canvasDoc() {
   if (kind === 'display') return doc;
-  const st = doc.states?.[previewState] || doc.states?.[0];
+  const sd = H.withParams(doc, H.paramValues(doc, null));
+  const st = sd.states?.[previewState] || sd.states?.[0];
   const fillC = st?.fill || H.C.fill, inv = (fillC === H.C.on || fillC === H.C.dark) ? '#ffffff' : H.C.line;
   const map = v => v === 'state' ? fillC : v === 'state-inv' ? inv : v;
-  return { width: doc.w, height: doc.h, background: '#ffffff', layers: [{ id: 's', name: T('hmie.layer_symbol') }], elements: doc.shapes.filter(s => !s.showIn?.length || s.showIn.includes(st?.name)).map(s => Object.assign({}, s, { layer: 's', fill: map(s.fill), stroke: map(s.stroke), color: map(s.color) })) };
+  return { width: doc.w, height: doc.h, background: '#ffffff', layers: [{ id: 's', name: T('hmie.layer_symbol') }], elements: sd.shapes.filter(s => !s.showIn?.length || s.showIn.includes(st?.name)).map(s => Object.assign({}, s, { layer: 's', fill: map(s.fill), stroke: map(s.stroke), color: map(s.color) })) };
 }
 let previewState = 0;
 const layerOf = e => kind === 'symbol' ? null : doc.layers.find(l => l.id === e.layer);
@@ -394,6 +425,7 @@ function redrawSel() {
   view.redrawIds([...sel]); drawOverlay();
 }
 function drawOverlay() {
+  if (curLeftTab === 'tree' && kind === 'display') renderTree();
   const ov = $('#overlay'); if (!ov) return;
   ov.querySelectorAll('.sel-ui').forEach(n => n.remove());
   const k = vb ? vb[2] / $('#svg').getBoundingClientRect().width : 1; // display units per screen pixel
@@ -434,7 +466,7 @@ function zoomAt(f, ev) {
 
 // ---------------------------------------------------------------- left panel
 let curLeftTab = 'layers';
-function setLeftTab(t) { curLeftTab = kind === 'display' ? t : curLeftTab; document.querySelectorAll('#ltabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); for (const p of ['layers', 'add', 'objects']) $('#p-' + p).hidden = p !== t; }
+function setLeftTab(t) { curLeftTab = kind === 'display' ? t : curLeftTab; document.querySelectorAll('#ltabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); for (const p of ['layers', 'add', 'objects', 'tree']) $('#p-' + p).hidden = p !== t; if (t === 'tree') renderTree(); }
 document.querySelectorAll('#ltabs button').forEach(b => b.onclick = () => setLeftTab(b.dataset.t));
 
 function renderLayers() {
@@ -467,7 +499,7 @@ $('#l-add').onclick = () => { checkpoint(); const id = uid('l'); doc.layers.push
 
 const TOOLS = kind => kind === 'symbol'
   ? [['select', T('hmie.tool.select')], ['line', T('hmie.tool.line')], ['polygon', T('hmie.tool.polygon')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')]]
-  : [['select', T('hmie.tool.select')], ['line', T('hmie.tool.pipe')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')], ['value', T('hmie.t.value')], ['bar', T('hmie.t.bar')], ['button', T('hmi.button')], ['card', T('hmie.t.card')], ['image', T('hmie.t.image')]];
+  : [['select', T('hmie.tool.select')], ['line', T('hmie.tool.pipe')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')], ['value', T('hmie.t.value')], ['bar', T('hmie.t.bar')], ['trend', T('nav.trend')], ['button', T('hmi.button')], ['card', T('hmie.t.card')], ['image', T('hmie.t.image')]];
 function renderTools() {
   const box = $('#tools'); box.textContent = '';
   for (const [t, label] of TOOLS(kind)) box.append(h('button', { class: t === tool ? 'on' : '', onclick: () => setTool(t) }, label));
@@ -669,7 +701,7 @@ svgEl.addEventListener('pointerdown', ev => {
     } else drawing.points.push(drawing.points[drawing.points.length - 1].slice());
     drawPreview(); return;
   }
-  if (['rect', 'ellipse', 'text', 'value', 'bar', 'button', 'card'].includes(tool)) { drag = { mode: 'create', x0: snapG(x), y0: snapG(y), x1: snapG(x), y1: snapG(y) }; return; }
+  if (['rect', 'ellipse', 'text', 'value', 'bar', 'trend', 'button', 'card'].includes(tool)) { drag = { mode: 'create', x0: snapG(x), y0: snapG(y), x1: snapG(x), y1: snapG(y) }; return; }
   const t = ev.target;
   if (t.dataset.vertex !== undefined) { const e = items().find(i => sel.has(i.id)); checkpoint(); drag = { mode: 'vertex', e, i: +t.dataset.vertex }; return; }
   if (t.dataset.handle) { const e = items().find(i => sel.has(i.id)); checkpoint(); drag = { mode: 'resize', e, hd: t.dataset.handle, b: H.bbox(e), x0: x, y0: y, ratio: (e.w || 1) / (e.h || 1) }; return; }
@@ -679,8 +711,10 @@ svgEl.addEventListener('pointerdown', ev => {
   }
   const e = hitElement(t);
   if (e) {
-    if (ev.shiftKey) { sel.has(e.id) ? sel.delete(e.id) : sel.add(e.id); }
-    else if (!sel.has(e.id)) sel = new Set([e.id]);
+    // A click selects the whole group; Ctrl+click picks one element inside it.
+    const ids = e.group && !(ev.ctrlKey || ev.metaKey) ? groupIds(e.group) : [e.id];
+    if (ev.shiftKey) { const on = !sel.has(e.id); ids.forEach(id => on ? sel.add(id) : sel.delete(id)); }
+    else if (!sel.has(e.id)) sel = new Set(ids);
     checkpoint();
     drag = { mode: 'move', x0: x, y0: y, moved: false, start: new Map([...sel].map(id => { const it = items().find(i => i.id === id); return [id, clone({ x: it.x, y: it.y, points: it.points })]; })) };
     drawOverlay(); renderProps(); return;
@@ -739,6 +773,7 @@ svgEl.addEventListener('pointerup', ev => {
   if (d.mode === 'band') {
     const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
     if (x1 - x0 > 2 || y1 - y0 > 2) for (const e of items()) { if (!editable(e) || layerOf(e)?.editorHidden) continue; const b = H.bbox(e); if (b.x >= x0 && b.y >= y0 && b.x + b.w <= x1 && b.y + b.h <= y1) sel.add(e.id); }
+    for (const e of items()) if (e.group && sel.has(e.id)) groupIds(e.group).forEach(id => sel.add(id));
     drawOverlay(); renderProps(); return;
   }
   if (d.mode === 'create') {
@@ -752,6 +787,7 @@ svgEl.addEventListener('pointerup', ev => {
       case 'text': e = { type: 'text', x: d.x0, y: d.y0, text: T('hmie.t.text'), size: S ? 10 : 16, color: H.C.text }; break;
       case 'value': e = { type: 'value', tag: '', x, y, w: small ? 90 : w, h: small ? 24 : hh, size: 14, format: '{value} {unit}', align: 'end' }; break;
       case 'bar': e = { type: 'bar', tag: '', x, y, w: small ? 16 : w, h: small ? 100 : hh, min: 0, max: 100 }; break;
+      case 'trend': e = { type: 'trend', tags: [], x, y, w: small ? 420 : w, h: small ? 220 : hh, span_s: 3600 }; break;
       case 'button': e = { type: 'button', text: T('hmi.button'), x, y, w: small ? 120 : w, h: small ? 32 : hh, action: { type: 'display', target: '' } }; break;
       case 'card': e = defaultCard(null, x, y, small ? 0 : w); break;
     }
@@ -789,9 +825,11 @@ addEventListener('keydown', ev => {
   if (ev.key === 'Enter' && drawing) { finishDrawing(); return; }
   if ((ev.key === 'Delete' || ev.key === 'Backspace') && sel.size) { ev.preventDefault(); deleteSel(); return; }
   if (mod && ev.key.toLowerCase() === 'a') { ev.preventDefault(); sel = new Set(items().filter(editable).map(e => e.id)); drawOverlay(); renderProps(); return; }
-  if (mod && ev.key.toLowerCase() === 'c' && sel.size) { clipboard = { kind, items: clone(items().filter(e => sel.has(e.id))) }; toast(`${sel.size} gekopieerd`); return; }
-  if (mod && ev.key.toLowerCase() === 'v' && clipboard) { ev.preventDefault(); paste(); return; }
-  if (mod && ev.key.toLowerCase() === 'd' && sel.size) { ev.preventDefault(); clipboard = { kind, items: clone(items().filter(e => sel.has(e.id))) }; paste(); return; }
+  if (mod && ev.key.toLowerCase() === 'c' && sel.size) { copySel(); toast(T('hmie.copied', { count: sel.size })); return; }
+  if (mod && ev.key.toLowerCase() === 'v') { ev.preventDefault(); paste(true); return; }
+  if (mod && ev.key.toLowerCase() === 'd' && sel.size) { ev.preventDefault(); copySel(true); paste(); return; }
+  if (mod && ev.key.toLowerCase() === 'g' && kind === 'display') { ev.preventDefault(); ev.shiftKey ? ungroupSel() : groupSel(); return; }
+  if (mod && ev.key.toLowerCase() === 'h' && kind === 'display') { ev.preventDefault(); openFind(); return; }
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (arrows[ev.key] && sel.size) {
     ev.preventDefault(); checkpoint(); const step = ev.shiftKey ? grid() : 1; const [dx, dy] = arrows[ev.key].map(v => v * step);
@@ -800,19 +838,119 @@ addEventListener('keydown', ev => {
   }
 });
 addEventListener('keyup', ev => { if (ev.key === ' ') spaceDown = false; });
-function deleteSel() { checkpoint(); const k = kind === 'symbol' ? 'shapes' : 'elements'; doc[k] = doc[k].filter(e => !sel.has(e.id)); sel.clear(); draw(); renderProps(); renderLayers(); updateState(); }
-function paste() {
+function deleteSel() { checkpoint(); const k = kind === 'symbol' ? 'shapes' : 'elements'; doc[k] = doc[k].filter(e => !sel.has(e.id)); if (kind === 'display') pruneGroups(); sel.clear(); draw(); renderProps(); renderLayers(); updateState(); }
+// Copy goes to this page and to local storage, so it can be pasted into another
+// display, also in another browser tab. Groups travel along.
+const CLIP_KEY = 'ferrum.hmi.clipboard';
+function copySel(local) {
+  const list = clone(items().filter(e => sel.has(e.id)));
+  const groups = {}; for (const e of list) if (e.group && doc.groups?.[e.group]) groups[e.group] = clone(doc.groups[e.group]);
+  clipboard = { kind, items: list, groups };
+  if (!local) try { localStorage.setItem(CLIP_KEY, JSON.stringify(clipboard)); } catch { /* full or private */ }
+}
+function paste(fromStore) {
+  if (fromStore) { try { const c = JSON.parse(localStorage.getItem(CLIP_KEY) || 'null'); if (c && (!clipboard || JSON.stringify(c.items) !== JSON.stringify(clipboard.items))) clipboard = c; } catch { /* ignore */ } }
+  if (!clipboard) return;
   if (clipboard.kind !== kind) return toast(T('hmie.copy_kind'), true);
   checkpoint(); const off = grid() * 2; sel.clear();
+  const gmap = {};
   for (const src of clipboard.items) {
     const e = clone(src); e.id = uid(kind === 'symbol' ? 's' : 'e');
     if (kind === 'display' && !doc.layers.some(l => l.id === e.layer)) e.layer = activeLayer;
     if (e.type === 'line') e.points = e.points.map(p => [p[0] + off, p[1] + off]); else { e.x += off; e.y += off; }
+    if (e.group && kind === 'display') {
+      if (!gmap[e.group]) { gmap[e.group] = uid('g'); doc.groups = doc.groups || {}; doc.groups[gmap[e.group]] = clone(clipboard.groups?.[e.group] || {}); }
+      e.group = gmap[e.group];
+    } else delete e.group;
     items().push(e); sel.add(e.id);
   }
   clipboard.items.forEach(e => { if (e.type === 'line') e.points = e.points.map(p => [p[0] + off, p[1] + off]); else { e.x += off; e.y += off; } });
   draw(); renderProps(); renderLayers(); updateState();
 }
+
+// ---------------------------------------------------------------- groups
+// A group is a set of elements with the same `group` id; doc.groups holds its name and
+// optional visibility condition. Moving, copying and deleting work on the whole group.
+const groupIds = g => items().filter(e => e.group === g).map(e => e.id);
+function pruneGroups() {
+  if (!doc.groups) return;
+  const used = new Set(doc.elements.map(e => e.group).filter(Boolean));
+  for (const g of Object.keys(doc.groups)) if (!used.has(g)) delete doc.groups[g];
+  if (!Object.keys(doc.groups).length) delete doc.groups;
+}
+function groupSel() {
+  if (sel.size < 2) return toast(T('hmie.grp.need'), true);
+  checkpoint();
+  const id = uid('g'); doc.groups = doc.groups || {};
+  doc.groups[id] = { name: T('hmie.grp.default', { n: Object.keys(doc.groups).length + 1 }) };
+  for (const e of doc.elements) if (sel.has(e.id)) e.group = id;
+  pruneGroups(); draw(); renderProps(); updateState();
+}
+function ungroupSel() {
+  checkpoint();
+  for (const e of doc.elements) if (sel.has(e.id)) delete e.group;
+  pruneGroups(); draw(); renderProps(); updateState();
+}
+
+// ---------------------------------------------------------------- element tree
+function elementName(e) {
+  if (e.name) return e.name;
+  const t = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: e.symbol || T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), button: T('hmi.button'), card: T('hmie.t.card') }[e.type] || e.type;
+  const ref = e.object || e.tag || (e.type === 'text' || e.type === 'button' ? String(e.text || '').slice(0, 24) : '');
+  return ref ? `${t} · ${ref}` : t;
+}
+function renderTree() {
+  const box = $('#tree'); if (!box) return; box.textContent = '';
+  if (kind !== 'display' || !doc) return;
+  const f = ($('#tree-filter').value || '').toLowerCase();
+  const pick = (ids, ev) => { if (ev.shiftKey) ids.forEach(id => sel.add(id)); else sel = new Set(ids); drawOverlay(); renderProps(); };
+  for (const l of doc.layers.slice().reverse()) {
+    const els = doc.elements.filter(e => e.layer === l.id).reverse().filter(e => !f || elementName(e).toLowerCase().includes(f) || (e.group && (doc.groups?.[e.group]?.name || '').toLowerCase().includes(f)));
+    if (!els.length) continue;
+    box.append(h('div', { class: 'tl' }, l.name));
+    const seen = new Set();
+    for (const e of els) {
+      if (e.group) {
+        if (seen.has(e.group)) continue; seen.add(e.group);
+        const ids = groupIds(e.group);
+        box.append(h('div', { class: 'ti grp' + (ids.every(id => sel.has(id)) ? ' on' : ''), onclick: ev => pick(ids, ev) }, h('span', { class: 'k' }, '▣'), doc.groups?.[e.group]?.name || T('hmie.grp.group')));
+        for (const m of els.filter(x => x.group === e.group)) box.append(h('div', { class: 'ti in' + (sel.has(m.id) ? ' on' : ''), onclick: ev => pick([m.id], ev) }, elementName(m)));
+      } else box.append(h('div', { class: 'ti' + (sel.has(e.id) ? ' on' : ''), onclick: ev => pick([e.id], ev) }, elementName(e)));
+    }
+  }
+}
+$('#tree-filter').oninput = () => renderTree();
+
+// ---------------------------------------------------------------- find and replace
+// Replaces in every text of the elements (objects, tags, attributes with a dot, texts,
+// conditions, actions, animations), not in ids, types, layers, symbols or colours.
+const FR_SKIP = new Set(['id', 'type', 'layer', 'group', 'symbol', 'faceplate', 'href', 'fill', 'stroke', 'color', 'bg', 'border', 'op', 'anchor', 'align', 'pos', 'dir', 'target_kind', 'from', 'to', 'flowColor', 'labelColor', 'labelBg']);
+function frRegex(find, word) {
+  const esc = find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(word ? `(?<![A-Za-z0-9_])${esc}(?![A-Za-z0-9_])` : esc, 'g');
+}
+function frWalk(v, re, repl, count, key) {
+  if (typeof v === 'string') { if (FR_SKIP.has(key)) return v; const n = v.replace(re, () => { count.n++; return repl; }); return n; }
+  if (Array.isArray(v)) return v.map(x => frWalk(x, re, repl, count, key));
+  if (v && typeof v === 'object') { for (const k of Object.keys(v)) if (!FR_SKIP.has(k) || typeof v[k] === 'object') v[k] = frWalk(v[k], re, repl, count, k); return v; }
+  return v;
+}
+function openFind() { if (!doc || kind !== 'display') return; $('#fr-sel').checked = sel.size > 0; $('#fr-res').textContent = ''; $('#d-find').showModal(); $('#fr-find').focus(); }
+$('#b-find').onclick = openFind;
+$('#f-find').onsubmit = ev => {
+  const how = ev.submitter?.value; if (how === 'cancel') return;
+  ev.preventDefault();
+  const find = $('#fr-find').value; if (!find) return;
+  const re = frRegex(find, $('#fr-word').checked), only = $('#fr-sel').checked;
+  const targets = doc.elements.filter(e => !only || sel.has(e.id));
+  const count = { n: 0 };
+  if (how === 'count') { for (const e of targets) frWalk(clone(e), re, '', count); $('#fr-res').textContent = T('hmie.fr.found', { count: count.n, elements: targets.length }); return; }
+  checkpoint();
+  for (const e of targets) frWalk(e, re, $('#fr-repl').value, count);
+  if (!count.n) undo.pop();
+  $('#fr-res').textContent = T('hmie.fr.done', { count: count.n });
+  draw(); renderProps(); updateState();
+};
 
 // ---------------------------------------------------------------- properties panel
 // Field spec: [key, label, type, extra]. Keys with dots address nested objects (label.size).
@@ -879,6 +1017,32 @@ function renderProps() {
       h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, b.x, minY))) }, T('hmie.al.top')),
       h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, b.x, (minY + maxY) / 2 - b.h / 2))) }, T('hmie.al.vcenter')),
       h('button', { onclick: () => align(() => bbs.forEach(([e, b]) => mv(e, b, b.x, maxY - b.h))) }, T('hmie.al.bottom'))));
+    // Distribute: equal gaps between the elements, sorted by position.
+    const dist = axis => align(() => {
+      const o = bbs.slice().sort((p, q) => axis === 'x' ? p[1].x - q[1].x : p[1].y - q[1].y);
+      const total = o.reduce((a, [, b]) => a + (axis === 'x' ? b.w : b.h), 0);
+      const gap = ((axis === 'x' ? maxX - minX : maxY - minY) - total) / (o.length - 1);
+      let at = axis === 'x' ? minX : minY;
+      for (const [e, b] of o) { if (axis === 'x') mv(e, b, at, b.y); else mv(e, b, b.x, at); at += (axis === 'x' ? b.w : b.h) + gap; }
+    });
+    const sameSize = k => align(() => { const ref = list[0]; for (const e of list) if (e !== ref && e.type !== 'line' && e.type !== 'text' && ref[k] !== undefined) e[k] = ref[k]; });
+    box.append(h('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;margin-top:4px' },
+      h('button', { disabled: list.length < 3, onclick: () => dist('x') }, T('hmie.dist.h')),
+      h('button', { disabled: list.length < 3, onclick: () => dist('y') }, T('hmie.dist.v')),
+      h('button', { title: T('hmie.dist.same_tip'), onclick: () => sameSize('w') }, T('hmie.dist.same_w')),
+      h('button', { title: T('hmie.dist.same_tip'), onclick: () => sameSize('h') }, T('hmie.dist.same_h'))));
+    if (kind === 'display') {
+      const gs = new Set(list.map(e => e.group || ''));
+      const g = gs.size === 1 ? [...gs][0] : '';
+      if (g && doc.groups?.[g]) {
+        const grp = doc.groups[g];
+        box.append(h('h4', {}, T('hmie.grp.group')));
+        box.append(...field(grp, ['name', T('hmie.name'), 'text'], () => { renderTree(); }));
+        box.append(...field(grp, ['object', T('eng.col.object'), 'text', { list: 'dl-obj' }], () => draw(), T('hmie.grp.object_help')));
+        box.append(...field(grp, ['visibleWhen', T('hmie.visible_when'), 'conds', T('hmie.eg_visible')], () => draw(), T('hmie.grp.visible_help')));
+        box.append(h('div', { style: 'margin-top:6px' }, h('button', { onclick: ungroupSel }, T('hmie.grp.ungroup'))));
+      } else box.append(h('div', { style: 'margin-top:8px' }, h('button', { title: 'Ctrl+G', onclick: groupSel }, T('hmie.grp.make'))));
+    }
     if (kind === 'display') {
       const s = h('select', {}, h('option', { value: '' }, T('hmie.to_layer')), doc.layers.map(l => h('option', { value: l.id }, l.name)));
       s.onchange = () => { if (!s.value) return; checkpoint(); list.forEach(e => e.layer = s.value); draw(); renderLayers(); updateState(); };
@@ -895,9 +1059,11 @@ function renderProps() {
     return;
   }
   const e = list[0];
-  const typeName = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), button: T('hmi.button'), card: T('hmie.t.card') }[e.type];
+  const typeName = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), trend: T('nav.trend'), button: T('hmi.button'), card: T('hmie.t.card') }[e.type];
   box.append(h('h4', {}, typeName + (e.object ? ' · ' + e.object : '')));
   const add = (f, help) => box.append(...field(e, f, redraw, help));
+  if (kind === 'display') add(['name', T('hmie.name'), 'text', { placeholder: elementName(Object.assign({}, e, { name: undefined })) }]);
+  if (e.group && doc.groups?.[e.group]) box.append(h('div', { class: 'meta', style: 'margin:2px 0 6px' }, T('hmie.grp.member', { name: doc.groups[e.group].name || '' }), ' ', h('button', { onclick: () => { sel = new Set(groupIds(e.group)); drawOverlay(); renderProps(); } }, T('hmie.grp.select'))));
   if (kind === 'display') {
     const s = h('select', {}, doc.layers.map(l => h('option', { value: l.id }, l.name))); s.value = e.layer;
     s.onchange = () => { checkpoint(); e.layer = s.value; draw(); renderLayers(); updateState(); };
@@ -976,6 +1142,17 @@ function renderProps() {
       if (kind === 'display') add(['label.layer', T('hmie.on_layer'), 'select', [['', T('hmie.same_as_value')]].concat(doc.layers.map(l => [l.id, l.name]))]);
       break;
     case 'card': cardProps(box, e, add); break;
+    case 'trend': {
+      box.append(h('h4', {}, T('hmie.trend.pens')));
+      add(['object', T('eng.col.object'), 'text', { list: 'dl-obj' }], T('hmie.trend.object_help'));
+      const t = h('input', { value: (e.tags || []).join(', '), list: e.object ? attrList(e.object) : 'dl-tag', placeholder: e.object ? 'Level, Temp' : 'TA111100.Level' });
+      t.onchange = () => { checkpoint(); e.tags = t.value.split(',').map(s => s.trim()).filter(Boolean); draw(); updateState(); };
+      box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.trend.tags')), t));
+      add(['step', T('hmie.trend.step'), 'text', { list: e.object ? attrList(e.object) : 'dl-tag', placeholder: 'Prod_StepNo' }], T('hmie.trend.step_help'));
+      add(['span_s', T('hmie.trend.span'), 'select', trendSpans()]);
+      add(['live', T('hmie.trend.live'), 'check', { defaultOn: true }]);
+      break;
+    }
     case 'bar':
       add(['tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); add(['min', T('trend.col.min'), 'num']); add(['max', T('trend.col.max'), 'num']);
       add(['orient', 'Richting', 'select', [['vertical', 'staand'], ['horizontal', 'liggend']]]);
@@ -985,6 +1162,7 @@ function renderProps() {
       add(['stroke', T('hmie.color'), 'color', H.C.line]); add(['sw', T('hmie.thickness'), 'num']); add(['dash', T('hmie.dash'), 'text', { placeholder: T('hmie.eg_dash') }]);
       add(['closed', T('hmie.closed'), 'check']); add(['fill', T('hmie.fill'), 'color']);
       if (kind === 'display') {
+        box.append(...field(e, ['medium', T('hmie.medium.title'), 'select', [['', '—']].concat(Object.keys(H.MEDIA).map(m => [m, T('hmie.medium.' + m)]))], () => { if (e.medium) delete e.stroke; draw(); renderProps(); }, T('hmie.medium.help')));
         add(['pipe', T('hmie.t.pipe'), 'check']);
         box.append(h('h4', {}, 'Stroming'));
         add(['flowTag', T('hmie.flow_tag'), 'text', { list: 'dl-tag', placeholder: T('hmie.eg_flow') }], T('hmie.flow_help'));
@@ -1005,10 +1183,7 @@ function renderProps() {
       break;
     case 'button':
       add(['text', T('hmie.t.text'), 'text']);
-      add(['action.type', T('hmie.action'), 'select', [['display', T('hmie.act.display')], ['faceplate', T('hmie.act.faceplate')], ['write', T('hmie.act.write')]]]);
-      if ((e.action?.type || 'display') === 'display') add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]);
-      if (e.action?.type === 'faceplate') { add(['action.object', T('eng.col.object'), 'text', { list: 'dl-obj' }]); }
-      if (e.action?.type === 'write') { add(['action.tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); add(['action.value', T('hmie.t.value'), 'value']); add(['action.confirm', T('hmie.confirm'), 'check', { defaultOn: true }]); }
+      actionFields(e, add, false);
       add(['size', T('hmie.font_size'), 'num']); add(['fill', T('hmie.color'), 'color', '#eceef0']);
       break;
     case 'image':
@@ -1017,14 +1192,87 @@ function renderProps() {
       break;
   }
   if (kind === 'display') {
-    box.append(h('h4', {}, 'Zichtbaarheid'));
+    box.append(h('h4', {}, T('hmie.visibility')));
     add(['visibleWhen', T('hmie.visible_when'), 'conds', T('hmie.eg_visible')], T('hmie.visible_help'));
+    if (e.type === 'symbol') paramFields(box, e);
+    if (e.type !== 'button') { box.append(h('h4', {}, T('hmie.click_action'))); actionFields(e, add, true); }
+    animEditor(box, e);
   }
   box.append(h('div', { style: 'margin-top:12px;display:flex;gap:6px;flex-wrap:wrap' },
-    h('button', { onclick: () => { clipboard = { kind, items: clone([e]) }; paste(); } }, T('hmie.duplicate')),
+    h('button', { onclick: () => { copySel(true); paste(); } }, T('hmie.duplicate')),
     h('button', { onclick: () => { checkpoint(); const a = items(); const i = a.indexOf(e); a.splice(i, 1); a.push(e); draw(); updateState(); } }, T('hmie.to_front')),
     h('button', { onclick: () => { checkpoint(); const a = items(); const i = a.indexOf(e); a.splice(i, 1); a.unshift(e); draw(); updateState(); } }, T('hmie.to_back')),
     h('button', { onclick: deleteSel }, T('eng.delete'))));
+}
+
+// Click action: on a button always, on other elements optional (then it wins over the faceplate).
+function actionFields(e, add, optional) {
+  const opts = [['display', T('hmie.act.display')], ['faceplate', T('hmie.act.faceplate')], ['write', T('hmie.act.write')], ['toggle', T('hmie.act.toggle')]];
+  add(['action.type', T('hmie.action'), 'select', optional ? [['', T('hmie.act.none')]].concat(opts) : opts], optional ? T('hmie.act.help') : undefined);
+  const t = e.action?.type || (optional ? '' : 'display');
+  if (t === 'display') add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]);
+  if (t === 'faceplate') { add(['action.object', T('eng.col.object'), 'text', { list: 'dl-obj' }]); }
+  if (t === 'write' || t === 'toggle') { add(['action.tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); if (t === 'write') add(['action.value', T('hmie.t.value'), 'value']); add(['action.confirm', T('hmie.confirm'), 'check', { defaultOn: true }]); }
+  if (optional && e.action && !e.action.type) delete e.action;
+}
+
+// Animations of one element: a card per animation, fields by type.
+const ANIM_DEFAULTS = {
+  color: () => ({ target: 'fill', rules: [{ when: [{ attr: 'Draait', op: '==', value: true }], color: '#5cb85c' }] }),
+  gradient: () => ({ target: 'fill', attr: '', min: 0, max: 100, from: '#ffffff', to: '#2f6fb5' }),
+  blink: () => ({ when: [{ attr: 'Storing', op: '==', value: true }] }),
+  fillpct: () => ({ attr: 'Niveau', min: 0, max: 100, dir: 'up', color: '#8c8ff0' }),
+  move: () => ({ attr: '', min: 0, max: 100, dx: 100, dy: 0 }),
+  rotate: () => ({ attr: '', min: 0, max: 100, from: 0, to: 360 }),
+  tooltip: () => ({ text: '{object}: {value}', attr: '' }),
+  enable: () => ({ when: [{ attr: 'Hand', op: '==', value: true }] }),
+};
+function rulesText(rs) { return (rs || []).map(r => `${condText(r.when) || '*'}: ${r.color || ''}`).join('\n'); }
+function parseRules(text) {
+  const out = [];
+  for (const line of String(text).split('\n').map(l => l.trim()).filter(Boolean)) {
+    const m = line.match(/^(.*?):\s*(#[0-9a-fA-F]{3,8}|[a-z]+)\s*$/);
+    if (!m) throw new Error(T('hmie.anim.rule_error', { line }));
+    out.push({ when: m[1].trim() === '*' ? [] : parseConds(m[1]), color: m[2] });
+  }
+  return out;
+}
+function animEditor(box, e) {
+  const names = Object.fromEntries(H.ANIM_TYPES.map(t => [t, T('hmie.anim.t.' + t)]));
+  box.append(h('h4', {}, T('hmie.anim.title')));
+  const rerender = () => { draw(); renderProps(); updateState(); };
+  (e.anim || []).forEach((a, i) => {
+    const card = h('div', { class: 'anim' });
+    const mvA = d => { checkpoint(); const j = i + d; if (j < 0 || j >= e.anim.length) return; [e.anim[i], e.anim[j]] = [e.anim[j], e.anim[i]]; rerender(); };
+    card.append(h('div', { class: 'anim-h' }, h('b', {}, names[a.type] || a.type),
+      h('button', { title: T('hmie.up'), onclick: () => mvA(-1) }, '▲'), h('button', { title: T('hmie.down'), onclick: () => mvA(1) }, '▼'),
+      h('button', { title: T('eng.delete'), onclick: () => { checkpoint(); e.anim.splice(i, 1); if (!e.anim.length) delete e.anim; rerender(); } }, '✕')));
+    const f = (spec, help) => card.append(...field(a, spec, () => draw(), help));
+    const src = () => { if (e.object) f(['attr', T('eng.col.attribute'), 'text', { list: attrList(e.object) }]); f(['tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }], e.object ? T('hmie.anim.src_help') : undefined); };
+    const range = () => card.append(h('div', { class: 'row' }, h('label', {}, T('hmie.min_max')), h('div', { class: 'pair' }, field(a, ['min', '', 'num'], () => draw())[0].lastChild, field(a, ['max', '', 'num'], () => draw())[0].lastChild)));
+    const target = () => f(['target', T('hmie.anim.target'), 'select', [['fill', T('hmie.fill')], ['stroke', T('hmie.stroke')], ['color', T('hmie.anim.text_color')]]]);
+    switch (a.type) {
+      case 'color': {
+        target();
+        const ta = h('textarea', { rows: 3, placeholder: 'Draait == true: #5cb85c\nStoring == true: #d4202a' }, rulesText(a.rules));
+        ta.onchange = () => { try { checkpoint(); a.rules = parseRules(ta.value); ta.style.borderColor = ''; draw(); updateState(); } catch (err) { ta.style.borderColor = 'var(--bad)'; toast(err.message, true); } };
+        card.append(h('div', { class: 'row' }, h('label', {}, T('hmie.anim.rules')), ta), h('div', { class: 'help' }, T('hmie.anim.rules_help')));
+        f(['else', T('hmie.anim.else'), 'color']);
+        break;
+      }
+      case 'gradient': target(); src(); range(); f(['from', T('hmie.anim.from_color'), 'color']); f(['to', T('hmie.anim.to_color'), 'color']); break;
+      case 'blink': f(['when', T('hmie.when'), 'conds', T('hmie.eg_cond')]); f(['fast', T('hmie.anim.fast'), 'check']); break;
+      case 'fillpct': src(); range(); f(['dir', T('hmie.anim.dir'), 'select', [['up', T('hmie.anim.up')], ['down', T('hmie.anim.down')], ['right', T('hmie.anim.right')], ['left', T('hmie.anim.left')]]]); f(['color', T('hmie.color'), 'color']); break;
+      case 'move': src(); range(); card.append(h('div', { class: 'row' }, h('label', {}, T('hmie.anim.offset')), h('div', { class: 'pair' }, field(a, ['dx', '', 'num'], () => draw())[0].lastChild, field(a, ['dy', '', 'num'], () => draw())[0].lastChild)), h('div', { class: 'help' }, T('hmie.anim.move_help'))); break;
+      case 'rotate': src(); range(); card.append(h('div', { class: 'row' }, h('label', {}, T('hmie.anim.angle')), h('div', { class: 'pair' }, field(a, ['from', '', 'num'], () => draw())[0].lastChild, field(a, ['to', '', 'num'], () => draw())[0].lastChild))); break;
+      case 'tooltip': f(['text', T('hmie.t.text'), 'text', { placeholder: '{object}: {value}' }], T('hmie.anim.tooltip_help')); src(); f(['decimals', T('hmie.decimals'), 'num']); break;
+      case 'enable': f(['when', T('hmie.when'), 'conds', T('hmie.eg_cond')], T('hmie.anim.enable_help')); break;
+    }
+    box.append(card);
+  });
+  const addSel = h('select', {}, h('option', { value: '' }, T('hmie.anim.add')), H.ANIM_TYPES.map(t => h('option', { value: t }, names[t])));
+  addSel.onchange = () => { if (!addSel.value) return; checkpoint(); e.anim = e.anim || []; e.anim.push(Object.assign({ type: addSel.value }, ANIM_DEFAULTS[addSel.value]())); rerender(); };
+  box.append(addSel, h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.anim.help')));
 }
 
 // Value → text/colour list as text: "1=Running #5cb85c", one per line.
@@ -1107,6 +1355,46 @@ function symbolProps(box) {
     box.append(card);
   });
   box.append(h('button', { onclick: () => { checkpoint(); doc.states = doc.states || []; doc.states.unshift({ name: T('hmie.new_state'), when: [], fill: H.C.on }); renderProps(); updateState(); } }, T('hmie.add_state')));
+  symbolParamsEditor(box);
+}
+
+// Parameters of a symbol, one per line: "Name (type) = default". Types: attr, tag, text,
+// number, color. Use {Name} in conditions, texts, colours and the level attribute.
+const PARAM_TYPES = ['attr', 'tag', 'text', 'number', 'color'];
+function paramsText(ps) { return (ps || []).map(p => `${p.name} (${p.type || 'text'})${p.default !== undefined && p.default !== '' ? ' = ' + p.default : ''}`).join('\n'); }
+function parseParams(text) {
+  const out = [];
+  for (const line of String(text).split('\n').map(l => l.trim()).filter(Boolean)) {
+    const m = line.match(/^([A-Za-z_]\w*)\s*(?:\((\w+)\))?\s*(?:=\s*(.*))?$/);
+    if (!m || (m[2] && !PARAM_TYPES.includes(m[2])) || H.PARAM_RESERVED.includes(m[1])) throw new Error(T('hmie.par.error', { line }));
+    const type = m[2] || 'text';
+    const p = { name: m[1], type };
+    if (m[3] !== undefined && m[3].trim() !== '') p.default = type === 'number' ? Number(m[3]) : m[3].trim();
+    out.push(p);
+  }
+  return out;
+}
+function symbolParamsEditor(box) {
+  box.append(h('h4', {}, T('hmie.par.title')));
+  const ta = h('textarea', { rows: 3, placeholder: 'Status (attr) = Draait\nStoring (attr) = Storing\nKleur (color) = #5cb85c' }, paramsText(doc.params));
+  ta.onchange = () => { try { checkpoint(); const ps = parseParams(ta.value); if (ps.length) doc.params = ps; else delete doc.params; ta.style.borderColor = ''; draw(); updateState(); } catch (err) { ta.style.borderColor = 'var(--bad)'; toast(err.message, true); } };
+  box.append(ta, h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.par.help')));
+}
+// Fields for the parameters of the symbol an element shows.
+function paramFields(box, e) {
+  const sym = H.symbolOf(e.symbol, lib);
+  if (!sym?.params?.length) return;
+  box.append(h('h4', {}, T('hmie.par.values')));
+  for (const p of sym.params) {
+    const ph = p.default !== undefined ? String(p.default) : '';
+    const spec = p.type === 'attr' ? ['params.' + p.name, p.label || p.name, 'text', { list: attrList(e.object), placeholder: ph }]
+      : p.type === 'tag' ? ['params.' + p.name, p.label || p.name, 'text', { list: 'dl-tag', placeholder: ph }]
+      : p.type === 'number' ? ['params.' + p.name, p.label || p.name, 'num']
+      : p.type === 'color' ? ['params.' + p.name, p.label || p.name, 'color', ph]
+      : ['params.' + p.name, p.label || p.name, 'text', { placeholder: ph }];
+    box.append(...field(e, spec, () => { if (e.params && !Object.keys(e.params).length) delete e.params; draw(); }));
+  }
+  box.append(h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.par.values_help')));
 }
 
 // ---------------------------------------------------------------- faceplate editor
@@ -1148,12 +1436,14 @@ function newControl(type) {
     case 'interlocks': return { id, type, label: T('hmie.ct.interlocks'), items: [{ text: T('hmie.il.estop'), when: [{ attr: 'NoodstopOk', op: '==', value: true }] }] };
     case 'routes': return { id, type, label: T('hmie.rt.source'), pattern: '*_{object}_Xfer', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] };
     case 'phaselist': return { id, type, phases: [{ label: T('hmie.rt.production'), stateAttr: 'FaseStatus', commandAttr: 'FaseCommando', interlocks: [] }], states: clone(H.ISA88_STATES), commands: clone(H.ISA88_COMMANDS) };
-    case 'trend': return { id, type, label: T('nav.trend'), attrs: [] };
+    case 'trend': return { id, type, inline: true, attrs: [], span_s: 3600 };
     case 'text': return { id, type, text: '' };
     case 'alarms': return { id, type, label: T('hmi.alarms') };
     default: return { id, type, label: T('hmie.t.value'), attr: '' };
   }
 }
+// Periods of an embedded trend (faceplate Graph tab, trend element).
+function trendSpans() { const o = [3600, 28800, 86400, 604800].map(v => [String(v), v < 86400 ? T('trend.embed.hours', { count: v / 3600 }) : T('trend.embed.days', { count: v / 86400 })]); o.numeric = true; o.default = '3600'; return o; }
 function controlEditor(sec, c, ci, re) {
   const obj = fpPreviewObj(); const al = attrList(obj);
   const g = (target, spec, help) => { const [row, hp] = field(target, spec, () => renderFpPreview(), help); return hp ? [row.firstChild, h('div', {}, row.lastChild, hp)] : [row.firstChild, row.lastChild]; };
@@ -1171,7 +1461,9 @@ function controlEditor(sec, c, ci, re) {
     case 'trend': {
       const t = h('input', { value: (c.attrs || []).join(', '), list: al, placeholder: 'Temp, Niveau' });
       t.onchange = () => { checkpoint(); c.attrs = t.value.split(',').map(s => s.trim()).filter(Boolean); renderFpPreview(); updateState(); };
-      grid.append(h('label', {}, 'Attributen'), t); break;
+      grid.append(h('label', {}, T('hmie.trend.attrs')), t, ...g(c, ['inline', T('hmie.trend.inline'), 'check']));
+      if (c.inline) grid.append(...g(c, ['step', T('hmie.trend.step'), 'text', { list: al, placeholder: 'Prod_StepNo' }], T('hmie.trend.step_help')), ...g(c, ['span_s', T('hmie.trend.span'), 'select', trendSpans()]), ...g(c, ['height', T('hmie.trend.height'), 'num', { placeholder: '200' }]));
+      break;
     }
     case 'state': {
       grid.append(h('label', {}, T('hmie.texts')), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, T('hmie.when')), h('th', {}, T('hmie.t.text')), h('th', {}, T('hmie.color')), h('th', {})),
@@ -1411,7 +1703,8 @@ async function start() {
     tl.forEach(t => tags.set(t.name, t)); ol.forEach(o => objects.set(o.name, o));
     await Promise.all([refreshList(), loadLib()]);
     datalists();
-    const last = localStorage.getItem('hmi-edit-display');
+    const want = new URLSearchParams(location.search).get('d');
+    const last = want && docs.some(d => d.kind === 'display' && d.name === want) ? want : localStorage.getItem('hmi-edit-display');
     const first = docs.find(d => d.kind === 'display')?.name;
     await openDoc(last && docs.some(d => d.kind === 'display' && d.name === last) ? last : (first || ''));
     if (!first) toast(T('hmie.no_displays_yet'));
@@ -1423,5 +1716,6 @@ async function start() {
 }
 I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
+<script src="/hmi/edit-shell.js"></script>
 </body>
 </html>

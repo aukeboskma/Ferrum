@@ -8,9 +8,10 @@
 //!   member gets its absolute address.
 //!
 //! [`plantmaster`] turns the layouts of a Tetra Pak PlantMaster program into Ferrum
-//! templates and instances for tanks, lines and transfers.
+//! templates and instances for tanks, lines and transfers; [`params`] lists its parameters.
 
 pub mod awl;
+pub mod params;
 pub mod plantmaster;
 pub mod symbols;
 

@@ -19,6 +19,11 @@ window.FerrumHMI = (() => {
     text: '#1d2329', muted: '#5c6670', alarm1: '#d4202a', alarm2: '#e8780c', alarm3: '#e6c700', alarm4: '#2f6fb5',
     bad: '#c040c0', manual: '#2f6fb5', select: '#2a7de1',
   };
+  // Pipe media: colour (and pattern) of a line with `medium`, unless it has its own stroke.
+  const MEDIA = {
+    product: { color: '#ec0000' }, cip: { color: '#ff00ff' }, water: { color: '#7f7fff' },
+    steam: { color: '#7f7fff' }, signal: { color: '#00ff00', dash: '4 3' },
+  };
 
   // Translated text of a document field (see the header), base text without I18n.
   const L = (o, f) => !o ? '' : window.I18n ? I18n.text(o, f) : (o[f] ?? '');
@@ -348,7 +353,8 @@ window.FerrumHMI = (() => {
         { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
           { id: 'c10', type: 'phaselist', phases: [tpPhase('Fill', 'Vullen', 'Fill'), tpPhase('Empty', 'Legen', 'Empt'), tpPhase('Agitate', 'Roeren', 'Agit')] },
         ] },
-        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c11', type: 'alarms' }, { id: 'c12', type: 'trend', attrs: ['Level', 'Temp'] }] },
+        { title: 'Graph', title_i18n: { nl: 'Grafiek' }, controls: [{ id: 'c12', type: 'trend', inline: true, attrs: ['Level', 'Temp', 'Empt_StepNo'], step: 'Fill_StepNo', span_s: 28800 }] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c11', type: 'alarms' }] },
       ],
     },
     'TP Lijn': {
@@ -364,7 +370,8 @@ window.FerrumHMI = (() => {
         { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
           { id: 'c6', type: 'phaselist', phases: [tpPhase('Production', 'Productie', 'Prod')] },
         ] },
-        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c7', type: 'alarms' }, { id: 'c8', type: 'trend', attrs: ['Prod_StepNo'] }] },
+        { title: 'Graph', title_i18n: { nl: 'Grafiek' }, controls: [{ id: 'c8', type: 'trend', inline: true, attrs: ['MaterialID', 'BatchID'], step: 'Prod_StepNo', span_s: 28800 }] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c7', type: 'alarms' }] },
       ],
     },
     // A line (route) in the style of the tank/line matrix: sources and destinations are
@@ -687,7 +694,95 @@ window.FerrumHMI = (() => {
   }
 
   // ---- one display element; returns its <g> ----
+  // ---- symbol parameters ----
+  // A symbol can declare params: [{ name, type: attr|tag|text|number|color, default, label }].
+  // "{Name}" anywhere in its shapes, states and level is replaced by the value the
+  // display element gives in e.params (or the default), so one symbol serves objects
+  // with different attribute names, other colours or texts. A whole-string "{Name}"
+  // keeps the value's type (numbers stay numbers).
+  const PARAM_RESERVED = ['object', 'description', 'value', 'unit', 'letters', 'number', 'label', 'tag', 'count'];
+  function paramValues(sym, e) {
+    const v = {};
+    for (const p of sym?.params || []) {
+      const g = e?.params?.[p.name]; let x = g !== undefined && g !== '' ? g : p.default ?? '';
+      if (typeof x === 'string' && e?.object) x = x.replace(/\{object\}/g, e.object);
+      v[p.name] = x;
+    }
+    return v;
+  }
+  function withParams(sym, vals) {
+    if (!sym?.params?.length) return sym;
+    const sub = str => {
+      const m = str.match(/^\{(\w+)\}$/);
+      if (m && m[1] in vals) return vals[m[1]];
+      return str.replace(/\{(\w+)\}/g, (all, k) => k in vals ? String(vals[k]) : all);
+    };
+    const walk = x => typeof x === 'string' ? sub(x) : Array.isArray(x) ? x.map(walk) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'params' ? v : walk(v)])) : x;
+    return walk(sym);
+  }
+  function resolvedSymbol(e, lib) { const sym = symbolOf(e.symbol, lib); return sym?.params?.length ? withParams(sym, paramValues(sym, e)) : sym; }
+  function symbolCtx(e, ctx) {
+    const sym = symbolOf(e.symbol, ctx.lib);
+    if (!sym?.params?.length) return ctx;
+    const lib = Object.assign({}, ctx.lib, { symbols: Object.assign({}, ctx.lib?.symbols, { [e.symbol]: withParams(sym, paramValues(sym, e)) }) });
+    return Object.assign({}, ctx, { lib });
+  }
+
+  // ---- animations (like the animation links of a graphic in other HMI tools) ----
+  // e.anim = [{ type, ... }]. A value comes from `tag` (full tag) or `attr` (attribute
+  // of e.object); conditions (`when`) work like everywhere else.
+  //   color    { target: fill|stroke|color, rules: [{ when, color }], else }  first rule that holds
+  //   gradient { target, tag|attr, min, max, from, to }  colour between two colours
+  //   blink    { when, fast }
+  //   fillpct  { tag|attr, min, max, dir: up|down|left|right, color }  partial fill of the shape
+  //   move     { tag|attr, min, max, dx, dy }  offset 0 at min, (dx, dy) at max
+  //   rotate   { tag|attr, min, max, from, to }  angle in degrees around the centre
+  //   tooltip  { text }  hover text; {value} is the value of tag|attr, {object} the object
+  //   enable   { when }  clicks and menus only while the condition holds
+  const ANIM_TYPES = ['color', 'gradient', 'blink', 'fillpct', 'move', 'rotate', 'tooltip', 'enable'];
+  function animTag(e, a) { return a.tag || (a.attr ? tagOf(e.object, a.attr) : ''); }
+  function animFrac(e, a, ctx) {
+    const smp = ctx.value(animTag(e, a)); if (!smp || smp.v === null || smp.v === undefined) return null;
+    const min = a.min ?? 0, max = a.max ?? 100;
+    return Math.max(0, Math.min(1, (num(smp.v) - min) / ((max - min) || 1)));
+  }
+  function mix(c1, c2, f) {
+    const p = c => /^#[0-9a-f]{6}$/i.test(c || '') ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : null;
+    const a = p(c1), b = p(c2); if (!a || !b) return f < 0.5 ? c1 : c2;
+    return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * f).toString(16).padStart(2, '0')).join('');
+  }
+  // Apply the animations: returns the element as it should be drawn plus extras.
+  function animate(e, ctx) {
+    const out = Object.assign({}, e), fx = { blink: null, fillpct: null, tip: null, disabled: false };
+    const setColor = (target, c) => { if (!c) return; if (target === 'stroke') out.stroke = c; else if (target === 'color') { out.color = c; if (e.type === 'value' || e.type === 'button') out.color = c; } else { if (e.type === 'value') out.bg = c; else out.fill = c; } };
+    for (const a of e.anim || []) {
+      switch (a.type) {
+        case 'color': { const r = (a.rules || []).find(x => test(x.when, e.object, ctx)); setColor(a.target || 'fill', r ? r.color : a.else); break; }
+        case 'gradient': { const f = animFrac(e, a, ctx); if (f !== null) setColor(a.target || 'fill', mix(a.from || '#ffffff', a.to || '#2f6fb5', f)); break; }
+        case 'blink': if (test(a.when, e.object, ctx)) fx.blink = a.fast ? 'fast' : 'slow'; break;
+        case 'fillpct': { const f = animFrac(e, a, ctx); fx.fillpct = { f: f ?? 0, dir: a.dir || 'up', color: a.color || '#8c8ff0' }; break; }
+        case 'move': { const f = animFrac(e, a, ctx); if (f === null) break; const dx = (a.dx || 0) * f, dy = (a.dy || 0) * f; if (e.type === 'line') out.points = e.points.map(p => [p[0] + dx, p[1] + dy]); else { out.x = (e.x || 0) + dx; out.y = (e.y || 0) + dy; } break; }
+        case 'rotate': { const f = animFrac(e, a, ctx); if (f !== null) out.rot = (e.rot || 0) + (a.from ?? 0) + ((a.to ?? 360) - (a.from ?? 0)) * f; break; }
+        case 'tooltip': { const tag = animTag(e, a); const smp = tag ? ctx.value(tag) : null; fx.tip = fill(L(a, 'text'), { value: smp ? fmtValue(smp.v, a) : '–', object: e.object || '', description: L(ctx.objects?.get?.(e.object), 'description') }); break; }
+        case 'enable': if (!test(a.when, e.object, ctx)) fx.disabled = true; break;
+      }
+    }
+    return [out, fx];
+  }
+  // Partial fill: a rectangle clipped to the element's own shape.
+  function drawFillPct(e, g, fp, b) {
+    const shapeNode = g.querySelector('rect, ellipse, polygon'); if (!shapeNode) return;
+    const id = 'fp-' + (e.id || Math.random().toString(36).slice(2));
+    const cp = el('clipPath', { id }, el('defs', {}, g)); cp.appendChild(shapeNode.cloneNode(false));
+    const w = b.w, h = b.h, f = fp.f;
+    const r = fp.dir === 'down' ? [0, 0, w, h * f] : fp.dir === 'left' ? [w * (1 - f), 0, w * f, h] : fp.dir === 'right' ? [0, 0, w * f, h] : [0, h * (1 - f), w, h * f];
+    const ox = e.type === 'line' ? b.x : 0, oy = e.type === 'line' ? b.y : 0;
+    el('rect', { x: ox + r[0], y: oy + r[1], width: r[2], height: r[3], fill: fp.color, 'clip-path': `url(#${id})`, 'pointer-events': 'none' }, g);
+  }
+
   function drawElement(e, ctx) {
+    let fx = null;
+    if (e.anim?.length && !ctx.editor) [e, fx] = animate(e, ctx);
     const b = bbox(e);
     const outer = el('g', { 'data-id': e.id, class: 'hmi-el hmi-' + e.type });
     // Shapes go in an inner group that rotates and flips; tag label and alarm
@@ -700,6 +795,8 @@ window.FerrumHMI = (() => {
       if (rot || flip) g = el('g', { transform: (rot + flip).trim() }, outer);
     }
     if (e.visibleWhen?.length && !ctx.editor && !test(e.visibleWhen, e.object, ctx)) outer.setAttribute('display', 'none');
+    const grp = e.group && ctx.groups?.[e.group];
+    if (grp?.visibleWhen?.length && !ctx.editor && !test(grp.visibleWhen, grp.object, ctx)) outer.setAttribute('display', 'none');
     const ownLabel = !e.label?.layer || ctx.inlineLabels;
     switch (e.type) {
       case 'rect': case 'ellipse':
@@ -711,8 +808,9 @@ window.FerrumHMI = (() => {
       }
       case 'line': {
         const flowing = e.flowTag && !ctx.editor && test([{ tag: e.flowTag, op: '==', value: e.flowValue ?? true }], null, ctx);
-        const color = flowing && e.flowColor ? e.flowColor : (e.stroke || C.line);
-        shape(Object.assign({}, e, { stroke: color }), g, { fill: e.fill, inv: C.line });
+        const md = MEDIA[e.medium];
+        const color = flowing && e.flowColor ? e.flowColor : (e.stroke || md?.color || C.line);
+        shape(Object.assign({}, e, { stroke: color, dash: e.dash || md?.dash }), g, { fill: e.fill, inv: C.line });
         if (flowing) {
           const pts = e.points.map(p => p.join(',')).join(' ');
           el('polyline', { points: pts, fill: 'none', stroke: '#ffffff', 'stroke-width': Math.max(1, (e.sw || 3) / 3), 'stroke-dasharray': '6 10', class: 'hmi-flow', opacity: 0.9 }, g);
@@ -724,7 +822,7 @@ window.FerrumHMI = (() => {
         else el('rect', { width: e.w, height: e.h, fill: 'none', stroke: C.muted, 'stroke-dasharray': '6 4' }, g);
         break;
       case 'symbol':
-        drawSymbol(e, g, ctx); if (ownLabel) drawLabel(e, outer, ctx, b.w, b.h); drawAlarm(e, outer, ctx, b.w); break;
+        drawSymbol(e, g, symbolCtx(e, ctx)); if (ownLabel) drawLabel(e, outer, ctx, b.w, b.h); drawAlarm(e, outer, ctx, b.w); break;
       case 'value': {
         const s = e.size || 14, w = e.w || 90, h = e.h || s + 10;
         const tag = e.tag || '';
@@ -748,6 +846,7 @@ window.FerrumHMI = (() => {
         break;
       }
       case 'card': drawCard(e, outer, ctx); break;
+      case 'trend': window.FerrumTrend?.svgElement(e, g, ctx); if (!ctx.editor) outer.classList.add('hmi-click'); break;
       case 'bar': {
         const w = e.w || 16, h = e.h || 100, min = e.min ?? 0, max = e.max ?? 100;
         const smp = ctx.editor ? { v: min + (max - min) * 0.6 } : ctx.value(e.tag);
@@ -766,8 +865,11 @@ window.FerrumHMI = (() => {
       }
     }
     if (e.type === 'card') drawAlarm(e, outer, ctx, e.w || 190);
-    if ((e.type === 'symbol' || e.type === 'card') && !ctx.editor) outer.classList.add('hmi-click');
-    if (e.type === 'button') outer.classList.add('hmi-click');
+    if (fx?.fillpct && ['rect', 'ellipse', 'line', 'button'].includes(e.type)) drawFillPct(e, g, fx.fillpct, b);
+    if (((e.type === 'symbol' || e.type === 'card') && e.object || e.type === 'button' || e.action?.type) && !ctx.editor) outer.classList.add('hmi-click');
+    if (fx?.blink) outer.classList.add(fx.blink === 'fast' ? 'hmi-blink-fast' : 'hmi-blink');
+    if (fx?.tip) el('title', {}, outer).textContent = fx.tip;
+    if (fx?.disabled) { outer.classList.remove('hmi-click'); outer.classList.add('hmi-disabled'); }
     return outer;
   }
 
@@ -786,8 +888,12 @@ window.FerrumHMI = (() => {
     if (e.tag) d.add(e.tag);
     if (e.flowTag) d.add(e.flowTag);
     for (const c of e.visibleWhen || []) d.add(c.tag || tagOf(e.object, c.attr));
-    if (e.type === 'symbol' && e.object) {
-      const sym = symbolOf(e.symbol, lib);
+    for (const a of e.anim || []) {
+      const t = animTag(e, a); if (t) d.add(t);
+      for (const c of (a.when || []).concat(...(a.rules || []).map(r => r.when || []))) d.add(c.tag || tagOf(e.object, c.attr));
+    }
+    if (e.type === 'symbol') {
+      const sym = resolvedSymbol(e, lib);
       const map = e.attrMap || {};
       for (const s of sym?.states || []) for (const c of s.when || []) d.add(tagOf(e.object, c.attr, map));
       if (sym?.level) d.add(tagOf(e.object, sym.level.attr, map));
@@ -831,9 +937,13 @@ window.FerrumHMI = (() => {
       const lg = !ctx.inlineLabels && e.label?.layer && layerG.get(e.label.layer);
       if (lg) put(labelNodes, lg, e.id, drawLabelNode(e, ctx));
     }
+    ctx.groups = doc.groups || {};
     for (const e of doc.elements) {
       place(e);
-      for (const t of depsOf(e, ctx.lib)) { if (!deps.has(t)) deps.set(t, new Set()); deps.get(t).add(e.id); }
+      const ds = depsOf(e, ctx.lib);
+      const grp = e.group && ctx.groups[e.group];
+      for (const c of grp?.visibleWhen || []) ds.add(c.tag || tagOf(grp.object, c.attr));
+      for (const t of ds) { if (!deps.has(t)) deps.set(t, new Set()); deps.get(t).add(e.id); }
     }
     return {
       nodes, layers: layerG,
@@ -1038,6 +1148,7 @@ window.FerrumHMI = (() => {
             break;
           }
           case 'trend': {
+            if (window.FerrumTrend?.faceplateControl(body, c, obj, ctx)) break;
             const bt = h('button', 'fp-btn sec', T('hmi.fp.open_trend'), body);
             bt.onclick = () => ctx.trend((c.attrs || []).map(a => tagOf(obj, a)).filter(t => ctx.tags?.has?.(t)));
             break;
@@ -1051,5 +1162,5 @@ window.FerrumHMI = (() => {
     return { update };
   }
 
-  return { L, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
+  return { L, MEDIA, ANIM_TYPES, animate, PARAM_RESERVED, paramValues, withParams, resolvedSymbol, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
 })();
