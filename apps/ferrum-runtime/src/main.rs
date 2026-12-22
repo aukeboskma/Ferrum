@@ -19,6 +19,7 @@
 
 mod api;
 mod auth;
+mod batch;
 mod config;
 mod eng;
 mod hmi;
@@ -80,6 +81,8 @@ struct Plan {
     objects: Vec<api::ObjectInfo>,
     /// Tags that are published via MQTT or have alarms, with their topic path.
     mqtt: Vec<mqtt::TopicSource>,
+    /// Units with a batch binding and their context tags.
+    batch: Vec<ferrum_model::runtime::BatchUnit>,
 }
 
 async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
@@ -105,6 +108,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
         })
         .collect();
     let mqtt = mqtt::from_model(&model, &tags)?;
+    let batch = ferrum_model::runtime::batch_units(&model)?;
     let historize: std::collections::HashMap<Arc<str>, Option<f64>> = tags
         .iter()
         .filter(|t| t.historize)
@@ -151,6 +155,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
         scripts,
         objects,
         mqtt,
+        batch,
     })
 }
 
@@ -213,6 +218,7 @@ async fn main() -> Result<()> {
                 scripts: Vec::new(),
                 objects: Vec::new(),
                 mqtt,
+                batch: Vec::new(),
             }
         }
     };
@@ -304,7 +310,14 @@ async fn main() -> Result<()> {
     let mut last_renew = tokio::time::Instant::now();
     let mut handles = if active {
         storage::restore_alarms(&live, &historian_conn).await;
-        start(max_interval, &plan, &historian, &audit, &live)
+        start(
+            max_interval,
+            &plan,
+            &historian,
+            &historian_conn,
+            &audit,
+            &live,
+        )
     } else {
         Vec::new()
     };
@@ -387,7 +400,7 @@ async fn main() -> Result<()> {
                             info!(group = %group, node = %me, "lease acquired: becoming ACTIVE");
                             active = true;
                             storage::restore_alarms(&live, &historian_conn).await;
-                            handles = start(max_interval, &plan, &historian, &audit, &live);
+                            handles = start(max_interval, &plan, &historian, &historian_conn, &audit, &live);
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             set_role(&live, true, true);
                             host = start_scripts(&plan, &cfg.scripts, true, &live, &script_tx);
@@ -433,7 +446,7 @@ async fn main() -> Result<()> {
                                 d.shutdown().await;
                             }
                             plan = p;
-                            handles = if active { start(max_interval, &plan, &historian, &audit, &live) } else { Vec::new() };
+                            handles = if active { start(max_interval, &plan, &historian, &historian_conn, &audit, &live) } else { Vec::new() };
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
                             publisher = if active { mqtt.start(&plan.mqtt) } else { None };
@@ -483,13 +496,38 @@ fn start(
     max_interval: Duration,
     plan: &Plan,
     historian: &Historian,
+    historian_conn: &str,
     audit: &Arc<Audit>,
     live: &Arc<api::Live>,
 ) -> Vec<(String, S7Driver)> {
     let mut handles = Vec::new();
+    // Batch context tags of all drivers go to one tracker; it stops with the drivers.
+    let (batch_tx, batch_rx) = tokio::sync::mpsc::channel(1024);
+    let batch_tx = (!plan.batch.is_empty()).then_some(batch_tx);
     for dcfg in &plan.drivers {
         let name = dcfg.name.clone();
         let driver = S7Driver::spawn(dcfg.clone());
+        if let Some(tx) = batch_tx.clone() {
+            let mut rx = driver.subscribe();
+            tokio::spawn(async move {
+                loop {
+                    match rx.recv().await {
+                        Ok(b) => {
+                            if tx.send(b).await.is_err() {
+                                break;
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                            warn!(
+                                missed = n,
+                                "batch tracker lagged; context changes may be missed"
+                            )
+                        }
+                        Err(_) => break,
+                    }
+                }
+            });
+        }
 
         let mut rx = driver.subscribe();
         let h = historian.clone();
@@ -548,6 +586,10 @@ fn start(
             }
         });
         handles.push((name, driver));
+    }
+    if batch_tx.is_some() {
+        drop(batch_tx);
+        batch::spawn(plan.batch.clone(), historian_conn.to_string(), batch_rx);
     }
     handles
 }

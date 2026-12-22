@@ -682,6 +682,7 @@ dependencies = [
  "ferrum-aveva",
  "ferrum-config",
  "ferrum-core",
+ "ferrum-events",
  "ferrum-historian",
  "ferrum-model",
  "ferrum-mqtt",

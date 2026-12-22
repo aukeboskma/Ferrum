@@ -57,6 +57,26 @@ impl UnitTracker {
         &self.unit
     }
 
+    /// Continue a batch that was already running, e.g. after a restart or failover,
+    /// so the next update does not start it again. Built from the last stored events
+    /// with [`crate::store::open_batches`].
+    pub fn resume(&mut self, open: &crate::store::OpenBatch) {
+        self.running = Some(Running {
+            batch_id: open.batch_id.clone(),
+            ctx: UnitContext {
+                work_id: open.work_id.clone(),
+                batch_id: Some(open.batch_id.clone()),
+                product: open.product.clone(),
+                recipe: open.recipe.clone(),
+                recipe_version: open.recipe_version.clone(),
+                step_no: open.step_no,
+                held: Some(open.held),
+            },
+            step: open.step_no,
+            held: open.held,
+        });
+    }
+
     /// Batch id of the batch now running, if any.
     pub fn batch_id(&self) -> Option<&str> {
         self.running.as_ref().map(|r| r.batch_id.as_str())
