@@ -12,7 +12,7 @@
     .vis.off { opacity:.55; } .vis-new { display:flex; gap:6px; flex-wrap:wrap; }` }));
   const script = src => new Promise((ok, no) => document.head.append(el('script', { src, async: false, onload: ok, onerror: no })));
   let ready = null, H = null;
-  const drawing = () => ready ||= (async () => { for (const s of ['render', 'symbols', 'symbols-pm', 'valve']) await script(`/hmi/${s}.js`); H = window.FerrumHMI; })();
+  const drawing = () => ready ||= (async () => { for (const s of ['render', 'pipes', 'symbols', 'symbols-pm', 'valve']) await script(`/hmi/${s}.js`); H = window.FerrumHMI; })();
   const kindName = k => T('ide.kind_one.' + k);
 
   // A faceplate as a sketch: its tabs and the labels of its controls.

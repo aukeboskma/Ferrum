@@ -168,7 +168,7 @@
       "inherit": "Attributen, parameters en scripts van de oudertemplate worden geërfd.",
       "inst_name": "Wordt het voorvoegsel van de tags, bv. P101 → P101.Running.",
       "ip": "Adres van de CP (of CPU met PN-poort).",
-      "isa95": "ISA-95-boom: alleen objecten van een hoger niveau worden getoond.",
+      "isa95": "ISA-95-boom: alleen objecten van een hoger niveau worden getoond. Een control module mag ook onder een andere control module.",
       "params": "Elke instantie moet deze invullen; gebruik ze in adressen als {db} of {base+4}.",
       "rack": "S7-300: meestal 0/2. S7-400: kijk in HW Config welke slot de CPU heeft.",
       "tpl_name": "Begint met een letter; letters, cijfers, _ en -."
@@ -570,6 +570,10 @@
     "copy_kind": "Kopiëren kan alleen tussen documenten van dezelfde soort.",
     "copy_of": "kopie van {name}",
     "create": "Maken",
+    "crossings": "Kruisende leidingen",
+    "crossings_gap": "Horizontale leiding onderbreken",
+    "crossings_help": "Waar twee leidingen elkaar kruisen zonder verbinding. Een leiding die op een andere eindigt, blijft verbonden.",
+    "crossings_through": "Allebei doortekenen",
     "ct": {
       "buttons": "Knoppen",
       "phase": "Fase (ISA-88)",
