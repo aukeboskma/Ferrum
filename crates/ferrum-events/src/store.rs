@@ -73,3 +73,67 @@ fn from_row(r: &Row) -> Option<StoredEvent> {
         },
     })
 }
+
+/// A batch that has a stored `start` but no `end` yet, with its open step.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenBatch {
+    pub unit: String,
+    pub batch_id: String,
+    pub work_id: Option<String>,
+    pub product: Option<String>,
+    pub recipe: Option<String>,
+    pub recipe_version: Option<String>,
+    /// Step started and not ended.
+    pub step_no: Option<i32>,
+    /// Last batch-level event was `hold`.
+    pub held: bool,
+}
+
+/// For each of `units`, the batch still open according to the stored events
+/// (last batch-level event is `start`, `hold` or `restart`), from `source`.
+pub async fn open_batches(
+    client: &Client,
+    units: &[String],
+    source: &str,
+) -> Result<Vec<OpenBatch>, tokio_postgres::Error> {
+    let rows = client
+        .query(
+            "SELECT DISTINCT ON (unit) unit, batch_id, work_id, product, recipe, recipe_version, event
+               FROM batch_event
+              WHERE unit = ANY($1) AND source = $2 AND level = 'batch'
+              ORDER BY unit, ts DESC, id DESC",
+            &[&units, &source],
+        )
+        .await?;
+    let mut out = Vec::new();
+    for r in rows {
+        let event: String = r.get(6);
+        if event == "end" || event == "abort" {
+            continue;
+        }
+        let unit: String = r.get(0);
+        let batch_id: String = r.get(1);
+        let step = client
+            .query_opt(
+                "SELECT step_no, event FROM batch_event
+                  WHERE unit = $1 AND batch_id = $2 AND source = $3 AND level = 'step'
+                  ORDER BY ts DESC, id DESC LIMIT 1",
+                &[&unit, &batch_id, &source],
+            )
+            .await?;
+        let step_no = step
+            .filter(|s| s.get::<_, String>(1) == "start")
+            .and_then(|s| s.get::<_, Option<i32>>(0));
+        out.push(OpenBatch {
+            unit,
+            batch_id,
+            work_id: r.get(2),
+            product: r.get(3),
+            recipe: r.get(4),
+            recipe_version: r.get(5),
+            step_no,
+            held: event == "hold",
+        });
+    }
+    Ok(out)
+}

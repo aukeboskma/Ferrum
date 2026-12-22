@@ -20,6 +20,7 @@ ferrum-aveva.workspace = true
 ferrum-alarms.workspace = true
 tokio-postgres.workspace = true
 ferrum-config.workspace = true
+ferrum-events.workspace = true
 ferrum-model.workspace = true
 semver.workspace = true
 ferrum-core.workspace = true

@@ -360,6 +360,14 @@ Een unit-template kan aangeven welke attributen de batchcontext bevatten (ISA-88
 `batch_id` en `step` zijn verplicht. Een afgeleide template erft de koppeling. Ferrum
 controleert bij opslaan dat de attributen bestaan (en dat `held` een BOOL is).
 
+De actieve runtime volgt deze tags en schrijft de batch-events (batch en stap
+start/einde, hold, restart) in de tabel `batch_event` van de historian-database, met
+bron `plc-tag`. Samples met slechte kwaliteit worden genegeerd, dus een verbroken
+PLC-verbinding beëindigt geen batch. Een batch-id `0` of leeg betekent: geen batch in de
+unit. Na een herstart of failover leest de runtime de open batches uit de tabel terug,
+zodat een lopende batch niet opnieuw start. Is de database even weg, dan blijven de
+events in het geheugen (tot 20.000) en worden ze later alsnog weggeschreven.
+
 ### Deadband-logging
 
 Per attribuut stel je in de template een deadband in (in de eenheid van de tag); per

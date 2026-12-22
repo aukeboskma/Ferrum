@@ -16,6 +16,10 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
+- De runtime maakt batch-events uit de batchkoppeling van units: batch- en stapstart/-einde,
+  hold en restart komen in `batch_event` (historian-database, bron `plc-tag`). Open
+  batches worden na herstart of failover hervat (`ferrum_events::store::open_batches`,
+  `UnitTracker::resume`), slechte kwaliteit wordt genegeerd.
 - Store-and-forward naar schijf (nieuwe crate `ferrum-spool`, `[storage] spool_dir`):
   procesdata, alarmovergangen en audit-events die hun database niet bereiken gaan naar
   de lokale schijf en worden later in volgorde weggeschreven, ook na een herstart.
