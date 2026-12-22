@@ -981,15 +981,6 @@ window.FerrumHMI = (() => {
     const tabBar = tabs ? h('div', 'fp-tabs', undefined, root) : null;
     const panes = [];
     const showTab = i => { panes.forEach((p, j) => { p.hidden = i !== j; }); tabBar?.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', i === j)); if (ctx.onTab) ctx.onTab(i); };
-    // Interlocks: [{ text, when }] — a condition that holds is "ok".
-    const ilState = list => (list || []).map(it => ({ it, ok: test(it.when, obj, ctx) }));
-    const renderInterlocks = (box, list) => {
-      box.textContent = '';
-      const st = ilState(list), bad = st.filter(x => !x.ok);
-      const head = h('div', 'fp-il-head ' + (bad.length ? 'bad' : 'ok'), bad.length ? T('hmi.fp.il_blocked', { count: bad.length }) : T('hmi.fp.il_all_ok'), box);
-      head.title = '';
-      for (const { it, ok } of st) h('div', 'fp-il ' + (ok ? 'ok' : 'bad'), (ok ? '✓ ' : '⛔ ') + L(it, 'text'), box);
-    };
     // Optional in ctx: can(tag, value) and why(tag, value), whether this user may give the command
     // here and if not, why. `still` in write options: whether the command still makes sense.
     const can = (tag, v) => ctx.canWrite && (!ctx.can || ctx.can(tag, v));
@@ -1002,6 +993,15 @@ window.FerrumHMI = (() => {
         // Once per section is enough.
         n.hidden = !n.textContent || [...sec.querySelectorAll('.fp-why')].find(x => x.textContent === n.textContent) !== n;
       });
+    };
+    // Interlocks: [{ text, when }] — a condition that holds is "ok".
+    const ilState = list => (list || []).map(it => ({ it, ok: test(it.when, obj, ctx) }));
+    const renderInterlocks = (box, list) => {
+      box.textContent = '';
+      const st = ilState(list), bad = st.filter(x => !x.ok);
+      const head = h('div', 'fp-il-head ' + (bad.length ? 'bad' : 'ok'), bad.length ? T('hmi.fp.il_blocked', { count: bad.length }) : T('hmi.fp.il_all_ok'), box);
+      head.title = '';
+      for (const { it, ok } of st) h('div', 'fp-il ' + (ok ? 'ok' : 'bad'), (ok ? '✓ ' : '⛔ ') + L(it, 'text'), box);
     };
     (fp.sections || []).forEach((sec, si) => {
       const s = h('div', 'fp-section', undefined, root);
