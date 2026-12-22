@@ -163,8 +163,9 @@ enum Cmd {
         /// ... with address and source value to this CSV instead of a tag CSV. A name
         /// ending in `.json` gives templates and objects for `ferrum import` instead,
         /// with every attribute marked as a parameter (daily backup in the runtime).
-        /// `--db` picks other DBs than those named `..._Par`.
-        #[arg(long, conflicts_with = "units")]
+        /// `--db` picks other DBs than those named `..._Par`. Together with `--units` the
+        /// parameters go under the object of the same device; load the `--units` file first.
+        #[arg(long)]
         parameters: Option<PathBuf>,
         /// PLC name for the instances (with --units or --parameters).
         #[arg(long, default_value = "PLC1")]
@@ -223,22 +224,27 @@ async fn main() -> Result<()> {
             scan_groups: [("default".to_string(), 1000)].into(),
             enabled: true,
         });
+        let mut status = None;
         if let Some(out) = units {
-            return step7_units(
+            status = Some(step7_units(
                 sources,
                 symbols.as_deref(),
                 out,
                 device,
                 area.as_deref(),
-                plc,
-            );
+                plc.clone(),
+            )?);
         }
         if let Some(out) = parameters {
             let opts = ferrum_step7::units::Options {
                 device: device.clone(),
                 area: area.clone(),
             };
-            return step7_parameters(sources, symbols.as_deref(), dbs, out, &opts, plc);
+            let status = status.as_ref();
+            return step7_parameters(sources, symbols.as_deref(), dbs, out, &opts, plc, status);
+        }
+        if units.is_some() {
+            return Ok(());
         }
         return step7(
             sources,
@@ -716,6 +722,12 @@ fn step7(
     Ok(())
 }
 
+/// Units and control modules made by `--units`.
+type StatusObjects = (
+    Vec<ferrum_model::Instance>,
+    ferrum_step7::control_modules::Conversion,
+);
+
 /// `ferrum step7 --parameters`: the parameter DBs as a CSV, one line per parameter.
 fn step7_parameters(
     sources: &[PathBuf],
@@ -724,6 +736,7 @@ fn step7_parameters(
     out: &std::path::Path,
     opts: &ferrum_step7::units::Options,
     plc: Option<ferrum_model::Device>,
+    status: Option<&StatusObjects>,
 ) -> Result<()> {
     use ferrum_step7::{params, symbols as sym, Source};
     let Some(symbols) = symbols else {
@@ -757,7 +770,10 @@ fn step7_parameters(
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
     {
-        let mut lib = params::library(&list, opts);
+        let mut lib = params::library(&list, opts, |db, object| {
+            let (units, modules) = status?;
+            params::status_object(units, modules, db, object)
+        });
         lib.devices.extend(plc);
         let json = serde_json::to_string_pretty(&lib).context("serialize")?;
         std::fs::write(out, json).with_context(|| format!("write {}", out.display()))?;
@@ -767,6 +783,21 @@ fn step7_parameters(
             lib.templates.len(),
             out.display()
         );
+        if status.is_some() {
+            let loose: Vec<_> = lib
+                .instances
+                .iter()
+                .filter(|i| i.parent == opts.area)
+                .map(|i| i.name.as_str())
+                .collect();
+            println!(
+                "  {} under the object of the same device or unit; load the --units file first",
+                lib.instances.len() - loose.len()
+            );
+            if !loose.is_empty() {
+                println!("  without such an object: {}", loose.join(", "));
+            }
+        }
         return Ok(());
     }
     let clean = |s: &str| s.replace([';', '\n', '\r'], " ");
@@ -833,7 +864,7 @@ fn step7_units(
     device: &str,
     area: Option<&str>,
     plc: Option<ferrum_model::Device>,
-) -> Result<()> {
+) -> Result<StatusObjects> {
     use ferrum_step7::{symbols as sym, units, Source};
     let Some(symbols) = symbols else {
         bail!("--units needs --symbols (DB numbers and xfer FB names)");
@@ -854,9 +885,10 @@ fn step7_units(
     };
     let mut conv = units::convert(&dbs, &symbols, &opts);
     conv.devices.extend(plc);
-    let cms = ferrum_step7::control_modules::convert(&dbs, &opts);
-    conv.templates.extend(cms.templates);
-    conv.instances.extend(cms.instances);
+    let units = conv.instances.clone();
+    let mut cms = ferrum_step7::control_modules::convert(&dbs, &opts);
+    conv.templates.append(&mut cms.templates);
+    conv.instances.append(&mut cms.instances);
     let r = &conv.report;
     println!(
         "{} tanks, {} lines ({} with a DB layout), {} transfers",
@@ -896,7 +928,7 @@ fn step7_units(
     let json = serde_json::to_string_pretty(&conv).context("serialize")?;
     std::fs::write(out, json).with_context(|| format!("write {}", out.display()))?;
     println!("written to {} (load with `ferrum import`)", out.display());
-    Ok(())
+    Ok((units, cms))
 }
 
 fn aveva(
