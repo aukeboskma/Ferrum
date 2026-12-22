@@ -4,8 +4,8 @@ Several pull requests are usually open at once. Keep them mergeable in any order
 
 - **Base every pull request on `main`**, never on another pull request's branch.
 - **Never edit `CHANGELOG.md`.** Add one file per pull request in `changelog.d/`
-  (see `changelog.d/README.md`). CI rejects a changed `CHANGELOG.md` unless the version in
-  `Cargo.toml` changes too (a release).
+  (see `changelog.d/README.md`). CI rejects a new entry in `CHANGELOG.md` unless the version
+  in `Cargo.toml` changes too (a release); correcting existing lines is possible.
 - **Do not append to the end of a shared list.** In `README.md`, `docs/handleiding.md`,
   `web/locales/*.json`, `Cargo.toml` and lists of modules or routes, put the new line next
   to the related or alphabetically neighbouring one.

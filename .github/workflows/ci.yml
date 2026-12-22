@@ -16,10 +16,12 @@ jobs:
         with:
           fetch-depth: 2
       - run: python3 scripts/changelog.py check
-      # Pull requests write in changelog.d/; only a release edits CHANGELOG.md.
+      # Pull requests write in changelog.d/; only a release edits CHANGELOG.md. Rewording
+      # existing lines (as many removed as added) is allowed, a new entry is not.
       - if: github.event_name == 'pull_request'
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- CHANGELOG.md &&
+          read -r added removed _ <<< "$(git diff --numstat HEAD^1 HEAD -- CHANGELOG.md)" || true
+          if [ "${added:-0}" != "${removed:-0}" ] &&
              ! git diff HEAD^1 HEAD -- Cargo.toml | grep -q '^+version = '; then
             echo "::error file=CHANGELOG.md::Put this entry in its own file in changelog.d/ (see changelog.d/README.md)"
             exit 1
