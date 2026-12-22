@@ -904,6 +904,12 @@
       "visible_help": "The whole group is hidden while this does not hold."
     },
     "name": "Name",
+    "tpl": {
+      "title": "Template",
+      "help_display": "For which objects this display is. Write {me} for the object, e.g. {me}.Level or {me}_CIP. Open it from a button as a popup and fill in the object there.",
+      "help_symbol": "Objects of this template, and of the ones derived from it, get this symbol when you drag them onto a display.",
+      "help_popup": "Only for a display of a template: the object that {me} stands for."
+    },
     "tree": {
       "filter": "Filter elements…",
       "hint": "All elements per layer, top first. Click selects, Shift+click adds. A click on the canvas selects a whole group, Ctrl+click one element in it.",
@@ -1124,6 +1130,11 @@
     "import_tip": "A file that was made with Export",
     "in_use": "{name} is still used by {count}: {list}. Change or delete those first.",
     "kind": "Kind of visual",
+    "kind_one": {
+      "display": "Display",
+      "faceplate": "Faceplate",
+      "symbol": "Symbol"
+    },
     "kinds": {
       "all": "All",
       "display": "Displays",
@@ -1150,8 +1161,11 @@
     "remove_folder_text": "Only the folder and the folders in it go. What is in them moves one folder up.",
     "remove_text": "The old versions stay in the history. A running object stops at the next deploy.",
     "remove_title": "Delete ({count})",
+    "remove_visual_text": "Operators no longer see it. All versions are kept in the database.",
     "rename": "Rename",
     "rename_folder": "Rename folder",
+    "rename_title": "Rename {name}",
+    "save_tab": "Save or close {name} first.",
     "search": "Search…",
     "show": "Show on the operator screen",
     "start": {
@@ -1173,12 +1187,24 @@
     "summary": "{templates} templates · {instances} objects · {visuals} visuals",
     "to_deploy": "{count} to deploy",
     "under": "In {name}",
+    "used_in": "{name} is used in: {list}. Change it there too.",
+    "variant_of": "Variant of {name}",
+    "variant_title": "Variant of {name} for {template}",
     "view": {
       "deployment": "Deployment",
       "derivation": "Derivation",
       "model": "Model",
       "templates": "Templates",
       "visuals": "Visuals"
+    },
+    "visuals": {
+      "from": "Inherited from {name}",
+      "none": "None yet.",
+      "own": "Of this template",
+      "replaced": "replaced",
+      "used": "opens on a click",
+      "variant": "Make variant",
+      "variant_tip": "A copy of its own for {name}"
     }
   },
   "level": {

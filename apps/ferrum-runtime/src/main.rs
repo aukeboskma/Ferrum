@@ -24,6 +24,7 @@ mod config;
 mod eng;
 mod environments;
 mod hmi;
+mod hmi_manage;
 mod hmi_object;
 mod i18n;
 mod ide;
@@ -106,6 +107,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str) -> Result<Plan> {
             api::ObjectInfo {
                 name: i.name.clone(),
                 template: i.template.clone(),
+                templates: hmi_manage::template_chain(&model, &i.template),
                 template_version: t.map(|t| t.version.to_string()).unwrap_or_default(),
                 version: i.version.to_string(),
                 parent: i.parent.clone(),

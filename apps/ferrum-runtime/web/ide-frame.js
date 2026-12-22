@@ -6,10 +6,10 @@
 //   /eng?embed=1&kind=deploy                                 deploying
 //   /eng?embed=1&kind=all                                    all objects, bulk import
 //   /hmi/edit?embed=1&kind=display|symbol|faceplate&d=X      one visual
-//        ...&new=1[&applies=T]                               a new one
+//        ...&new=1[&applies=T]                               a new one, for template T
 //
 // The tab tells the development environment what happens in it with messages
-// { ferrum: 'dirty' | 'saved' | 'changed' | 'open', ... } and listens to
+// { ferrum: 'dirty' | 'saved' | 'changed' | 'open' | 'new-visual' | 'variant', ... } and listens to
 // { ferrum: 'save' | 'reload' }.
 'use strict';
 (() => {
@@ -52,6 +52,7 @@
         if (n.tagName === 'H3') parts.push({ title: n.firstChild.textContent.trim(), nodes: [] });
         parts[parts.length - 1].nodes.push(n);
       }
+      if (S.tab !== 'devices') { body.append(gallery); parts.splice(S.tab === 'templates' ? parts.length - 1 : 2, 0, { title: T('ide.view.visuals'), nodes: [gallery] }); }
       const bar = document.createElement('div'); bar.className = 'ide-tabs';
       const find = document.createElement('input');
       const rows = () => document.querySelectorAll('#attrs tbody tr[data-i], #ovs tbody tr[data-a]');
@@ -94,7 +95,22 @@
     }
 
     const load0 = load, render0 = renderEditor;
-    async function reload() { await load0(); pristine(); }
+    async function reload() { await load0(); pristine(); pictures(); }
+    // Own and inherited visuals; the box outlives a redraw of the form.
+    const gallery = document.createElement('div');
+    let shown = '';
+    async function pictures(again) {
+      if (!one || S.tab === 'devices' || !S.draft) return;
+      const own = S.tab === 'templates';
+      if (S.isNew) { gallery.textContent = T('eng.save_first'); return; }
+      const tpls = chain(own ? S.draft.name : S.draft.template).map(t => t.name).reverse();
+      if (again && shown === tpls.join('/')) return;
+      shown = tpls.join('/');
+      try {
+        if (!window.IdeVisuals) await new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: '/ide/visuals.js', onload: ok, onerror: no })));
+        await IdeVisuals.fill(gallery, tpls, own, tell);
+      } catch (e) { gallery.textContent = e.message || T('common.nothing_found'); }
+    }
     window.renderEditor = function () {
       render0();
       if (!one || !S.draft) return;
@@ -112,7 +128,7 @@
       if (all) return;
       S.tab = want;
       if (deploy) { renderEditor(); return; }
-      if (!isNew) { select(q.get('name')); pristine(); return; }
+      if (!isNew) { select(q.get('name')); pristine(); pictures(); return; }
       const copy = q.get('copy') && saved(want, q.get('copy'));
       if (copy) { S.draft = clone(copy); delete S.draft.version; S.isNew = true; S.sel = null; } else $('#new').onclick();
       if (q.get('name')) S.draft.name = q.get('name');
@@ -122,7 +138,7 @@
         S.draft.template = q.get('template') || '';
         S.draft.device = q.get('device') || saved('instances', S.draft.parent)?.device || S.draft.device;
       }
-      renderEditor(); dirtyIs(true);
+      renderEditor(); dirtyIs(true); pictures();
     };
     for (const e of ['input', 'change', 'click']) document.addEventListener(e, check);
     document.addEventListener('keydown', ev => { if (one && (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); save(); } });
@@ -145,12 +161,14 @@
     window.openDoc = async function () {   // the first visual that the editor opens is ours
       window.openDoc = open0;
       kind = ['display', 'symbol', 'faceplate'].includes(want) ? want : 'display';
-      if (!isNew) return open0(q.get('d') || '');
+      if (!isNew) {   // what the editor itself fills in is not a change
+        await open0(q.get('d') || ''); savedJson = JSON.stringify(doc); updateState(); return;
+      }
       const toast0 = toast;   // no hint that there are no displays yet: this is one
       window.toast = () => {}; setTimeout(() => { window.toast = toast0; }, 0);
       name = q.get('d'); doc = emptyDoc(kind); version = null; released = null; savedJson = null;
       if (kind === 'display') doc.title = name;
-      if (q.get('applies')) doc.appliesTo = [q.get('applies')];
+      if (q.get('applies')) { if (kind === 'faceplate') doc.appliesTo = [q.get('applies')]; else doc.template = q.get('applies'); }
       activeLayer = doc.layers?.[1]?.id || doc.layers?.[0]?.id || null;
       showKind(); fit(); fillDocSel(); updateState();
     };

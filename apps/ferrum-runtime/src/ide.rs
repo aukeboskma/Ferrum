@@ -9,6 +9,7 @@
 //! | `GET /ide`               | engineer | The screen                                       |
 //! | `GET /ide/ide.js`        | engineer | Its script                                       |
 //! | `GET /ide/frame.js`      | engineer | Fits the engineering and display editors in a tab |
+//! | `GET /ide/visuals.js`    | engineer | The visuals of a template or object, with pictures |
 //! | `GET /api/ide/folders`   | engineer | Folders of both trees and what is in them        |
 //! | `POST /api/ide/folders`  | engineer | Make, move or remove a folder, or fill it; audited |
 //!
@@ -89,6 +90,7 @@ pub fn routes() -> Router<St> {
         .route("/ide", get(page))
         .route("/ide/ide.js", get(ide_js))
         .route("/ide/frame.js", get(frame_js))
+        .route("/ide/visuals.js", get(visuals_js))
         .route("/api/ide/folders", get(folders).post(change))
 }
 
@@ -407,6 +409,10 @@ async fn ide_js(State(st): State<St>, headers: HeaderMap) -> Response {
 
 async fn frame_js(State(st): State<St>, headers: HeaderMap) -> Response {
     script(&st, &headers, include_str!("../web/ide-frame.js"))
+}
+
+async fn visuals_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    script(&st, &headers, include_str!("../web/ide-visuals.js"))
 }
 
 #[cfg(test)]

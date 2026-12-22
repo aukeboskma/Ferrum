@@ -395,7 +395,7 @@ async function start() {
     $('#who').textContent = info.user; $('#nav-eng').hidden = !info.can_engineer; $('#nav-edit').hidden = !info.can_engineer;
     const [tl, ol, lst, lb] = await Promise.all([api('/api/tags'), api('/api/objects').catch(() => []), api('/api/hmi/list'), api('/api/hmi/library' + (preview ? '?drafts=1' : ''))]);
     tl.forEach(t => tags.set(t.name, t)); ol.forEach(o => objects.set(o.name, o));
-    docs = lst.docs; lib = lb;
+    docs = lst.docs.filter(d => d.kind !== 'display' || !d.templates?.length); lib = lb;
     await loadStepTexts();
     renderList();
     const want = q.get('d') || docs.find(d => d.kind === 'display' && d.released)?.name;
@@ -406,6 +406,7 @@ async function start() {
 addEventListener('resize', () => { if (vb) $('#svg').setAttribute('viewBox', vb.join(' ')); });
 I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
+<script src="/hmi/template.js"></script>
 <script src="/hmi/nav.js"></script>
 </body>
 </html>

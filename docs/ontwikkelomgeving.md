@@ -33,6 +33,24 @@ visualisatie gaat het om vrijgeven aan de operators.
 Een object dat onder een ander zit en met diens naam begint, toont ook zijn korte naam:
 `TA100100_CIP [CIP]`.
 
+## Visualisaties bij een template
+
+Een faceplate, beeld of symbool kan bij een template horen. Je ziet ze op het tabblad
+*Visualisaties* van de template en van elk object, en onder de template in de boom.
+Afgeleide templates erven ze mee.
+
+- **Faceplate:** klikken op een object opent de faceplate van zijn template. Heeft die er geen,
+  dan die van de template erboven. Een eigen faceplate gaat voor een standaard faceplate.
+- **Variant maken:** een eigen kopie voor deze template, die je daarna aanpast. De template
+  waarvan je erft, verandert niet.
+- **Beeld:** schrijf `{me}` voor het object, bijvoorbeeld `{me}.Level` of `{me}_CIP`. Een knop
+  met de actie *popup* opent het beeld voor het object dat je bij de knop invult. Zo heb je
+  één beeld voor alle tanks. Operators zien zo'n beeld niet los in hun lijst.
+- **Symbool:** objecten van de template krijgen dit symbool als je ze op een beeld sleept.
+
+Bij hernoemen en verwijderen zie je waar een visualisatie wordt gebruikt. De versies van een
+verwijderde visualisatie blijven bewaard in de tabel `hmi_removed`.
+
 ## Bestandsformaat
 
 ```json

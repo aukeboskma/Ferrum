@@ -463,10 +463,11 @@ window.FerrumHMI = (() => {
   function fill(template, vars) { return String(template ?? '').replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m); }
   function symbolOf(name, lib) { return (lib.symbols && lib.symbols[name]) || BUILTIN_SYMBOLS[name] || null; }
   function faceplateFor(obj, lib, objects, explicit) {
-    const all = Object.assign({}, BUILTIN_FACEPLATES, lib.faceplates || {});
+    const own = lib.faceplates || {}, all = Object.assign({}, BUILTIN_FACEPLATES, own);
     if (explicit && all[explicit]) return [explicit, all[explicit]];
-    const tpl = objects?.get?.(obj)?.template;
-    if (tpl) for (const [n, f] of Object.entries(all)) if ((f.appliesTo || []).includes(tpl)) return [n, f];
+    // Nearest template first, and at each one an own faceplate before a standard one.
+    const o = objects?.get?.(obj), tpls = o?.templates?.length ? o.templates : o?.template ? [o.template] : [];
+    for (const tpl of tpls) for (const set of [own, BUILTIN_FACEPLATES]) for (const n in set) if ((all[n].appliesTo || []).includes(tpl)) return [n, all[n]];
     return [null, null];
   }
   function alarmPrio(obj, ctx) {

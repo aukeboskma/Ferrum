@@ -904,6 +904,12 @@
       "visible_help": "De hele groep is verborgen zolang dit niet klopt."
     },
     "name": "Naam",
+    "tpl": {
+      "title": "Template",
+      "help_display": "Voor welke objecten dit beeld is. Schrijf {me} voor het object, bijvoorbeeld {me}.Level of {me}_CIP. Open het met een knop als popup en vul daar het object in.",
+      "help_symbol": "Objecten van deze template en van afgeleiden krijgen dit symbool als je ze op een beeld sleept.",
+      "help_popup": "Alleen voor een beeld van een template: het object waar {me} voor staat."
+    },
     "tree": {
       "filter": "Elementen filteren…",
       "hint": "Alle elementen per laag, bovenste eerst. Klik selecteert, Shift+klik voegt toe. Een klik op het beeld selecteert een hele groep, Ctrl+klik één element daarin.",
@@ -1124,6 +1130,11 @@
     "import_tip": "Een bestand dat met Exporteren is gemaakt",
     "in_use": "{name} wordt nog gebruikt door {count}: {list}. Wijzig of verwijder die eerst.",
     "kind": "Soort visualisatie",
+    "kind_one": {
+      "display": "Beeld",
+      "faceplate": "Faceplate",
+      "symbol": "Symbool"
+    },
     "kinds": {
       "all": "Alles",
       "display": "Beelden",
@@ -1150,8 +1161,11 @@
     "remove_folder_text": "Alleen de map en de mappen erin verdwijnen. Wat erin zit, gaat naar de map erboven.",
     "remove_text": "De oude versies blijven in de historie. Een draaiend object stopt bij de volgende deploy.",
     "remove_title": "Verwijderen ({count})",
+    "remove_visual_text": "Operators zien het daarna niet meer. Alle versies blijven bewaard in de database.",
     "rename": "Hernoemen",
     "rename_folder": "Map hernoemen",
+    "rename_title": "{name} hernoemen",
+    "save_tab": "Sla {name} eerst op of sluit het.",
     "search": "Zoeken…",
     "show": "Bekijken in het bedienscherm",
     "start": {
@@ -1173,12 +1187,24 @@
     "summary": "{templates} templates · {instances} objecten · {visuals} visualisaties",
     "to_deploy": "{count} te deployen",
     "under": "In {name}",
+    "used_in": "{name} wordt gebruikt in: {list}. Pas het daar ook aan.",
+    "variant_of": "Variant van {name}",
+    "variant_title": "Variant van {name} voor {template}",
     "view": {
       "deployment": "Deployment",
       "derivation": "Afgeleiden",
       "model": "Model",
       "templates": "Templates",
       "visuals": "Visualisaties"
+    },
+    "visuals": {
+      "from": "Geërfd van {name}",
+      "none": "Nog geen.",
+      "own": "Van deze template",
+      "replaced": "vervangen",
+      "used": "opent bij een klik",
+      "variant": "Variant maken",
+      "variant_tip": "Een eigen kopie voor {name}"
     }
   },
   "level": {

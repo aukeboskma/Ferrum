@@ -64,7 +64,7 @@
   const STATUS = { ok: 'ide.state.ok', chg: 'ide.state.changed', '': 'ide.state.none', del: 'ide.state.removed' };
 
   // Lookups for the trees, made once per load.
-  let kids, derived, made, onDevice, gone;
+  let kids, derived, made, onDevice, gone, ofTemplate;
   const push = (m, k, v) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
   function index() {
     const names = (a, b) => I18n.compare(a.name, b.name);
@@ -77,6 +77,7 @@
       push(onDevice, by.devices.has(o.device) ? o.device : '', o);
     }
     for (const t of D.model.templates) push(derived, by.templates.has(t.parent) ? t.parent : '', t);
+    ofTemplate = new Map(); for (const d of D.docs) for (const t of d.templates || []) push(ofTemplate, t, d);
     deployedDevices = new Map((D.deployed.devices || []).map(d => [d.name, canon(d)]));
     gone = Object.keys(D.deployed.instances).filter(n => !by.instances.has(n)).sort(I18n.compare);
     for (const t of ['templates', 'visuals']) D.folders[t].folders.sort(I18n.compare);
@@ -99,8 +100,8 @@
     id: 't:' + t.name, icon: 'templates', label: t.name, state: status('templates', t),
     sub: nested ? T('ide.count', { count: made.get(t.name)?.length || 0 }) : t.parent ? '← ' + t.parent : I18n.text(t, 'description'),
     ref: { kind: 'templates', name: t.name },
-    kids: nested ? () => [...(derived.get(t.name) || []).map(d => templateNode(d, true)), ...(made.get(t.name) || []).map(o => instanceNode(o))] : null,
-    many: nested && (derived.has(t.name) || made.has(t.name)),
+    kids: nested ? () => [...(derived.get(t.name) || []).map(d => templateNode(d, true)), ...(made.get(t.name) || []).map(o => instanceNode(o))] : () => (ofTemplate.get(t.name) || []).map(visualNode),
+    many: nested ? derived.has(t.name) || made.has(t.name) : ofTemplate.has(t.name),
   });
   const visualNode = d => ({
     id: `v:${d.kind}/${d.name}`, icon: d.kind, label: d.name, sub: d.title !== d.name && d.kind === 'display' ? d.title : '',
@@ -361,6 +362,7 @@
   const ACT = {
     open() { for (const r of picked) if (!['folder', 'node'].includes(r.kind)) openRef(r); },
     async rename() {
+      if (VISUALS.includes(one()?.kind)) return renameVisual(one());
       const f = one('folder'); if (!f) return;
       const up = f.name.includes('/') ? f.name.slice(0, f.name.lastIndexOf('/') + 1) : '';
       const v = await ask({
@@ -399,6 +401,7 @@
         D.folders = await api('/api/ide/folders', { tree: folder.tree, op: 'remove', path: folder.name });
         index(); pick([]); draw(); return;
       }
+      if (picked.length && picked.every(r => VISUALS.includes(r.kind))) return removeVisuals(picked);
       const refs = picked.filter(r => ENG.includes(r.kind)); if (!refs.length || refs.length !== picked.length) return;
       const going = new Set(refs.map(itemKey));
       for (const r of refs) {
@@ -431,6 +434,50 @@
     async refresh() { await load(); send(null, 'reload'); },
     new(ev) { const b = ev.currentTarget.getBoundingClientRect(); menu(b.left, b.bottom + 2, newItems()); },
   };
+  async function usedIn(r) {
+    const { uses } = await api(`/api/hmi/uses?kind=${r.kind}&name=${encodeURIComponent(r.name)}`);
+    return uses.length ? T('ide.used_in', { name: r.name, list: uses.slice(0, 8).map(u => u.name).join(', ') + (uses.length > 8 ? ' …' : '') }) : '';
+  }
+  async function renameVisual(r) {
+    const open = tabs.find(x => same(x, r));
+    if (open?.dirty) throw new Error(T('ide.save_tab', { name: r.name }));
+    const v = await ask({
+      title: T('ide.rename_title', { name: r.name }), text: await usedIn(r), fields: [['name', T('eng.f.name'), r.name]], ok: T('ide.rename'),
+      check: async x => visualName(r.kind)(x) || void await api('/api/hmi/rename', { ...r, to: x.name }),
+    });
+    if (!v) return;
+    const to = { kind: r.kind, name: v.name }, folder = D.folders.visuals.items[itemKey(r)];
+    if (folder) { await api('/api/ide/folders', { tree: 'visuals', op: 'put', items: [itemKey(to)], path: folder }); await api('/api/ide/folders', { tree: 'visuals', op: 'put', items: [itemKey(r)] }); }
+    if (open) close(open, true);
+    await load(); reveal(to); if (open) openRef(to);
+  }
+  async function removeVisuals(refs) {
+    const used = (await Promise.all(refs.slice(0, 30).map(usedIn))).filter(Boolean);
+    const gone = await ask({
+      title: T('ide.remove_title', { count: refs.length }), ok: T('ide.remove'), danger: true,
+      text: [refs.slice(0, 15).map(r => r.name).join(', ') + (refs.length > 15 ? ' …' : ''), ...used, T('ide.remove_visual_text')].join('\n\n'),
+      check: async () => { for (const r of refs) if (exists(r)) { await api('/api/hmi/remove', r); D.docs = D.docs.filter(d => !(d.kind === r.kind && d.name === r.name)); } },
+    });
+    if (gone) for (const r of refs) { const t = tabs.find(x => same(x, r)); if (t) close(t, true); }
+    if (gone) picked = [];
+    await load(); send(null, 'reload');
+  }
+  // A visual that a template inherits, as a copy of its own.
+  async function variant(m) {
+    const kind = VISUALS.find(k => k === m.kind), template = String(m.template); if (!kind || !m.doc) return;
+    let name = template, n = 2; while (exists({ kind, name })) name = `${template}_${n++}`;
+    const v = await ask({
+      title: T('ide.variant_title', { name: m.name, template }), fields: [['name', T('eng.f.name'), name]], ok: T('ide.create'),
+      check: async x => {
+        const e = visualName(kind)(x); if (e) return e;
+        const doc = m.doc; delete doc.version;
+        if (kind === 'faceplate') doc.appliesTo = [template]; else doc.template = template;
+        await api('/api/hmi/save', { kind, name: x.name, doc, comment: T('ide.variant_of', { name: m.name }) });
+      },
+    });
+    if (!v) return;
+    await load(); send(null, 'reload'); openRef({ kind, name: v.name });
+  }
   function inFolder(f) {
     const F = D.folders[f.tree];
     return Object.entries(F.items).filter(([, p]) => p === f.name || p.startsWith(f.name + '/')).map(([i]) => f.tree === 'templates' ? { kind: 'templates', name: i } : { kind: i.slice(0, i.indexOf('/')), name: i.slice(i.indexOf('/') + 1) }).filter(exists);
@@ -452,19 +499,19 @@
     const r = one(), out = [], tree = activePane === 'top' ? panes.top.view : null;
     const open = { label: T('ide.open'), run: ACT.open }, dup = { label: T('ide.duplicate') + '…', run: ACT.duplicate }, rm = { label: T('ide.remove') + '…', run: ACT.remove }, exp = { label: T('ide.export'), run: ACT.export };
     if (!picked.length) return tree ? [...(tree === 'templates' ? [newItems()[1]] : newItems().filter(i => ['display', 'faceplate', 'symbol'].includes(i.icon))), { icon: 'folder', label: T('ide.new_folder'), run: () => newFolder(tree) }] : newItems().slice(0, 1);
-    if (!r) return [open, exp, ...(picked.every(x => ENG.includes(x.kind)) ? ['-', rm] : [])];
+    if (!r) return [open, exp, ...(picked.every(x => ENG.includes(x.kind)) || picked.every(x => VISUALS.includes(x.kind)) ? ['-', rm] : [])];
     if (r.kind === 'node') return [{ icon: 'deploy', label: T('ide.deploy'), run: ACT.deploy }, { icon: 'devices', label: T('ide.new_device'), run: newDevice }];
     if (r.kind === 'folder') return [...(r.tree === 'templates' ? [newItems()[1]] : newItems().filter(i => ['display', 'faceplate', 'symbol'].includes(i.icon))), { icon: 'folder', label: T('ide.new_folder'), run: () => newFolder(r.tree) }, '-', { label: T('ide.rename') + '…', run: ACT.rename }, exp, rm];
     out.push(open, '-');
-    if (r.kind === 'templates') out.push({ icon: 'instances', label: T('ide.new_object'), run: () => newObject(r.name) }, { icon: 'templates', label: T('ide.derive', { name: r.name }), run: () => newTemplate(r.name) }, { icon: 'faceplate', label: T('hmie.new_faceplate'), run: () => newVisual('faceplate', r.name) }, '-');
+    if (r.kind === 'templates') out.push({ icon: 'instances', label: T('ide.new_object'), run: () => newObject(r.name) }, { icon: 'templates', label: T('ide.derive', { name: r.name }), run: () => newTemplate(r.name) }, { icon: 'faceplate', label: T('hmie.new_faceplate'), run: () => newVisual('faceplate', r.name) }, { icon: 'display', label: T('hmie.new_display'), run: () => newVisual('display', r.name) }, '-');
     if (r.kind === 'instances') out.push({ icon: 'instances', label: T('ide.new_under'), run: () => newObject('', r.name) }, { icon: 'templates', label: T('ide.open_template'), run: () => { const ref = { kind: 'templates', name: by.instances.get(r.name).template }; reveal(ref); openRef(ref); } }, '-');
     if (r.kind === 'display') out.push({ icon: 'display', label: T('ide.show'), run: () => window.open(`/hmi?d=${encodeURIComponent(r.name)}&version=latest`, '_blank') }, '-');
-    out.push(dup, exp); if (ENG.includes(r.kind)) out.push(rm);
+    out.push(dup); if (VISUALS.includes(r.kind)) out.push({ label: T('ide.rename') + '…', run: ACT.rename }); out.push(exp, rm);
     return out;
   }
   function buttons() {
     const real = picked.filter(r => !['folder', 'node'].includes(r.kind));
-    const off = { open: !real.length, duplicate: real.length !== 1 || picked.length !== 1, remove: !picked.length || !(one('folder') || picked.every(r => ENG.includes(r.kind))), export: !picked.length || !!one('node') };
+    const off = { open: !real.length, duplicate: real.length !== 1 || picked.length !== 1, remove: !picked.length || !(one('folder') || picked.every(r => ENG.includes(r.kind)) || picked.every(r => VISUALS.includes(r.kind))), export: !picked.length || !!one('node') };
     document.querySelectorAll('#bar [data-do]').forEach(b => { b.disabled = !!off[b.dataset.do]; });
   }
   function describe() {
@@ -551,6 +598,9 @@
     if (ev.origin !== location.origin) return;
     const t = tabs.find(x => x.frame?.contentWindow === ev.source), m = ev.data; if (!t || !m) return;
     if (m.ferrum === 'dirty') { t.dirty = !!m.dirty; drawTabs(); }
+    if (m.ferrum === 'open') openRef({ kind: String(m.kind), name: String(m.name) });
+    if (m.ferrum === 'new-visual' && VISUALS.includes(m.kind)) fails(newVisual(m.kind, String(m.template)));
+    if (m.ferrum === 'variant') fails(variant(m));
     if (m.ferrum === 'saved' || m.ferrum === 'changed') fails((async () => {
       const ref = m.ferrum === 'saved' ? { kind: String(m.kind), name: String(m.name) } : null;
       if (t.fresh && ref) {
