@@ -115,11 +115,11 @@ impl Builder<'_> {
         self.levels.get(&self.plan.instances[i].template).copied()
     }
 
-    /// First candidate that may contain `level`.
+    /// First candidate on a higher level than `level`.
     fn parent_for(&self, level: EquipmentLevel, candidates: &[Option<&str>]) -> Option<String> {
         candidates.iter().flatten().find_map(|c| {
             let pl = self.level_of_instance(c)?;
-            pl.may_contain(level).then(|| c.to_string())
+            (pl < level).then(|| c.to_string())
         })
     }
 

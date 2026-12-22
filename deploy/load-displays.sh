@@ -8,6 +8,8 @@
 #   - Een beeld met dezelfde naam dat al bestaat blijft ongemoeid, ook als het anders is.
 #     Wil je het toch vervangen, geef het in het bestand een andere naam of verwijder het
 #     eerst zelf.
+#   - Klepinstellingen (lijntjes en plek van de tagnaam) worden alleen geladen voor objecten
+#     die er nog geen hebben.
 #
 # Gebruik:
 #   deploy/load-displays.sh <beelden.json> [gebruikersnaam] [adres]
@@ -19,13 +21,15 @@
 #   {"documents": [{"kind": "display", "name": "Mijn beeld", "doc": { ... }}, ...]}
 # "doc" is wat de editor opslaat (GET /api/hmi/doc?kind=display&name=...&version=latest
 # geeft het terug als {"doc": ...}). "kind" is display, symbol of faceplate.
+# Naast "documents" mag er "objects" in staan, de klepinstellingen per object zoals in
+# POST /api/hmi/objects: {"objects": {"PV300621": {"open": 426, "closed": 170}}}.
 
 set -euo pipefail
 
 die() { echo "FOUT: $*" >&2; exit 1; }
 
 case "${1:-}" in
-    ""|-h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    ""|-h|--help) sed -n '2,25p' "$0"; exit 0 ;;
 esac
 FILE="$1"
 [[ -f "$FILE" ]] || die "bestand $FILE bestaat niet"
@@ -75,4 +79,21 @@ while IFS=$'\t' read -r WHAT KIND NAME BODY; do
     VER="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("version","?"))' <<<"$OUT")"
     echo "  $KIND '$NAME' geladen en vrijgegeven (versie $VER)"
 done
+
+# Klepinstellingen: alleen voor objecten zonder eigen instelling.
+if python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1], encoding="utf-8")).get("objects") else 1)' "$FILE"; then
+    HAVE="$(api "$URL/api/hmi/objects")" || die "kan de klepinstellingen niet lezen"
+    # Het antwoord kan groot zijn, dus via stdin en niet als argument.
+    NEW="$(python3 -c '
+import json, sys
+new = json.load(open(sys.argv[1], encoding="utf-8"))["objects"]
+have = json.load(sys.stdin)["objects"]
+print(json.dumps({"objects": {k: v for k, v in new.items() if k not in have}}))' "$FILE" <<<"$HAVE")"
+    COUNT="$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)["objects"]))' <<<"$NEW")"
+    if [[ "$COUNT" -gt 0 ]]; then
+        api -H 'content-type: application/json' --data-binary @- "$URL/api/hmi/objects" <<<"$NEW" >/dev/null \
+            || die "klepinstellingen opslaan mislukt"
+    fi
+    echo "  klepinstellingen: $COUNT geladen, objecten met een eigen instelling ongemoeid gelaten"
+fi
 echo "Klaar. Open Procesbeelden in Ferrum (eventueel de pagina verversen)."

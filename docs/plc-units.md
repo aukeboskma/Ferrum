@@ -100,6 +100,22 @@ ferrum step7 --symbols PLC1.ASC --parameters parameters.json --device PLC1 \
 are read-only. Add `--area` for a parent object that exists in Ferrum, and `--address` to
 write the PLC as well.
 
+Give `--units` in the same command to put the parameters under their device in the tree:
+`PV300621_Par` under valve `PV300621`, `TA100100_Par` under tank `TA100100`. Upper and lower
+case may differ between the DBs. The command lists the parameter objects without such a
+device; those stay in the area.
+
+```text
+ferrum step7 --symbols PLC1.ASC --units units.json --parameters parameters.json \
+       --device PLC1 PLC1.AWL "PLC1 DBs 2.AWL"
+ferrum import units.json
+ferrum import parameters.json
+```
+
+This also moves parameter objects that were loaded before without a parent. Their names do
+not change, so the backups and differences recorded so far stay with them. A device that is
+in two kinds of parameter DB has two objects, the second with an extra `_` in its name.
+
 ## Screens
 
 The built-in faceplates *TP Tank*, *TP Lijn* and *TP Xfer* apply to these templates

@@ -51,7 +51,8 @@ the cause. Change the priority or text on the template, or per object. See
 [alarms.md](alarms.md) for the alarm page.
 
 Everything is read-only. The command DBs (`Valve_C`, ...) are not read; the parameters
-(`Valve_Par_...`) come from `ferrum step7 --parameters`, as objects named `<tag>_Par`.
+(`Valve_Par_...`) come from `ferrum step7 --parameters`, as objects named `<tag>_Par`; with `--units` in the
+same command they go under the control module, see [plc-units.md](plc-units.md#parameters).
 
 ## Displays
 

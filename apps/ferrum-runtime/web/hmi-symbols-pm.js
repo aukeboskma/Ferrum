@@ -9,7 +9,7 @@
 (() => {
   const H = window.FerrumHMI, { add: put, draw, states } = H.symbolLibrary;
   const { line, poly, rect, oval, text, arc } = draw;
-  const K = '#000000', GREY = '#b4b4b4', BG = '#e6e6e6', GREEN = '#00ff00', PALE = '#8fe88f';
+  const K = '#000000', GREY = '#b4b4b4', BG = '#e6e6e6', PALE = '#8fe88f';
   const add = (...a) => put('pm', ...a);
   const p = (points, o) => line(points, Object.assign({ stroke: K, sw: 1.2 }, o));
   const area = (points, o) => poly(points, Object.assign({ stroke: K, sw: 1.2 }, o));
@@ -21,6 +21,10 @@
   const markers = { sup: 'Onderdrukt', man: 'Hand', sim: 'Simulatie', flt: 'Fout' };
   const V = { faceplate: 'Klep', states: states.VALVE, markers }, M = { faceplate: 'Motor', states: states.MOTOR, markers };
   const SW = { states: states.SWITCH };
+  // Active = attribute `Actief`; another attribute or value (e.g. a phase state) per element.
+  const RUNS = [{ name: 'Actief', type: 'attr', default: 'Actief' }, { name: 'ActiefBij', type: 'text', default: true }];
+  const runs = [{ name: 'actief', when: [{ attr: '{Actief}', op: '==', value: '{ActiefBij}' }], fill: H.C.on }, { name: 'rust', when: [], fill: GREY }];
+  const color = (name, value) => ({ name, type: 'color', default: value });
   const ACTIVE = [states.FAULT, { name: 'actief', when: [{ attr: 'Actief', op: '==', value: true }], fill: H.C.on }, { name: 'rust', when: [], fill: H.C.off }];
   const open = s => Object.assign({ showIn: ['open'] }, s);
   const rest = s => Object.assign({ showIn: states.VALVE.map(x => x.name).filter(n => n !== 'open') }, s);
@@ -70,7 +74,7 @@
   const vessel = (w, top, y0, y1, tip) => [[w / 2, top], [w - 8, y0], [w - 8, y1], [w / 2, tip], [8, y1], [8, y0]];
   // Hatching of the insulated wall, as short strokes.
   const hatch = (x, y0, y1) => { const out = []; for (let y = y0 + 6; y <= y1; y += 6) out.push(p([[x, y], [x + 7, y - 6]], { sw: 0.8 })); return out; };
-  const LEVEL = { faceplate: 'Tank', level: { attr: 'Niveau', min: 0, max: 100, inset: 0, fill: '#c3c7cb', shape: 's1' }, states: [{ name: 'actief', when: [{ attr: 'Actief', op: '==', value: true }], fill: GREEN }, { name: 'rust', when: [], fill: GREY }] };
+  const LEVEL = { faceplate: 'Tank', level: { attr: 'Niveau', min: 0, max: '{NiveauMax}', inset: 0, fill: '#c3c7cb', shape: 's1' }, states: runs, params: [...RUNS, { name: 'NiveauMax', type: 'number', default: 100 }] };
   const name = (cx, y, w) => [rect(cx - w / 2, y, w, 14, { fill: BG, stroke: K, sw: 1 }), label(cx, y + 11, '{object}', 11, { bold: false })];
   const foot = (x, y) => [rect(x, y, 6, 16, { fill: '#ffffff', stroke: K, sw: 1 }), p([[x - 1, y + 19], [x + 7, y + 19]], { sw: 2 })];
   add('PM tank', 'Tank, insulated', 'Tank, geïsoleerd', 110, 150, [
@@ -85,9 +89,9 @@
 
   // ---- heat exchangers ----
   const plates = (x, w) => Array.from({ length: Math.floor(w / 4) + 1 }, (_, i) => line([[x + i * 4, 0], [x + i * 4, 60]], { stroke: 'state', sw: 1.4 }));
-  const PLATES = { states: [{ name: 'actief', when: [{ attr: 'Actief', op: '==', value: true }], fill: GREEN }, { name: 'rust', when: [], fill: GREY }] };
+  const PLATES = { states: runs, params: [...RUNS, color('Boven', '#ec0000'), color('Onder', '#7f7fff')] };
   add('PM platensectie', 'Plate heat exchanger, one section', 'Platenwisselaar, sectie', 40, 60,
-    [plates(0, 40), p([[0, 10], [10, 10], [15, 24], [25, 24], [30, 10], [40, 10]], { stroke: '#ec0000', sw: 1.6 }), p([[0, 50], [10, 50], [15, 36], [25, 36], [30, 50], [40, 50]], { stroke: '#7f7fff', sw: 1.6 })], PLATES);
+    [plates(0, 40), p([[0, 10], [10, 10], [15, 24], [25, 24], [30, 10], [40, 10]], { stroke: '{Boven}', sw: 1.6 }), p([[0, 50], [10, 50], [15, 36], [25, 36], [30, 50], [40, 50]], { stroke: '{Onder}', sw: 1.6 })], PLATES);
   add('PM platengestel', 'Plate heat exchanger, frame', 'Platenwisselaar, gestel', 330, 90,
     [p([[6, 6], [324, 6]]), p([[6, 14], [324, 14]], { stroke: '#7f7f7f' }), p([[6, 76], [324, 76]]), p([[6, 80], [324, 80]]),
       ...[0, 324].flatMap(x => [rect(x, 0, 6, 82, { fill: GREY, stroke: K, sw: 1.2 }), area([[x, 80], [x + 6, 80], [x + 8, 88], [x - 2, 88]], { fill: GREY })]), rect(54, 14, 5, 62, { fill: BG, stroke: K, sw: 1 })]);
@@ -101,10 +105,12 @@
   add('PM afvoer', 'Drain', 'Afvoer', 16, 26, [p([[8, 0], [8, 26]]), area([[5, 2], [11, 2], [8, 11]], { fill: K }), p([[1, 7], [8, 16], [15, 7]])]);
   add('PM stroompijl', 'Flow arrow', 'Stroompijl', 10, 12, [area([[1, 0], [9, 0], [5, 12]], { fill: K })]);
   const arrow = x => area([[x, 7], [x + 8, 7], [x + 8, 3], [x + 17, 11], [x + 8, 19], [x + 8, 15], [x, 15]], { fill: '#ffffff', stroke: '#7f7f7f', sw: 1 });
-  const link = (en, nl, key, right) => add(key, en, nl, 116, 22, [box(0, 0, 116, 22, { fill: BG }), right ? arrow(96) : Object.assign(arrow(3), { points: arrow(0).points.map(([x, y]) => [20 - x, y]) })],
-    { label: { text: nl, pos: 'custom', dx: right ? 48 : 68, dy: 15 } });
-  link('Link to another display (out)', 'Naar beeld', 'PM verwijzing uit', true);
-  link('Link from another display (in)', 'Van beeld', 'PM verwijzing in', false);
+  const back = x => Object.assign(arrow(3), { points: arrow(0).points.map(([px, y]) => [x - px, y]) });
+  const link = (en, nl, key, mark, dx, text = nl) => add(key, en, nl, 116, 22, [box(0, 0, 116, 22, { fill: BG, stroke: '{Rand}' }), mark],
+    { label: { text, pos: 'custom', dx, dy: 15 }, params: [color('Rand', K)] });
+  link('Link to another display (out)', 'Naar beeld', 'PM verwijzing uit', arrow(96), 48);
+  link('Link from another display (in)', 'Van beeld', 'PM verwijzing in', back(20), 68);
+  link('Link from another display (in), arrow on the right', 'Van beeld, pijl rechts', 'PM verwijzing in rechts', back(113), 48, 'Van beeld');
 
   // Tags on a display: letters -> symbol in this style. `value` = a framed value.
   H.symbolLibrary.PM_LETTERS = {
