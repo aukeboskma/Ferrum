@@ -60,10 +60,10 @@ script toont.
 Op *Live* staan de waarden van de gesimuleerde PLC, op *Objecten* de tanks, lijnen en xfers.
 Een procesbeeld maak je zo:
 
-1. *Procesbeelden* > *Beelden bewerken* > **Nieuw…**, geef een naam en klik *Aanmaken*.
+1. *Procesbeelden* > *Beelden bewerken* > **Nieuw…**, geef een naam en klik *Maken*.
 2. Klik links op *Toevoegen* en dan op **Tank/lijn-matrix…** Vul bij *Tanks* in: `TA111100, TA111200, TA111300`. Laat de rest
    staan en klik op *Tekenen*.
-3. **Opslaan…** met *direct vrijgeven aan operators* aangevinkt.
+3. **Opslaan…** met *meteen vrijgeven aan operators* aangevinkt.
 
 ## Als het niet werkt
 
