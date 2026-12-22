@@ -12,6 +12,10 @@
 #
 # Gebruik, vanuit de gekloonde repository:
 #   sudo deploy/setup-demo-screen.sh <import.json> [gebruikersnaam]
+#   sudo deploy/setup-demo-screen.sh --empty [gebruikersnaam]
+#
+# Met --empty krijg je een lege Ferrum: geen gesimuleerde PLC en geen objecten (stap 2 en 3
+# vervallen). Bedoeld voor een test met een echte PLC, zie docs/test-s7-300.md.
 #
 # <import.json> komt van `ferrum step7 --plantmaster` (zie docs/plantmaster.md). Het PLC-adres
 # in dat bestand moet 127.0.0.1:10103 zijn. De gebruikersnaam is standaard wie sudo aanroept.
@@ -22,11 +26,16 @@ say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 die() { echo "FOUT: $*" >&2; exit 1; }
 
 case "${1:-}" in
-    ""|-h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    ""|-h|--help) sed -n '2,23p' "$0"; exit 0 ;;
 esac
 [[ $EUID -eq 0 ]] || die "draai dit met sudo"
-JSON="$(realpath "$1")"
-[[ -f "$JSON" ]] || die "bestand $1 bestaat niet"
+EMPTY=0
+if [[ "$1" == "--empty" ]]; then
+    EMPTY=1
+else
+    JSON="$(realpath "$1")"
+    [[ -f "$JSON" ]] || die "bestand $1 bestaat niet"
+fi
 LOGIN="${2:-${SUDO_USER:-admin}}"
 [[ "$LOGIN" =~ ^[A-Za-z0-9._-]+$ ]] || die "gebruikersnaam mag alleen letters, cijfers, punt, - en _ bevatten"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -35,8 +44,9 @@ USER_HOME="$(getent passwd "$USER_NAME" | cut -d: -f6)"
 ENV=/etc/ferrum/ferrum.env
 CONF=/etc/ferrum/runtime.toml
 NODE=demo
+[[ $EMPTY -eq 0 ]] || NODE=test
 [[ -f "$ENV" && -x /usr/local/bin/ferrum-runtime ]] || die "draai eerst: sudo deploy/install-test-ubuntu.sh"
-grep -q '"127.0.0.1:10103"' "$JSON" \
+[[ $EMPTY -eq 1 ]] || grep -q '"127.0.0.1:10103"' "$JSON" \
     || die "het PLC-adres in $1 is niet 127.0.0.1:10103; dan zou Ferrum een echte PLC benaderen"
 
 say "1. Configuratie en eerste gebruiker"
@@ -87,6 +97,7 @@ language = "nl"
 CONFEOF
 fi
 
+if [[ $EMPTY -eq 0 ]]; then
 say "2. Gesimuleerde PLC"
 CARGO="$USER_HOME/.cargo/bin/cargo"
 [[ -x "$CARGO" ]] || CARGO="$(sudo -u "$USER_NAME" bash -lc 'command -v cargo')"
@@ -106,6 +117,7 @@ say "3. Objecten importeren en deployen"
     ferrum import "$JSON" --comment "Demo-PLC"
     ferrum deploy --node "$NODE" --comment "Demo-PLC"
 )
+fi
 
 say "4. Ferrum starten"
 systemctl enable -q ferrum-runtime
