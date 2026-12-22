@@ -16,6 +16,20 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
+- `ferrum step7 --plantmaster`: Tetra Pak PlantMaster-programma's (TPM6) worden
+  templates `TP_Tank`, `TP_Lijn` en `TP_Xfer` met objecten op de echte adressen uit de
+  AWL (xfer-status uit de `_USR_Xfer`-structs in het tank-DB, fasestatus als woord,
+  stap, WorkID, BatchID). Afwijkende DB's krijgen I/O-overrides. Ingebouwde faceplates
+  *TP Tank*, *TP Lijn* en *TP Xfer*; `routes` kan met `checked` een ander attribuut voor
+  het vinkje lezen dan het schrijft. Zie `docs/plantmaster.md`.
+- `ferrum step7 --plantmaster` leest ook xfer-structs in units die geen tank zijn
+  (WW-units, lijnen), zoals `"WW123500".PL123100_XferIn`. Zo komen lijnen die alleen op
+  een WW-unit aangesloten zijn ook in het importbestand.
+- Voorbeeld `plantmaster_demo_plc`: een gesimuleerde S7 voor een PlantMaster-importbestand
+  (tanks vullen en legen, lijnen produceren, xfers in de wachtrij of actief), om de
+  processchermen zonder PLC te proberen. `TP_Tank.Level` heeft eenheid `%` en kaarten van
+  `TP_Tank`/`TP_Lijn` tonen standaard de zinvolle waarden (materiaal, temperatuur,
+  gewicht; stap, materiaal, batch-id).
 - Store-and-forward naar schijf (nieuwe crate `ferrum-spool`, `[storage] spool_dir`):
   procesdata, alarmovergangen en audit-events die hun database niet bereiken gaan naar
   de lokale schijf en worden later in volgorde weggeschreven, ook na een herstart.

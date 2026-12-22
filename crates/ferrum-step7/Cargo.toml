@@ -9,9 +9,13 @@ repository.workspace = true
 
 [dependencies]
 ferrum-core.workspace = true
+ferrum-model.workspace = true
 ferrum-s7.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
