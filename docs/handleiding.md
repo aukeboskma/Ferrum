@@ -296,7 +296,8 @@ audit trail.
 - **Tagnamen** staan standaard onder het symbool; kies boven/links/rechts of sleep ze naar
   een vrije plek. Ze kunnen op een eigen laag, zodat de operator ze aan/uit zet.
 - **Symbolen** (klep, regelklep, pomp, motor, roerwerk, tank, silo, warmtewisselaar,
-  instrument, filter, schakelaar) zijn ingebouwd en aan te passen in de symbooleditor:
+  instrument, filter, schakelaar en ruim negentig andere, zie [symbolen.md](symbolen.md))
+  zijn ingebouwd, per groep te vinden met een zoekveld, en aan te passen in de symbooleditor:
   vormen tekenen en toestanden met voorwaarden (`IsOpen == true && IsDicht == true`),
   kleur en knipperen. Wie een ingebouwd symbool opslaat, vervangt het overal.
 - **Faceplates** per template: waarden, toestandteksten, knoppen (bv. Auto/Hand,

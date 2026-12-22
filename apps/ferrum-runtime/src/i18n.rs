@@ -314,6 +314,7 @@ mod tests {
             ("hmi.html", include_str!("../web/hmi.html")),
             ("hmi-edit.html", include_str!("../web/hmi-edit.html")),
             ("hmi-render.js", include_str!("../web/hmi-render.js")),
+            ("hmi-symbols.js", include_str!("../web/hmi-symbols.js")),
             ("login.html", include_str!("../web/login.html")),
             ("session.js", include_str!("../web/session.js")),
             ("users.html", include_str!("../web/users.html")),
