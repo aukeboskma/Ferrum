@@ -175,8 +175,22 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
             format!("maximaal {MAX_OBJECTS} objecten per keer"),
         );
     }
+    match save_objects(&st, &user, &req.objects).await {
+        Ok(saved) => Json(json!({ "saved": saved })).into_response(),
+        Err(r) => r,
+    }
+}
+
+/// Check and store settings in one transaction and audit every changed object under `user`.
+/// Returns the number of changed objects; when one is invalid, nothing is stored. The caller
+/// checks the role.
+pub async fn save_objects(
+    st: &ApiState,
+    user: &str,
+    objects: &BTreeMap<String, ObjectConfig>,
+) -> Result<usize, Response> {
     let mut errs = Vec::new();
-    for (name, cfg) in &req.objects {
+    for (name, cfg) in objects {
         if name.trim().is_empty() || name.len() > 200 {
             errs.push("objectnaam ontbreekt of is te lang".to_string());
         }
@@ -185,23 +199,17 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
         }
     }
     if !errs.is_empty() {
-        return (
+        return Err((
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({ "errors": errs })),
         )
-            .into_response();
+            .into_response());
     }
-    let mut c = match client(&st).await {
-        Ok(c) => c,
-        Err(r) => return r,
-    };
-    let events = match store(&mut c, &user, &req.objects).await {
-        Ok(e) => e,
-        Err(e) => return db_err(e),
-    };
+    let mut c = client(st).await?;
+    let events = store(&mut c, user, objects).await.map_err(db_err)?;
     let saved = events.len();
     st.audit.record_many(events).await;
-    Json(json!({ "saved": saved })).into_response()
+    Ok(saved)
 }
 
 /// Write what changed, all or nothing; returns one audit event per changed object.
