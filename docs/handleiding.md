@@ -340,6 +340,8 @@ audit trail.
   eigenschappenraster, een taalkeuze voor vertalingen en een statusbalk. Symbolen
   kunnen parameters hebben (`{Status}`), met een eigen waarde per element. Leidingen
   krijgen een medium (product, CIP, water, stoom, regelsignaal) met vaste kleur.
+- **Navigatie en popups.** Tabbladen per gebied met alarmstip, terug/vooruit/startscherm,
+  en elk beeld als popupvenster te openen vanaf een knop of symbool.
 - **Tanks, lijnen en xfers.** Objectkaarten tonen een tank of lijn als blok met
   status, product, temperatuur, gewicht en niveaubalk. De knop *Tank/lijn-matrix…* tekent
   tanks als kolommen en lijnen als rijen met een xfer-blokje (▽ naar de tank, △ uit de

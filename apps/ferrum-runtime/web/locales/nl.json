@@ -397,6 +397,11 @@
     },
     "layers": "Lagen",
     "load_failed": "Beeld laden: {msg}",
+    "nav": {
+      "back": "Terug",
+      "forward": "Vooruit",
+      "home": "Startscherm"
+    },
     "no_displays": "Geen beelden.",
     "none": "geen",
     "none_released": "Nog geen procesbeelden vrijgegeven.",
@@ -418,7 +423,13 @@
       "write": "waarde schrijven",
       "help": "Wat een klik op dit element doet. Zonder actie openen objecten hun faceplate.",
       "none": "geen (faceplate van het object)",
-      "toggle": "Waarde omzetten (aan/uit)"
+      "toggle": "Waarde omzetten (aan/uit)",
+      "popup": "Scherm als popup openen",
+      "popup_help": "Leeg = titel van het scherm.",
+      "back": "Terug (vorige scherm)",
+      "forward": "Vooruit",
+      "home": "Startscherm",
+      "close": "Deze popup sluiten"
     },
     "action": "Actie",
     "active_when": "Actief als",
@@ -545,6 +556,13 @@
     "n_selected": "{count} geselecteerd",
     "name_exists": "Die naam bestaat al.",
     "name_rule": "Gebruik letters, cijfers, spatie en _-.+()&/ (max. 80).",
+    "nav": {
+      "title": "Navigatie",
+      "area": "Gebied (tabblad)",
+      "order": "Volgorde in gebied",
+      "home": "Startscherm",
+      "help": "Schermen met hetzelfde gebied delen een tabblad in de viewer; hun titels zijn de tabbladen eronder. Het tabblad toont een stip in de kleur van het hoogste actieve alarm."
+    },
     "new": "Nieuw…",
     "new_display": "Nieuw procesbeeld",
     "new_faceplate": "Nieuwe faceplate",

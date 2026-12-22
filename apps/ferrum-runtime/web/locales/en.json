@@ -397,6 +397,11 @@
     },
     "layers": "Layers",
     "load_failed": "Loading display: {msg}",
+    "nav": {
+      "back": "Back",
+      "forward": "Forward",
+      "home": "Home display"
+    },
     "no_displays": "No displays.",
     "none": "none",
     "none_released": "No process displays released yet.",
@@ -418,7 +423,13 @@
       "write": "write value",
       "help": "What a click on this element does. Without an action, objects open their faceplate.",
       "none": "none (faceplate of the object)",
-      "toggle": "Toggle a value (on/off)"
+      "toggle": "Toggle a value (on/off)",
+      "popup": "Open display as popup",
+      "popup_help": "Empty = title of the display.",
+      "back": "Back (previous display)",
+      "forward": "Forward",
+      "home": "Home display",
+      "close": "Close this popup"
     },
     "action": "Action",
     "active_when": "Active when",
@@ -545,6 +556,13 @@
     "n_selected": "{count} selected",
     "name_exists": "That name already exists.",
     "name_rule": "Use letters, digits, space and _-.+()&/ (max. 80).",
+    "nav": {
+      "title": "Navigation",
+      "area": "Area (tab)",
+      "order": "Order in area",
+      "home": "Home display",
+      "help": "Displays with the same area share a tab in the viewer; their titles are the tabs below it. The tab shows a dot in the colour of the highest active alarm."
+    },
     "new": "New…",
     "new_display": "New process display",
     "new_faceplate": "New faceplate",

@@ -95,6 +95,21 @@ Elk element (niet alleen een knop) kan een `action` hebben: `display` (`target`)
 `confirm`: zet een bit om). Een actie gaat voor de faceplate van het object. Schrijven
 gaat zoals altijd via `/api/write` en komt in de audit trail.
 
+### Navigatie en popups
+
+- `popup` (`target`, optioneel `title`, `x`, `y`) opent een ander beeld als venster boven
+  het huidige, met live waarden; symbolen en knoppen erin werken zoals op een gewoon
+  beeld. Het venster is te verslepen en blijft open bij wisselen van beeld. `close` op een
+  knop in de popup sluit hem.
+- `back`, `forward` en `home` gaan naar het vorige, volgende of startscherm.
+- In de viewer staat boven het beeld een balk met ◀ ▶ ⌂ en tabbladen per gebied. Een beeld
+  met `area` (bv. `"Ontvangst"`) komt onder dat tabblad; de beelden van het gekozen gebied
+  staan op de tweede rij, op `order` en dan op titel. `home: true` maakt een beeld het
+  startscherm (anders het eerste van het eerste gebied). Een tabblad krijgt een stip in de
+  kleur van het hoogste actieve alarm van de objecten op die beelden; hij knippert zolang
+  er een onbevestigd is. In de editor staan deze velden onder *Navigatie* bij de
+  eigenschappen van het beeld.
+
 ### Groepen
 
 Elementen met dezelfde `group` horen bij elkaar; `groups` in het beeld geeft per groep
