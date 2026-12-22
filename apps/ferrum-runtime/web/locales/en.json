@@ -373,6 +373,66 @@
     },
     "versions": "Versions"
   },
+  "envs": {
+    "all": "All environments",
+    "choose": "Choose an environment",
+    "copied_from": "Contents",
+    "copy": "Copy of {name}",
+    "copy_help": "Copies templates, objects, displays, trends and accounts. History and logins are not copied. After that the environments share nothing.",
+    "create": "Create",
+    "creating": "Making databases and starting. This takes a few seconds.",
+    "edit": "Change",
+    "empty": "Empty (accounts only)",
+    "err": {
+      "confirm": "The name is not the same.",
+      "exists": "There already is an environment with this name.",
+      "failed": "It did not work: {message}",
+      "kind_fixed": "A simulation stays a simulation, and another environment cannot become one.",
+      "name": "Give a name of at most 40 characters.",
+      "no_manager": "Environments are managed from the first environment.",
+      "unknown": "This environment does not exist (any more)."
+    },
+    "grant": "Ferrum may not make databases yet. Give this command once on the server, then reload this page:",
+    "grant_done": "Reload",
+    "help": "Environments share nothing: no templates, objects, displays, IO, history or users. You log in per environment.",
+    "here": "you are here",
+    "intro_child": "Environments are managed from the first environment.",
+    "kind": {
+      "none": "Kind not set",
+      "production": "Production",
+      "simulation": "Simulation",
+      "test": "Test"
+    },
+    "kind_help": {
+      "production": "The running plant, with real PLCs.",
+      "simulation": "No PLC. Every PLC is simulated in Ferrum, so a real PLC is never reached. Cannot be changed later.",
+      "test": "Real PLCs, for example a test PLC or a new department."
+    },
+    "kind_label": "Kind",
+    "manage": "Manage",
+    "name": "Name",
+    "name_ph": "For example Simulation, Test PLC or Department 2",
+    "new": "New environment",
+    "note": {
+      "devices_off": "The PLCs in the copy are switched off, so two environments do not talk to the same PLC. Switch them on under Engineering > PLCs.",
+      "not_deployed": "The copied objects could not be deployed. Look under Engineering > Deploy."
+    },
+    "open": "Open",
+    "open_eng": "Engineering",
+    "open_hmi": "Operate",
+    "remove": "Remove…",
+    "remove_help": "The environment stops and disappears from the list. Its databases stay on the server. Type the name {name} to confirm.",
+    "removed": "Removed. These databases are still on the server: {names}",
+    "start": "Start",
+    "state": {
+      "failed": "does not start",
+      "running": "running",
+      "starting": "starting…",
+      "stopped": "stopped"
+    },
+    "stop": "Stop",
+    "title": "Environments"
+  },
   "hmi": {
     "alarms": "Alarms",
     "button": "Button",

@@ -281,6 +281,8 @@ pub struct ApiState {
     pub i18n: Arc<crate::i18n::Catalogs>,
     /// MQTT topic prefix of this node (to show topics in the engineering screen).
     pub mqtt_prefix: Option<String>,
+    /// This environment, and the manager of the others.
+    pub environments: Arc<crate::environments::Environments>,
 }
 
 type St = Arc<ApiState>;
@@ -301,6 +303,7 @@ pub fn router(state: St) -> Router {
         .route("/api/alarms/ack", post(ack))
         .route("/api/alarms/journal", get(journal))
         .merge(crate::eng::routes())
+        .merge(crate::environments::routes())
         .merge(crate::trend::routes())
         .merge(crate::i18n::routes())
         .merge(crate::hmi::routes())

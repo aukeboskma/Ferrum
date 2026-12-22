@@ -37,6 +37,13 @@ conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_
 # node_id = "scada-a"
 # ttl_ms = 3000
 
+# Omgevingen (docs/omgevingen.md): maken en kiezen op /environments. Werkt vanzelf met
+# [config_db] en [api]; de databaserol heeft CREATEDB nodig.
+# [environments]
+# enabled = true
+# dir = "/var/lib/ferrum/environments"
+# first_port = 8444     # standaard de poort na [api] bind
+
 # Python-scripts uit de templates (alleen op de actieve node).
 # [scripts]
 # python = "python3"   # of een pad naar een virtualenv: /opt/ferrum/venv/bin/python

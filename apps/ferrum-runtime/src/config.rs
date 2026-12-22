@@ -28,6 +28,12 @@ pub struct Config {
     /// Languages of the screens.
     #[serde(default)]
     pub i18n: crate::i18n::I18nConfig,
+    /// Which environment this is (written by the manager; see [`crate::environments`]).
+    #[serde(default)]
+    pub environment: crate::environments::EnvironmentConfig,
+    /// Managing other environments from this runtime.
+    #[serde(default)]
+    pub environments: crate::environments::EnvironmentsConfig,
     /// Publish values and alarms to an MQTT broker (unified namespace).
     pub mqtt: Option<ferrum_mqtt::MqttConfig>,
     /// Local storage of this node (store-and-forward).

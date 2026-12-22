@@ -40,14 +40,16 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio_postgres::Client;
 use tracing::{info, warn};
 
 type St = Arc<ApiState>;
 
-pub const COOKIE: &str = "ferrum_session";
+const COOKIE: &str = "ferrum_session";
+/// Cookie name of this runtime, when it is not the first environment.
+static ENV_COOKIE: OnceLock<String> = OnceLock::new();
 pub const MAX_FAILURES: u32 = 5;
 pub const FAILURE_WINDOW: Duration = Duration::from_secs(600);
 pub const LOCKOUT: Duration = Duration::from_secs(300);
@@ -330,15 +332,31 @@ impl Sessions {
     fn cookie(&self, token: &str) -> String {
         let secure = if self.secure { "; Secure" } else { "" };
         format!(
-            "{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}{secure}",
+            "{}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}{secure}",
+            cookie_name(),
             self.max.num_seconds()
         )
     }
 
     fn clear_cookie(&self) -> String {
         let secure = if self.secure { "; Secure" } else { "" };
-        format!("{COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{secure}")
+        format!(
+            "{}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{secure}",
+            cookie_name()
+        )
     }
+}
+
+/// Keep the logins of environments on one server apart. Browsers send a cookie to every
+/// port of a host, so each environment needs its own name. Call once, before serving.
+pub fn set_environment(id: Option<&str>) {
+    if let Some(id) = id {
+        let _ = ENV_COOKIE.set(format!("{COOKIE}_{id}"));
+    }
+}
+
+fn cookie_name() -> &'static str {
+    ENV_COOKIE.get().map_or(COOKIE, String::as_str)
 }
 
 fn hash(token: &str) -> String {
@@ -356,7 +374,7 @@ pub fn token(headers: &HeaderMap) -> Option<String> {
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
         .filter_map(|kv| kv.trim().split_once('='))
-        .find(|(k, _)| *k == COOKIE)
+        .find(|(k, _)| *k == cookie_name())
         .map(|(_, v)| v.to_string())
         .filter(|v| !v.is_empty())
 }

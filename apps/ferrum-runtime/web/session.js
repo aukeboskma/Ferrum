@@ -9,6 +9,9 @@
     location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search);
   };
 
+  // Name and kind of the environment in the header (/environment.js).
+  document.head.append(Object.assign(document.createElement('script'), { src: '/environment.js' }));
+
   const who = document.getElementById('who');
   if (who && !document.getElementById('logout')) {
     const span = document.createElement('span');
