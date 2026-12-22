@@ -62,6 +62,10 @@ modules instead of loose tag lists.
   S7 addresses as `{db}`/`{base}` patterns, alarms, historisation), PLC mapping, preview of
   every version change, bulk creation of thousands of objects from the browser. See
   [docs/aveva-import.md](docs/aveva-import.md).
+- **Central I/O list:** every PLC address once, under a tag name that attributes link to.
+  Edited like a spreadsheet, filled from STEP 7, CSV or Excel, thousands of attributes
+  linked in one go, with unused I/O and unlinked attributes in view
+  ([docs](docs/io-list.md)).
 - **Template library:** export templates (or any objects) as a Ferrum file and import them
   in another system; per-object alarm limits on top of the template's alarms.
 
@@ -71,10 +75,6 @@ modules instead of loose tag lists.
   and faceplates.
 - **Alarms according to ISA-18.2:** limit and discrete alarms with priorities, deadband,
   acknowledgement and an alarm journal.
-- **Central I/O list:** every PLC address once, under a tag name that attributes link to.
-  Edited like a spreadsheet, filled from STEP 7, CSV or Excel, thousands of attributes
-  linked in one go, with unused I/O and unlinked attributes in view
-  ([docs](docs/io-list.md)).
 - **Daily parameter backup:** settings read from the PLC every day, with a table of what
   changed, from which value to which, and whether that was done through Ferrum
   ([docs](docs/parameters.md)).

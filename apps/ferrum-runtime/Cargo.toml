@@ -12,10 +12,10 @@ anyhow.workspace = true
 argon2.workspace = true
 axum.workspace = true
 base64.workspace = true
-calamine = "0.35"
 chrono.workspace = true
 futures-util = "0.3"
 clap = { workspace = true, features = ["env"] }
+calamine = "0.35"
 ferrum-audit.workspace = true
 ferrum-aveva.workspace = true
 ferrum-alarms.workspace = true
