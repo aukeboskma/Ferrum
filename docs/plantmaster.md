@@ -34,7 +34,7 @@ struct in either DB (e.g. a line-to-line FB) is not created.
 
 | Template | Level | Parameters | Attributes |
 |---|---|---|---|
-| `TP_Tank` | unit | `db`, `fill`, `empt`, `agit` (byte of `<phase>_C`) | `Level`, `Temp`, `Weight`, `Volume`, `MaterialID`, `WorkID`, `BatchID`, `Allocated`, level switches, `SumFault`; per phase `Fill_/Empt_/Agit_` `State`, `StepNo`, `C`, `IL`, `RF` |
+| `TP_Tank` | unit | `db`, `fill`, `empt`, `agit` (byte of `<phase>_C`) | `Level`, `Temp`, `Weight`, `Volume`, `MaterialID`, `WorkID`, `BatchID`, `Allocated`, level switches, `SumFault`, `RemainTimeCleaned` (h), `ActualProductTime` (min) and their warnings; per phase `Fill_/Empt_/Agit_` `State`, `StepNo`, `C`, `IL`, `RF` |
 | `TP_Lijn` | unit | `db` | `Prod_State`, `Prod_StepNo`, `Prod_C`, `Prod_IL`, `Prod_RF`, `MaterialID`, `WorkID`, `BatchID` |
 | `TP_Xfer` | equipment module | `db` (DB holding the struct), `byte` (start of the struct) | `Status`, `Actief`, `Held`, `Gevraagd` (queued), `Geselecteerd`, `Interlock`, `RF`, `Volgorde` (QueIndex), `Storing` (SumFault), `Hoeveelheid`, `Doel`, `Gealloceerd`, `Acquired`, `Commando` |
 

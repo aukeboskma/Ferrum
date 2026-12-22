@@ -340,6 +340,8 @@ window.FerrumHMI = (() => {
           { id: 'c5', type: 'value', label: 'Material', label_i18n: { nl: 'Materiaal' }, attr: 'MaterialID', decimals: 0 },
           { id: 'c6', type: 'value', label: 'Batch id', label_i18n: { nl: 'Batch-id' }, attr: 'BatchID', decimals: 0 },
           { id: 'c7', type: 'value', label: 'Work id', label_i18n: { nl: 'Work-id' }, attr: 'WorkID', decimals: 0 },
+          { id: 'c13', type: 'value', label: 'Cleaned time left', label_i18n: { nl: 'Schoontijd' }, attr: 'RemainTimeCleaned', duration: 'h' },
+          { id: 'c14', type: 'value', label: 'Product time', label_i18n: { nl: 'Producttijd' }, attr: 'ActualProductTime', duration: 'min' },
           { id: 'c8', type: 'value', label: 'Fill step', label_i18n: { nl: 'Stap vullen' }, attr: 'Fill_StepNo', steptext: true },
           { id: 'c9', type: 'value', label: 'Empty step', label_i18n: { nl: 'Stap legen' }, attr: 'Empt_StepNo', steptext: true },
         ] },
@@ -427,8 +429,18 @@ window.FerrumHMI = (() => {
     }
     return true;
   }
+  // A duration as hours:minutes, with days in front past 24 h ("2d 03:15").
+  // `unit` is what the value counts: 's', 'min' or 'h'.
+  function fmtDuration(v, unit) {
+    const min = Math.round(unit === 'h' ? v * 60 : unit === 's' ? v / 60 : v);
+    const neg = min < 0, m = Math.abs(min);
+    const d = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60;
+    const hm = `${d ? String(hh).padStart(2, '0') : hh}:${String(mm).padStart(2, '0')}`;
+    return (neg ? '-' : '') + (d ? `${d}d ${hm}` : hm);
+  }
   function fmtValue(v, e) {
     if (v === null || v === undefined) return '–';
+    if (e.duration && typeof v === 'number') return fmtDuration(v, e.duration);
     if (typeof v === 'boolean') return v ? (e.onText ? L(e, 'onText') : T('common.on')) : (e.offText ? L(e, 'offText') : T('common.off'));
     if (typeof v === 'number') { const d = e.decimals ?? (Number.isInteger(v) ? 0 : 1); return v.toLocaleString(window.I18n ? I18n.locale : undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); }
     return String(v);
@@ -611,7 +623,7 @@ window.FerrumHMI = (() => {
       }
       const vx = 5 + lw, vw = inner - lw;
       el('rect', { x: vx, y, width: vw, height: rh, fill: m?.color || '#ffffff', stroke: '#c4c9ce', 'stroke-width': 0.6 }, g);
-      const unit = r.unit ?? ctx.tags?.get?.(tagOf(obj, r.attr))?.unit ?? '';
+      const unit = r.duration ? '' : r.unit ?? ctx.tags?.get?.(tagOf(obj, r.attr))?.unit ?? '';
       const txt = ctx.editor ? (r.attr ? `${r.attr}${unit ? ' ' + unit : ''}` : '') : `${valueText(smp, r, obj, ctx)}${unit && !m ? ' ' + unit : ''}`;
       const right = r.align !== 'start' && (!smp || typeof smp.v === 'number');
       const vt = el('text', { x: right ? vx + vw - 4 : vx + 4, y: y + rh / 2 + fs * 0.36, 'font-size': fs, 'text-anchor': right ? 'end' : 'start', fill: smp && !smp.good ? C.bad : (m?.color ? '#ffffff' : C.text), 'font-family': 'system-ui, sans-serif', 'font-variant-numeric': 'tabular-nums' }, g);
@@ -820,7 +832,7 @@ window.FerrumHMI = (() => {
         switch (c.type) {
           case 'text': h('div', 'fp-note', L(c, 'text'), body); break;
           case 'value': {
-            const tag = tagOf(obj, c.attr); const unit = c.unit ?? ctx.tags?.get?.(tag)?.unit ?? '';
+            const tag = tagOf(obj, c.attr); const unit = c.duration ? '' : c.unit ?? ctx.tags?.get?.(tag)?.unit ?? '';
             const v = h('span', 'fp-value' + (c.big ? ' big' : ''), '–', body); const u = h('span', 'fp-unit', unit, body);
             updaters.push(() => { const smp = ctx.value(tag); v.textContent = valueText(smp, c, obj, ctx); v.classList.toggle('bad', !!smp && !smp.good); u.textContent = (c.map || []).some(x => smp && same(x.value, smp.v)) ? '' : unit; });
             if (!ctx.tags?.has?.(tag)) { v.title = T('hmi.fp.unknown_tag', { tag }); v.classList.add('missing'); }
