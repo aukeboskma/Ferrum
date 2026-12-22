@@ -9,6 +9,22 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changelog:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - run: python3 scripts/changelog.py check
+      # Pull requests write in changelog.d/; only a release edits CHANGELOG.md.
+      - if: github.event_name == 'pull_request'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- CHANGELOG.md &&
+             ! git diff HEAD^1 HEAD -- Cargo.toml | grep -q '^+version = '; then
+            echo "::error file=CHANGELOG.md::Put this entry in its own file in changelog.d/ (see changelog.d/README.md)"
+            exit 1
+          fi
+
   check:
     runs-on: ubuntu-24.04
     services:

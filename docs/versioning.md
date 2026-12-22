@@ -14,6 +14,8 @@ Alle crates in de workspace delen één versie (`[workspace.package] version` in
 
 Zolang de versie `0.x` is, mag een MINOR-stap nog breken (dat zegt SemVer ook).
 Elke release krijgt een git-tag `vX.Y.Z` en een sectie in `CHANGELOG.md`.
+Tot die tijd staan de wijzigingen per pull request in `changelog.d/`;
+`scripts/changelog.py release X.Y.Z` voegt ze samen.
 
 ## 2. Engineeringobjecten
 
