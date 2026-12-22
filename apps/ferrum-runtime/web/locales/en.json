@@ -654,6 +654,18 @@
       "polygon": "Area (points)",
       "select": "Select"
     },
+    "trend": {
+      "attrs": "Attributes",
+      "height": "Height (px)",
+      "inline": "Show the graph here",
+      "live": "Refresh live",
+      "pens": "Pens",
+      "object_help": "With an object, tags without a dot are its attributes (Level instead of TA111100.Level).",
+      "span": "Period",
+      "step": "Step as background",
+      "step_help": "A step or state tag: every step is drawn as a coloured area with its step text.",
+      "tags": "Tags"
+    },
     "undo": "Undo (Ctrl+Z)",
     "unknown_refs": "{count} element(s) refer to objects/tags that are not deployed (yet): {list}",
     "unsaved": "unsaved changes",
@@ -888,6 +900,12 @@
     "csv": "CSV",
     "csv_time": "time",
     "display_tip": "A dimension as background: then you see for every fact which step it was in",
+    "embed": {
+      "days": "{count} d",
+      "error": "Trend: {msg}",
+      "hours": "{count} h",
+      "open": "Open in Trend"
+    },
     "empty": "Add a tag below, or pick a saved trend.",
     "help": "Drag = zoom in · Shift+drag = pan · scroll wheel = zoom · click = reference cursor · double-click = back",
     "history_only": "history",

@@ -318,6 +318,11 @@ audit trail.
   zijn ingebouwd, per groep te vinden met een zoekveld, en aan te passen in de symbooleditor:
   vormen tekenen en toestanden met voorwaarden (`IsOpen == true && IsDicht == true`),
   kleur en knipperen. Wie een ingebouwd symbool opslaat, vervangt het overal.
+- **Trend in beelden en faceplates.** Het element *Trend* in de editor zet een kleine
+  trend in een procesbeeld; in een faceplate toont het control *Trend* met *Grafiek hier
+  tonen* de grafiek in een tabblad (TP Tank en TP Lijn hebben een tabblad *Grafiek*). De
+  stap staat als gekleurd vlak op de achtergrond, met 1 u / 8 u / 1 d / 7 d en een link
+  naar de volledige trendtool ([trend-in-beelden.md](trend-in-beelden.md)).
 - **Faceplates** per template: waarden, toestandteksten, knoppen (bv. Auto/Hand,
   open/dicht, alleen als `Hand == true`), setpoints met grenzen, ISA-88-fasebediening
   (start, pauze, hervat, hold, stop, abort, reset; nummers en toegestane toestanden

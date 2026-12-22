@@ -654,6 +654,18 @@
       "polygon": "Vlak (punten)",
       "select": "Selecteren"
     },
+    "trend": {
+      "attrs": "Attributen",
+      "height": "Hoogte (px)",
+      "inline": "Grafiek hier tonen",
+      "live": "Live verversen",
+      "pens": "Pennen",
+      "object_help": "Met een object zijn tags zonder punt attributen ervan (Level in plaats van TA111100.Level).",
+      "span": "Periode",
+      "step": "Stap als achtergrond",
+      "step_help": "Een stap- of statustag: elke stap wordt een gekleurd vlak met de staptekst.",
+      "tags": "Tags"
+    },
     "undo": "Ongedaan maken (Ctrl+Z)",
     "unknown_refs": "{count} element(en) verwijzen naar objecten/tags die (nog) niet gedeployd zijn: {list}",
     "unsaved": "niet opgeslagen wijzigingen",
@@ -888,6 +900,12 @@
     "csv": "CSV",
     "csv_time": "tijd",
     "display_tip": "Een dimensie als achtergrond: dan zie je bij elk feit in welke stap het was",
+    "embed": {
+      "days": "{count} d",
+      "error": "Trend: {msg}",
+      "hours": "{count} u",
+      "open": "Openen in Trend"
+    },
     "empty": "Voeg hieronder een tag toe, of kies een opgeslagen trend.",
     "help": "Slepen = inzoomen · Shift+slepen = schuiven · scrollwiel = zoomen · klik = referentiecursor · dubbelklik = terug",
     "history_only": "historie",

@@ -73,7 +73,8 @@ modules instead of loose tag lists.
   acknowledgement and an alarm journal.
 - **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
   and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
-  strips and pens shifted back in time to compare with yesterday or last week.
+  strips and pens shifted back in time to compare with yesterday or last week. The same
+  trend sits in faceplates (a *Graph* tab) and as an element in process displays.
 - **Trend tool** with step-line rendering, steps shown as background, batch and phase
   bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
   pixel column keeps short peaks visible over long periods.

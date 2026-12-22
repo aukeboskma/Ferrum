@@ -348,7 +348,8 @@ window.FerrumHMI = (() => {
         { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
           { id: 'c10', type: 'phaselist', phases: [tpPhase('Fill', 'Vullen', 'Fill'), tpPhase('Empty', 'Legen', 'Empt'), tpPhase('Agitate', 'Roeren', 'Agit')] },
         ] },
-        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c11', type: 'alarms' }, { id: 'c12', type: 'trend', attrs: ['Level', 'Temp'] }] },
+        { title: 'Graph', title_i18n: { nl: 'Grafiek' }, controls: [{ id: 'c12', type: 'trend', inline: true, attrs: ['Level', 'Temp', 'Empt_StepNo'], step: 'Fill_StepNo', span_s: 28800 }] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c11', type: 'alarms' }] },
       ],
     },
     'TP Lijn': {
@@ -364,7 +365,8 @@ window.FerrumHMI = (() => {
         { title: 'Phases', title_i18n: { nl: 'Fasen' }, controls: [
           { id: 'c6', type: 'phaselist', phases: [tpPhase('Production', 'Productie', 'Prod')] },
         ] },
-        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c7', type: 'alarms' }, { id: 'c8', type: 'trend', attrs: ['Prod_StepNo'] }] },
+        { title: 'Graph', title_i18n: { nl: 'Grafiek' }, controls: [{ id: 'c8', type: 'trend', inline: true, attrs: ['MaterialID', 'BatchID'], step: 'Prod_StepNo', span_s: 28800 }] },
+        { title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id: 'c7', type: 'alarms' }] },
       ],
     },
     // A line (route) in the style of the tank/line matrix: sources and destinations are
@@ -721,6 +723,7 @@ window.FerrumHMI = (() => {
         break;
       }
       case 'card': drawCard(e, outer, ctx); break;
+      case 'trend': window.FerrumTrend?.svgElement(e, g, ctx); if (!ctx.editor) outer.classList.add('hmi-click'); break;
       case 'bar': {
         const w = e.w || 16, h = e.h || 100, min = e.min ?? 0, max = e.max ?? 100;
         const smp = ctx.editor ? { v: min + (max - min) * 0.6 } : ctx.value(e.tag);
@@ -1009,6 +1012,7 @@ window.FerrumHMI = (() => {
             break;
           }
           case 'trend': {
+            if (window.FerrumTrend?.faceplateControl(body, c, obj, ctx)) break;
             const bt = h('button', 'fp-btn sec', T('hmi.fp.open_trend'), body);
             bt.onclick = () => ctx.trend((c.attrs || []).map(a => tagOf(obj, a)).filter(t => ctx.tags?.has?.(t)));
             break;

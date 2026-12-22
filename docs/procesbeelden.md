@@ -54,6 +54,7 @@ Lagen worden in volgorde getekend (eerste = onderop). `visible` = standaard zich
 | `symbol`  | `symbol`, `object`, `faceplate`, `label`, `manualAttr`, `manualValue`, `attrMap`, `menu` |
 | `value`   | `tag`, `format`, `text`, `decimals`, `unit`, `onText`, `offText`, `map`, `size`, `align`, `color`, `bg`, `box`, `bold`, `label` |
 | `bar`     | `tag`, `min`, `max`, `orient`, `fill`, `bg`                             |
+| `trend`   | `object`, `tags`, `step`, `span_s`, `live`; zie [trend-in-beelden.md](trend-in-beelden.md) |
 | `button`  | `text`, `action` (`{type: display, target}`, `{type: faceplate, object}`, `{type: write, tag, value, confirm}`) |
 | `card`    | `object`, `title`, `size`, `rowH`, `faceplate`, `statusAttr`, `statusMap`, `level`, `headValue`, `rows`, `bg` |
 
@@ -129,7 +130,8 @@ Productie / Fasen / Alarmen), `menu` (rechtermuisknop: `text`, `attr`, `value`,
 | `phaselist` | `phases` (`label`, `stateAttr`, `commandAttr`, `interlocks`), `states`, `commands`, `enabledWhen` |
 | `interlocks` | `items`: `{ text, when }`                                            |
 | `routes`   | `pattern`, `items`, `select`, `selectValue`, `deselectValue`, `prio`, `active`, `available`, `confirm` |
-| `alarms`, `trend` (`attrs`), `text` |                                              |
+| `trend`    | `attrs`, `inline`, `step`, `span_s`, `height`; zie [trend-in-beelden.md](trend-in-beelden.md) |
+| `alarms`, `text` |                                                                  |
 
 - `interlocks` toont voorwaarden met ✓ of ⛔ en bovenaan "alle voorwaarden in orde" of
   hoeveel er niet kloppen. Een voorwaarde is in orde als `when` klopt.
