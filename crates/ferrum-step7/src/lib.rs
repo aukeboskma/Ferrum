@@ -9,12 +9,14 @@
 //!
 //! [`units`] turns the layouts of a program with standard unit blocks into Ferrum
 //! templates and instances for tanks, lines and transfers, [`control_modules`] for its
-//! valves, motors, I/O and controllers; [`params`] lists its parameters.
+//! valves, motors, I/O and controllers; [`unit_phases`] adds the phases, recipe and
+//! interlock texts of production units; [`params`] lists its parameters.
 
 pub mod awl;
 pub mod control_modules;
 pub mod params;
 pub mod symbols;
+pub mod unit_phases;
 pub mod units;
 
 pub use awl::{layouts, AwlError, DbLayout, Member, Source};

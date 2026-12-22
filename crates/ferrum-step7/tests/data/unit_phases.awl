@@ -1,0 +1,438 @@
+TYPE "_STD_PLI_Stat"
+  STRUCT
+   Spare0 : BOOL ;
+   Idle : BOOL ;
+   Running : BOOL ;
+   Complete : BOOL ;
+   Held : BOOL ;
+   Aborted : BOOL ;
+   Stopped : BOOL ;
+   Spare1 : BOOL ;
+   Spare2 : BOOL ;
+   Spare3 : BOOL ;
+   Spare4 : BOOL ;
+   Spare5 : BOOL ;
+   Spare6 : BOOL ;
+   Spare7 : BOOL ;
+   Spare8 : BOOL ;
+   Oper : BOOL ;	//Running or Held
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_STD_SLI_Stat"
+  STRUCT
+   Idle : BOOL ;
+   Queued : BOOL ;
+   Selected : BOOL ;
+   Spare1 : BOOL ;
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_STD_PhaseHMIStatus"
+  STRUCT
+   B1 : BYTE ;
+   B2 : BYTE ;
+   B3 : BYTE ;
+   IL : BOOL ;	//HMI bit 0 Interlock
+   RF : BOOL ;	//HMI bit 1 Running Fault
+   Selected : BOOL ;
+   Queued : BOOL ;
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_STD_SeqType"
+  STRUCT
+   GoStep : BOOL ;
+   StepNo : INT ;	//Current StepNumber
+   LastStepNo : INT ;
+   RemTime : INT ;
+   RemAmount : REAL ;
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_USR_Xfer"
+  STRUCT
+   C : DINT ;	//Control of Phase
+   PL : "_STD_PLI_Stat";
+   SL : "_STD_SLI_Stat";
+   HMI : "_STD_PhaseHMIStatus";
+   QueIndex : INT ;
+   QueQue : BOOL ;
+   SumFault : BOOL ;
+   Finalize : BOOL ;
+   TargetAmount : REAL ;
+   ActualAmount : REAL ;
+   REQ_Alloc : DINT ;
+   Allocated : DINT ;
+   Acquired : DINT ;
+   Spare_1 : REAL ;
+   Spare_2 : REAL ;
+   Spare_3 : REAL ;
+   Spare_4 : REAL ;
+   Spare_5 : REAL ;
+   Spare_6 : REAL ;
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_STD_CondType"
+  STRUCT
+   Value : BOOL ;	//TRUE = blocks
+   EnableBypass : BOOL ;
+   ByPass : BOOL ;
+   Text : INT ;	//Number in TextID
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_STD_CondHeader"
+  STRUCT
+   Length : INT ;
+   EvInfoCause : INT ;	//Text of the last cause
+  END_STRUCT ;
+END_TYPE
+
+DATA_BLOCK "TextID"
+  STRUCT
+   NotUsed : INT  := -1;	//-1 Not used
+   EStat : INT  := 2;	//2 Incorrect equipment status
+   SStat : INT  := 3;	//3 Incorrect sterile status
+   Water : INT  := 4;	//4 Flush water not available
+   Material : INT  := 5;	//5 Incorrect material
+   Maint : INT  := 6;	//6 Maintenance active
+   Source : INT  := 10;	//10 Source not available
+   Dest : INT  := 11;	//11 Destination not available
+   Flow : INT  := 12;	//12 Flow too low
+   Queue : INT  := 13;	//13 Queue full
+   Valve : INT  := 14;	//14 Valve fault
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "TA100100"
+  STRUCT
+   MaterialID : DINT ;
+   WorkID : DINT ;
+   BatchID : DINT ;
+   Level : REAL ;
+   Fill_C : DINT ;
+   Fill_PL : "_STD_PLI_Stat";
+   Fill_HMI : "_STD_PhaseHMIStatus";
+   Fill_Seq : "_STD_SeqType";
+   WW200500_XferIn : "_USR_Xfer";
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "TA100100_Cond"
+  STRUCT
+   WW200500_XferIn_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 4 ] OF "_STD_CondType";
+   END_STRUCT ;
+   WW200500_XferIn_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 4 ] OF "_STD_CondType";
+   END_STRUCT ;
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "TA100200"
+  STRUCT
+   MaterialID : DINT ;
+   WorkID : DINT ;
+   BatchID : DINT ;
+   Level : REAL ;
+   Fill_C : DINT ;
+   Fill_PL : "_STD_PLI_Stat";
+   Fill_HMI : "_STD_PhaseHMIStatus";
+   Fill_Seq : "_STD_SeqType";
+   WW200500_XferIn : "_USR_Xfer";
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "TA100200_Cond"
+  STRUCT
+   WW200500_XferIn_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 4 ] OF "_STD_CondType";
+   END_STRUCT ;
+   WW200500_XferIn_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 4 ] OF "_STD_CondType";
+   END_STRUCT ;
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "TA100300"
+  STRUCT
+   MaterialID : DINT ;
+   WorkID : DINT ;
+   BatchID : DINT ;
+   Level : REAL ;
+   Fill_C : DINT ;
+   Fill_PL : "_STD_PLI_Stat";
+   Fill_HMI : "_STD_PhaseHMIStatus";
+   Fill_Seq : "_STD_SeqType";
+   WW200500_XferIn : "_USR_Xfer";
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "TA100300_Cond"
+  STRUCT
+   WW200500_XferIn_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 4 ] OF "_STD_CondType";
+   END_STRUCT ;
+   WW200500_XferIn_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 4 ] OF "_STD_CondType";
+   END_STRUCT ;
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "WW200500"
+  STRUCT
+   MaterialID : DINT ;
+   WorkID : DINT ;
+   NextWorkID : DINT ;
+   Unit_C : DINT ;
+   BatchID : DINT ;
+   RemainTimeCleaned : REAL ;
+   ActualProductTime : DINT ;
+   RunningOrder : STRUCT 
+    Recipe : STRUCT 
+     Source_Tank : INT ;
+     Destination_Tank : INT ;
+    END_STRUCT ;
+   END_STRUCT ;
+   QueuedOrder : STRUCT 
+    Recipe : STRUCT 
+     Source_Tank : INT ;
+     Destination_Tank : INT ;
+    END_STRUCT ;
+   END_STRUCT ;
+   Maint_C : DINT ;
+   Maint_PL : "_STD_PLI_Stat";
+   Maint_HMI : "_STD_PhaseHMIStatus";
+   Hiber_C : DINT ;
+   Hiber_PL : "_STD_PLI_Stat";
+   Hiber_HMI : "_STD_PhaseHMIStatus";
+   Hiber_Seq : "_STD_SeqType";
+   Hiber_Step0 : BOOL ;	//Idle
+   Hiber_Step10 : BOOL ;	//Circulate
+   Ster_C : DINT ;
+   Ster_PL : "_STD_PLI_Stat";
+   Ster_HMI : "_STD_PhaseHMIStatus";
+   Ster_Seq : "_STD_SeqType";
+   Ster_Step0 : BOOL ;	//Idle
+   Ster_Step10 : BOOL ;	//Heat up
+   Ster_Step20 : BOOL ;	//Hold temperature
+   Prod_C : DINT ;
+   Prod_PL : "_STD_PLI_Stat";
+   Prod_HMI : "_STD_PhaseHMIStatus";
+   Prod_Seq : "_STD_SeqType";
+   Prod_Step0 : BOOL ;	//Idle
+   Prod_Step103 : BOOL ;	//Fill
+   Prod_Step125 : BOOL ;	//Production
+   Prod_Step140 : BOOL ;	//Push out
+   ProdCream_C : DINT ;
+   ProdCream_PL : "_STD_PLI_Stat";
+   ProdCream_HMI : "_STD_PhaseHMIStatus";
+   ProdCream_Extra : INT ;
+   ProdCream_Seq : "_STD_SeqType";
+   ProdCream_Step0 : BOOL ;	//Idle
+   ProdCream_Step20 : BOOL ;	//Production
+   Prod_TargetAmount : REAL ;
+   Prod_TargetAmountQue : REAL ;
+   Prod_ActAmount : REAL ;
+   Prod_BatchIDQue : DINT ;
+   Prod_BatchQue : BOOL ;
+   Prod_BatchPause : BOOL ;
+   Prod_FillRatio : REAL ;
+   ProdCream_ActAmount : REAL ;
+   PL200100_XferIn : "_USR_Xfer";
+   PL200200_XferIn : "_USR_Xfer";
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "WW200500_Cond"
+  STRUCT
+   Hiber_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 6 ] OF "_STD_CondType";
+   END_STRUCT ;
+   Hiber_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 6 ] OF "_STD_CondType";
+   END_STRUCT ;
+   Ster_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 6 ] OF "_STD_CondType";
+   END_STRUCT ;
+   Ster_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 6 ] OF "_STD_CondType";
+   END_STRUCT ;
+   Prod_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 6 ] OF "_STD_CondType";
+   END_STRUCT ;
+   Prod_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 6 ] OF "_STD_CondType";
+   END_STRUCT ;
+   PL200100_XferIn_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 6 ] OF "_STD_CondType";
+   END_STRUCT ;
+   PL200100_XferIn_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 6 ] OF "_STD_CondType";
+   END_STRUCT ;
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "WW200500_Recipes"
+  STRUCT
+   ActiveRecipe : STRUCT 
+    RecipeNr : INT ;
+    MaterialID_Milk : DINT ;
+    MaterialID_Cream : DINT ;
+   END_STRUCT ;
+   QueuedRecipe : STRUCT 
+    RecipeNr : INT ;
+    MaterialID_Milk : DINT ;
+    MaterialID_Cream : DINT ;
+   END_STRUCT ;
+   Stack2Recipe : STRUCT 
+    RecipeNr : INT ;
+    MaterialID_Milk : DINT ;
+    MaterialID_Cream : DINT ;
+   END_STRUCT ;
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+FUNCTION_BLOCK "WW200500 Phases"
+VERSION : 0.1
+
+BEGIN
+NETWORK
+TITLE =Conditions
+      CALL "_USR_Interlock_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".EStat,
+           _2_Cond               := #cond2,
+           _2_TextID             := "TextID".SStat,
+           _3_Cond               := #cond3,
+           _3_TextID             := "TextID".Water,
+           _4_Cond               := #cond4,
+           _4_TextID             := "TextID".Material,
+           _5_Cond               := #cond5,
+           _5_TextID             := "TextID".Maint,
+           _6_Cond               := #cond6,
+           _6_TextID             := "TextID".NotUsed,
+           Phase_IL              := "WW200500_Cond".Prod_IL);
+      CALL "_USR_RunningFault_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".Source,
+           _2_Cond               := #cond2,
+           _2_TextID             := "TextID".Dest,
+           _3_Cond               := #cond3,
+           _3_TextID             := "TextID".Flow,
+           Phase_RF              := "WW200500_Cond".Prod_RF);
+      CALL "_STD_Phase" (
+           Interlock                := "WW200500_Cond".Prod_IL,
+           RunningFault             := "WW200500_Cond".Prod_RF,
+           CMD                      := "WW200500".Prod_C);
+      L     "TextID".EStat; 
+      T     "WW200500_Cond".Ster_IL.IL[1].Text; 
+      L     "TextID".Water; 
+      T     "WW200500_Cond".Ster_IL.IL[3].Text; 
+      CALL "_STD_Phase" (
+           Interlock                := "WW200500_Cond".Ster_IL,
+           RunningFault             := "WW200500_Cond".Ster_RF,
+           CMD                      := "WW200500".Ster_C);
+      CALL "_USR_Interlock_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".EStat,
+           _2_Cond               := #cond2,
+           _2_TextID             := "TextID".Maint,
+           Phase_IL              := "WW200500_Cond".Hiber_IL);
+      CALL "_USR_RunningFault_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".Valve,
+           Phase_RF              := "WW200500_Cond".Hiber_RF);
+      CALL "_STD_Phase" (
+           Interlock                := "WW200500_Cond".Hiber_IL,
+           RunningFault             := "WW200500_Cond".Hiber_RF,
+           CMD                      := "WW200500".Hiber_C);
+      CALL "_USR_Interlock_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".Queue,
+           _2_Cond               := #cond2,
+           _2_TextID             := "TextID".Dest,
+           Phase_IL              := "WW200500_Cond".PL200100_XferIn_IL);
+      CALL "_USR_RunningFault_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".Valve,
+           Phase_RF              := "WW200500_Cond".PL200100_XferIn_RF);
+      CALL "_STD_Phase" (
+           Interlock                := "WW200500_Cond".PL200100_XferIn_IL,
+           RunningFault             := "WW200500_Cond".PL200100_XferIn_RF,
+           CMD                      := "WW200500".PL200100_XferIn.C);
+      CALL "_USR_Interlock_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".Queue,
+           _2_Cond               := #cond2,
+           _2_TextID             := "TextID".Material,
+           Phase_IL              := "TA100100_Cond".WW200500_XferIn_IL);
+      CALL "_USR_RunningFault_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".Source,
+           _2_Cond               := #cond2,
+           _2_TextID             := "TextID".Dest,
+           Phase_RF              := "TA100100_Cond".WW200500_XferIn_RF);
+      CALL "_STD_Phase" (
+           Interlock                := "TA100100_Cond".WW200500_XferIn_IL,
+           RunningFault             := "TA100100_Cond".WW200500_XferIn_RF,
+           CMD                      := "TA100100".WW200500_XferIn.C);
+      CALL "_USR_Interlock_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".Queue,
+           _2_Cond               := #cond2,
+           _2_TextID             := "TextID".Material,
+           Phase_IL              := "TA100200_Cond".WW200500_XferIn_IL);
+      CALL "_USR_RunningFault_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".Source,
+           _2_Cond               := #cond2,
+           _2_TextID             := "TextID".Dest,
+           Phase_RF              := "TA100200_Cond".WW200500_XferIn_RF);
+      CALL "_STD_Phase" (
+           Interlock                := "TA100200_Cond".WW200500_XferIn_IL,
+           RunningFault             := "TA100200_Cond".WW200500_XferIn_RF,
+           CMD                      := "TA100200".WW200500_XferIn.C);
+      CALL "_USR_Interlock_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".Queue,
+           _2_Cond               := #cond2,
+           _2_TextID             := "TextID".Material,
+           Phase_IL              := "TA100300_Cond".WW200500_XferIn_IL);
+      CALL "_USR_RunningFault_4x" (
+           _1_Cond               := #cond1,
+           _1_TextID             := "TextID".Source,
+           _2_Cond               := #cond2,
+           _2_TextID             := "TextID".Dest,
+           Phase_RF              := "TA100300_Cond".WW200500_XferIn_RF);
+      CALL "_STD_Phase" (
+           Interlock                := "TA100300_Cond".WW200500_XferIn_IL,
+           RunningFault             := "TA100300_Cond".WW200500_XferIn_RF,
+           CMD                      := "TA100300".WW200500_XferIn.C);
+END_FUNCTION_BLOCK

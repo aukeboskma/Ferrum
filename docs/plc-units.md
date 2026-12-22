@@ -23,6 +23,8 @@ whole block folder (Generate Source, including the unit DBs) from the SIMATIC Ma
 | Phase of a tank | In that DB: `<phase>_C` (command), `<phase>_PL` (`_STD_PLI_Stat`), `<phase>_HMI` (`_STD_PhaseHMIStatus`), `<phase>_Seq` (`_STD_SeqType`, `StepNo`) |
 | Transfer status | In the **tank** DB, a struct of UDT `"_USR_Xfer"` per connected line: `<line>_XferIn` (tank → line) or `<line>_XferOut` (line → tank) |
 | Transfer logic | FB `<from>_<to>_Xfer` (e.g. `PL100100_TA100100_Xfer`, FB/DB 3030); Ferrum uses the same name for the object |
+| Recipe of a unit | DB `<unit>_Recipes`: `ActiveRecipe`, `QueuedRecipe`, `Stack2Recipe` (`RecipeNr`, `MaterialID...`) |
+| Conditions of a phase or transfer | DB `<unit>_Cond`: `<phase>_IL` (interlocks) and `<phase>_RF` (running faults), an array of `_STD_CondType` (`Value` = blocks) |
 | WorkID, BatchID, MaterialID | Unit DB: `WorkID`, `BatchID` (= allocation by the batch engine, > 10), `MaterialID` |
 
 A `_USR_Xfer` struct without its FB is a spare and is skipped. Units that are not tanks
@@ -37,6 +39,8 @@ struct in either DB (e.g. a line-to-line FB) is not created.
 |---|---|---|---|
 | `TP_Tank` | unit | `db`, `fill`, `empt`, `agit` (byte of `<phase>_C`) | `Level`, `Temp`, `Weight`, `Volume`, `MaterialID`, `WorkID`, `BatchID`, `Allocated`, level switches, `SumFault`, `RemainTimeCleaned` (h), `ActualProductTime` (min) and their warnings; per phase `Fill_/Empt_/Agit_` `State`, `StepNo`, `C`, `IL`, `RF` |
 | `TP_Lijn` | unit | `db` | `Prod_State`, `Prod_StepNo`, `Prod_C`, `Prod_IL`, `Prod_RF`, `MaterialID`, `WorkID`, `BatchID` |
+| `TP_Unit` | unit, derived from `TP_Lijn` | `db` | also recipe and material of the running batch, the queued batch and the one after it, target and actual amounts, fill ratio, planned tanks, unit status; see below |
+| `TP_Fase` | equipment module | `db`, `c` (byte of `<phase>_C`) | `State`, `StepNo`, `C`, `IL`, `RF`, `RemTime`, `RemAmount`, `Reason`, `IL1`..., `RF1`... |
 | `TP_Xfer` | equipment module | `db` (DB holding the struct), `byte` (start of the struct) | `Status`, `Actief`, `Held`, `Gevraagd` (queued), `Geselecteerd`, `Interlock`, `RF`, `Volgorde` (QueIndex), `Storing` (SumFault), `Hoeveelheid`, `Doel`, `Gealloceerd`, `Acquired`, `Commando` |
 
 The template addresses follow the most common DB layout; a DB that differs gets I/O
@@ -47,6 +51,11 @@ address). Attribute names follow the PLC; the xfer names follow the built-in xfe
 whose DB is not in the AWL sources gets a `TP_Lijn` object without addresses. Generate
 the source of every DB (SIMATIC Manager may need several selections) and pass all files
 to `ferrum step7`; blocks that appear in more than one file are fine.
+
+## Phases, recipes and conditions of units
+
+[units-and-phases.md](units-and-phases.md) describes the objects per phase, `TP_Unit`, where the
+interlock texts come from and the faceplate with all of it.
 
 ## Phase state and commands
 
@@ -118,7 +127,7 @@ in two kinds of parameter DB has two objects, the second with an extra `_` in it
 
 ## Screens
 
-The built-in faceplates *TP Tank*, *TP Lijn* and *TP Xfer* apply to these templates
+The built-in faceplates *TP Tank*, *TP Lijn*, *TP Unit* and *TP Xfer* apply to these templates
 (phase list with the states and commands above, sources/destinations from the xfers).
 The editor's *Tank/line matrix* finds `TP_Tank` and `TP_Lijn` objects and uses the
 same xfer names; tank cards of `TP_` objects get the status colours of the table above.

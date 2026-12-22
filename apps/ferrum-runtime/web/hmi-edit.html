@@ -277,6 +277,7 @@
 <script src="/hmi/symbols-pm.js"></script>
 <script src="/hmi/pipes.js"></script>
 <script src="/hmi/faceplates-cm.js"></script>
+<script src="/hmi/unit.js"></script>
 <script src="/hmi/valve.js"></script>
 <script>
 'use strict';
@@ -623,7 +624,7 @@ function defaultCard(obj, x, y, w) {
   const isText = t => typeof t.data_type === 'object';
   const state = own.find(t => t.role === 'state');
   const level = own.find(t => t.data_type === 'REAL' && t.unit === '%');
-  const pref = CARD_ROWS_TP[objects.get(obj)?.template]?.map(p => typeof p === 'string' ? { attr: p } : p);
+  const pref = CARD_ROWS_TP[H.templatesOf(objects.get(obj)).find(t => CARD_ROWS_TP[t])]?.map(p => typeof p === 'string' ? { attr: p } : p);
   const picked = pref ? pref.map(p => [own.find(t => attr(t) === p.attr), p]).filter(([t]) => t)
     : own.filter(t => !isText(t) && t.data_type !== 'BOOL' && t !== state && t !== level).slice(0, 3).map(t => [t, {}]);
   const rows = (pref ? [] : own.filter(isText).slice(0, 1).map(t => ({ attr: attr(t), align: 'start' })))
@@ -1403,7 +1404,7 @@ function paramFields(box, e) {
 }
 
 // ---------------------------------------------------------------- faceplate editor
-const CONTROL_TYPES_FN = () => [['value', T('hmie.t.value')], ['state', T('hmie.ct.state')], ['buttons', T('hmie.ct.buttons')], ['setpoint', T('hmie.setpoint')], ['phase', T('hmie.ct.phase')], ['phaselist', T('hmie.ct.phaselist')], ['interlocks', T('hmie.ct.interlocks')], ['routes', T('hmie.ct.routes')], ['alarms', T('hmi.alarms')], ['trend', T('hmie.ct.trend')], ['text', T('hmie.t.text')]];
+const CONTROL_TYPES_FN = () => [['value', T('hmie.t.value')], ['state', T('hmie.ct.state')], ['buttons', T('hmie.ct.buttons')], ['setpoint', T('hmie.setpoint')], ['phase', T('hmie.ct.phase')], ['phaselist', T('hmie.ct.phaselist')], ['interlocks', T('hmie.ct.interlocks')], ['routes', T('hmie.ct.routes')], ['alarms', T('hmi.alarms')], ['trend', T('hmie.ct.trend')], ['text', T('hmie.t.text')], ...H.UNIT_CONTROLS()];
 function fpPreviewObj() { return $('#fp-obj').value; }
 function renderFpEditor() {
   const f = $('#fp-form'); f.textContent = '';
@@ -1444,7 +1445,7 @@ function newControl(type) {
     case 'trend': return { id, type, inline: true, attrs: [], span_s: 3600 };
     case 'text': return { id, type, text: '' };
     case 'alarms': return { id, type, label: T('hmi.alarms') };
-    default: return { id, type, label: T('hmie.t.value'), attr: '' };
+    default: return H.newUnitControl(type) ? Object.assign(H.newUnitControl(type), { id }) : { id, type, label: T('hmie.t.value'), attr: '' };
   }
 }
 // Periods of an embedded trend (faceplate Graph tab, trend element).
@@ -1520,6 +1521,16 @@ function controlEditor(sec, c, ci, re) {
         h('div', { class: 'meta' }, T('hmie.phase_help'))));
       break;
   }
+  for (const [key, label, type] of H.UNIT_FIELDS()[c.type] || []) {
+    if (type === 'text' || type === 'num') { grid.append(...g(c, [key, label, type])); continue; }
+    const inp = h(type === 'json' ? 'textarea' : 'input', type === 'json' ? { rows: 6 } : {});
+    inp.value = type === 'json' ? JSON.stringify(c[key] || [], null, 1) : (c[key] || []).join(', ');
+    inp.onchange = () => {
+      let v; try { v = type === 'json' ? JSON.parse(inp.value) : inp.value.split(',').map(s => s.trim()).filter(Boolean); if (!Array.isArray(v)) throw new Error('[…]'); } catch (e) { toast(e.message, true); return; }
+      checkpoint(); if (v.length) c[key] = v; else delete c[key]; renderFpPreview(); updateState();
+    };
+    grid.append(h('label', {}, label), inp);
+  }
   box.append(grid);
   return box;
 }
@@ -1567,7 +1578,7 @@ $('#b-matrix').onclick = () => {
   datalists();
   const tanks = [...objects.values()].filter(o => o.level === 'unit' && /tank|silo/i.test(o.template)).map(o => o.name);
   if (!$('#mx-tanks').value && tanks.length) $('#mx-tanks').value = tanks.join(', ');
-  const lines = [...objects.values()].filter(o => /lijn|line|route/i.test(o.template)).map(o => o.name);
+  const lines = [...objects.values()].filter(o => /lijn|line|route/i.test(H.templatesOf(o).join(' '))).map(o => o.name);
   if (!$('#mx-in').value && !$('#mx-out').value && lines.length) {
     const pin = $('#mx-pin').value;
     const isIn = l => tanks.some(t => objects.has(pin.replace('{tank}', t).replace('{line}', l)));
