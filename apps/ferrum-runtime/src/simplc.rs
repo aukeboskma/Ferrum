@@ -14,9 +14,14 @@
 //! * role `counter`: counts up;
 //! * everything else keeps its value (zero until something is written).
 //!
+//! Valves, motors, phases and transfers react to their commands, see [`behaviour`].
+//!
 //! The memory survives a new deployment, not a restart of the runtime.
 
+mod behaviour;
+
 use crate::api::TagInfo;
+use behaviour::Behaviour;
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 use ferrum_core::{DataType, Value};
 use ferrum_model::TagRole;
@@ -34,6 +39,8 @@ const PDU: u16 = 960;
 /// Bytes per DB or other area.
 const AREA_BYTES: usize = 65_536;
 const STEP: Duration = Duration::from_secs(1);
+/// Interval in which devices react.
+const REACT: Duration = Duration::from_millis(200);
 
 /// Memory of one simulated PLC: bytes per (area code, DB number).
 #[derive(Default)]
@@ -147,6 +154,7 @@ struct Plc {
     addr: SocketAddr,
     memory: Arc<Memory>,
     moving: Moving,
+    behaviour: Arc<Mutex<Behaviour>>,
 }
 
 /// The simulated PLCs of this process, one per device name.
@@ -173,6 +181,13 @@ impl Simulator {
         let plc = plcs.get(&cfg.name)?;
         let info: HashMap<&str, &TagInfo> = tags.iter().map(|t| (t.name.as_str(), t)).collect();
         let mut moving = Vec::new();
+        let known: Vec<_> = cfg
+            .groups
+            .iter()
+            .flat_map(|g| &g.tags)
+            .filter_map(|t| Some((*info.get(t.name.as_str())?, &t.address)))
+            .collect();
+        let (behaviour, own) = Behaviour::new(&known, &plc.memory);
         for t in cfg.groups.iter().flat_map(|g| &g.tags) {
             // An all-zero DATE_AND_TIME is not a valid date.
             if plc.memory.value(&t.address).is_none() {
@@ -183,12 +198,16 @@ impl Simulator {
                     plc.memory.set(&t.address, &Value::DateTime(d));
                 }
             }
-            if let Some(m) = info.get(t.name.as_str()).and_then(|i| motion(i)) {
+            let free = info.get(t.name.as_str()).filter(|i| !own.contains(&i.name));
+            if let Some(m) = free.and_then(|i| motion(i)) {
                 moving.push((t.address.clone(), m, seed(&t.name)));
             }
         }
         if let Ok(mut m) = plc.moving.lock() {
             *m = moving;
+        }
+        if let Ok(mut b) = plc.behaviour.lock() {
+            *b = behaviour;
         }
         cfg.link.addr = plc.addr;
         cfg.link.addr.ip().is_loopback().then_some(cfg)
@@ -231,10 +250,23 @@ impl Plc {
                 }
             }
         });
+        let behaviour = Arc::new(Mutex::new(Behaviour::default()));
+        let (m, b) = (memory.clone(), behaviour.clone());
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(REACT);
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tick.tick().await;
+                if let Ok(mut b) = b.lock() {
+                    b.step(&m, REACT.as_secs_f64());
+                }
+            }
+        });
         Ok(Plc {
             addr,
             memory,
             moving,
+            behaviour,
         })
     }
 }
@@ -429,7 +461,7 @@ mod tests {
     use super::*;
     use ferrum_s7::{LinkConfig, S7Driver, ScanGroup, TagDef};
 
-    fn tag(name: &str, address: &str, writable: bool) -> (TagDef, TagInfo) {
+    pub(super) fn tag(name: &str, address: &str, writable: bool) -> (TagDef, TagInfo) {
         let a: S7Address = address.parse().unwrap_or_else(|e| panic!("{e}"));
         let info = TagInfo {
             name: name.into(),
@@ -437,6 +469,8 @@ mod tests {
             address: address.into(),
             data_type: a.data_type,
             writable,
+            sim_only: false,
+            operate: None,
             historize: false,
             publish: false,
             parameter: false,

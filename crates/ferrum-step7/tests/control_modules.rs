@@ -60,7 +60,8 @@ fn valves_from_the_status_db() {
     assert_eq!(addr(&a, "IsDicht"), "DB402.DBX11.7");
     assert_eq!(addr(&a, "Open"), "DB402.DBX11.3");
     assert_eq!(addr(&a, "Hand"), "DB402.DBX11.2");
-    assert!(a.iter().all(|(.., w)| !w), "control modules are read-only");
+    // PV300622 is not in the command DB: nothing to operate.
+    assert_eq!(addr(&a, "ManMode"), "");
     let i = c
         .instances
         .iter()
@@ -68,6 +69,32 @@ fn valves_from_the_status_db() {
         .expect("present");
     assert_eq!(i.parent, None);
     assert_eq!(i.device.as_deref(), Some("PLC1"));
+}
+
+#[test]
+fn valve_commands_from_the_command_db() {
+    let c = conversion();
+    let a = addresses(&c, "PV300621");
+    assert_eq!(addr(&a, "ManMode"), "DB401.DBX3.2");
+    assert_eq!(addr(&a, "ManMain1"), "DB401.DBX3.3");
+    assert_eq!(addr(&a, "AlarmReset"), "DB401.DBX3.6");
+    let t = c
+        .templates
+        .iter()
+        .find(|t| t.name == "TP_Klep")
+        .expect("present");
+    // The status is read-only, a command works in a simulation only: nothing here may
+    // be writable on the real PLC.
+    for a in &t.attributes {
+        let command = a.io.as_deref().is_some_and(|io| io.contains("{cdb}"));
+        let want = if command {
+            ferrum_model::Access::Simulation
+        } else {
+            ferrum_model::Access::Read
+        };
+        assert_eq!(a.access, want, "{}", a.name);
+        assert_eq!(a.operate.is_some(), command, "{}", a.name);
+    }
 }
 
 #[test]

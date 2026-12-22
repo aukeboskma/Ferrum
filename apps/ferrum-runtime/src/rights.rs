@@ -1,0 +1,558 @@
+//! Rights per function: who may operate what.
+//!
+//! | Route                   | Role     | What                                               |
+//! |-------------------------|----------|----------------------------------------------------|
+//! | `GET /rights`           | engineer | Screen: functions against roles and users          |
+//! | `GET /api/rights`       | engineer | Functions, role settings, exceptions, confirmations |
+//! | `POST /api/rights/save` | engineer | Change them; every change is audited               |
+//! | `GET /api/rights/me`    | viewer   | What the logged-in user may do, for the screens    |
+//!
+//! A function is a name such as `valve.operate`. The template gives an attribute its
+//! function ([`ferrum_model::Operate`]); here it is decided who has it: a setting per role,
+//! and exceptions per user that win from the role. A viewer never has a function. Next to
+//! that, a function can have a minimum confirmation for every command that uses it.
+//!
+//! The tables live in the configuration database (`rights` in `ferrum_schema`). Every node
+//! reloads them every [`crate::users::REFRESH`]. Until they have been read once nobody may
+//! operate: better no command than one from somebody who lost the right.
+
+use crate::api::{identify, require, ApiState};
+use crate::auth::Role;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use ferrum_audit::{AuditEvent, Category};
+use ferrum_model::operate::{valid_function, DEFAULT_FUNCTION};
+use ferrum_model::Confirm;
+use serde::Deserialize;
+use serde_json::json;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, RwLock};
+use tokio_postgres::Client;
+use tracing::warn;
+
+type St = Arc<ApiState>;
+
+/// Functions that always exist; templates can add their own.
+const BUILT_IN: &[&str] = &[
+    "valve.operate",
+    "motor.operate",
+    "mode.manual",
+    "mode.service",
+    "fault.reset",
+    "phase.command",
+    "xfer.command",
+    DEFAULT_FUNCTION,
+    "alarm.ack",
+    "alarm.shelve",
+];
+
+/// Functions that an operator does not have until an engineer gives them.
+const ENGINEER_ONLY: &[&str] = &["mode.service"];
+
+const SCHEMA: &str = r#"
+    CREATE TABLE operate_right (
+        principal_kind text NOT NULL CHECK (principal_kind IN ('role', 'user')),
+        principal      text NOT NULL,
+        function       text NOT NULL,
+        allowed        boolean NOT NULL,
+        changed_at     timestamptz NOT NULL DEFAULT now(),
+        changed_by     text NOT NULL,
+        PRIMARY KEY (principal_kind, principal, function)
+    );
+    COMMENT ON TABLE operate_right IS 'Who may operate which function: per role, with exceptions per user';
+    CREATE TABLE operate_function (
+        function   text PRIMARY KEY,
+        confirm    text NOT NULL CHECK (confirm IN ('none', 'confirm', 'password', 'second')),
+        changed_at timestamptz NOT NULL DEFAULT now(),
+        changed_by text NOT NULL
+    );
+    COMMENT ON TABLE operate_function IS 'Minimum confirmation for every command of a function';
+"#;
+
+pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
+    let tx = client.transaction().await?;
+    tx.execute("SELECT pg_advisory_xact_lock(7_202_617)", &[])
+        .await?;
+    tx.batch_execute(
+        "CREATE TABLE IF NOT EXISTS ferrum_schema (
+            component  text NOT NULL,
+            version    integer NOT NULL,
+            applied_at timestamptz NOT NULL DEFAULT now(),
+            PRIMARY KEY (component, version)
+        )",
+    )
+    .await?;
+    let done = tx
+        .query_opt(
+            "SELECT 1 FROM ferrum_schema WHERE component = 'rights' AND version = 1",
+            &[],
+        )
+        .await?;
+    if done.is_none() {
+        tx.batch_execute(SCHEMA).await?;
+        tx.execute(
+            "INSERT INTO ferrum_schema (component, version) VALUES ('rights', 1)",
+            &[],
+        )
+        .await?;
+    }
+    tx.commit().await
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Table {
+    roles: BTreeMap<(Role, String), bool>,
+    /// User, then function.
+    users: BTreeMap<String, BTreeMap<String, bool>>,
+    confirm: BTreeMap<String, Confirm>,
+}
+
+impl Table {
+    fn role(&self, role: Role, function: &str) -> bool {
+        match role {
+            Role::Viewer => false,
+            _ => self
+                .roles
+                .get(&(role, function.to_string()))
+                .copied()
+                .unwrap_or(role == Role::Engineer || !ENGINEER_ONLY.contains(&function)),
+        }
+    }
+
+    fn allowed(&self, user: &str, role: Role, function: &str) -> bool {
+        role >= Role::Operator
+            && self
+                .users
+                .get(user)
+                .and_then(|f| f.get(function))
+                .copied()
+                .unwrap_or_else(|| self.role(role, function))
+    }
+}
+
+/// The rights as this node knows them. `None` until they have been read.
+pub struct Rights(RwLock<Option<Table>>);
+
+impl Rights {
+    /// `stored`: whether there is a configuration database to read them from. Without one
+    /// the defaults count.
+    pub fn new(stored: bool) -> Rights {
+        Rights(RwLock::new((!stored).then(Table::default)))
+    }
+
+    pub fn allowed(&self, user: &str, role: Role, function: &str) -> bool {
+        self.0
+            .read()
+            .is_ok_and(|t| t.as_ref().is_some_and(|t| t.allowed(user, role, function)))
+    }
+
+    /// Minimum confirmation for commands of `function`.
+    pub fn confirm(&self, function: &str) -> Confirm {
+        self.0
+            .read()
+            .ok()
+            .and_then(|t| t.as_ref()?.confirm.get(function).copied())
+            .unwrap_or_default()
+    }
+
+    fn set(&self, t: Table) {
+        if let Ok(mut cur) = self.0.write() {
+            *cur = Some(t);
+        }
+    }
+
+    fn table(&self) -> Table {
+        self.0
+            .read()
+            .ok()
+            .and_then(|t| t.clone())
+            .unwrap_or_default()
+    }
+}
+
+/// Whether `user` may use `function` (see the module).
+pub fn allowed(st: &ApiState, user: &str, role: Role, function: &str) -> bool {
+    st.rights.allowed(user, role, function)
+}
+
+async fn read(c: &Client) -> Result<Table, tokio_postgres::Error> {
+    let mut t = Table::default();
+    for r in c
+        .query(
+            "SELECT principal_kind, principal, function, allowed FROM operate_right",
+            &[],
+        )
+        .await?
+    {
+        let (kind, who, function, allowed): (&str, String, String, bool) =
+            (r.get(0), r.get(1), r.get(2), r.get(3));
+        if kind == "user" {
+            t.users.entry(who).or_default().insert(function, allowed);
+        } else if let Some(role) = Role::parse(&who) {
+            t.roles.insert((role, function), allowed);
+        }
+    }
+    for r in c
+        .query("SELECT function, confirm FROM operate_function", &[])
+        .await?
+    {
+        // An unknown level comes from a newer version: take the strictest.
+        let level = Confirm::parse(r.get(1)).unwrap_or(Confirm::Second);
+        t.confirm.insert(r.get(0), level);
+    }
+    Ok(t)
+}
+
+async fn connect(st: &ApiState) -> Result<Client, String> {
+    let Some(conn) = &st.config_conn else {
+        return Err("no configuration database ([config_db]) configured".into());
+    };
+    let mut c = ferrum_historian::connect(conn)
+        .await
+        .map_err(|e| e.to_string())?;
+    migrate(&mut c).await.map_err(|e| e.to_string())?;
+    Ok(c)
+}
+
+/// Read the rights now and every [`crate::users::REFRESH`].
+pub fn spawn_refresh(st: St) {
+    if st.config_conn.is_none() {
+        return;
+    }
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(crate::users::REFRESH);
+        let mut client: Option<Client> = None;
+        let mut warned = false;
+        loop {
+            tick.tick().await;
+            if client.as_ref().is_none_or(|c| c.is_closed()) {
+                client = connect(&st).await.ok();
+            }
+            let result = match &client {
+                Some(c) => read(c).await.map_err(|e| e.to_string()),
+                None => Err("configuration database unavailable".into()),
+            };
+            match result {
+                Ok(t) => {
+                    st.rights.set(t);
+                    warned = false;
+                }
+                Err(e) => {
+                    client = None;
+                    if !warned {
+                        warn!(error = %e, "rights not read; the last known ones stay in force");
+                        warned = true;
+                    }
+                }
+            }
+        }
+    });
+}
+
+/// Drop the exceptions of a deleted user, so that a new account with the same name does
+/// not inherit them.
+pub async fn forget_user(st: &ApiState, name: &str) -> Result<(), String> {
+    let c = connect(st).await?;
+    c.execute(
+        "DELETE FROM operate_right WHERE principal_kind = 'user' AND principal = $1",
+        &[&name],
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    st.rights.set(read(&c).await.map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+pub fn routes() -> Router<St> {
+    Router::new()
+        .route("/rights", get(page))
+        .route("/api/rights", get(overview))
+        .route("/api/rights/save", post(save))
+        .route("/api/rights/me", get(me))
+}
+
+async fn page(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Engineer) {
+        return r;
+    }
+    Html(include_str!("../web/rights.html")).into_response()
+}
+
+/// Every known function with the number of tags that use it.
+fn functions(st: &ApiState, t: &Table) -> BTreeMap<String, usize> {
+    let mut out: BTreeMap<String, usize> = BUILT_IN.iter().map(|f| (f.to_string(), 0)).collect();
+    if let Ok(tags) = st.live.tags.read() {
+        for f in tags.values().filter_map(|i| i.function()) {
+            *out.entry(f.to_string()).or_default() += 1;
+        }
+    }
+    let named = t
+        .roles
+        .keys()
+        .map(|(_, f)| f)
+        .chain(t.users.values().flat_map(BTreeMap::keys))
+        .chain(t.confirm.keys());
+    for f in named {
+        out.entry(f.clone()).or_default();
+    }
+    out
+}
+
+async fn overview(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Engineer) {
+        return r;
+    }
+    let mut users: BTreeMap<String, Role> = st.auth.all_users().into_iter().collect();
+    let t = match &st.config_conn {
+        None => st.rights.table(),
+        Some(_) => {
+            let c = match connect(&st).await {
+                Ok(c) => c,
+                Err(e) => return (StatusCode::SERVICE_UNAVAILABLE, e).into_response(),
+            };
+            match read(&c).await {
+                Ok(t) => t,
+                Err(e) => {
+                    return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
+                }
+            }
+        }
+    };
+    users.retain(|_, r| *r >= Role::Operator);
+    let list: Vec<_> = functions(&st, &t)
+        .into_iter()
+        .map(|(name, tags)| {
+            json!({
+                "name": name,
+                "tags": tags,
+                "confirm": t.confirm.get(&name).copied().unwrap_or_default(),
+                "operator": t.role(Role::Operator, &name),
+                "engineer": t.role(Role::Engineer, &name),
+            })
+        })
+        .collect();
+    Json(json!({
+        "functions": list,
+        "users": users.iter().map(|(n, r)| json!({ "name": n, "role": r })).collect::<Vec<_>>(),
+        "exceptions": t.users,
+        "simulation": st.live.simulation,
+        "editable": st.config_conn.is_some(),
+    }))
+    .into_response()
+}
+
+async fn me(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    let Some((user, role)) = identify(&st, &headers) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let list: BTreeMap<String, serde_json::Value> = functions(&st, &st.rights.table())
+        .into_keys()
+        .map(|f| {
+            let v = json!({
+                "allowed": st.rights.allowed(&user, role, &f),
+                "confirm": st.rights.confirm(&f),
+            });
+            (f, v)
+        })
+        .collect();
+    Json(json!({ "user": user, "simulation": st.live.simulation, "functions": list }))
+        .into_response()
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SaveReq {
+    #[serde(default)]
+    rights: Vec<RightChange>,
+    #[serde(default)]
+    confirm: Vec<ConfirmChange>,
+    #[serde(default)]
+    comment: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RightChange {
+    /// `operator` or `engineer`; or `user`.
+    #[serde(default)]
+    role: Option<Role>,
+    #[serde(default)]
+    user: Option<String>,
+    function: String,
+    /// `null`: back to the default of the role.
+    allowed: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConfirmChange {
+    function: String,
+    confirm: Confirm,
+}
+
+async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>) -> Response {
+    let me = match require(&st, &headers, Role::Engineer) {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let names: BTreeSet<&str> = req
+        .rights
+        .iter()
+        .map(|r| r.function.as_str())
+        .chain(req.confirm.iter().map(|c| c.function.as_str()))
+        .collect();
+    if let Some(bad) = names.iter().find(|f| !valid_function(f)) {
+        return (StatusCode::BAD_REQUEST, format!("invalid function `{bad}`")).into_response();
+    }
+    let known: BTreeMap<String, Role> = st.auth.all_users().into_iter().collect();
+    for r in &req.rights {
+        let ok = match (&r.role, &r.user) {
+            (Some(Role::Viewer), None) | (None, None) | (Some(_), Some(_)) => false,
+            (Some(_), None) => true,
+            // Taking an exception away is fine for an account that is gone or disabled.
+            (None, Some(u)) => known.contains_key(u) || r.allowed.is_none(),
+        };
+        if !ok {
+            return (
+                StatusCode::BAD_REQUEST,
+                "choose operator, engineer or a user",
+            )
+                .into_response();
+        }
+    }
+    match store(&st, &me, &req).await {
+        Ok(events) => {
+            for e in events {
+                let e = match &req.comment {
+                    Some(c) if !c.trim().is_empty() => e.comment(c.clone()),
+                    _ => e,
+                };
+                st.audit.record(e).await;
+            }
+            Json(json!({ "ok": true })).into_response()
+        }
+        Err(e) => (StatusCode::SERVICE_UNAVAILABLE, e).into_response(),
+    }
+}
+
+/// Save the changes in one transaction. Returns an audit event per real change.
+async fn store(st: &ApiState, me: &str, req: &SaveReq) -> Result<Vec<AuditEvent>, String> {
+    let mut c = connect(st).await?;
+    let err = |e: tokio_postgres::Error| e.to_string();
+    let old = read(&c).await.map_err(err)?;
+    let tx = c.transaction().await.map_err(err)?;
+    let mut events = Vec::new();
+    for r in &req.rights {
+        let (kind, who, before) = match (&r.role, &r.user) {
+            (Some(role), _) => (
+                "role",
+                role.as_str(),
+                old.roles.get(&(*role, r.function.clone())).copied(),
+            ),
+            (None, Some(u)) => (
+                "user",
+                u.as_str(),
+                old.users.get(u).and_then(|f| f.get(&r.function)).copied(),
+            ),
+            (None, None) => continue,
+        };
+        if before == r.allowed {
+            continue;
+        }
+        match r.allowed {
+            Some(a) => {
+                tx.execute(
+                    "INSERT INTO operate_right (principal_kind, principal, function, allowed, changed_by)
+                     VALUES ($1, $2, $3, $4, $5)
+                     ON CONFLICT (principal_kind, principal, function)
+                     DO UPDATE SET allowed = $4, changed_by = $5, changed_at = now()",
+                    &[&kind, &who, &r.function, &a, &me],
+                )
+                .await
+            }
+            None => {
+                tx.execute(
+                    "DELETE FROM operate_right WHERE principal_kind = $1 AND principal = $2 AND function = $3",
+                    &[&kind, &who, &r.function],
+                )
+                .await
+            }
+        }
+        .map_err(err)?;
+        events.push(
+            AuditEvent::new(Category::Security, "right_changed", me)
+                .object(format!("{kind}:{who}"))
+                .attribute(r.function.clone())
+                .change(before.map(|b| json!(b)), r.allowed.map(|b| json!(b))),
+        );
+    }
+    for f in &req.confirm {
+        let before = old.confirm.get(&f.function).copied().unwrap_or_default();
+        if before == f.confirm {
+            continue;
+        }
+        tx.execute(
+            "INSERT INTO operate_function (function, confirm, changed_by) VALUES ($1, $2, $3)
+             ON CONFLICT (function) DO UPDATE SET confirm = $2, changed_by = $3, changed_at = now()",
+            &[&f.function, &f.confirm.as_str(), &me],
+        )
+        .await
+        .map_err(err)?;
+        events.push(
+            AuditEvent::new(Category::Security, "confirmation_changed", me)
+                .attribute(f.function.clone())
+                .change(Some(json!(before)), Some(json!(f.confirm))),
+        );
+    }
+    tx.commit().await.map_err(err)?;
+    st.rights.set(read(&c).await.map_err(err)?);
+    Ok(events)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exceptions_win_from_the_role() {
+        let r = Rights::new(false);
+        assert!(r.allowed("jan", Role::Operator, "valve.operate"));
+        assert!(!r.allowed("jan", Role::Viewer, "valve.operate"));
+        assert!(!r.allowed("jan", Role::Operator, "mode.service"));
+        assert!(r.allowed("piet", Role::Engineer, "mode.service"));
+
+        let mut t = Table::default();
+        t.roles
+            .insert((Role::Operator, "valve.operate".into()), false);
+        t.users
+            .entry("jan".into())
+            .or_default()
+            .insert("valve.operate".into(), true);
+        t.users
+            .entry("kijker".into())
+            .or_default()
+            .insert("valve.operate".into(), true);
+        t.confirm.insert("valve.operate".into(), Confirm::Password);
+        r.set(t);
+        assert!(r.allowed("jan", Role::Operator, "valve.operate"));
+        assert!(!r.allowed("piet", Role::Operator, "valve.operate"));
+        // A viewer stays a viewer, also with an exception from when it was an operator.
+        assert!(!r.allowed("kijker", Role::Viewer, "valve.operate"));
+        assert_eq!(r.confirm("valve.operate"), Confirm::Password);
+        assert_eq!(r.confirm("motor.operate"), Confirm::None);
+    }
+
+    #[test]
+    fn nobody_operates_before_the_rights_are_read() {
+        let r = Rights::new(true);
+        assert!(!r.allowed("piet", Role::Engineer, "valve.operate"));
+        r.set(Table::default());
+        assert!(r.allowed("piet", Role::Engineer, "valve.operate"));
+    }
+}

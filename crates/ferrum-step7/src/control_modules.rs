@@ -6,7 +6,9 @@
 //! and so on. The command DBs (`Valve_C`, ...) and the parameter DBs (`Valve_Par_...`)
 //! use the same tag; parameters come from [`crate::params`].
 //!
-//! [`convert`] makes one template per kind and one object per device, all read-only.
+//! [`convert`] makes one template per kind and one object per device. The status is
+//! read-only; valves and motors also get the commands of [`crate::commands`], which work
+//! in a simulation environment only.
 //! The attributes that the built-in symbols and faceplates read (`IsOpen`, `IsDicht`,
 //! `Open`, `Storing`, `Draait`, `Signaal`, `PV`, the markers `Hand`, `Simulatie`,
 //! `Onderdrukt`) are mapped onto the status bits; the other attributes keep
@@ -19,6 +21,7 @@ use ferrum_model::{Attribute, AttributeOverride, EquipmentLevel, Instance, TagRo
 use serde::Serialize;
 
 use crate::awl::DbLayout;
+use crate::commands::{self, CommandDb, Commands};
 use crate::units::Options;
 
 /// Attribute name, member in the status struct, type, role, historize, description.
@@ -38,6 +41,7 @@ pub struct Kind {
     pub template: &'static str,
     pub description: &'static str,
     specs: &'static [Spec],
+    commands: Option<&'static CommandDb>,
 }
 
 const B: DataType = DataType::Bool;
@@ -381,48 +385,56 @@ pub const KINDS: &[Kind] = &[
         template: "TP_Klep",
         description: "Valve (status struct _STD_Valve_Stat)",
         specs: VALVE,
+        commands: Some(&commands::VALVE),
     },
     Kind {
         db: "Motor_S",
         template: "TP_Motor",
         description: "Motor or pump (status struct _STD_Motor_Stat)",
         specs: MOTOR,
+        commands: Some(&commands::MOTOR),
     },
     Kind {
         db: "AI_S",
         template: "TP_AI",
         description: "Analog input (status struct _STD_AI_Stat)",
         specs: ANALOG,
+        commands: None,
     },
     Kind {
         db: "AO_S",
         template: "TP_AO",
         description: "Analog output (status struct _STD_AO_Stat)",
         specs: ANALOG,
+        commands: None,
     },
     Kind {
         db: "DI_S",
         template: "TP_DI",
         description: "Digital input (status struct _STD_DI_Stat)",
         specs: DIGITAL,
+        commands: None,
     },
     Kind {
         db: "DO_S",
         template: "TP_DO",
         description: "Digital output (status struct _STD_DO_Stat)",
         specs: DIGITAL,
+        commands: None,
     },
     Kind {
         db: "PID_S",
         template: "TP_PID",
         description: "PID controller (status struct _STD_PID_Stat)",
         specs: PID,
+        commands: None,
     },
     Kind {
         db: "FQ_S",
         template: "TP_FQ",
         description: "Flow totaliser (status struct _STD_FQ_Stat)",
         specs: FQ,
+        commands: None,
     },
 ];
 
@@ -559,6 +571,10 @@ pub fn convert(dbs: &[DbLayout], opts: &Options) -> Conversion {
             a.description = (*desc).into();
             t = t.attr(a);
         }
+        let commands = kind.commands.and_then(|c| Commands::find(dbs, c));
+        if let Some(c) = &commands {
+            t = c.template(t);
+        }
         out.templates.push(t);
 
         for tag in order {
@@ -593,6 +609,9 @@ pub fn convert(dbs: &[DbLayout], opts: &Options) -> Conversion {
                     Some(w) if w != templ => set_io(&mut i, name, w),
                     _ => {}
                 }
+            }
+            if let Some(c) = &commands {
+                i = c.instance(i, tag);
             }
             if incomplete {
                 rep.incomplete.push(name.clone());

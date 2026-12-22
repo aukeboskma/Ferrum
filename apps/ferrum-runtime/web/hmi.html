@@ -135,6 +135,7 @@
 </dialog>
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/operate.js"></script>
 <script src="/trend-embed.js"></script>
 <script src="/hmi/render.js"></script>
 <script src="/hmi/symbols.js"></script>
@@ -184,6 +185,8 @@ const ctx = {
   alarms: obj => alarmsByObj.get(obj) || [],
   selected: obj => openFps.has(obj),
   stepText: (obj, step) => stepText(obj, step),
+  can: (tag, value) => FerrumOperate.can(tags.get(tag), value),
+  why: (tag, value) => FerrumOperate.why(tags.get(tag), value),
   layerVisible: l => layerOn.has(l.id) ? layerOn.get(l.id) : l.visible !== false,
 };
 
@@ -290,8 +293,9 @@ function showMenu(e, x, y) {
   const menu = (fp?.menu || []).concat(e.menu || []);
   if (menu.length) m.appendChild(document.createElement('hr'));
   for (const it of menu) {
-    const ok = info.can_write && H.test(it.enabledWhen, e.object, ctx);
-    item(H.L(it, 'text'), () => write(H.tagOf(e.object, it.attr), it.value, { text: H.L(it, 'text'), confirm: !!it.confirm, obj: e.object }), !ok);
+    const still = () => H.test(it.enabledWhen, e.object, ctx);
+    const ok = info.can_write && ctx.can(H.tagOf(e.object, it.attr), it.value) && still();
+    item(H.L(it, 'text'), () => write(H.tagOf(e.object, it.attr), it.value, { text: H.L(it, 'text'), confirm: !!it.confirm, obj: e.object, still }), !ok);
   }
   m.appendChild(document.createElement('hr'));
   const tr = [...tags.keys()].filter(t => t.startsWith(e.object + '.'));
@@ -350,21 +354,14 @@ function generic(obj) {
   return { title: '{object}', sections: [{ title: T('hmi.values'), controls }, { title: T('hmi.alarms'), controls: [{ id: 'ga', type: 'alarms' }] }] };
 }
 
-// ---- writes: always through /api/write, which checks the role and audits ----
-function write(tag, value, o) {
-  const go = async comment => {
-    const via = [o.fp ? 'faceplate ' + o.fp : 'process display', docName ? 'display ' + docName : ''].filter(Boolean).join(' · ');
-    await api('/api/write', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tag, value, comment, via: `${via} · ${o.text}` }) });
-    toast(T('hmi.sent', { what: o.text }));
-  };
-  if (!o.confirm) { go('').catch(e => toast(`${o.text}: ${e.message}`)); return; }
-  $('#dlg-title').textContent = o.text; $('#dlg-sub').textContent = `${tag} ← ${value}`;
-  $('#dlg-comment').value = ''; $('#dlg-err').textContent = ''; $('#dlg').showModal();
-  $('#dlg-form').onsubmit = async ev => {
-    if (ev.submitter?.value !== 'ok') return;
-    ev.preventDefault();
-    try { await go($('#dlg-comment').value); $('#dlg').close(); } catch (e) { $('#dlg-err').textContent = e.message; }
-  };
+// ---- writes: /operate.js asks for the confirmation, the runtime checks and audits ----
+async function write(tag, value, o) {
+  const via = [o.fp ? 'faceplate ' + o.fp : 'process display', docName ? 'display ' + docName : '', o.text].filter(Boolean).join(' · ');
+  const t = tags.get(tag);
+  try {
+    if (!t) throw new Error(T('operate.no_tag'));
+    if (await FerrumOperate.send(t, value, { text: o.text, ask: o.confirm, still: o.still, via })) toast(T('hmi.sent', { what: o.text }));
+  } catch (e) { toast(`${o.text}: ${e.message}`); }
 }
 
 // ---- live data ----
@@ -397,7 +394,7 @@ async function start() {
     const [tl, ol, lst, lb] = await Promise.all([api('/api/tags'), api('/api/objects').catch(() => []), api('/api/hmi/list'), api('/api/hmi/library' + (preview ? '?drafts=1' : ''))]);
     tl.forEach(t => tags.set(t.name, t)); ol.forEach(o => objects.set(o.name, o));
     docs = lst.docs.filter(d => d.kind !== 'display' || !d.templates?.length); lib = lb;
-    await loadStepTexts();
+    await Promise.all([loadStepTexts(), FerrumOperate.init()]);
     renderList();
     const want = q.get('d') || docs.find(d => d.kind === 'display' && d.released)?.name;
     if (want) await open(want, preview || undefined);

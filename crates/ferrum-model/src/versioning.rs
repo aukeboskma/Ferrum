@@ -196,6 +196,7 @@ pub fn instance_change(
                     || a.description != b.description
                     || a.description_i18n != b.description_i18n
                     || a.access != b.access
+                    || a.operate != b.operate
                 {
                     acc.add(
                         ChangeKind::Patch,

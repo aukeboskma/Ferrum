@@ -106,6 +106,7 @@
   <a href="/hmi/edit" style="margin-right:12px" data-i18n="nav.edit_displays">Edit process displays</a>
   <a href="/io" style="margin-right:12px;white-space:nowrap" data-i18n="nav.io">I/O list</a>
   <a href="/parameters" style="margin-right:12px" data-i18n="nav.parameters">Parameters</a>
+  <a href="/rights" style="margin-right:12px" data-i18n="nav.rights">Rights</a>
   <a href="/users" style="margin-right:12px" data-i18n="nav.users">Users</a>
   <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
   <span class="meta" id="who"></span><span id="lang"></span>
@@ -345,7 +346,7 @@ function templateForm(t) {
       <td><select data-f="type">${TYPES.map(([v, l]) => opt(v, tv, l)).join('')}</select>
           <input data-f="strlen" class="num" type="number" min="1" max="254" value="${isStr ? a.data_type.STRING : 20}" ${isStr ? '' : 'hidden'} title="${esc(T('eng.strlen'))}"></td>
       <td><input data-f="io" value="${esc(a.io || '')}" placeholder="${esc(T('eng.eg_address'))}" style="min-width:170px"></td>
-      <td><select data-f="access">${opt('read', a.access, T('eng.read'))}${opt('read_write', a.access, T('eng.read_write'))}</select></td>
+      <td><select data-f="access">${opt('read', a.access, T('eng.read'))}${opt('read_write', a.access, T('eng.read_write'))}${opt('simulation', a.access, T('eng.read_write_sim'))}</select>${operateButton(a, i)}</td>
       <td><input data-f="unit" value="${esc(a.unit || '')}" class="num"></td>
       <td style="text-align:center"><input data-f="historize" type="checkbox" ${a.historize ? 'checked' : ''}></td>
       <td><input data-f="log_deadband" class="num" type="number" step="any" min="0" value="${a.log_deadband ?? ''}"></td>
@@ -630,7 +631,7 @@ async function loadTags(name) {
   try {
     const t = await api(`/api/eng/tags?instance=${encodeURIComponent(name)}`);
     el.classList.remove('muted');
-    el.innerHTML = `<p class="muted" style="margin:0 0 6px">${esc(T('eng.path', { path: t.path }))}</p><div class="wide"><table><thead><tr><th>${T('eng.col.tag')}</th><th>${T('eng.col.type')}</th><th>${T('eng.f.plc')}</th><th>${T('eng.col.address')}</th><th>${T('eng.col.access')}</th><th>${T('eng.col.log')}</th><th>${T('eng.col.deadband')}</th><th>${T('eng.col.mqtt_topic')}</th><th>${T('eng.col.scan_group')}</th><th>${T('eng.col.alarms')}</th></tr></thead><tbody>${t.tags.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.data_type)}</td><td>${esc(x.device || '–')}</td><td><code>${esc(x.address || '–')}</code>${x.io_tag ? ` <span class="muted">@${esc(x.io_tag)}</span>` : ''}</td><td>${T(x.access === 'read_write' ? 'eng.access_rw' : 'eng.access_r')}</td><td>${x.historize ? T('common.yes') : ''}</td><td>${x.log_deadband ?? ''}</td><td>${x.mqtt_topic ? `<code>${esc(x.mqtt_topic)}</code>${x.publish_deadband ? ` (±${x.publish_deadband})` : ''}` : ''}</td><td>${esc(x.scan_group)}</td><td>${x.alarms || ''}</td></tr>`).join('')}</tbody></table></div>`;
+    el.innerHTML = `<p class="muted" style="margin:0 0 6px">${esc(T('eng.path', { path: t.path }))}</p><div class="wide"><table><thead><tr><th>${T('eng.col.tag')}</th><th>${T('eng.col.type')}</th><th>${T('eng.f.plc')}</th><th>${T('eng.col.address')}</th><th>${T('eng.col.access')}</th><th>${T('eng.col.log')}</th><th>${T('eng.col.deadband')}</th><th>${T('eng.col.mqtt_topic')}</th><th>${T('eng.col.scan_group')}</th><th>${T('eng.col.alarms')}</th></tr></thead><tbody>${t.tags.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.data_type)}</td><td>${esc(x.device || '–')}</td><td><code>${esc(x.address || '–')}</code>${x.io_tag ? ` <span class="muted">@${esc(x.io_tag)}</span>` : ''}</td><td>${x.access === 'simulation' ? T('eng.access_sim') : T(x.access === 'read_write' ? 'eng.access_rw' : 'eng.access_r')}</td><td>${x.historize ? T('common.yes') : ''}</td><td>${x.log_deadband ?? ''}</td><td>${x.mqtt_topic ? `<code>${esc(x.mqtt_topic)}</code>${x.publish_deadband ? ` (±${x.publish_deadband})` : ''}` : ''}</td><td>${esc(x.scan_group)}</td><td>${x.alarms || ''}</td></tr>`).join('')}</tbody></table></div>`;
   } catch (e) { el.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 }
 
@@ -964,6 +965,7 @@ document.addEventListener('click', ev => {
   } catch (e) { $('#editor').innerHTML = `<div class="pad err" style="white-space:pre-wrap">${esc(e.message)}</div>`; }
 })();
 </script>
+<script src="/eng/operate.js"></script>
 <script src="/ide/frame.js"></script>
 </body>
 </html>

@@ -42,6 +42,7 @@
   "eng": {
     "access_r": "R",
     "access_rw": "R/W",
+    "access_sim": "Sim",
     "add": "Add",
     "add_attr": "+ Attribute",
     "add_group": "+ Group",
@@ -313,6 +314,22 @@
       "one": "{count} tag",
       "other": "{count} tags"
     },
+    "operate": {
+      "bad_function": "A function name has lower case letters, digits, dot, dash or underscore.",
+      "bad_value": "Every allowed value needs a value.",
+      "button": "Security",
+      "confirm": "Confirmation",
+      "function": "Function (right)",
+      "help": "Who has the function is set on the page Rights. There a stricter confirmation can be required too.",
+      "release": "{attr} will also be written to a real PLC once this template is saved and deployed. Are you sure the command has been checked against the PLC program?",
+      "status": "Attribute that shows the result (audit trail)",
+      "text": "Name",
+      "tip": "Right, confirmation and allowed values",
+      "title": "Operating {attr}",
+      "value": "Value",
+      "values": "Allowed values",
+      "values_help": "Empty: every value. Otherwise only these can be written, each with its own confirmation."
+    },
     "ov_alarms_own": {
       "one": "own: {count}",
       "other": "own: {count}"
@@ -343,6 +360,7 @@
     "raw_help": "Raw definition. Version numbers are calculated on save.",
     "read": "read",
     "read_write": "read/write",
+    "read_write_sim": "read/write, simulation only",
     "remove_attr": "Remove attribute",
     "remove_script": "Remove script",
     "running_v": "running v{version}",
@@ -1448,6 +1466,7 @@
     "operate": "Operate",
     "operator_screen": "Operator screen",
     "parameters": "Parameters",
+    "rights": "Rights",
     "trend": "Trend",
     "users": "Users"
   },
@@ -1470,6 +1489,27 @@
     "scripts": "Scripts",
     "search": "Search",
     "title": "Objects"
+  },
+  "operate": {
+    "execute": "Execute",
+    "info_password": "Critical command: enter your password again.",
+    "info_second": "Critical command: enter your own password and have a second person confirm.",
+    "level": {
+      "confirm": "confirm in a dialog",
+      "none": "no confirmation",
+      "password": "own password",
+      "second": "own password and a second person"
+    },
+    "no_right": "You do not have the right for this ({function}).",
+    "no_tag": "This command is not connected to the PLC.",
+    "not_allowed": "This value is not an allowed command.",
+    "own_password": "Password of {user}",
+    "password": "Password",
+    "read_only": "This value is read-only.",
+    "second": "Second person",
+    "sim_only": "Operating works in a simulation environment only. For the real PLC it is blocked.",
+    "state_changed": "The state has changed in the meantime; the command was not sent.",
+    "user": "User name"
   },
   "params": {
     "title": "Parameters",
@@ -1522,6 +1562,38 @@
       "address": "Address",
       "description": "Description"
     }
+  },
+  "rights": {
+    "add_user": "Add exception for user",
+    "as_role": "as role",
+    "col": {
+      "confirm": "Confirmation at least",
+      "confirm_tip": "A command can ask for more by itself, never for less than this.",
+      "function": "Function",
+      "tags": "Tags"
+    },
+    "comment": "Reason (audit trail)",
+    "env_real": "This environment talks to real PLCs. Commands that are released for simulation only are refused here, whatever the rights say.",
+    "env_simulation": "Simulation environment: commands go to the simulated PLC, never to a real one.",
+    "fn": {
+      "alarm_ack": "Acknowledge alarms",
+      "alarm_shelve": "Shelve alarms",
+      "fault_reset": "Reset faults",
+      "mode_manual": "Automatic / manual",
+      "mode_service": "Suppress alarms, simulate feedback",
+      "motor_operate": "Operate motors and pumps",
+      "phase_command": "Phases: start, hold, stop",
+      "valve_operate": "Operate valves",
+      "value_write": "Other values and setpoints",
+      "xfer_command": "Transfers: request, start, stop"
+    },
+    "gone": "no active account",
+    "help": "A role has a function or not. A user can get an exception, which wins from the role. Viewers never operate.",
+    "matrix": "Who may operate what",
+    "no": "no",
+    "title": "Rights",
+    "undo": "Undo",
+    "yes": "yes"
   },
   "session": {
     "title": "Log in to continue",
