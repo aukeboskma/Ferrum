@@ -271,6 +271,7 @@
 
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/trend-embed.js"></script>
 <script src="/hmi/render.js"></script>
 <script src="/hmi/symbols.js"></script>
 <script>
@@ -496,7 +497,7 @@ $('#l-add').onclick = () => { checkpoint(); const id = uid('l'); doc.layers.push
 
 const TOOLS = kind => kind === 'symbol'
   ? [['select', T('hmie.tool.select')], ['line', T('hmie.tool.line')], ['polygon', T('hmie.tool.polygon')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')]]
-  : [['select', T('hmie.tool.select')], ['line', T('hmie.tool.pipe')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')], ['value', T('hmie.t.value')], ['bar', T('hmie.t.bar')], ['button', T('hmi.button')], ['card', T('hmie.t.card')], ['image', T('hmie.t.image')]];
+  : [['select', T('hmie.tool.select')], ['line', T('hmie.tool.pipe')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')], ['value', T('hmie.t.value')], ['bar', T('hmie.t.bar')], ['trend', T('nav.trend')], ['button', T('hmi.button')], ['card', T('hmie.t.card')], ['image', T('hmie.t.image')]];
 function renderTools() {
   const box = $('#tools'); box.textContent = '';
   for (const [t, label] of TOOLS(kind)) box.append(h('button', { class: t === tool ? 'on' : '', onclick: () => setTool(t) }, label));
@@ -692,7 +693,7 @@ svgEl.addEventListener('pointerdown', ev => {
     } else drawing.points.push(drawing.points[drawing.points.length - 1].slice());
     drawPreview(); return;
   }
-  if (['rect', 'ellipse', 'text', 'value', 'bar', 'button', 'card'].includes(tool)) { drag = { mode: 'create', x0: snapG(x), y0: snapG(y), x1: snapG(x), y1: snapG(y) }; return; }
+  if (['rect', 'ellipse', 'text', 'value', 'bar', 'trend', 'button', 'card'].includes(tool)) { drag = { mode: 'create', x0: snapG(x), y0: snapG(y), x1: snapG(x), y1: snapG(y) }; return; }
   const t = ev.target;
   if (t.dataset.vertex !== undefined) { const e = items().find(i => sel.has(i.id)); checkpoint(); drag = { mode: 'vertex', e, i: +t.dataset.vertex }; return; }
   if (t.dataset.handle) { const e = items().find(i => sel.has(i.id)); checkpoint(); drag = { mode: 'resize', e, hd: t.dataset.handle, b: H.bbox(e), x0: x, y0: y, ratio: (e.w || 1) / (e.h || 1) }; return; }
@@ -778,6 +779,7 @@ svgEl.addEventListener('pointerup', ev => {
       case 'text': e = { type: 'text', x: d.x0, y: d.y0, text: T('hmie.t.text'), size: S ? 10 : 16, color: H.C.text }; break;
       case 'value': e = { type: 'value', tag: '', x, y, w: small ? 90 : w, h: small ? 24 : hh, size: 14, format: '{value} {unit}', align: 'end' }; break;
       case 'bar': e = { type: 'bar', tag: '', x, y, w: small ? 16 : w, h: small ? 100 : hh, min: 0, max: 100 }; break;
+      case 'trend': e = { type: 'trend', tags: [], x, y, w: small ? 420 : w, h: small ? 220 : hh, span_s: 3600 }; break;
       case 'button': e = { type: 'button', text: T('hmi.button'), x, y, w: small ? 120 : w, h: small ? 32 : hh, action: { type: 'display', target: '' } }; break;
       case 'card': e = defaultCard(null, x, y, small ? 0 : w); break;
     }
@@ -1048,7 +1050,7 @@ function renderProps() {
     return;
   }
   const e = list[0];
-  const typeName = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), button: T('hmi.button'), card: T('hmie.t.card') }[e.type];
+  const typeName = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), trend: T('nav.trend'), button: T('hmi.button'), card: T('hmie.t.card') }[e.type];
   box.append(h('h4', {}, typeName + (e.object ? ' · ' + e.object : '')));
   const add = (f, help) => box.append(...field(e, f, redraw, help));
   if (kind === 'display') add(['name', T('hmie.name'), 'text', { placeholder: elementName(Object.assign({}, e, { name: undefined })) }]);
@@ -1122,6 +1124,17 @@ function renderProps() {
       if (kind === 'display') add(['label.layer', T('hmie.on_layer'), 'select', [['', T('hmie.same_as_value')]].concat(doc.layers.map(l => [l.id, l.name]))]);
       break;
     case 'card': cardProps(box, e, add); break;
+    case 'trend': {
+      box.append(h('h4', {}, T('hmie.trend.pens')));
+      add(['object', T('eng.col.object'), 'text', { list: 'dl-obj' }], T('hmie.trend.object_help'));
+      const t = h('input', { value: (e.tags || []).join(', '), list: e.object ? attrList(e.object) : 'dl-tag', placeholder: e.object ? 'Level, Temp' : 'TA111100.Level' });
+      t.onchange = () => { checkpoint(); e.tags = t.value.split(',').map(s => s.trim()).filter(Boolean); draw(); updateState(); };
+      box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.trend.tags')), t));
+      add(['step', T('hmie.trend.step'), 'text', { list: e.object ? attrList(e.object) : 'dl-tag', placeholder: 'Prod_StepNo' }], T('hmie.trend.step_help'));
+      add(['span_s', T('hmie.trend.span'), 'select', trendSpans()]);
+      add(['live', T('hmie.trend.live'), 'check', { defaultOn: true }]);
+      break;
+    }
     case 'bar':
       add(['tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); add(['min', T('trend.col.min'), 'num']); add(['max', T('trend.col.max'), 'num']);
       add(['orient', 'Richting', 'select', [['vertical', 'staand'], ['horizontal', 'liggend']]]);
@@ -1405,12 +1418,14 @@ function newControl(type) {
     case 'interlocks': return { id, type, label: T('hmie.ct.interlocks'), items: [{ text: T('hmie.il.estop'), when: [{ attr: 'NoodstopOk', op: '==', value: true }] }] };
     case 'routes': return { id, type, label: T('hmie.rt.source'), pattern: '*_{object}_Xfer', select: 'Gevraagd', prio: 'Volgorde', active: 'Actief', available: [{ attr: 'Vrij', op: '==', value: true }] };
     case 'phaselist': return { id, type, phases: [{ label: T('hmie.rt.production'), stateAttr: 'FaseStatus', commandAttr: 'FaseCommando', interlocks: [] }], states: clone(H.ISA88_STATES), commands: clone(H.ISA88_COMMANDS) };
-    case 'trend': return { id, type, label: T('nav.trend'), attrs: [] };
+    case 'trend': return { id, type, inline: true, attrs: [], span_s: 3600 };
     case 'text': return { id, type, text: '' };
     case 'alarms': return { id, type, label: T('hmi.alarms') };
     default: return { id, type, label: T('hmie.t.value'), attr: '' };
   }
 }
+// Periods of an embedded trend (faceplate Graph tab, trend element).
+function trendSpans() { const o = [3600, 28800, 86400, 604800].map(v => [String(v), v < 86400 ? T('trend.embed.hours', { count: v / 3600 }) : T('trend.embed.days', { count: v / 86400 })]); o.numeric = true; o.default = '3600'; return o; }
 function controlEditor(sec, c, ci, re) {
   const obj = fpPreviewObj(); const al = attrList(obj);
   const g = (target, spec, help) => { const [row, hp] = field(target, spec, () => renderFpPreview(), help); return hp ? [row.firstChild, h('div', {}, row.lastChild, hp)] : [row.firstChild, row.lastChild]; };
@@ -1428,7 +1443,9 @@ function controlEditor(sec, c, ci, re) {
     case 'trend': {
       const t = h('input', { value: (c.attrs || []).join(', '), list: al, placeholder: 'Temp, Niveau' });
       t.onchange = () => { checkpoint(); c.attrs = t.value.split(',').map(s => s.trim()).filter(Boolean); renderFpPreview(); updateState(); };
-      grid.append(h('label', {}, 'Attributen'), t); break;
+      grid.append(h('label', {}, T('hmie.trend.attrs')), t, ...g(c, ['inline', T('hmie.trend.inline'), 'check']));
+      if (c.inline) grid.append(...g(c, ['step', T('hmie.trend.step'), 'text', { list: al, placeholder: 'Prod_StepNo' }], T('hmie.trend.step_help')), ...g(c, ['span_s', T('hmie.trend.span'), 'select', trendSpans()]), ...g(c, ['height', T('hmie.trend.height'), 'num', { placeholder: '200' }]));
+      break;
     }
     case 'state': {
       grid.append(h('label', {}, T('hmie.texts')), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, T('hmie.when')), h('th', {}, T('hmie.t.text')), h('th', {}, T('hmie.color')), h('th', {})),

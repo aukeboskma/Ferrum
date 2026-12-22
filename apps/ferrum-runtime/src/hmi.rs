@@ -140,7 +140,7 @@ impl DocKind {
 
 /// Element types a display (or symbol) may contain.
 const ELEMENT_TYPES: &[&str] = &[
-    "rect", "ellipse", "line", "text", "image", "symbol", "value", "bar", "button", "card",
+    "rect", "ellipse", "line", "text", "image", "symbol", "value", "bar", "button", "card", "trend",
 ];
 /// Element types allowed inside a symbol.
 const SYMBOL_SHAPES: &[&str] = &["rect", "ellipse", "line", "text"];

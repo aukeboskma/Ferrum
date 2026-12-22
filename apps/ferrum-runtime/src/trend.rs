@@ -3,6 +3,7 @@
 //! | Route                    | Role   | What                                                  |
 //! |--------------------------|--------|-------------------------------------------------------|
 //! | `GET /trend`             | viewer | Trend screen                                          |
+//! | `GET /trend-embed.js`    | viewer | Compact trend for faceplates and process displays     |
 //! | `GET /api/trend/tags`    | viewer | Every historised tag with its kind (how to draw it)   |
 //! | `GET /api/trend/data`    | viewer | Several pens in one call, sized to the screen width   |
 //! | `GET /api/trend/batches` | viewer | Batches and their steps from `batch_event`            |
@@ -24,7 +25,7 @@
 use crate::api::{require, ApiState};
 use crate::auth::Role;
 use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, put};
 use axum::{Json, Router};
@@ -50,6 +51,7 @@ const RAW_LIMIT: i64 = 20_000;
 pub fn routes() -> Router<St> {
     Router::new()
         .route("/trend", get(page))
+        .route("/trend-embed.js", get(embed_js))
         .route("/api/trend/tags", get(tags))
         .route("/api/trend/data", get(data))
         .route("/api/trend/batches", get(batches))
@@ -66,6 +68,18 @@ async fn page(State(st): State<St>, headers: HeaderMap) -> Response {
         return r;
     }
     Html(include_str!("../web/trend.html")).into_response()
+}
+
+/// Compact trend for faceplates and process displays (`window.FerrumTrend`).
+async fn embed_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/trend-embed.js"),
+    )
+        .into_response()
 }
 
 /// How the trend tool draws a pen. Same names as `TagRole` and `dim_tag.kind`.
