@@ -933,6 +933,24 @@
       "values_help": "Empty = the default of the symbol. An attribute is relative to the object; a name with a dot is a full tag."
     }
   },
+  "hmis": {
+    "cat": {
+      "agitator": "Agitators and mixers",
+      "general": "General",
+      "heat": "Heating and cooling",
+      "instrument": "Instruments",
+      "machine": "Machines and handling",
+      "own": "Own symbols",
+      "piping": "Piping parts",
+      "pump": "Pumps, motors and fans",
+      "separation": "Separation and filtration",
+      "tank": "Tanks and vessels",
+      "transfer": "Transfers (xfer)",
+      "valve": "Valves"
+    },
+    "none": "No symbol found",
+    "search": "Search symbols…"
+  },
   "level": {
     "area": "area",
     "control_module": "control module",

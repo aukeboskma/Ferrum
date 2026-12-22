@@ -26,6 +26,7 @@
 //! | `GET /hmi/edit`           | engineer | Display, symbol and faceplate editor          |
 //! | `GET /hmi/edit-shell.js`  | engineer | Editor workbench: menus, toolbars, panels     |
 //! | `GET /hmi/render.js`      | viewer   | Shared drawing code of viewer and editor      |
+//! | `GET /hmi/symbols.js`     | viewer   | Symbol library (valves, pumps, tanks, ...)    |
 //! | `GET /api/hmi/list`       | viewer   | Documents with released (and latest) version  |
 //! | `GET /api/hmi/doc`        | viewer   | One document; drafts only for engineers       |
 //! | `GET /api/hmi/library`    | viewer   | All released symbols and faceplates           |
@@ -485,6 +486,7 @@ pub fn routes() -> Router<St> {
         .route("/hmi/edit-shell.js", get(editor_shell_js))
         .route("/hmi/edit", get(editor))
         .route("/hmi/render.js", get(render_js))
+        .route("/hmi/symbols.js", get(symbols_js))
         .route("/api/hmi/list", get(list))
         .route("/api/hmi/doc", get(doc))
         .route("/api/hmi/library", get(library))
@@ -547,6 +549,17 @@ async fn render_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/hmi-render.js"),
+    )
+        .into_response()
+}
+
+async fn symbols_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-symbols.js"),
     )
         .into_response()
 }

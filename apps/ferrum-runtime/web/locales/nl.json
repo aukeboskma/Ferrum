@@ -933,6 +933,24 @@
       "values_help": "Leeg = de standaardwaarde van het symbool. Een attribuut is relatief aan het object; een naam met een punt is een volledige tag."
     }
   },
+  "hmis": {
+    "cat": {
+      "agitator": "Roerwerken en mengers",
+      "general": "Algemeen",
+      "heat": "Verwarmen en koelen",
+      "instrument": "Instrumenten",
+      "machine": "Machines en transport",
+      "own": "Eigen symbolen",
+      "piping": "Leidingdelen",
+      "pump": "Pompen, motoren en ventilatoren",
+      "separation": "Scheiden en filteren",
+      "tank": "Tanks en vaten",
+      "transfer": "Xfers",
+      "valve": "Kleppen"
+    },
+    "none": "Geen symbool gevonden",
+    "search": "Zoek symbool…"
+  },
   "level": {
     "area": "gebied",
     "control_module": "control module",

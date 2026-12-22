@@ -47,8 +47,11 @@
   .tools { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; padding:0 8px; }
   .tools button { padding:6px 2px; font-size:12px; }
   .tools button.on { background:var(--accent); color:#fff; }
-  .syms { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; padding:0 8px 8px; }
-  .sym { border:1px solid var(--line); border-radius:6px; padding:4px; text-align:center; cursor:grab; font-size:11px; background:var(--bg); }
+  .syms { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; padding:0 8px 8px; }
+  .symfind { padding:0 8px 6px; }
+  .symfind input { width:100%; }
+  .symcat > summary { padding:4px 10px; cursor:pointer; color:var(--muted); font-size:12px; font-weight:600; }
+  .sym { border:1px solid var(--line); border-radius:6px; padding:4px; text-align:center; cursor:grab; font-size:11px; background:var(--bg); overflow-wrap:break-word; hyphens:auto; }
   .sym svg { width:100%; height:44px; display:block; }
   .objs { padding:0 4px 8px; }
   .obj { padding:2px 6px; border-radius:4px; cursor:grab; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -189,7 +192,8 @@
       <div class="tools" id="tools"></div>
       <div style="padding:6px 8px 0" class="display-only"><button id="b-matrix" style="width:100%" data-i18n="hmie.mx.open">Tank/line matrix…</button></div>
       <h3 data-i18n="hmie.symbols">Symbols</h3>
-      <div class="syms" id="syms"></div>
+      <div class="symfind"><input id="sym-filter" type="search" data-i18n-ph="hmis.search"></div>
+      <div id="syms"></div>
       <p class="hint" data-i18n="hmie.symbols_hint"></p>
     </div>
     <div class="pane" id="p-tree" hidden>
@@ -268,6 +272,7 @@
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
 <script src="/hmi/render.js"></script>
+<script src="/hmi/symbols.js"></script>
 <script>
 'use strict';
 const H = window.FerrumHMI;
@@ -338,9 +343,9 @@ function fillDocSel() {
   const list = docs.filter(d => d.kind === kind);
   if (kind !== 'display') {
     const builtins = kind === 'symbol' ? H.BUILTIN_SYMBOLS : H.BUILTIN_FACEPLATES;
-    const og = h('optgroup', { label: T('hmie.builtin_group') });
-    for (const n of Object.keys(builtins)) if (!list.some(d => d.name === n)) og.append(h('option', { value: 'builtin:' + n }, n));
-    if (og.children.length) s.append(og);
+    const free = Object.fromEntries(Object.entries(builtins).filter(([n]) => !list.some(d => d.name === n)));
+    const groups = kind === 'symbol' ? H.symbolLibrary.groups(free) : [[null, Object.entries(free)]];
+    for (const [c, l] of groups) if (l.length) s.append(h('optgroup', { label: T('hmie.builtin_group') + (c ? ' – ' + T('hmis.cat.' + c) : '') }, l.map(([n, b]) => h('option', { value: 'builtin:' + n }, kind === 'symbol' ? H.L(b, 'title') || n : n))));
   }
   const og = h('optgroup', { label: T('hmie.saved_group') });
   for (const d of list) og.append(h('option', { value: d.name }, `${d.name} (v${d.latest}${d.released ? '' : ', ' + T('hmie.draft')}${d.released && d.released !== d.latest ? ', ' + T('hmie.free_v', { version: d.released }) : ''})`));
@@ -496,17 +501,35 @@ function renderTools() {
   const box = $('#tools'); box.textContent = '';
   for (const [t, label] of TOOLS(kind)) box.append(h('button', { class: t === tool ? 'on' : '', onclick: () => setTool(t) }, label));
   const sb = $('#syms'); sb.textContent = '';
-  $('#syms').previousElementSibling.hidden = sb.hidden = kind !== 'display';
+  $('#sym-filter').parentElement.previousElementSibling.hidden = $('#sym-filter').parentElement.hidden = sb.hidden = kind !== 'display';
   document.querySelectorAll('.display-only').forEach(n => n.hidden = kind !== 'display');
   if (kind !== 'display') return;
-  const all = Object.assign({}, H.BUILTIN_SYMBOLS, lib.symbols);
-  for (const [n, s] of Object.entries(all)) {
+  renderSyms();
+}
+// Symbol library: one collapsible group per category; searching opens every group with a hit.
+const symOpen = new Set(['own', 'valve']);
+function renderSyms() {
+  const sb = $('#syms'); sb.textContent = '';
+  const f = $('#sym-filter').value;
+  const groups = H.symbolLibrary.groups(Object.assign({}, H.BUILTIN_SYMBOLS, lib.symbols), f);
+  if (!groups.length) sb.append(h('p', { class: 'hint' }, T('hmis.none')));
+  for (const [cat, list] of groups) {
+    const grid = h('div', { class: 'syms' });
+    const det = h('details', { class: 'symcat', open: !!f.trim() || symOpen.has(cat) }, h('summary', {}, `${T('hmis.cat.' + cat)} (${list.length})`), grid);
+    // The previews of a closed group are drawn when it is opened.
+    const draw = () => { if (!grid.children.length) for (const [n, s] of list) grid.append(symCard(n, s)); };
+    if (det.open) draw();
+    det.querySelector('summary').onclick = () => { draw(); if (!f.trim()) symOpen[det.open ? 'delete' : 'add'](cat); };
+    sb.append(det);
+  }
+}
+$('#sym-filter').oninput = renderSyms;
+function symCard(n, s) {
     const svg = document.createElementNS(H.NS, 'svg'); H.renderSymbolPreview(svg, s);
-    const card = h('div', { class: 'sym', draggable: 'true', title: H.L(s, 'title') || n }, svg, n);
+    const card = h('div', { class: 'sym', draggable: 'true', title: n }, svg, H.L(s, 'title') || n);
     card.ondragstart = ev => ev.dataTransfer.setData('text/x-ferrum', JSON.stringify({ symbol: n }));
     card.onclick = () => { const c = [vb[0] + vb[2] / 2, vb[1] + vb[3] / 2]; addSymbol(n, null, c[0], c[1]); };
-    sb.append(card);
-  }
+    return card;
 }
 function setTool(t) {
   if (t === 'image') { pickImage(); return; }
@@ -538,6 +561,15 @@ function renderObjects() {
 $('#obj-filter').oninput = renderObjects;
 
 // ---------------------------------------------------------------- adding elements
+// The tag letters (HV = hand valve) pick a more specific symbol than the template, as long
+// as it belongs to the same kind of object. An own symbol named after the template wins.
+function symbolForObject(name) {
+  const tpl = objects.get(name)?.template;
+  if (tpl && lib.symbols[tpl]) return tpl;
+  const generic = symbolForTemplate(tpl), byTag = H.symbolLibrary.forTag(name);
+  const fpOf = n => H.symbolOf(n, lib)?.faceplate;
+  return byTag && (generic === 'Instrument' || fpOf(byTag) === fpOf(generic)) ? byTag : generic;
+}
 function symbolForTemplate(tpl) {
   const all = Object.assign({}, H.BUILTIN_SYMBOLS, lib.symbols);
   if (tpl && all[tpl]) return tpl;
@@ -557,7 +589,7 @@ function addSymbol(sym, obj, x, y) {
   const s = H.symbolOf(sym, lib) || { w: 40, h: 40 };
   const layer = doc.layers.find(l => /tank|machine|equip|lijn/i.test(l.name))?.id;
   const e = { type: 'symbol', symbol: sym, x: snapG(x - s.w / 2), y: snapG(y - s.h / 2), w: s.w, h: s.h, label: { show: true, text: '{object}', pos: 'below', size: 12 } };
-  if (obj) e.object = obj;
+  if (obj) { e.object = obj; const m = H.symbolLibrary.attrMapFor(s, a => tags.has(obj + '.' + a)); if (m) e.attrMap = m; }
   const ll = labelLayer(); if (ll) e.label.layer = ll;
   const prev = activeLayer; if (layer && activeLayer !== layer && doc.layers.find(l => l.id === activeLayer)?.name.match(/waard|value|tagnam/i)) activeLayer = layer;
   addElement(e); activeLayer = prev;
@@ -614,7 +646,7 @@ $('#canvas').addEventListener('drop', ev => {
   const [x, y] = toDoc(ev);
   if (d.symbol) addSymbol(d.symbol, null, x, y);
   else if (d.object && ev.shiftKey) addCard(d.object, x, y);
-  else if (d.object) addSymbol(symbolForTemplate(objects.get(d.object)?.template), d.object, x, y);
+  else if (d.object) addSymbol(symbolForObject(d.object), d.object, x, y);
   else if (d.tag) addValue(d.tag, x, y);
 });
 function pickImage() {
@@ -1032,7 +1064,7 @@ function renderProps() {
   switch (e.type) {
     case 'symbol': {
       const all = Object.assign({}, H.BUILTIN_SYMBOLS, lib.symbols);
-      add(['symbol', T('hmie.t.symbol'), 'select', Object.keys(all).map(n => [n, n])]);
+      add(['symbol', T('hmie.t.symbol'), 'select', H.symbolLibrary.groups(all).flatMap(([c, l]) => l.map(([n, s]) => [n, `${T('hmis.cat.' + c)} – ${H.L(s, 'title') || n}`]))]);
       add(['object', T('eng.col.object'), 'text', { list: 'dl-obj', placeholder: T('hmie.eg_object') }], T('hmie.object_help'));
       add(['faceplate', T('hmie.faceplate'), 'select', [['', T('hmie.fp_auto')]].concat(Object.keys(Object.assign({}, H.BUILTIN_FACEPLATES, lib.faceplates)).map(n => [n, n]))]);
       add(['rot', T('hmie.rotate'), 'select', [['', '0'], ['90', '90'], ['180', '180'], ['270', '270']]]);

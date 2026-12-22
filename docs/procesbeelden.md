@@ -173,6 +173,14 @@ optioneel `level` (`attr`, `min`, `max`, `inset`, `fill`) en `faceplate`. Een vo
 `fill: "state"` krijgt de kleur van de toestand, `state-inv` de contrastkleur. Een
 symbool met dezelfde naam als een ingebouwd symbool vervangt dat.
 
+- `level.shape` is de `id` van de vorm (meestal de tankwand) waarop de niveauvulling wordt
+  afgesneden; de vulling volgt dan een kegel of bolle bodem en vormen erna blijven zichtbaar.
+- Een tekstvorm kent `{object}`, `{letters}` en `{number}`: bij `PT110311` zijn dat
+  `PT110311`, `PT` en `110311`. Gecentreerde tekst blijft rechtop bij draaien en spiegelen.
+- `category` bepaalt de groep van een ingebouwd symbool in de editor.
+
+De ingebouwde symbolen staan beschreven in [symbolen.md](symbolen.md).
+
 ### Parameters
 
 Een symbool kan `params` hebben: `[{ "name": "Status", "type": "attr", "default": "Draait" }]`

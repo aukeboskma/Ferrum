@@ -55,6 +55,8 @@ resultaten en geen bit-writes heeft.
 
 ## Testen tegen een S7-300
 
+Stap voor stap, met een lege VM: [test-s7-300.md](test-s7-300.md).
+
 Benodigd: Rust 1.85+ (`curl https://sh.rustup.rs -sSf | sh`) op een Ubuntu-machine
 die de PLC kan bereiken (TCP-poort 102 open in de firewall/VLAN).
 
@@ -296,7 +298,8 @@ audit trail.
 - **Tagnamen** staan standaard onder het symbool; kies boven/links/rechts of sleep ze naar
   een vrije plek. Ze kunnen op een eigen laag, zodat de operator ze aan/uit zet.
 - **Symbolen** (klep, regelklep, pomp, motor, roerwerk, tank, silo, warmtewisselaar,
-  instrument, filter, schakelaar) zijn ingebouwd en aan te passen in de symbooleditor:
+  instrument, filter, schakelaar en ruim negentig andere, zie [symbolen.md](symbolen.md))
+  zijn ingebouwd, per groep te vinden met een zoekveld, en aan te passen in de symbooleditor:
   vormen tekenen en toestanden met voorwaarden (`IsOpen == true && IsDicht == true`),
   kleur en knipperen. Wie een ingebouwd symbool opslaat, vervangt het overal.
 - **Faceplates** per template: waarden, toestandteksten, knoppen (bv. Auto/Hand,
