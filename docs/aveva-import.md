@@ -13,20 +13,33 @@ the AVEVA IDE.
    their descriptions; otherwise Ferrum creates the areas itself.
 2. *Galaxy > Export > Galaxy Dump*, save the `.csv`.
 
+A unit and its contained objects (phases, transfers) are often exported separately: choose
+all files at once, Ferrum reads them as one dump.
+
 The dump contains instances only: AVEVA cannot export template definitions as CSV, and an
 `.aaPKG` is a closed binary format. Every instance row carries the definition of its
 attributes (`UDAs` and `Extensions` columns) and their configured values, so Ferrum
 rebuilds each template from its instances. A template without instances cannot be taken
 over this way: create one instance in AVEVA before exporting.
 
+Recent AVEVA versions write the type after every column name (`Level(MxFloat)`,
+`Level.InputSource(MxReferenceType)`) and often leave the `UDAs` and `Extensions`
+definitions empty. Ferrum then takes the attributes from the typed columns: every column
+without a dot is an attribute, `<attribute>.<setting>` columns are its settings. Columns of
+scripts (`<script>.ExecuteText`, `.TriggerPeriod`, ...) are recognised as such.
+
 ## 2. Import in Ferrum
 
-In the engineering screen (`/eng`), **Import > AVEVA Galaxy dump**, choose the file. The
+In the engineering screen (`/eng`), **Import > AVEVA Galaxy dump**, choose the file(s). The
 file is analysed on the server and nothing is saved yet. The screen shows:
 
 - **Templates**: one Ferrum template per AVEVA template. Untick to leave it out, change the
   Ferrum name (for instance when a Ferrum template with that name already exists and is
   used by other objects), and set the ISA-88/95 level.
+- **Templates that could be one**: AVEVA templates with exactly the same attributes, such
+  as one contained template per transfer (`$Unit.AA100100xferIn`, `$Unit.BB200100xferOut`).
+  **Merge as ...** turns them into one Ferrum template; every object keeps its own address
+  parameters. Typing the same Ferrum name for several templates does the same.
 - **PLCs**: every DI object (PLC connection) found in the I/O references. Map it to an
   existing Ferrum PLC, or keep the name and fill in an IP address to create it.
 - **Version after saving**: `new 1.0.0`, `unchanged`, or `1.0.0 → 1.1.0` with what changed,
@@ -51,7 +64,7 @@ Options:
 From the command line (no database needed):
 
 ```sh
-ferrum aveva galaxy.csv --out aveva.json --report aveva-report.json [--options options.json]
+ferrum aveva unit.csv contained.csv --out aveva.json --report aveva-report.json [--options options.json]
 ferrum import aveva.json --comment "Taken over from AVEVA"
 ```
 
@@ -77,6 +90,7 @@ ferrum import aveva.json --comment "Taken over from AVEVA"
 | Instance (Tagname) | Object, name per the tag convention |
 | `ShortDesc` | Description |
 | `Container`, else `Area` | Parent in the equipment hierarchy |
+| Contained template `$Unit.Phase` | Template `Unit_Phase`; the object (`<container>_<contained name>`) sits below its container and does not count against the tag convention |
 | UDA / field attribute | Attribute; type from the PLC item (`REAL4` → REAL) or the AVEVA type (`MxBoolean` → BOOL, `MxInteger` → DINT, `MxFloat`/`MxDouble` → REAL, `MxString` → STRING[80], `MxTime` → DATE_AND_TIME, `MxElapsedTime` → TIME) |
 | `InputSource` / `Input.InputSource` | I/O address; `OutputDest` alone also makes the attribute writable |
 | DI object, scan group | PLC, scan group |
@@ -84,7 +98,8 @@ ferrum import aveva.json --comment "Taken over from AVEVA"
 | `ValueDeadBand` | Historian deadband |
 | `EngUnits` | Unit |
 | `Hi`/`HiHi`/`Lo`/`LoLo` `.Limit`, `.Alarmed`, `.Priority` | Alarms `HI`, `HIHI`, `LO`, `LOLO` (above/below) |
-| Alarm extension, `ActiveAlarmState`, `Priority` | Alarm `ALARM` (equals true/false) |
+| Alarm extension, `ActiveAlarmState`, `Category` = Discrete, `Priority` | Alarm `ALARM` (equals true/false) |
+| String array `...Steps` (`StepNum_Steps(MxString[])`) | Step texts: element *n* is the text of step *n* (see below) |
 | Priority 1-250 / 251-500 / 501-750 / 751-999 | Priority 1 / 2 / 3 / 4 |
 
 **One template, many instances.** For every setting, the value most instances share goes
@@ -95,9 +110,12 @@ too, editable in the object's attribute table (Alarms column).
 **Addresses.** Per object, `db` is the DB most of its attributes use and `base` the lowest
 byte offset in it. When the objects follow a regular layout (valve n at `DB110`, 4 bytes
 each), the template gets patterns like `DB{db}.DBX{base+2}.1` and every object just two
-parameters. Addresses outside that DB (bit memory, inputs) become per-object addresses.
+parameters. Objects that use a second or third DB as well get `db2`/`base2` and
+`db3`/`base3` (`DB{db2}.DBW{base2+46}`). Addresses outside these DBs (bit memory, inputs)
+become per-object addresses. When the I/O reference lacks the DI object, the `IODevice`
+column (`PLC01.Fast`) gives the PLC and scan group.
 
-Item syntax understood: SIDirect / DASSIDirect / DAS S7 (`DB10,X4.3`, `DB10,B4`, `DB10,INT4`,
+Item syntax understood: SIDirect / DASSIDirect / DAS S7 (`DB10,X4.3`, `DB10,X4.03`, `DB10,B4`, `DB10,INT4`,
 `DB10,DINT4`, `DB10,REAL4`, `DB10,STRING4.20`, `DB10,W4`, `DB10,DW4`, `MX10.3`, `MW20`,
 `MREAL20`, `I0.0`/`E0.0`, `QB4`/`AB4`, `PIW256`), OPC item ids with a connection prefix
 (`S7:[PLC1]DB10,INT2`) and STEP 7 notation (`DB10.DBD4`, `M10.3`).
@@ -106,11 +124,19 @@ Item syntax understood: SIDirect / DASSIDirect / DAS S7 (`DB10,X4.3`, `DB10,B4`,
 derived template). Other objects are *control modules*, or *equipment modules* / *units*
 when they contain other objects. Change the level per template in the import screen.
 
+**Step texts.** A string array whose name ends in `Steps` holds a text per PLC step
+number. The import lists them (scope: the Ferrum template, or the object where it has other
+texts) and **Save step texts now** stores them in the step-text catalogue that the trend
+tool uses, in the base language. This overwrites an existing text for the same step and is
+written to the audit trail.
+
 ## Not converted
 
 - **QuickScripts**: Ferrum scripts are Python. The import lists every script with its text
-  and trigger so it can be rewritten on the Ferrum template.
-- **Arrays** (UDA `IsArray`), and types such as `MxReferenceType`, `MxStatus`, custom enums.
+  and trigger so it can be rewritten on the Ferrum template. Scripts locked in a parent
+  template are exported without code; they are listed by name.
+- **Acknowledge write-back** (`<alarm>.Acked.OutputDest`): counted per template.
+- **Arrays** other than step texts (UDA `IsArray`, `MxString[]`), and types such as `MxReferenceType`, `MxStatus`, custom enums.
 - **References to other objects** in I/O fields (`me.Level`, `Tank1.PV`): counted in the
   report; Ferrum attributes read PLC memory or are set by scripts.
 - **Separate feedback**: when input and output addresses differ, only the input is used.
@@ -118,12 +144,14 @@ when they contain other objects. Change the level per template in the import scr
   historian specifics such as `ForceStoragePeriod`, `TrendHi`): listed per template under
   *Not imported*.
 - One PLC per object: an object whose I/O comes from several DI objects gets the one most
-  attributes use (reported).
+  attributes use (reported). Contained objects of one unit may each use another PLC.
+- A scan group that differs per PLC (one PLC's group is `Fast`, another's `Slow`) becomes a
+  per-object override.
 
 ## Status
 
-Built and tested against generated dumps that follow the documented layout (including
-UTF-16 files of 12,000 objects). Not yet tested against a dump from the plant's own
-Galaxy: the column names of extensions differ a little between AVEVA versions, and anything
-the import does not recognise ends up under *Not imported* rather than being guessed. A real
-dump of a few templates will show what to add.
+Tested against generated dumps (including UTF-16 files of 12,000 objects) and against a
+real dump of one unit with 41 contained objects (typed columns, empty definitions,
+contained templates, two DBs per object, discrete alarms, step texts): every column is
+either mapped or reported. Anything the import does not recognise ends up under *Not
+imported* rather than being guessed.

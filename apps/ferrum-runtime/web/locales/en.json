@@ -185,6 +185,7 @@
       "tpl_same": "unchanged {version}",
       "use_tip": "Import this template and its objects",
       "pattern_tip": "PLC addresses follow a regular layout: one address pattern on the template, DB number and base offset per object",
+      "db_groups": "{count} DBs",
       "used_by": {
         "one": "{count} existing object uses this template: check it still fits, or give the template another name",
         "other": "{count} existing objects use this template: check they still fit, or give the template another name"
@@ -199,6 +200,10 @@
         "other": "{count} existing objects left alone"
       },
       "sum_names": "names: {ok} follow the tag convention, {other} do not",
+      "sum_contained": {
+        "one": "{count} contained object",
+        "other": "{count} contained objects"
+      },
       "sum_errors": {
         "one": "{count} error",
         "other": "{count} errors"
@@ -206,6 +211,9 @@
       "errors": "Errors",
       "errors_help": "Fix them by choosing another name or level above, or after the import in the editor. The import can only be added once these are solved.",
       "templates": "Templates",
+      "merge": "Templates that could be one",
+      "merge_help": "These AVEVA templates have exactly the same attributes (for example one per transfer). Merge them into one Ferrum template; the objects keep their own addresses.",
+      "merge_btn": "Merge as {name}",
       "plcs": "PLCs",
       "plcs_help": "Each AVEVA DI object (PLC connection) becomes a Ferrum PLC. Pick an existing one or give a new name and IP address.",
       "col": {
@@ -218,7 +226,10 @@
         "overrides": "Deviations",
         "overrides_tip": "Attribute settings on objects that differ from the template (other address, limit, unit...): kept per object",
         "plc": "Ferrum PLC",
+        "scope": "Template / object",
+        "step": "Step",
         "tags": "I/O points",
+        "text": "Text",
         "version": "Version after saving"
       },
       "warnings": "Points of attention",
@@ -235,6 +246,17 @@
         "other": "{count} QuickScripts not converted"
       },
       "scripts_help": "Ferrum scripts are Python. The AVEVA scripts are shown here so they can be rewritten on the template.",
+      "scripts_no_code": "scripts whose code is not in the dump (locked in a parent template):",
+      "step_texts": {
+        "one": "{count} step text found",
+        "other": "{count} step texts found"
+      },
+      "step_texts_help": "Text arrays such as StepNum_Steps hold a text per PLC step number (element n = step n). They are stored as step texts for the template, in the base language, and overwrite an existing text for the same step.",
+      "step_texts_save": "Save step texts now",
+      "step_texts_done": {
+        "one": "{count} step text saved",
+        "other": "{count} step texts saved"
+      },
       "other_names": {
         "one": "{count} name does not follow the tag convention",
         "other": "{count} names do not follow the tag convention"
