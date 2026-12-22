@@ -42,6 +42,10 @@ The attributes that the symbols and faceplates read have the names those use:
 * All but PID: `Hand` (`Man_Mode`), `Onderdrukt` (`Alarm_Supress_Mode`), `HW_Fault`,
   `UnAck_Fault`, `Alloc`; valves and motors also `Simulatie` (`Sim_Mode`).
 
+Everything is read-only. The command DBs (`Valve_C`, ...) are not read; the parameters
+(`Valve_Par_...`) come from `ferrum step7 --parameters`, as objects named `<tag>_Par`; with `--units` in the
+same command they go under the control module, see [plc-units.md](plc-units.md#parameters).
+
 ## Alarms
 
 `Storing` of every kind except PID has one alarm (ISA-18.2), "Valve fault" and so on:
@@ -49,10 +53,6 @@ motors priority 2, valves and I/O priority 3, totalisers priority 4. The PLC com
 causes in `Fault`, so the separate fault bits have no alarm of their own; the faceplate shows
 the cause. Change the priority or text on the template, or per object. See
 [alarms.md](alarms.md) for the alarm page.
-
-Everything is read-only. The command DBs (`Valve_C`, ...) are not read; the parameters
-(`Valve_Par_...`) come from `ferrum step7 --parameters`, as objects named `<tag>_Par`; with `--units` in the
-same command they go under the control module, see [plc-units.md](plc-units.md#parameters).
 
 ## Displays
 
