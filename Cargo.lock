@@ -808,8 +808,10 @@ name = "ferrum-step7"
 version = "0.1.0"
 dependencies = [
  "ferrum-core",
+ "ferrum-model",
  "ferrum-s7",
  "serde",
+ "serde_json",
  "thiserror",
 ]
 

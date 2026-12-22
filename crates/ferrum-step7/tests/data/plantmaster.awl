@@ -1,0 +1,112 @@
+TYPE "_STD_PLI_Stat"
+  STRUCT
+   Spare0 : BOOL ;
+   Idle : BOOL ;
+   Running : BOOL ;
+   Complete : BOOL ;
+   Held : BOOL ;
+   Aborted : BOOL ;
+   Stopped : BOOL ;
+   Spare1 : BOOL ;
+   Spare2 : BOOL ;
+   Spare3 : BOOL ;
+   Spare4 : BOOL ;
+   Spare5 : BOOL ;
+   Spare6 : BOOL ;
+   Spare7 : BOOL ;
+   Spare8 : BOOL ;
+   Oper : BOOL ;	//Running or Held
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_STD_SLI_Stat"
+  STRUCT
+   Idle : BOOL ;
+   Queued : BOOL ;
+   Selected : BOOL ;
+   Spare1 : BOOL ;
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_STD_PhaseHMIStatus"
+  STRUCT
+   B1 : BYTE ;
+   B2 : BYTE ;
+   B3 : BYTE ;
+   IL : BOOL ;	//HMI bit 0 Interlock
+   RF : BOOL ;	//HMI bit 1 Running Fault
+   Selected : BOOL ;
+   Queued : BOOL ;
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_STD_SeqType"
+  STRUCT
+   GoStep : BOOL ;
+   StepNo : INT ;	//Current StepNumber
+   LastStepNo : INT ;
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_USR_Xfer"
+  STRUCT
+   C : DINT ;	//Control of Phase
+   PL : "_STD_PLI_Stat";
+   SL : "_STD_SLI_Stat";
+   HMI : "_STD_PhaseHMIStatus";
+   QueIndex : INT ;
+   QueQue : BOOL ;
+   SumFault : BOOL ;
+   Finalize : BOOL ;
+   TargetAmount : REAL ;
+   ActualAmount : REAL ;
+   REQ_Alloc : DINT ;
+   Allocated : DINT ;
+   Acquired : DINT ;
+   Spare_1 : REAL ;
+   Spare_2 : REAL ;
+   Spare_3 : REAL ;
+   Spare_4 : REAL ;
+   Spare_5 : REAL ;
+   Spare_6 : REAL ;
+  END_STRUCT ;
+END_TYPE
+
+DATA_BLOCK "TA111100"
+TITLE =Don't care
+  STRUCT
+   MaterialID : DINT ;
+   WorkID : DINT ;
+   BatchID : DINT ;
+   Level : REAL ;
+   Empty : BOOL ;
+   Fill_C : DINT ;
+   Fill_PL : "_STD_PLI_Stat";
+   Fill_HMI : "_STD_PhaseHMIStatus";
+   Fill_Seq : "_STD_SeqType";
+   PL110100_XferOut : "_USR_Xfer";
+   PL110200_XferOut : "_USR_Xfer";
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "LP110101"
+  STRUCT
+   Spare : ARRAY  [1 .. 4 ] OF INT ;
+   MaterialID : DINT ;
+   Empt_C : DINT ;
+   Empt_PL : "_STD_PLI_Stat";
+   Empt_HMI : "_STD_PhaseHMIStatus";
+   Empt_Seq : "_STD_SeqType";
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "WW123500"
+  STRUCT
+   MaterialID : DINT ;
+   WorkID : DINT ;
+   PL123100_XferIn : "_USR_Xfer";
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK

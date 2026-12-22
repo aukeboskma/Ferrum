@@ -56,7 +56,8 @@ modules instead of loose tag lists.
 - **Browser-based engineering screen** for objects, templates, PLCs and deployments.
 - **Python scripts** on templates (interval or on change), run in a supervised script host.
 - **Imports:** DEXPI 2.0 P&IDs (equipment, instruments and valves as proposed objects),
-  STEP 7 Classic symbol tables and AWL sources (DB member addresses calculated), and
+  STEP 7 Classic symbol tables and AWL sources (DB member addresses calculated; Tetra Pak
+  PlantMaster tanks, lines and transfers as ready-made objects), and
   **AVEVA System Platform** Galaxy dumps: templates rebuilt from their instances (attributes,
   S7 addresses as `{db}`/`{base}` patterns, alarms, historisation), PLC mapping, preview of
   every version change, bulk creation of thousands of objects from the browser. See
@@ -129,7 +130,7 @@ The user interface is currently in Dutch; English and other languages are on the
 | `crates/ferrum-alarms` | ISA-18.2 alarm engine and journal |
 | `crates/ferrum-mqtt` | MQTT publisher (unified namespace) |
 | `crates/ferrum-dexpi` | DEXPI 2.0 import |
-| `crates/ferrum-step7` | STEP 7 Classic symbol table and AWL import |
+| `crates/ferrum-step7` | STEP 7 Classic symbol table and AWL import, Tetra Pak PlantMaster objects ([docs](docs/plantmaster.md)) |
 | `crates/ferrum-aveva` | AVEVA System Platform (Galaxy dump) import |
 | `crates/ferrum-events` | ISA-88 batch events |
 | `crates/ferrum-dwh` | Data warehouse |
