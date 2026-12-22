@@ -90,3 +90,9 @@ generator writes no writable attributes), so the faceplate buttons are refused u
 addresses have been checked against the real PLC. In the display editor, *Tank/line
 matrix…* draws the tanks and lines; cards of `TP_Tank` show level, material, temperature
 and weight, cards of `TP_Lijn` the production step, material and batch id.
+
+Displays made on one Ferrum can be loaded into another with
+`deploy/load-displays.sh <displays.json> [user] [address]`: it saves and releases every
+display that does not exist yet and leaves displays with the same name untouched. The
+file holds `{"documents": [{"kind": "display", "name": ..., "doc": ...}]}`, where `doc` is
+what `GET /api/hmi/doc?kind=display&name=...&version=latest` returns.
