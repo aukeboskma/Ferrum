@@ -105,6 +105,7 @@
       "name": "Naam",
       "object": "Object",
       "role": "Rol",
+      "parameter": "Param.",
       "scan_group": "Scangroep",
       "steps": "Stappen",
       "tag": "Tag",
@@ -302,6 +303,7 @@
     },
     "overrides": "Attributen en afwijkingen per object",
     "overrides_help": "Leeg = zoals in de template.",
+    "parameter_tip": "Een instelling: elke dag geback-upt en vergeleken met de vorige back-up (scherm Parameters)",
     "path": "Pad: {path}",
     "pending_title": {
       "one": "{count} wijziging, nog niet opgeslagen",
@@ -1076,6 +1078,7 @@
     "objects": "Objecten",
     "operate": "Bedienen",
     "operator_screen": "Bedienscherm",
+    "parameters": "Parameters",
     "trend": "Trend",
     "users": "Gebruikers"
   },
@@ -1098,6 +1101,58 @@
     "scripts": "Scripts",
     "search": "Zoeken",
     "title": "Objecten"
+  },
+  "params": {
+    "title": "Parameters",
+    "daily": "Dagelijkse back-up",
+    "enabled": "Elke dag om",
+    "time": "Tijd",
+    "zone": "Tijdzone",
+    "run": "Nu back-uppen",
+    "next": "Volgende: {time}",
+    "count": {
+      "one": "{count} parameter",
+      "other": "{count} parameters"
+    },
+    "without_value": "{count} nu zonder waarde",
+    "backups": "Back-ups",
+    "scheduled": "dagelijks",
+    "none_yet": "Nog geen back-up.",
+    "none_marked": "Nog geen parameters. Vink in Engineering bij de attributen van een template de kolom Param. aan, sla op en deploy.",
+    "show": "Toon",
+    "view_changes": "Verschillen",
+    "view_values": "Alle waarden in de back-up",
+    "search": "Zoek op tag of omschrijving",
+    "all_backups": "Alle back-ups",
+    "no_changes": "Geen verschillen gevonden.",
+    "more": "Alleen de eerste {count} regels staan hier. Zoek, of download de CSV voor alles.",
+    "unread": "niet gelezen",
+    "unread_tip": "De PLC gaf tijdens deze back-up geen waarde; dit is de laatst bekende.",
+    "source": {
+      "all": "Alle wijzigingen",
+      "outside": "Buiten Ferrum",
+      "ferrum": "Ferrum",
+      "address": "Adres gewijzigd"
+    },
+    "col": {
+      "time": "Tijd",
+      "by": "Gemaakt door",
+      "parameters": "Parameters",
+      "changed": "Verschillend",
+      "added": "Nieuw",
+      "removed": "Vervallen",
+      "unread": "Niet gelezen",
+      "found": "Gevonden",
+      "previous": "Vorige back-up",
+      "tag": "Tag",
+      "old": "Oud",
+      "new": "Nieuw",
+      "value": "Waarde",
+      "unit": "Eenheid",
+      "source": "Gewijzigd via",
+      "address": "Adres",
+      "description": "Omschrijving"
+    }
   },
   "session": {
     "title": "Log in om verder te gaan",

@@ -53,6 +53,9 @@ pub struct TagInfo {
     /// Published via MQTT.
     #[serde(default)]
     pub publish: bool,
+    /// Setting that is backed up daily, see [`crate::parameters`].
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub parameter: bool,
     pub unit: Option<String>,
     pub description: String,
     /// `description` in other languages.
@@ -73,6 +76,9 @@ pub struct Live {
     /// `active`, `standby` or `single`.
     pub role: RwLock<&'static str>,
     pub tx: broadcast::Sender<Arc<Vec<TagUpdate>>>,
+    /// Parameters written through Ferrum go here, see [`crate::parameters`].
+    pub param_writes:
+        std::sync::OnceLock<tokio::sync::mpsc::UnboundedSender<crate::parameters::Write>>,
     pub alarms: std::sync::Mutex<AlarmEngine>,
     pub alarm_tx: broadcast::Sender<Arc<Vec<Transition>>>,
     pub scripts: RwLock<std::collections::BTreeMap<String, crate::scripts::ScriptStatus>>,
@@ -147,16 +153,18 @@ impl Live {
             scripts: RwLock::new(Default::default()),
             objects: RwLock::new(Vec::new()),
             mqtt: RwLock::new(None),
+            param_writes: Default::default(),
             tx,
         })
     }
 
     /// Write a value given as text to a tag. Returns the previous and the written value.
-    /// Used by the operator API and by scripts; auditing is up to the caller.
+    /// Used by the operator API and by scripts (`by`); auditing is up to the caller.
     pub async fn write_text(
         &self,
         tag: &str,
         text: &str,
+        by: &str,
     ) -> Result<(Option<Value>, Value), WriteError> {
         if self.role.read().is_ok_and(|r| *r == "standby") {
             return Err(WriteError::Standby);
@@ -187,6 +195,14 @@ impl Live {
             .write_tag(tag, value.clone())
             .await
             .map_err(|e| WriteError::Device(e.to_string()))?;
+        if let (true, Some(tx)) = (info.parameter, self.param_writes.get()) {
+            let _ = tx.send(crate::parameters::Write {
+                tag: tag.to_string(),
+                value: crate::parameters::text(&value),
+                by: by.to_string(),
+                ts: Utc::now(),
+            });
+        }
         Ok((old, value))
     }
 
@@ -289,6 +305,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::i18n::routes())
         .merge(crate::hmi::routes())
         .merge(crate::hmi_object::routes())
+        .merge(crate::parameters::routes())
         .merge(crate::session::routes())
         .merge(crate::users::routes())
         .layer(axum::middleware::from_fn_with_state(
@@ -525,7 +542,7 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
         }
         _ => base,
     };
-    match st.live.write_text(&req.tag, &text).await {
+    match st.live.write_text(&req.tag, &text, &user).await {
         Ok((old, value)) => {
             st.audit
                 .record(base.change(old.as_ref().map(plain), Some(plain(&value))))

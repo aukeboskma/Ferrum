@@ -43,7 +43,7 @@ pub fn routes() -> Router<St> {
 }
 
 /// Create or upgrade a component's tables, recorded in `ferrum_schema`.
-async fn migrate(
+pub(crate) async fn migrate(
     client: &mut Client,
     component: &str,
     lock: i64,

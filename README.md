@@ -71,6 +71,9 @@ modules instead of loose tag lists.
   and faceplates.
 - **Alarms according to ISA-18.2:** limit and discrete alarms with priorities, deadband,
   acknowledgement and an alarm journal.
+- **Daily parameter backup:** settings read from the PLC every day, with a table of what
+  changed, from which value to which, and whether that was done through Ferrum
+  ([docs](docs/parameters.md)).
 - **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
   and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
   strips and pens shifted back in time to compare with yesterday or last week. The same

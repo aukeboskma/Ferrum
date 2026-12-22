@@ -82,6 +82,8 @@ pub struct ResolvedTag {
     /// MQTT deadband (absolute, engineering units); `None` = publish every change.
     pub publish_deadband: Option<f64>,
     pub role: Option<TagRole>,
+    /// Backed up daily (see [`Attribute::parameter`]).
+    pub parameter: bool,
     pub access: Access,
     pub scan_group: String,
     pub unit: Option<String>,
@@ -499,6 +501,7 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             publish: ov.and_then(|o| o.publish).unwrap_or(a.publish),
             publish_deadband,
             role: a.role,
+            parameter: a.parameter,
             access: a.access,
             scan_group: ov
                 .and_then(|o| o.scan_group.clone())

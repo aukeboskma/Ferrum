@@ -136,9 +136,10 @@ function time(ts) { return ts ? I18n.time(ts) : ''; }
 async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(await r.text() || r.status); return r.json(); }
 
 function render() {
+  // Parameters (tens of thousands) only show up when searched for; see /parameters.
   const f = $('#filter').value.trim().toLowerCase();
   const body = $('#rows'); body.textContent = ''; rowEls.clear();
-  for (const t of [...tags.values()].filter(t => !f || t.name.toLowerCase().includes(f) || I18n.text(t, 'description').toLowerCase().includes(f))) {
+  for (const t of [...tags.values()].filter(t => !f ? !t.parameter : t.name.toLowerCase().includes(f) || I18n.text(t, 'description').toLowerCase().includes(f))) {
     const tr = document.createElement('tr'); tr.dataset.tag = t.name;
     tr.innerHTML = `<td title="${esc(t.address)} · ${esc(t.device)}">${esc(t.name)}</td><td class="v"></td><td class="muted">${esc(t.unit)}</td><td></td><td class="muted"></td><td>${t.writable && info.can_write ? `<span class="pill">${T('live.writable')}</span>` : ''}</td>`;
     tr.onclick = () => select(t.name);

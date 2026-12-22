@@ -104,6 +104,7 @@
   </nav>
   <span class="spacer"></span>
   <a href="/hmi/edit" style="margin-right:12px" data-i18n="nav.edit_displays">Edit process displays</a>
+  <a href="/parameters" style="margin-right:12px" data-i18n="nav.parameters">Parameters</a>
   <a href="/users" style="margin-right:12px" data-i18n="nav.users">Users</a>
   <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
   <span class="meta" id="who"></span><span id="lang"></span>
@@ -348,6 +349,7 @@ function templateForm(t) {
       <td><input data-f="log_deadband" class="num" type="number" step="any" min="0" value="${a.log_deadband ?? ''}"></td>
       <td style="text-align:center"><input data-f="publish" type="checkbox" ${a.publish ? 'checked' : ''} title="${esc(T('eng.publish_tip'))}"></td>
       <td><input data-f="publish_deadband" class="num" type="number" step="any" min="0" value="${a.publish_deadband ?? ''}" title="${esc(T('eng.publish_db_tip'))}"></td>
+      <td style="text-align:center"><input data-f="parameter" type="checkbox" ${a.parameter ? 'checked' : ''} title="${esc(T('eng.parameter_tip'))}"></td>
       <td><input data-f="scan_group" value="${esc(a.scan_group || '')}" class="num" placeholder="default"></td>
       <td><select data-f="role">${ROLES.map(r => opt(r, a.role || '', r || '–')).join('')}</select></td>
       <td><span style="display:flex;gap:4px"><input data-f="description" value="${esc(a.description || '')}" style="min-width:140px">${trButton('attr', i, a.description_i18n)}</span></td>
@@ -378,8 +380,8 @@ function templateForm(t) {
     ${inherited.length ? `<h3>${T('eng.inherited_attrs')} <span class="pill">${inherited.length}</span></h3><p class="muted" style="margin:0">${inherited.map(a => `${esc(a.name)} <span class="sub">(${esc(a.from)})</span>`).join(', ')}</p>` : ''}
     <h3>${T('eng.attributes')} <button class="btn small sec" id="add-attr">${T('eng.add_attr')}</button></h3>
     <div class="wide"><table id="attrs">
-      <thead><tr><th>${T('eng.col.name')}</th><th>${T('eng.col.type')}</th><th>${T('eng.col.address_pattern')}</th><th>${T('eng.col.access')}</th><th>${T('eng.col.unit')}</th><th>${T('eng.col.log')}</th><th>${T('eng.col.deadband')}</th><th title="${esc(T('eng.col.mqtt_tip'))}">${T('eng.col.mqtt')}</th><th title="${esc(T('eng.col.mqtt_db_tip'))}">${T('eng.col.mqtt_db')}</th><th>${T('eng.col.scan_group')}</th><th>${T('eng.col.role')}</th><th>${T('eng.col.description')}</th><th></th><th></th></tr></thead>
-      <tbody>${(t.attributes || []).map(attrRow).join('') || `<tr><td colspan="14" class="muted">${T('eng.no_own_attrs')}</td></tr>`}</tbody>
+      <thead><tr><th>${T('eng.col.name')}</th><th>${T('eng.col.type')}</th><th>${T('eng.col.address_pattern')}</th><th>${T('eng.col.access')}</th><th>${T('eng.col.unit')}</th><th>${T('eng.col.log')}</th><th>${T('eng.col.deadband')}</th><th title="${esc(T('eng.col.mqtt_tip'))}">${T('eng.col.mqtt')}</th><th title="${esc(T('eng.col.mqtt_db_tip'))}">${T('eng.col.mqtt_db')}</th><th title="${esc(T('eng.parameter_tip'))}">${T('eng.col.parameter')}</th><th>${T('eng.col.scan_group')}</th><th>${T('eng.col.role')}</th><th>${T('eng.col.description')}</th><th></th><th></th></tr></thead>
+      <tbody>${(t.attributes || []).map(attrRow).join('') || `<tr><td colspan="15" class="muted">${T('eng.no_own_attrs')}</td></tr>`}</tbody>
     </table></div>
     <h3>${T('eng.scripts')} <button class="btn small sec" id="add-script">${T('eng.add_script')}</button></h3>
     <div id="scripts">${scripts || `<p class="muted" style="margin:0">${T('eng.no_scripts')}</p>`}</div>
@@ -458,6 +460,7 @@ function readForm(kind) {
       const db = g('log_deadband').value; if (db === '') delete a.log_deadband; else a.log_deadband = +db;
       if (g('publish').checked) a.publish = true; else delete a.publish;
       const pdb = g('publish_deadband').value; if (pdb === '') delete a.publish_deadband; else a.publish_deadband = +pdb;
+      if (g('parameter').checked) a.parameter = true; else delete a.parameter;
       const role = g('role').value; if (role) a.role = role; else delete a.role;
       return a;
     });

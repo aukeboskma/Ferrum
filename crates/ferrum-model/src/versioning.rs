@@ -184,6 +184,7 @@ pub fn instance_change(
                     || a.publish != b.publish
                     || a.publish_deadband != b.publish_deadband
                     || a.role != b.role
+                    || a.parameter != b.parameter
                     || a.unit != b.unit
                     || a.scan_group != b.scan_group
                     || a.description != b.description
