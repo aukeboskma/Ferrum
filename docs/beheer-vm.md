@@ -1,6 +1,6 @@
 # Een VM per functie, beheerd vanaf één beheer-VM
 
-Elke VM heeft één taak. Op allemaal staat hetzelfde Ferrum-pakket; de *rol* bepaalt wat een VM
+Elke VM heeft één taak. Op allemaal staat hetzelfde Skipper-pakket; de *rol* bepaalt wat een VM
 doet. Je logt alleen in op de **beheer-VM**. Vandaar richt je de andere VM's in, zie je of alles
 draait en werk je alles bij, met steeds de reserve eerst.
 
@@ -24,7 +24,7 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 | `db` | `conf` en `hist` op één VM, voor een kleine test | `db-1` |
 
 Er kunnen meer paren PLC-servers zijn, zoals `plc-2a` met `plc-2b`. Welk paar welke PLC leest,
-kies je in Ferrum: zie [plc-verdeling.md](plc-verdeling.md). Met meer dan één paar wil je ook een
+kies je in Skipper: zie [plc-verdeling.md](plc-verdeling.md). Met meer dan één paar wil je ook een
 [schermserver](schermserver.md). Daar mogen er meer van zijn.
 
 **Wat nog niet kan:** er kan nog geen kopie van de databases zijn. Valt `conf-1` uit, dan
@@ -40,13 +40,13 @@ Log in met `ssh naam@adres` en voer uit:
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone https://github.com/aukeboskma/Ferrum.git
-cd Ferrum
+git clone https://github.com/aukeboskma/Skipper.git
+cd Skipper
 sudo deploy/setup-beheer.sh
 ```
 
-Dit bouwt Ferrum en duurt de eerste keer een tijd. Alleen deze VM hoeft te bouwen. Aan het eind
-kies je een wachtwoord voor het Ferrum-scherm. Het databasewachtwoord maakt het script zelf.
+Dit bouwt Skipper en duurt de eerste keer een tijd. Alleen deze VM hoeft te bouwen. Aan het eind
+kies je een wachtwoord voor het Skipper-scherm. Het databasewachtwoord maakt het script zelf.
 
 ## 2. Eén sjabloon maken
 
@@ -60,7 +60,7 @@ Alle andere VM's worden kopieën van één sjabloon, zodat je Ubuntu maar één 
 4. Voer op de **beheer-VM** uit, met dat adres en je eigen gebruikersnaam op die VM:
 
 ```bash
-sudo ferrum-fleet template 192.168.1.60 --user naam
+sudo skipper-fleet template 192.168.1.60 --user naam
 ```
 
 De VM gaat aan het eind vanzelf uit. Klik er in Proxmox met rechts op en kies
@@ -90,26 +90,26 @@ Zet `plc-1a` en `plc-1b` altijd op verschillende Proxmox-servers, anders vallen 
 Op de beheer-VM, met je eigen adressen:
 
 ```bash
-sudo ferrum-fleet add conf-1  conf    192.168.1.61
-sudo ferrum-fleet add hist-1  hist    192.168.1.62
-sudo ferrum-fleet add plc-sim plc-sim 192.168.1.63
-sudo ferrum-fleet add plc-1a  plc     192.168.1.64
-sudo ferrum-fleet add plc-1b  plc     192.168.1.65
-sudo ferrum-fleet add scherm-1 scherm 192.168.1.67
-sudo ferrum-fleet add dwh-1   dwh     192.168.1.66
-sudo ferrum-fleet apply
+sudo skipper-fleet add conf-1  conf    192.168.1.61
+sudo skipper-fleet add hist-1  hist    192.168.1.62
+sudo skipper-fleet add plc-sim plc-sim 192.168.1.63
+sudo skipper-fleet add plc-1a  plc     192.168.1.64
+sudo skipper-fleet add plc-1b  plc     192.168.1.65
+sudo skipper-fleet add scherm-1 scherm 192.168.1.67
+sudo skipper-fleet add dwh-1   dwh     192.168.1.66
+sudo skipper-fleet apply
 ```
 
 Staat er een `plc-sim` in de lijst en is de configuratie nog leeg, dan komen er
-voorbeeldtanks in. Laat `plc-sim` weg als je met een lege Ferrum wilt beginnen.
+voorbeeldtanks in. Laat `plc-sim` weg als je met een lege Skipper wilt beginnen.
 
-Gaat er iets mis, los het op en geef `sudo ferrum-fleet apply` opnieuw. Wat al goed staat, blijft
+Gaat er iets mis, los het op en geef `sudo skipper-fleet apply` opnieuw. Wat al goed staat, blijft
 ongemoeid.
 
 ## 5. Kijken hoe het ervoor staat
 
 ```bash
-sudo ferrum-fleet list
+sudo skipper-fleet list
 ```
 
 ```text
@@ -123,12 +123,12 @@ Dit laat de staat zien op het moment dat je het vraagt. Het bewaakt niets en waa
 
 ## 6. Onderhoud
 
-### Ferrum bijwerken
+### Skipper bijwerken
 
 ```bash
-cd ~/Ferrum && git pull
+cd ~/Skipper && git pull
 sudo deploy/setup-beheer.sh
-sudo ferrum-fleet update
+sudo skipper-fleet update
 ```
 
 Per paar gaat het zo: eerst de reserve, dan controleren of die gezond is, dan omschakelen, dan
@@ -141,14 +141,14 @@ blijven staan.
 ### Ubuntu bijwerken
 
 ```bash
-sudo ferrum-fleet os-update
+sudo skipper-fleet os-update
 ```
 
 Dit herstart VM's als dat nodig is, ook met de reserve eerst. De databases slaat hij over, want
 een herstart daarvan onderbreekt het lezen. Doe die op een rustig moment:
 
 ```bash
-sudo ferrum-fleet os-update conf-1 hist-1
+sudo skipper-fleet os-update conf-1 hist-1
 ```
 
 Beveiligingsupdates installeert Ubuntu ook vanzelf, om 5 uur 's nachts: op dinsdag, en op de
@@ -157,7 +157,7 @@ VM's met een `b` op donderdag. Zo krijgen twee servers van een paar ze nooit teg
 ### Omschakelen
 
 ```bash
-sudo ferrum-fleet switch plc-1
+sudo skipper-fleet switch plc-1
 ```
 
 ### Een VM vervangen
@@ -165,9 +165,9 @@ sudo ferrum-fleet switch plc-1
 Maak een nieuwe kopie van het sjabloon en zet de oude VM uit. Daarna, bijvoorbeeld voor `plc-1b`:
 
 ```bash
-sudo ferrum-fleet remove plc-1b
-sudo ferrum-fleet add plc-1b plc 192.168.1.65
-sudo ferrum-fleet apply
+sudo skipper-fleet remove plc-1b
+sudo skipper-fleet add plc-1b plc 192.168.1.65
+sudo skipper-fleet apply
 ```
 
 Bij `conf-1` zet je daarna ook de back-up terug, zie hieronder. Bij `hist-1` begin je met een
@@ -176,8 +176,8 @@ lege historian, tenzij je de VM uit een Proxmox-back-up terugzet.
 ### Extra instellingen
 
 Eigen instellingen voor de PLC-servers, zoals MQTT, zet je op de beheer-VM in
-`/etc/ferrum-fleet/runtime-extra.toml`. Daarna `sudo ferrum-fleet apply`. Verander niets in
-`/etc/ferrum` op de VM's zelf: dat wordt overschreven.
+`/etc/skipper-fleet/runtime-extra.toml`. Daarna `sudo skipper-fleet apply`. Verander niets in
+`/etc/skipper` op de VM's zelf: dat wordt overschreven.
 
 ## 7. Back-up
 
@@ -190,19 +190,19 @@ Eigen instellingen voor de PLC-servers, zoals MQTT, zet je op de beheer-VM in
 Nu meteen een back-up maken, en de lijst bekijken:
 
 ```bash
-sudo ferrum-fleet backup
-sudo ls /var/lib/ferrum-fleet/backups
+sudo skipper-fleet backup
+sudo ls /var/lib/skipper-fleet/backups
 ```
 
 Terugzetten, met de naam uit die lijst. De PLC-servers lezen dan even niet:
 
 ```bash
-sudo ferrum-fleet restore 2026-12-23_023000.tar
+sudo skipper-fleet restore 2026-12-23_023000.tar
 ```
 
 Dit zet alleen de configuratie terug. De audit trail blijft zoals hij is, zodat er geen regels
 verdwijnen. Is `conf-1` een nieuwe, lege VM, zet er dan `--audit` achter. Wat er stond, blijft op
-`conf-1` bewaard als `ferrum_config_old`.
+`conf-1` bewaard als `skipper_config_old`.
 
 ## Als het niet werkt
 
@@ -210,7 +210,7 @@ verdwijnen. Is `conf-1` een nieuwe, lege VM, zet er dan `--audit` achter. Wat er
 |---|---|
 | `kan niet inloggen op ...` | Draait de VM en klopt het adres? Is hij gekopieerd van het sjabloon? Heeft de beheer-VM nog hetzelfde adres als toen je het sjabloon maakte? |
 | `niet bereikbaar` in de lijst | Staat de VM aan in Proxmox? |
-| `gestopt: ferrum-runtime` | Op die VM, via de **Console** in Proxmox: `sudo journalctl -u ferrum-runtime -n 50 --no-pager` |
+| `gestopt: skipper-runtime` | Op die VM, via de **Console** in Proxmox: `sudo journalctl -u skipper-runtime -n 50 --no-pager` |
 | `configuratiedatabase antwoordt niet` | Draait `conf-1`? |
 | `TimescaleDB is not available here` | Geen fout: de historian werkt, maar comprimeert oude waarden niet |
 

@@ -1,8 +1,8 @@
-# Ferrum: handleiding (Nederlands)
+# Skipper: handleiding (Nederlands)
 
 > This is the detailed Dutch manual. For the English overview, see the [README](../README.md).
 
-Ferrum is een SCADA-platform voor Siemens-PLC's, geschreven in Rust, bedoeld om op
+Skipper is een SCADA-platform voor Siemens-PLC's, geschreven in Rust, bedoeld om op
 Linux (Ubuntu) te draaien. Het ontwerp staat in het projectdocument; deze repository
 bevat de code.
 
@@ -12,24 +12,24 @@ bevat de code.
 
 | Crate / app            | Inhoud                                                                 |
 |------------------------|------------------------------------------------------------------------|
-| `crates/ferrum-core`   | Gedeelde typen: `Value`, `DataType`, `Quality`, `Sample`, SemVer-hulp  |
-| `crates/ferrum-s7`     | S7Comm-driver voor S7-300/400 (en S7-1200/1500 met PUT/GET)            |
-| `crates/ferrum-historian` | Procesdata naar PostgreSQL/TimescaleDB, bulk-writes, queries        |
-| `crates/ferrum-audit`  | Audit trail in een aparte database, append-only met hashketen          |
-| `crates/ferrum-model`  | Objectmodel: templates, instanties, ISA-88/95-hiërarchie, SemVer per object, deployplan, bulk-import |
-| `crates/ferrum-alarms` | Alarmengine met ISA-18.2-toestanden en alarmjournaal                    |
-| `crates/ferrum-dexpi`  | DEXPI 2.0-import: apparatuur, instrumenten en kleppen uit P&ID's als voorstel voor objecten |
-| `crates/ferrum-step7`  | STEP 7 Classic-import: symbooltabel (.SDF/.ASC/.SEQ) en AWL-bronnen met adresberekening van DB's |
-| `crates/ferrum-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
-| `crates/ferrum-events` | Batch-events (ISA-88) in de historian-database, afgeleid uit workid, batchid, product en stap per unit |
-| `crates/ferrum-dwh`    | Datawarehouse: tijdgewogen uur- en minuutwaarden, batches, stappen en KPI-basis in een apart sterschema |
-| `crates/ferrum-mqtt`   | MQTT-publisher: waarden en alarmen in een unified namespace met ISA-95-topics, TLS, alleen bij wijziging |
-| `crates/ferrum-sim`    | Gesimuleerde zuivelinstallatie (pasteur, twee fermentatietanks) met batches, stappen en deadband |
-| `apps/ferrum-cli`      | Engineering-CLI `ferrum`: importeren, series aanmaken, valideren, deployen, historie |
-| `apps/ferrum-s7-cli`   | Commandoregeltool `ferrum-s7` om de driver tegen een PLC te testen      |
-| `apps/ferrum-runtime`  | Runtime-node: PLC's → historian, bedien-API (REST/WebSocket) en HTML5-bedienscherm, audit |
-| `apps/ferrum-dwh-cli`  | Laadtool `ferrum-dwh`: vult het datawarehouse vanuit de historian (actief/stand-by) |
-| `apps/ferrum-sim-cli`  | `ferrum-sim`: vult een historian met gesimuleerde fabrieksdata, als historie of live |
+| `crates/skipper-core`   | Gedeelde typen: `Value`, `DataType`, `Quality`, `Sample`, SemVer-hulp  |
+| `crates/skipper-s7`     | S7Comm-driver voor S7-300/400 (en S7-1200/1500 met PUT/GET)            |
+| `crates/skipper-historian` | Procesdata naar PostgreSQL/TimescaleDB, bulk-writes, queries        |
+| `crates/skipper-audit`  | Audit trail in een aparte database, append-only met hashketen          |
+| `crates/skipper-model`  | Objectmodel: templates, instanties, ISA-88/95-hiërarchie, SemVer per object, deployplan, bulk-import |
+| `crates/skipper-alarms` | Alarmengine met ISA-18.2-toestanden en alarmjournaal                    |
+| `crates/skipper-dexpi`  | DEXPI 2.0-import: apparatuur, instrumenten en kleppen uit P&ID's als voorstel voor objecten |
+| `crates/skipper-step7`  | STEP 7 Classic-import: symbooltabel (.SDF/.ASC/.SEQ) en AWL-bronnen met adresberekening van DB's |
+| `crates/skipper-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
+| `crates/skipper-events` | Batch-events (ISA-88) in de historian-database, afgeleid uit workid, batchid, product en stap per unit |
+| `crates/skipper-dwh`    | Datawarehouse: tijdgewogen uur- en minuutwaarden, batches, stappen en KPI-basis in een apart sterschema |
+| `crates/skipper-mqtt`   | MQTT-publisher: waarden en alarmen in een unified namespace met ISA-95-topics, TLS, alleen bij wijziging |
+| `crates/skipper-sim`    | Gesimuleerde zuivelinstallatie (pasteur, twee fermentatietanks) met batches, stappen en deadband |
+| `apps/skipper-cli`      | Engineering-CLI `skipper`: importeren, series aanmaken, valideren, deployen, historie |
+| `apps/skipper-s7-cli`   | Commandoregeltool `skipper-s7` om de driver tegen een PLC te testen      |
+| `apps/skipper-runtime`  | Runtime-node: PLC's → historian, bedien-API (REST/WebSocket) en HTML5-bedienscherm, audit |
+| `apps/skipper-dwh-cli`  | Laadtool `skipper-dwh`: vult het datawarehouse vanuit de historian (actief/stand-by) |
+| `apps/skipper-sim-cli`  | `skipper-sim`: vult een historian met gesimuleerde fabrieksdata, als historie of live |
 
 ### De S7-driver
 
@@ -50,7 +50,7 @@ bevat de code.
 
 De verbinding (COTP en PDU-onderhandeling) komt uit de crate
 [`snap7-client`](https://crates.io/crates/snap7-client); de lees- en schrijfjobs
-codeert Ferrum zelf, omdat de high-level API van die crate geen per-item
+codeert Skipper zelf, omdat de high-level API van die crate geen per-item
 resultaten en geen bit-writes heeft.
 
 ## Testen tegen een S7-300
@@ -62,7 +62,7 @@ die de PLC kan bereiken (TCP-poort 102 open in de firewall/VLAN).
 
 ```bash
 cargo build --release
-B=target/release/ferrum-s7
+B=target/release/skipper-s7
 
 # Verbinden en CPU-gegevens tonen (S7-300 via CP: rack 0, slot 2)
 $B --host 192.168.0.10 --rack 0 --slot 2 info
@@ -86,8 +86,8 @@ Slot: 2 voor S7-300, meestal 3 voor S7-400 (kijk in HW Config), 1 voor S7-1500.
 Zonder hardware kan het met de simulator:
 
 ```bash
-cargo run -p ferrum-s7 --example simulator -- 127.0.0.1:10102
-cargo run -p ferrum-s7-cli -- --host 127.0.0.1:10102 poll DB1.DBD0:REAL DB1.DBX4.0
+cargo run -p skipper-s7 --example simulator -- 127.0.0.1:10102
+cargo run -p skipper-s7-cli -- --host 127.0.0.1:10102 poll DB1.DBD0:REAL DB1.DBX4.0
 ```
 
 ## Runtime: datalogger en bedienscherm
@@ -97,17 +97,17 @@ gaan naar de historian, en systeemgebeurtenissen (start/stop, PLC verbonden of
 weg) naar de aparte auditdatabase.
 
 ```bash
-sudo -u postgres createuser -P ferrum
-sudo -u postgres createdb -O ferrum ferrum_history
-sudo -u postgres createdb -O ferrum ferrum_audit
+sudo -u postgres createuser -P skipper
+sudo -u postgres createdb -O skipper skipper_history
+sudo -u postgres createdb -O skipper skipper_audit
 cp deploy/runtime.example.toml runtime.toml       # aanpassen
-FERRUM_DB_PASSWORD=... target/release/ferrum-runtime -c runtime.toml --check
-FERRUM_DB_PASSWORD=... target/release/ferrum-runtime -c runtime.toml
+SKIPPER_DB_PASSWORD=... target/release/skipper-runtime -c runtime.toml --check
+SKIPPER_DB_PASSWORD=... target/release/skipper-runtime -c runtime.toml
 ```
 
 Is TimescaleDB geïnstalleerd, dan maakt de historian er automatisch een
 gecomprimeerde hypertable van; anders werkt het op gewone PostgreSQL.
-Zie `deploy/ferrum-runtime.service` voor draaien als systemd-service.
+Zie `deploy/skipper-runtime.service` voor draaien als systemd-service.
 
 De TOML-configuratie is tijdelijk: in fase 2 komt de configuratie in de database
 en bewerk je die in de engineering-GUI.
@@ -122,7 +122,7 @@ bind = "0.0.0.0:8443"
 tls = true                     # HTTPS, zie hieronder
 [[api.user]]
 name = "auke"
-password_hash = "..."           # ferrum-runtime --hash-password 'wachtwoord'
+password_hash = "..."           # skipper-runtime --hash-password 'wachtwoord'
 role = "engineer"               # viewer | operator | engineer
 ```
 
@@ -148,14 +148,14 @@ gaan dan versleuteld over het netwerk.
 bind = "0.0.0.0:8443"
 tls = true
 # Eigen certificaat van de bedrijfs-CA (PEM). Weglaten = zelfgemaakt certificaat.
-# tls_cert = "/etc/ferrum/tls/scada.crt"
-# tls_key  = "/etc/ferrum/tls/scada.key"
+# tls_cert = "/etc/skipper/tls/scada.crt"
+# tls_key  = "/etc/skipper/tls/scada.key"
 # tls_names = ["scada-a.fabriek.local", "10.10.1.20"]  # extra namen, alleen zelfgemaakt
 http_redirect = "0.0.0.0:8080"   # oude http://-links sturen door naar https://
 ```
 
 - **Zonder eigen certificaat** maakt de runtime bij de eerste start een zelfondertekend
-  certificaat (10 jaar geldig) in `/var/lib/ferrum/tls` en gebruikt dat daarna steeds.
+  certificaat (10 jaar geldig) in `/var/lib/skipper/tls` en gebruikt dat daarna steeds.
   Het geldt voor de hostnaam, `localhost`, het bind-adres en `tls_names`. De browser
   waarschuwt de eerste keer; de SHA-256-vingerafdruk staat in de log
   (`TLS certificate fingerprint`), zodat je kunt controleren dat het de goede server is.
@@ -222,7 +222,7 @@ zolang `[storage] spool_dir` is ingesteld:
 
 ```toml
 [storage]
-spool_dir = "/var/lib/ferrum/spool"   # de systemd-unit maakt /var/lib/ferrum schrijfbaar
+spool_dir = "/var/lib/skipper/spool"   # de systemd-unit maakt /var/lib/skipper schrijfbaar
 historian_spool_max_mb = 20480        # standaard 20 GB; daarboven gaat de oudste procesdata weg
 ```
 
@@ -247,7 +247,7 @@ na ongeveer 80 seconden vol.
 
 `/trend` (rol `viewer`) tekent historie uit de historian. Hoe een pen getekend wordt
 volgt uit de rol van het attribuut (feit: analoog, debiet, teller, digitaal; dimensie:
-stap/toestand, identificatie); zonder rol schat Ferrum het uit de tagnaam en kun je het
+stap/toestand, identificatie); zonder rol schat Skipper het uit de tagnaam en kun je het
 per pen wijzigen.
 
 - **Trapjeslijn standaard.** Met deadband-logging geldt een waarde tot de volgende; elke
@@ -361,7 +361,7 @@ audit trail.
   Interlocks blijven in de PLC.
 
 Uitproberen zonder PLC: `deploy/examples/hmi-demo.json` importeren en deployen, en
-`cargo run -p ferrum-runtime --example hmi_demo_plc` start een gesimuleerde S7 met drie
+`cargo run -p skipper-runtime --example hmi_demo_plc` start een gesimuleerde S7 met drie
 tanks, pompen, kleppen, een fase per tank en drie lijnen met xfers (L201 vult de
 tanks, L202 en L203 halen eruit; bij L203 is "klepfout" actief om een geblokkeerde start
 te laten zien). Zie [procesbeelden.md](procesbeelden.md)
@@ -406,21 +406,21 @@ Een eigen VM per functie, met inrichten en bijwerken vanaf één beheer-VM:
 
 ## Objecten maken en deployen (fase 2, eerste versie)
 
-Zolang de engineering-GUI er nog niet is, gaat het via `ferrum` (en scripts):
+Zolang de engineering-GUI er nog niet is, gaat het via `skipper` (en scripts):
 
 ```bash
-export FERRUM_CONFIG_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_config"
-export FERRUM_AUDIT_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_audit"
+export SKIPPER_CONFIG_DB="host=127.0.0.1 user=skipper password=... dbname=skipper_config"
+export SKIPPER_AUDIT_DB="host=127.0.0.1 user=skipper password=... dbname=skipper_audit"
 
-ferrum import deploy/examples/library.json          # PLC, templates (Tank, Motor, Pomp) en instanties
-ferrum series --name 'P{n}' --template Pomp --from 102 --to 120 \
+skipper import deploy/examples/library.json          # PLC, templates (Tank, Motor, Pomp) en instanties
+skipper series --name 'P{n}' --template Pomp --from 102 --to 120 \
        --device PLC_ONTVANGST --parent Tank1 --param db=10 --param base=10+10
-ferrum import pompen.csv                            # of uit Excel: name;template;parent;device;db;base
-ferrum validate
-ferrum deploy --node node1 --dry-run              # wat verandert er, met versies
-ferrum deploy --node node1 --comment "pompen ontvangst"
-ferrum history instance P101                        # alle versies, wie, wanneer, wat
-ferrum running --node node1                       # welke versie draait er echt
+skipper import pompen.csv                            # of uit Excel: name;template;parent;device;db;base
+skipper validate
+skipper deploy --node node1 --dry-run              # wat verandert er, met versies
+skipper deploy --node node1 --comment "pompen ontvangst"
+skipper history instance P101                        # alle versies, wie, wanneer, wat
+skipper running --node node1                       # welke versie draait er echt
 ```
 
 - Een template beschrijft attributen met een adrespatroon, bv. `DB{db}.DBD{base+2}`;
@@ -429,7 +429,7 @@ ferrum running --node node1                       # welke versie draait er echt
   [docs/versioning.md](versioning.md)); een templatewijziging hoogt ook de versie op van
   alle instanties waarvan de tags daardoor veranderen.
 - Elke opslag en deploy komt in de auditdatabase.
-- `ferrum-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
+- `skipper-runtime` met `[config_db]` in de TOML draait wat naar zijn node is gedeployd,
   pikt nieuwe deployments vanzelf op en meldt welke versies hij draait.
 
 ### Engineeringscherm in de browser
@@ -456,7 +456,7 @@ Wijzigingen worden eerst lokaal verzameld. Onderin staat dan direct welke versie
 krijgen (bv. `Pomp 1.0.0 → 1.1.0`, en elk object dat daardoor verandert) of waarom het
 model ongeldig is; pas **Opslaan** legt ze vast. Zo kan een nieuwe template met zijn
 objecten in één keer worden opgeslagen. **Import** neemt JSON in het formaat van
-`ferrum import` over, voor veel objecten tegelijk. Opslaan en deployen komen in de
+`skipper import` over, voor veel objecten tegelijk. Opslaan en deployen komen in de
 audit trail, met gebruiker en opmerking, net als bij de CLI.
 
 API (rol `engineer`): `GET /api/eng/model`, `POST /api/eng/preview`,
@@ -476,7 +476,7 @@ Een unit-template kan aangeven welke attributen de batchcontext bevatten (ISA-88
            "product": "Product", "recipe": "Recept", "held": "Hold" }
 ```
 
-`batch_id` en `step` zijn verplicht. Een afgeleide template erft de koppeling. Ferrum
+`batch_id` en `step` zijn verplicht. Een afgeleide template erft de koppeling. Skipper
 controleert bij opslaan dat de attributen bestaan (en dat `held` een BOOL is).
 
 De actieve runtime volgt deze tags en schrijft de batch-events (batch en stap
@@ -506,7 +506,7 @@ per PLC hoeveel samples zijn opgeslagen en hoeveel de deadband heeft tegengehoud
 
 ### Capaciteit van de historian
 
-`cargo run --release -p ferrum-historian --example load -- "<conn>" --fast 25000 --slow 10000 --slow-every 15`
+`cargo run --release -p skipper-historian --example load -- "<conn>" --fast 25000 --slow 10000 --slow-every 15`
 belast een (lege) database zoals de fabriek dat zou doen. Op een kleine testmachine
 (4 cores, gewone PostgreSQL, geen tuning) haalde de historian 26.500 samples/s zonder
 achterstand en 104.000 samples/s als stresstest. Zonder compressie kost een sample
@@ -542,12 +542,12 @@ Uit de SIMATIC Manager heb je twee exports nodig:
    gebruiken.
 
 ```sh
-ferrum step7 --symbols symbolen.sdf --csv hal1.csv bronnen/*.awl
-ferrum step7 --symbols symbolen.sdf --db DB_Motoren --db "DB 20" bronnen/*.awl  # alleen deze DB's
-ferrum step7 --symbols symbolen.sdf --operands --csv io.csv                     # ook I/Q/M uit de symbooltabel
+skipper step7 --symbols symbolen.sdf --csv hal1.csv bronnen/*.awl
+skipper step7 --symbols symbolen.sdf --db DB_Motoren --db "DB 20" bronnen/*.awl  # alleen deze DB's
+skipper step7 --symbols symbolen.sdf --operands --csv io.csv                     # ook I/Q/M uit de symbooltabel
 ```
 
-Ferrum rekent voor elk DB-element het absolute adres uit
+Skipper rekent voor elk DB-element het absolute adres uit
 (`DB_Motoren.M[3].Speed` → `DB10.DBD50:REAL`) met de S7-300/400-regels: BOOL's worden
 bit voor bit gepakt, BYTE/CHAR nemen de volgende byte, al het andere begint op een even
 byte, STRUCT/ARRAY/UDT beginnen op een even byte en zijn een even aantal bytes groot,
@@ -599,13 +599,13 @@ Een script start op een interval of als een attribuut van de eigen instantie ver
 ## Objecten uit P&ID's (DEXPI 2.0)
 
 De DEXPI-export van de P&ID's (uit het AutoCAD-naar-DEXPI-project) levert de lijst
-apparatuur, instrumenten en kleppen. Ferrum maakt daar een voorstel voor objecten van:
+apparatuur, instrumenten en kleppen. Skipper maakt daar een voorstel voor objecten van:
 
 ```sh
-ferrum import deploy/examples/dexpi-templates.json   # Proceslijn, Meting, Schakelaar, Klep
-ferrum dexpi zuivelfabriek.xml --map deploy/examples/dexpi-mapping.toml --csv voorstel.csv
+skipper import deploy/examples/dexpi-templates.json   # Proceslijn, Meting, Schakelaar, Klep
+skipper dexpi zuivelfabriek.xml --map deploy/examples/dexpi-mapping.toml --csv voorstel.csv
 # voorstel.csv in Excel: device en parameters (db, base, ...) invullen
-ferrum import voorstel.csv
+skipper import voorstel.csv
 ```
 
 - De mapping zegt welke template een DEXPI-klasse (`Tank`, `CentrifugalPump`,
@@ -633,15 +633,15 @@ stap. Op een kale Ubuntu 24.04 of 26.04 (minimaal 4 cores, 8 GB RAM, 50 GB SSD):
 
 ```bash
 sudo apt install -y git
-git clone https://github.com/aukeboskma/Ferrum.git && cd Ferrum
+git clone https://github.com/aukeboskma/Skipper.git && cd Skipper
 sudo deploy/install-test-ubuntu.sh --demo \
      --plc-nic enp2s0 --plc-ip 192.168.0.100/24 \
      --with-claude
 ```
 
 Het script installeert PostgreSQL (met TimescaleDB als dat er voor deze Ubuntu is) en maakt de databases
-(`ferrum_history`, `ferrum_audit`, `ferrum_config`, `ferrum_dwh`, `ferrum_test`) met een
-eigen wachtwoord in `/etc/ferrum/ferrum.env`. Daarna installeert het Rust, bouwt Ferrum
+(`skipper_history`, `skipper_audit`, `skipper_config`, `skipper_dwh`, `skipper_test`) met een
+eigen wachtwoord in `/etc/skipper/skipper.env`. Daarna installeert het Rust, bouwt Skipper
 en zet de binaries in `/usr/local/bin` en de systemd-units klaar. Met `--plc-nic`/`--plc-ip`
 krijgt een tweede netwerkkaart een vast adres zonder gateway voor het PLC-testnetwerk.
 `--with-claude` installeert Claude Code, zodat je met `claude remote-control` in de
@@ -652,16 +652,16 @@ met 72 uur gesimuleerde zuivelfabriek. Opnieuw draaien kan altijd; het wachtwoor
 
 Het datawarehouse is een aparte PostgreSQL-database (bij voorkeur met TimescaleDB) met
 een sterschema. Het bevat geen ruwe samples, alleen aggregaten en context, zodat het
-klein blijft en zware rapportquery's de historian nooit vertragen. `ferrum-dwh` vult
+klein blijft en zware rapportquery's de historian nooit vertragen. `skipper-dwh` vult
 het vanuit de historian.
 
 ```bash
-sudo -u postgres createdb -O ferrum ferrum_dwh
-export FERRUM_HISTORY_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_history"
-export FERRUM_DWH_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_dwh"
-ferrum-dwh run              # blijft laden; een tweede exemplaar wacht als stand-by
-ferrum-dwh once             # één keer bijwerken
-ferrum-dwh status           # tot waar is geladen, aantallen rijen
+sudo -u postgres createdb -O skipper skipper_dwh
+export SKIPPER_HISTORY_DB="host=127.0.0.1 user=skipper password=... dbname=skipper_history"
+export SKIPPER_DWH_DB="host=127.0.0.1 user=skipper password=... dbname=skipper_dwh"
+skipper-dwh run              # blijft laden; een tweede exemplaar wacht als stand-by
+skipper-dwh once             # één keer bijwerken
+skipper-dwh status           # tot waar is geladen, aantallen rijen
 ```
 
 **Feiten en dimensies.** Elke tag heeft een soort (`dim_tag.kind`):
@@ -676,8 +676,8 @@ ferrum-dwh status           # tot waar is geladen, aantallen rijen
 | `identity` | dimensie | nooit gemiddeld (workid, batchid, product) |
 
 Nieuwe tags krijgen `analog`; tekst-tags worden vanzelf overgeslagen. Tot de
-engineering-GUI er is, zet je de soort met `ferrum-dwh kind '<LIKE-patroon>' <soort>
-[--minute]` of met een lijst `naam<TAB>soort` via `ferrum-dwh kinds <bestand>`. Met
+engineering-GUI er is, zet je de soort met `skipper-dwh kind '<LIKE-patroon>' <soort>
+[--minute]` of met een lijst `naam<TAB>soort` via `skipper-dwh kinds <bestand>`. Met
 `--minute` bewaart het datawarehouse voor die tags ook minuutwaarden.
 
 **Tijdgewogen.** Met deadband-logging is een gewoon gemiddelde over samples fout. Elke
@@ -688,10 +688,10 @@ goed (`good_pct`).
 
 **Laat binnenkomende data.** Schrijft de historian samples die meer dan 5 minuten oud
 zijn (bijvoorbeeld na een storing uit de buffer), dan noteert hij dat tijdvak in
-`backfill_range`. `ferrum-dwh` laadt die uren en de stappen erin opnieuw. Een uur laden
+`backfill_range`. `skipper-dwh` laadt die uren en de stappen erin opnieuw. Een uur laden
 vervangt het altijd in zijn geheel, dus twee keer laden geeft hetzelfde resultaat.
 
-**Batches.** De tabel `batch_event` in de historian-database (crate `ferrum-events`)
+**Batches.** De tabel `batch_event` in de historian-database (crate `skipper-events`)
 bevat per unit de ISA-88-events: batch en stap start/einde, hold, restart. Ze worden
 afgeleid uit de contexttags die de PLC per unit bijhoudt: workid (werkorder, ISA-95),
 batchid (ISA-88), product en stapnummer. Het datawarehouse maakt daar `dim_batch` en
@@ -721,9 +721,9 @@ wachtstap (45) voorbij. Waarden gaan met deadband en `max_interval_s` naar de hi
 net als bij de runtime, en batch-events komen uit dezelfde afleiding als voor echte PLC's.
 
 ```bash
-ferrum-sim --history "$FERRUM_HISTORY_DB" --from 2026-11-02T00:00:00Z --hours 72 --extra-tags 2000
-ferrum-sim --history "$FERRUM_HISTORY_DB" --realtime        # live, één tick per seconde
-ferrum-sim --history x --list-tags | ferrum-dwh kinds -     # soorten in het datawarehouse zetten
+skipper-sim --history "$SKIPPER_HISTORY_DB" --from 2026-11-02T00:00:00Z --hours 72 --extra-tags 2000
+skipper-sim --history "$SKIPPER_HISTORY_DB" --realtime        # live, één tick per seconde
+skipper-sim --history x --list-tags | skipper-dwh kinds -     # soorten in het datawarehouse zetten
 ```
 
 Op een kleine testmachine: 72 uur met 2.035 tags (4,7 miljoen samples) simuleren duurt
@@ -736,7 +736,7 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 # met database-tests:
-FERRUM_TEST_PG="host=127.0.0.1 user=ferrum password=ferrum dbname=ferrum_test" cargo test --workspace
+SKIPPER_TEST_PG="host=127.0.0.1 user=skipper password=skipper dbname=skipper_test" cargo test --workspace
 ```
 
 Versiebeheer volgt Semantic Versioning, zie [docs/versioning.md](versioning.md)

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Procesbeelden, symbolen of faceplates uit een JSON-bestand in een draaiende Ferrum laden.
+# Procesbeelden, symbolen of faceplates uit een JSON-bestand in een draaiende Skipper laden.
 # Loopt via de normale API (/api/hmi/save), dus met jouw gebruiker en in de audit trail.
 #
 # Wat het doet (veilig om opnieuw te draaien):
-#   - Een beeld dat in Ferrum nog niet bestaat wordt opgeslagen en meteen vrijgegeven
+#   - Een beeld dat in Skipper nog niet bestaat wordt opgeslagen en meteen vrijgegeven
 #     (versie 1.0.0), zodat het in Procesbeelden verschijnt.
 #   - Een beeld met dezelfde naam dat al bestaat blijft ongemoeid, ook als het anders is.
 #     Wil je het toch vervangen, geef het in het bestand een andere naam of verwijder het
@@ -96,4 +96,4 @@ print(json.dumps({"objects": {k: v for k, v in new.items() if k not in have}}))'
     fi
     echo "  klepinstellingen: $COUNT geladen, objecten met een eigen instelling ongemoeid gelaten"
 fi
-echo "Klaar. Open Procesbeelden in Ferrum (eventueel de pagina verversen)."
+echo "Klaar. Open Procesbeelden in Skipper (eventueel de pagina verversen)."

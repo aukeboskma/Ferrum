@@ -101,7 +101,7 @@ gaat zoals altijd via `/api/write` en komt in de audit trail.
   het huidige, met live waarden; symbolen en knoppen erin werken zoals op een gewoon
   beeld. Het venster is te verslepen en blijft open bij wisselen van beeld. `close` op een
   knop in de popup sluit hem.
-- `url` (`target`: `/alarms`, `/trend` of `/`) opent een ander scherm van Ferrum en `area`
+- `url` (`target`: `/alarms`, `/trend` of `/`) opent een ander scherm van Skipper en `area`
   (`target`, `area`: `top`, `bottom`, `left` of `right`) toont een menubeeld in een vast
   gebied; zie [screen-layout.md](screen-layout.md) (Engels).
 - `back`, `forward` en `home` gaan naar het vorige, volgende of startscherm.
@@ -164,7 +164,7 @@ knipperend, storing oranje knipperend, anders grijs. Andere attribuutnamen gaan 
 `attrMap`. Die vijf namen zijn een voorstel; in het standaardblok
 `_STD_PhaseXfer` horen ze vermoedelijk bij `SL_StatChar` = Q (gevraagd), `PL_StatChar` =
 R (actief), `RF` (storing), geen `IL` en `AllocationStatus` = 0 (vrij) en `QueIndex`
-(volgorde). Voor de echte PLC's maakt `ferrum step7 --units` objecten van template
+(volgorde). Voor de echte PLC's maakt `skipper step7 --units` objecten van template
 `TP_Xfer` die deze namen gebruiken, met de faceplate *TP Xfer*; zie `docs/plc-units.md`.
 
 In de editor tekent **Tank/lijn-matrix…** (tab *Toevoegen*) zo'n overzicht in één keer:

@@ -23,7 +23,7 @@ cannot be clicked; use F8.
 
 *Screenshots* (`/screenshots`) in the menu shows them all, newest first, on every workstation.
 Search in title, note and user, or show only your own. In a screenshot you can also copy a link
-for a colleague who has access to Ferrum, and open the screen it was made of.
+for a colleague who has access to Skipper, and open the screen it was made of.
 
 Everybody who can log in sees all screenshots. Only the maker or an engineer changes the note
 or deletes one; deleting is in the audit trail.
@@ -31,7 +31,7 @@ or deletes one; deleting is in the audit trail.
 ## Storage
 
 Screenshots are in the history database (table `screenshot`), about 0.2 to 1 MB each. Nothing is
-deleted automatically. At 4 GB in total Ferrum refuses new ones until old ones are deleted.
+deleted automatically. At 4 GB in total Skipper refuses new ones until old ones are deleted.
 When the history database is away, the panel says so; *Copy* and *Download* still work.
 
 The browser draws the page again to make the picture, because a web page may not photograph the

@@ -1,7 +1,7 @@
 # Changelog
 
-Alle noemenswaardige wijzigingen in Ferrum staan in dit bestand.
-Het formaat volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en Ferrum
+Alle noemenswaardige wijzigingen in Skipper staan in dit bestand.
+Het formaat volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en Skipper
 gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Unreleased]
@@ -16,13 +16,13 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   uitgebreide Nederlandse handleiding staat in `docs/handleiding.md`.
 
 ### Toegevoegd
-- `ferrum step7 --units`: PLC-programma's met standaardblokken voor units worden
+- `skipper step7 --units`: PLC-programma's met standaardblokken voor units worden
   templates `TP_Tank`, `TP_Lijn` en `TP_Xfer` met objecten op de echte adressen uit de
   AWL (xfer-status uit de `_USR_Xfer`-structs in het tank-DB, fasestatus als woord,
   stap, WorkID, BatchID). Afwijkende DB's krijgen I/O-overrides. Ingebouwde faceplates
   *TP Tank*, *TP Lijn* en *TP Xfer*; `routes` kan met `checked` een ander attribuut voor
   het vinkje lezen dan het schrijft. Zie `docs/plc-units.md`.
-- `ferrum step7 --units` leest ook xfer-structs in units die geen tank zijn
+- `skipper step7 --units` leest ook xfer-structs in units die geen tank zijn
   (WW-units, lijnen), zoals `"WW200500".PL200100_XferIn`. Zo komen lijnen die alleen op
   een WW-unit aangesloten zijn ook in het importbestand.
 - Voorbeeld `units_demo_plc`: een gesimuleerde S7 voor een importbestand met units
@@ -30,10 +30,10 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   processchermen zonder PLC te proberen. `TP_Tank.Level` heeft eenheid `%` en kaarten van
   `TP_Tank`/`TP_Lijn` tonen standaard de zinvolle waarden (materiaal, temperatuur,
   gewicht; stap, materiaal, batch-id).
-- Store-and-forward naar schijf (nieuwe crate `ferrum-spool`, `[storage] spool_dir`):
+- Store-and-forward naar schijf (nieuwe crate `skipper-spool`, `[storage] spool_dir`):
   procesdata, alarmovergangen en audit-events die hun database niet bereiken gaan naar
   de lokale schijf en worden later in volgorde weggeschreven, ook na een herstart.
-  Instelbaar maximum per spool; de systemd-unit maakt `/var/lib/ferrum` schrijfbaar.
+  Instelbaar maximum per spool; de systemd-unit maakt `/var/lib/skipper` schrijfbaar.
 - Gebruikersbeheer in de browser op `/users`: accounts, rollen, taal en uitschakelen in
   de configuratiedatabase (tabel `app_user`), eigen wachtwoord wijzigen, alles in de
   audit trail. `[[api.user]]` blijft als noodaccount.
@@ -48,15 +48,15 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   kaartrijen kunnen een stapnummer als staptekst tonen. Demo uitgebreid met drie lijnen en
   xfers.
 - Import uit AVEVA System Platform (Wonderware): een Galaxy dump (CSV, ook UTF-16) wordt
-  omgezet naar Ferrum-templates, objecten en PLC's. Templates worden opgebouwd uit hun
+  omgezet naar Skipper-templates, objecten en PLC's. Templates worden opgebouwd uit hun
   instances (UDA's, extensions, I/O, alarmen, historisering, deadband, eenheden); S7-
   adressen (`PLC01.Fast.DB110,REAL4`, `DB10.DBD4`, `MX10.3`, ...) worden een adrespatroon
   met `db`/`base` per object, afwijkingen worden overrides. Tagnamen naar de conventie
   (`YV_110311` → `YV110311`), ontbrekende areas, ISA-88/95-niveaus uit de containment.
   In `/eng` onder Importeren met preview, PLC-mapping, versies na opslaan en fouten;
-  ook `ferrum aveva`. Zie `docs/aveva-import.md`.
-- Engineering: Ferrum-bestanden (JSON of CSV) importeren via bestandskeuze, objecten
-  exporteren als Ferrum-bestand (templatebibliotheek), alarmen per object
+  ook `skipper aveva`. Zie `docs/aveva-import.md`.
+- Engineering: Skipper-bestanden (JSON of CSV) importeren via bestandskeuze, objecten
+  exporteren als Skipper-bestand (templatebibliotheek), alarmen per object
   (`overrides.<attr>.alarms`) en I/O per object loskoppelen (`-`).
 - Bulk opslaan is veel sneller: configuratie indexeert op naam en gebruikt voorbereide
   statements, de audit trail schrijft een batch in één transactie (`record_many`);
@@ -78,7 +78,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   versie voor operators (`hmi_release`); opslaan en vrijgeven geaudit.
 - `/api/write` neemt een optioneel veld `via` mee in de audit trail.
 - `deploy/examples/hmi-demo.json` en voorbeeld `hmi_demo_plc` (gesimuleerde S7).
-- MQTT-publisher (`ferrum-mqtt`, `[mqtt]` in de runtime): waarden en alarmen naar een
+- MQTT-publisher (`skipper-mqtt`, `[mqtt]` in de runtime): waarden en alarmen naar een
   broker in een unified namespace met topics volgens de ISA-95-hiërarchie. Per attribuut
   `publish` en `publish_deadband` op de template, per instantie te overschrijven, in het
   engineeringscherm. Alleen bij wijziging, bundelen per `flush_ms`, retained, begrensde
@@ -86,7 +86,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   opruimen na een deploy. Alarmen als retained toestand per alarm, eventstroom en
   overzicht. Node-status met last will, alleen de actieve node publiceert. TLS (eigen CA,
   optioneel clientcertificaat) en login. Status in `/api/info` en het bedienscherm.
-  Belastingstest: `cargo run --release -p ferrum-mqtt --example bench`.
+  Belastingstest: `cargo run --release -p skipper-mqtt --example bench`.
 - Trendtool (`/trend`): tot 16 pennen, trapjeslijn als standaard (deadband: een waarde
   geldt tot de volgende, en elke pen begint met de waarde van vóór het venster), lange
   periodes per schermkolom samengevat tot eerste/laatste/min/max zodat pieken zichtbaar
@@ -104,58 +104,58 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
   controleren met de nieuwe versienummers, opslaan, deployen en historie bekijken;
   alles geaudit. `ConfigStore::preview` controleert wijzigingen zonder op te slaan.
 - Het deployplan noemt ook oudertemplates van gebruikte templates.
-- `ferrum-events`: tabel `batch_event` (ISA-88: batch en stap start/einde, hold, restart,
+- `skipper-events`: tabel `batch_event` (ISA-88: batch en stap start/einde, hold, restart,
   met workid en batchid) in de historian-database, en afleiding van events uit de
   contexttags per unit.
-- `ferrum-dwh` en `ferrum-dwh`-CLI: datawarehouse in een aparte database met sterschema;
+- `skipper-dwh` en `skipper-dwh`-CLI: datawarehouse in een aparte database met sterschema;
   tijdgewogen uur- en minuutwaarden (correct bij deadband), soorten per tag (feit of
   dimensie), batches, stappen en waarden per stap, rapportviews `rpt.*`, herladen bij
   laat binnenkomende data, actief/stand-by via een advisory lock.
-- `ferrum-sim` en `ferrum-sim`-CLI: gesimuleerde zuivelinstallatie met werkorders,
+- `skipper-sim` en `skipper-sim`-CLI: gesimuleerde zuivelinstallatie met werkorders,
   batches, stappen, holds en deadband-logging, als historie of live.
 - `deploy/install-test-ubuntu.sh`: testmachine op kale Ubuntu 24.04 inrichten
   (PostgreSQL + TimescaleDB, databases, Rust, bouwen, PLC-netwerkkaart, Claude Code, demo),
-  en `deploy/ferrum-dwh.service`.
+  en `deploy/skipper-dwh.service`.
 - Historian: tabel `backfill_range` registreert tijdvakken waarin samples te laat zijn
   geschreven (`HistorianConfig::late_after`, standaard 5 minuten).
-- Rust-workspace met `ferrum-core` (waarden, kwaliteit, samples, SemVer-hulpfuncties).
-- `ferrum-s7`: S7Comm-driver voor S7-300/400 met STEP 7-adressen (Engels en Duits),
+- Rust-workspace met `skipper-core` (waarden, kwaliteit, samples, SemVer-hulpfuncties).
+- `skipper-s7`: S7Comm-driver voor S7-300/400 met STEP 7-adressen (Engels en Duits),
   leesoptimalisatie, echte bit-writes, per-item foutafhandeling, scan groups,
   automatisch herverbinden en statusinformatie.
-- `ferrum-s7` CLI om de driver tegen een echte PLC te testen (`info`, `read`, `write`, `poll`, `bench`).
-- Gesimuleerde PLC (`cargo run -p ferrum-s7 --example simulator`).
-- `ferrum-historian`: procesdata naar PostgreSQL, TimescaleDB-hypertable met compressie
+- `skipper-s7` CLI om de driver tegen een echte PLC te testen (`info`, `read`, `write`, `poll`, `bench`).
+- Gesimuleerde PLC (`cargo run -p skipper-s7 --example simulator`).
+- `skipper-historian`: procesdata naar PostgreSQL, TimescaleDB-hypertable met compressie
   als die extensie er is; bulk-writes met `COPY BINARY`, buffer bij databasestoring,
   ruwe en geaggregeerde queries.
-- `ferrum-audit`: audit trail in een aparte database, append-only (trigger) met
+- `skipper-audit`: audit trail in een aparte database, append-only (trigger) met
   SHA-256-hashketen en verificatie.
-- `ferrum-runtime`: datalogger-service (PLC's naar historian, systeemgebeurtenissen naar
+- `skipper-runtime`: datalogger-service (PLC's naar historian, systeemgebeurtenissen naar
   audit), TOML-configuratie met CSV-import van tags, systemd-unit.
-- `ferrum-model`: objectmodel met templates (overerving, adrespatronen), instanties,
+- `skipper-model`: objectmodel met templates (overerving, adrespatronen), instanties,
   ISA-88/95-hiërarchie, SemVer per object afgeleid uit de wijziging, deployplan,
   bulk-aanmaak uit CSV, JSON en genummerde series.
-- `ferrum-config`: configuratiedatabase met onveranderlijke versies per object,
+- `skipper-config`: configuratiedatabase met onveranderlijke versies per object,
   deployments per node en rapportage van draaiende versies.
-- `ferrum` CLI: import, series, delete, validate, tags, export, deploy, history, running.
-- `ferrum-runtime` kan zijn configuratie uit de configuratiedatabase halen (`[config_db]`),
+- `skipper` CLI: import, series, delete, validate, tags, export, deploy, history, running.
+- `skipper-runtime` kan zijn configuratie uit de configuratiedatabase halen (`[config_db]`),
   logt alleen attributen met *historize*, en pikt nieuwe deployments automatisch op.
-- `ferrum-runtime` (was `ferrum-logger`): bedien-API met REST en WebSocket, HTTP Basic
+- `skipper-runtime` (was `skipper-logger`): bedien-API met REST en WebSocket, HTTP Basic
   login met Argon2 en rollen (viewer/operator/engineer), bediening met audit van elke
   poging, historie-endpoint, en een eerste HTML5-bedienscherm (live, trend, schrijven, audit).
-- `ferrum-alarms`: alarmen op attributen (boven/onder met deadband, discreet), prioriteit,
+- `skipper-alarms`: alarmen op attributen (boven/onder met deadband, discreet), prioriteit,
   ISA-18.2-toestanden, alarmjournaal; in de runtime: alarmlijst, bevestigen (geaudit) en
   alarmpaneel in het bedienscherm.
 - Redundantie: twee of meer runtimes met dezelfde `[redundancy] group` vormen een
   actief/stand-by-paar via een lease in de configuratiedatabase. Alleen de actieve node
   pollt PLC's; de stand-by neemt over na `ttl_ms` (standaard 3 s), bij netjes stoppen direct.
-- `ferrum-dexpi`: DEXPI 2.0-import (apparatuur, instrumenten, kleppen) met instelbare
-  mapping naar templates en ISA-95-hiërarchie uit tagnummers; `ferrum dexpi` maakt er een
+- `skipper-dexpi`: DEXPI 2.0-import (apparatuur, instrumenten, kleppen) met instelbare
+  mapping naar templates en ISA-95-hiërarchie uit tagnummers; `skipper dexpi` maakt er een
   CSV-voorstel van om in Excel aan te vullen.
 - Scripts in Python op templates (interval of bij wijziging), uitgevoerd in een aparte
   script host die de runtime bewaakt: timeouts, herstart, vastlopende scripts uitgezet tot
   de volgende deploy, fouten en mislukte writes in de audit trail, `GET /api/scripts`.
 - Deployplan toont nu ook gewijzigde templates (bijv. een aangepast script).
-- `ferrum-step7` en `ferrum step7`: symbooltabel (.SDF/.ASC/.SEQ) en AWL-bronnen
+- `skipper-step7` en `skipper step7`: symbooltabel (.SDF/.ASC/.SEQ) en AWL-bronnen
   (UDT's, DB's, FB-interfaces) inlezen en per DB-element het absolute adres berekenen;
   uitvoer in het tag-CSV-formaat van de runtime.
 - Bedienscherm: tab Objecten met ISA-95-objectboom en faceplate per object (waarden,
@@ -163,7 +163,7 @@ gebruikt [Semantic Versioning](https://semver.org/lang/nl/).
 - Alarmmeldingen tonen REAL-waarden met hooguit 2 decimalen.
 - Deadband-logging: `log_deadband` per attribuut, override per instantie, maximaal
   interval `[historian] max_interval_s`; statistiek in het runtime-log.
-- Belastingstest voor de historian (`ferrum-historian` example `load`).
+- Belastingstest voor de historian (`skipper-historian` example `load`).
 - `role` per attribuut (analog, flow, counter, digital, state, identity) en `batch` op
   unit-templates: welke attributen batch-id, work-id, stap, product en recept zijn.
 - CI met rustfmt, clippy en tests (inclusief PostgreSQL/TimescaleDB).

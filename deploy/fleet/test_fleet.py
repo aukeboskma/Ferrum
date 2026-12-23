@@ -1,4 +1,4 @@
-"""The order in which `ferrum-fleet` touches the servers of a pair, without real VMs.
+"""The order in which `skipper-fleet` touches the servers of a pair, without real VMs.
 Run with: python3 deploy/fleet/test_fleet.py"""
 
 import contextlib
@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True
 
 
 def load(name):
-    loader = importlib.machinery.SourceFileLoader(name, str(Path(__file__).with_name(f"ferrum-{name}")))
+    loader = importlib.machinery.SourceFileLoader(name, str(Path(__file__).with_name(f"skipper-{name}")))
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
     loader.exec_module(module)
     return module
@@ -34,10 +34,10 @@ class Rolling(unittest.TestCase):
 
     def status(self, vm):
         n = vm["address"]
-        return {"role": self.list["vms"][n]["role"], "name": n, "down": ["ferrum-runtime"] if n in self.broken else [], "holder": self.active}
+        return {"role": self.list["vms"][n]["role"], "name": n, "down": ["skipper-runtime"] if n in self.broken else [], "holder": self.active}
 
     def remote(self, address, command, **_):
-        self.assertEqual((address, command), (self.active, "ferrum-node release"))
+        self.assertEqual((address, command), (self.active, "skipper-node release"))
         self.active = "plc-1b" if address == "plc-1a" else "plc-1a"
         self.log.append("switch")
 

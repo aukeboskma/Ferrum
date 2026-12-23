@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skipper · Change sets</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --good:#1f7a3d; --warn:#9a6700; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --good:#4cc27a; --warn:#e3b341; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  main { padding:16px; display:grid; gap:16px; grid-template-columns:minmax(0, 1fr); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); }
+  section h3 { font-size:13px; margin:0; padding:10px 12px 4px; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:12px; }
+  .bar label { display:flex; gap:6px; align-items:center; }
+  .scroll { overflow:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  td.wrap { white-space:normal; min-width:200px; }
+  input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:5px 12px; cursor:pointer; font:inherit; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .muted { color:var(--muted); } .err { color:var(--bad); } .ok { color:var(--good); } .warn { color:var(--warn); }
+  .pad { padding:10px 12px; margin:0; }
+  #rows { display:grid; gap:8px; padding:0 12px; } #rows > div { display:flex; gap:8px; flex-wrap:wrap; }
+  input.tag { width:360px; max-width:100%; } input.long { width:480px; max-width:100%; }
+  #sets { max-height:360px; } #sets tr[data-id] { cursor:pointer; } #sets tr.sel td { background:color-mix(in srgb, var(--accent) 14%, transparent); }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="psets.title">Change sets</h1>
+  <span class="spacer"></span>
+  <a href="/parameters" data-i18n="nav.parameters">Parameters</a>
+  <a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a>
+  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
+  <span id="lang"></span>
+</header>
+<main>
+  <p class="err pad" id="err" role="alert" hidden></p>
+  <section id="new" hidden>
+    <h2 data-i18n="psets.new">New change set</h2>
+    <p class="pad muted" data-i18n="psets.new_help"></p>
+    <p class="pad warn" id="none-writable" hidden data-i18n="psets.none_writable"></p>
+    <div id="rows"></div>
+    <div class="bar">
+      <button class="btn sec" id="add" data-i18n="psets.add">Add parameter</button>
+      <label><span data-i18n="psets.reason">Reason</span> <input id="reason" class="long" maxlength="500"></label>
+      <button class="btn" id="preview" data-i18n="psets.preview">Make preview</button>
+    </div>
+    <datalist id="tags"></datalist>
+  </section>
+  <section>
+    <h2 data-i18n="psets.proposal">Proposal and execution</h2>
+    <p class="pad" id="summary" data-i18n="psets.pick">Pick a set below.</p>
+    <p class="pad err" id="unfinished" hidden data-i18n="psets.unfinished"></p>
+    <div class="scroll" id="detail"></div>
+    <div class="bar" id="go" hidden><button class="btn" id="execute" data-i18n="psets.execute">Execute this set</button></div>
+    <p class="pad muted" data-i18n="psets.execute_help"></p>
+  </section>
+  <section>
+    <h2 data-i18n="psets.recent">Last 100 sets</h2>
+    <div class="scroll" id="sets"></div>
+  </section>
+  <section id="rules" hidden>
+    <h2 data-i18n="psets.rules">Limits and role</h2>
+    <p class="pad muted" data-i18n="psets.rules_help"></p>
+    <form class="bar" id="rule">
+      <label><span data-i18n="psets.parameter">Parameter</span> <input id="r-tag" class="tag" list="tags" required></label>
+      <label><span data-i18n="psets.min">Minimum</span> <input id="r-min" type="number" step="any"></label>
+      <label><span data-i18n="psets.max">Maximum</span> <input id="r-max" type="number" step="any"></label>
+      <label><span data-i18n="psets.role">Role</span> <select id="r-role"><option>engineer</option><option>operator</option></select></label>
+      <label><span data-i18n="psets.reason">Reason</span> <input id="r-reason" maxlength="500" required></label>
+      <button class="btn sec" data-i18n="psets.save_rule">Save rule</button>
+      <span id="r-ok" class="ok" role="status"></span>
+    </form>
+  </section>
+</main>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path, method, body) {
+  const r = await fetch(path, { method: method || 'GET', cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const text = await r.text();
+  if (!r.ok) throw new Error(text || r.status);
+  return JSON.parse(text);
+}
+/** `rows` hold HTML: escape in the caller. */
+const table = (heads, rows) => `<table><thead><tr>${heads.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.join('')}</tr>`).join('')}</tbody></table>`;
+const td = (v, cls) => `<td${cls ? ` class="${cls}"` : ''}>${esc(v ?? '–')}</td>`;
+let info = {}, D = { sets: [], tags: [], rules: {} }, set = null, picked = null;
+// Values come as { type, value }.
+const val = v => v == null ? null : typeof v.value === 'number' ? I18n.num(v.value, 7) : String(v.value);
+const status = s => T('psets.status.' + s);
+const tone = s => ({ confirmed: 'ok', completed: 'ok', draft: '', pending: '', skipped: 'muted', running: 'warn', attempting: 'warn' }[s] ?? 'err');
+function fail(e) { $('#err').hidden = !e; $('#err').textContent = e ? T('common.error', { msg: e.message }) : ''; }
+async function busy(button, fn) { button.disabled = true; fail(null); try { await fn(); } catch (e) { fail(e); } button.disabled = false; }
+
+function addRow() {
+  if ($('#rows').children.length >= 50) return;
+  const row = document.createElement('div');
+  row.innerHTML = `<input class="tag" list="tags" data-i18n-ph="psets.parameter"><input data-i18n-ph="psets.new_value"><button type="button" class="btn sec" data-i18n="psets.remove"></button>`;
+  row.lastChild.onclick = () => row.remove();
+  $('#rows').append(row); I18n.apply(row);
+  row.querySelectorAll('input').forEach(i => i.setAttribute('aria-label', i.placeholder));
+}
+
+async function load() {
+  D = await api('/api/parameter-sets');
+  D.tags.sort((a, b) => I18n.compare(a.name, b.name));
+  $('#none-writable').hidden = D.tags.length > 0; $('#preview').disabled = $('#add').disabled = !D.tags.length;
+  $('#tags').innerHTML = D.tags.map(t => `<option value="${esc(t.name)}">${esc([I18n.text(t, 'description'), t.unit].filter(Boolean).join(' · '))}</option>`).join('');
+  renderSets();
+}
+function renderSets() {
+  if (!D.sets.length) { $('#sets').innerHTML = `<p class="pad muted">${esc(T('psets.none'))}</p>`; return; }
+  $('#sets').innerHTML = table([T('psets.col.set'), T('psets.col.made'), T('psets.col.by'), T('psets.reason'), T('psets.col.status')],
+    D.sets.map(s => [td(s.id), td(I18n.dateTime(s.at)), td(s.by), td(s.reason, 'wrap'), td(status(s.status), tone(s.status))]));
+  document.querySelectorAll('#sets tbody tr').forEach((tr, i) => {
+    const id = D.sets[i].id;
+    tr.dataset.id = id; tr.classList.toggle('sel', id === picked); tr.tabIndex = 0;
+    tr.onclick = () => show(id).catch(fail); tr.onkeydown = e => { if (e.key === 'Enter') tr.onclick(); };
+  });
+}
+
+async function show(id) {
+  picked = id; renderSets();
+  const d = await api('/api/parameter-sets/detail?id=' + id);
+  if (picked !== id) return;
+  set = d; renderSet();
+  if (d.status === 'running') setTimeout(() => { if (picked === id) show(id).catch(fail); }, 1000);
+  // The list was read while the set was still running.
+  else if (D.sets.some(s => s.id === id && s.status !== d.status)) await load();
+}
+function renderSet() {
+  const d = set; if (!d) return;
+  $('#summary').textContent = T('psets.summary', { id: d.id, status: status(d.status), reason: d.reason, by: d.created_by }) + (d.executed_by ? ' · ' + T('psets.executed_by', { by: d.executed_by }) : '');
+  $('#detail').innerHTML = table([T('psets.parameter'), T('psets.col.address'), T('psets.col.old'), T('psets.col.new'), T('psets.min'), T('psets.max'), T('psets.col.readback'), T('psets.col.status'), T('psets.col.note')],
+    d.entries.map(e => [td(e.tag), td(e.device + ' / ' + e.address, 'muted'), td(val(e.old)), td(val(e.new)), td(e.rule.min == null ? null : I18n.num(e.rule.min, 7)), td(e.rule.max == null ? null : I18n.num(e.rule.max, 7)), td(val(e.readback)), td(status(e.status), tone(e.status)), td(e.message || '', 'wrap')]));
+  $('#go').hidden = d.status !== 'draft' || !info.can_write;
+  $('#unfinished').hidden = d.status !== 'running';
+}
+
+$('#add').onclick = addRow;
+$('#preview').onclick = () => busy($('#preview'), async () => {
+  const changes = [...$('#rows').children].map(r => ({ tag: r.children[0].value.trim(), value: r.children[1].value.trim() })).filter(c => c.tag || c.value);
+  const { id } = await api('/api/parameter-sets', 'POST', { reason: $('#reason').value, changes });
+  $('#rows').textContent = ''; $('#reason').value = ''; addRow();
+  await load(); await show(id);
+});
+$('#execute').onclick = () => busy($('#execute'), async () => {
+  const id = set.id;
+  if (!confirm(T('psets.execute_confirm'))) return;
+  await api('/api/parameter-sets/execute', 'POST', { id });
+  await load(); await show(id);
+});
+$('#r-tag').onchange = () => { const r = D.rules[$('#r-tag').value] || {}; $('#r-min').value = r.min ?? ''; $('#r-max').value = r.max ?? ''; $('#r-role').value = r.role || 'engineer'; $('#r-ok').textContent = ''; };
+$('#rule').onsubmit = ev => {
+  ev.preventDefault();
+  const n = s => $(s).value === '' ? null : Number($(s).value);
+  busy(ev.submitter, async () => {
+    await api('/api/parameter-sets/rules', 'PUT', { tag: $('#r-tag').value.trim(), reason: $('#r-reason').value, rule: { min: n('#r-min'), max: n('#r-max'), role: $('#r-role').value } });
+    $('#r-ok').textContent = T('psets.rule_saved'); await load();
+  });
+};
+(async () => {
+  await I18n.init(); $('#lang').appendChild(I18n.picker());
+  try {
+    info = await api('/api/info');
+    $('#new').hidden = !info.can_write; $('#rules').hidden = $('#nav-eng').hidden = !info.can_engineer;
+    addRow(); await load();
+  } catch (e) { fail(e); }
+})();
+</script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>

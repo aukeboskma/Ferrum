@@ -1,0 +1,223 @@
+//! The layout of a real Galaxy dump, with made-up names: UTF-16 with BOM and CRLF, a
+//! comment line, column names with their type (`Level(MxFloat)`), empty UDA and
+//! extension definitions, a unit and its contained objects (`$Kettle.Clean`) in two
+//! separate files, discrete alarms with an acknowledge write-back, two-digit bit
+//! numbers, two DBs per object, decimal commas and step texts in a string array.
+
+use super::*;
+use crate::dump::parse_many;
+
+fn utf16(text: &str) -> Vec<u8> {
+    let mut out = vec![0xFF, 0xFE];
+    for u in text.replace('\n', "\r\n").encode_utf16() {
+        out.extend_from_slice(&u.to_le_bytes());
+    }
+    out
+}
+
+const FIXED: &str = "Tagname,Area,SecurityGroup,Container,ContainedName,AliasName,IODevice,ShortDesc,ExecutionRelativeOrder,ExecutionRelatedObject,UDAs(MxBigString),Extensions(MxBigString),CmdData(MxBigString),UserAttrData(MxBigString)";
+const EMPTY_DEFS: &str = r#""<UDAInfo></UDAInfo>","<ExtensionInfo><ObjectExtension/><AttributeExtension/></ExtensionInfo>","","""#;
+
+fn unit_file() -> Vec<u8> {
+    let script_ext = r#""<ExtensionInfo><ObjectExtension><Extension Name=""Init"" ExtensionType=""ScriptExtension"" InheritedFromTagName=""$KettleBase""/></ObjectExtension><AttributeExtension/></ExtensionInfo>""#;
+    let text = format!(
+        "; Created on: 1-1-2030 from Galaxy: Demo\n\
+         :TEMPLATE=$Kettle\n\
+         :{FIXED},Level(MxFloat),Level.InputSource(MxReferenceType),Level.EngUnits(MxString),Level.ValueDeadBand(MxDouble),Fault(MxBoolean),Fault.InputSource(MxReferenceType),Fault.Priority(MxInteger),Fault.Category(MxString),Fault.ActiveAlarmState(MxBoolean),Fault.Acked.OutputDest(MxReferenceType),Fault.DiffOutputDest(MxBoolean),Init.TriggerPeriod(MxElapsedTime),Init.ExecuteTimeout.Limit(MxInteger)\n\
+         KT100100,Hall1,Default,,,,PLC9.Fast,Kettle one,0,,\"<UDAInfo></UDAInfo>\",{script_ext},,,\"43,4\",\"PLC9.Fast.DB800,REAL10\",m,\"0,5\",false,\"PLC9.Fast.DB800,X14.03\",250,Discrete,false,\"PLC9.Fast.DB800,X14.04\",false,00:00:01.0000000,1000\n"
+    );
+    utf16(&text)
+}
+
+fn contained_file() -> Vec<u8> {
+    let cols = "State(MxInteger),State.InputSource(MxReferenceType),Il(MxInteger),Il.InputSource(MxReferenceType),StepNum_Steps(MxString[])";
+    let mut text = String::from("; Created on: 1-1-2030 from Galaxy: Demo\n");
+    let sections = [
+        (
+            "$Kettle.Clean",
+            "Clean",
+            "PLC9.Fast",
+            810,
+            0,
+            811,
+            20,
+            ",,Rinse,,Drain",
+        ),
+        (
+            "$Kettle.AA100100xferIn",
+            "AA100100xferIn",
+            "PLC9.Fast",
+            820,
+            0,
+            821,
+            2,
+            "",
+        ),
+        (
+            "$Kettle.BB200100xferOut",
+            "BB200100xferOut",
+            "PLC7.Slow",
+            30,
+            40,
+            31,
+            42,
+            "",
+        ),
+    ];
+    for (tpl, contained, plc, db, base, db2, base2, steps) in sections {
+        // The phase has one attribute more than the transfers.
+        let (extra_col, extra) = if contained == "Clean" {
+            (",Hold(MxBoolean)", ",false")
+        } else {
+            ("", "")
+        };
+        text.push_str(&format!(":TEMPLATE={tpl}\n:{FIXED},{cols}{extra_col}\n"));
+        text.push_str(&format!(
+            "KT100100_{contained},Hall1,Default,KT100100,{contained},,{plc},,0,,{EMPTY_DEFS},0,\"{plc}.DB{db},INT{base}\",0,\"{plc}.DB{db2},INT{base2}\",\"{steps}\"{extra}\n"
+        ));
+    }
+    utf16(&text)
+}
+
+fn conv() -> Conversion {
+    let (a, b) = (unit_file(), contained_file());
+    let dump = parse_many(&[&a, &b]).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(dump.sections.len(), 4);
+    convert(&dump, &Options::default())
+}
+
+fn tpl<'a>(c: &'a Conversion, n: &str) -> &'a Template {
+    c.templates
+        .iter()
+        .find(|t| t.name == n)
+        .unwrap_or_else(|| panic!("template {n}"))
+}
+
+fn inst<'a>(c: &'a Conversion, n: &str) -> &'a Instance {
+    c.instances
+        .iter()
+        .find(|i| i.name == n)
+        .unwrap_or_else(|| panic!("instance {n}"))
+}
+
+#[test]
+fn typed_columns_become_attributes() {
+    let c = conv();
+    let k = tpl(&c, "Kettle");
+    let level = k
+        .attributes
+        .iter()
+        .find(|a| a.name == "Level")
+        .expect("Level");
+    assert_eq!(level.data_type, DataType::Real);
+    assert_eq!(level.unit.as_deref(), Some("m"));
+    assert!(level.historize, "a history setting means historised");
+    let fault = k
+        .attributes
+        .iter()
+        .find(|a| a.name == "Fault")
+        .expect("Fault");
+    assert_eq!(fault.data_type, DataType::Bool);
+    assert_eq!(
+        fault.alarms.len(),
+        1,
+        "discrete alarm without an Alarmed column"
+    );
+    let names: Vec<&str> = k.attributes.iter().map(|a| a.name.as_str()).collect();
+    assert!(
+        !names.contains(&"Init"),
+        "a script is no attribute: {names:?}"
+    );
+    // Two-digit bit number `X14.03` is bit 3.
+    let i = inst(&c, "KT100100");
+    let base: u32 = i.parameters["base"].parse().unwrap_or(0);
+    let io = fault.io.as_deref().unwrap_or("");
+    assert!(io.contains("DBX") && io.ends_with(".3"), "{io}");
+    assert_eq!(base, 10);
+    assert_eq!(i.device.as_deref(), Some("PLC9"));
+
+    let r = &c.report;
+    let tr = r
+        .templates
+        .iter()
+        .find(|t| t.skipper == "Kettle")
+        .expect("report");
+    assert_eq!(tr.scripts_without_code, vec!["Init".to_string()]);
+    assert!(
+        tr.notes.iter().any(|n| n.contains("Acked.OutputDest")),
+        "{:?}",
+        tr.notes
+    );
+    for t in &r.templates {
+        assert!(
+            t.unmapped_columns.is_empty(),
+            "{}: {:?}",
+            t.aveva,
+            t.unmapped_columns
+        );
+    }
+}
+
+#[test]
+fn contained_objects_and_two_dbs() {
+    let c = conv();
+    let clean = inst(&c, "KT100100_Clean");
+    assert_eq!(clean.template, "Kettle_Clean");
+    assert_eq!(clean.parent.as_deref(), Some("KT100100"));
+    assert_eq!(clean.parameters["db"], "810");
+    assert_eq!(clean.parameters["db2"], "811");
+    assert_eq!(clean.parameters["base2"], "20");
+    let t = tpl(&c, "Kettle_Clean");
+    let il = t.attributes.iter().find(|a| a.name == "Il").expect("Il");
+    assert_eq!(il.io.as_deref(), Some("DB{db2}.DBW{base2}"));
+    assert_eq!(
+        inst(&c, "KT100100_BB200100xferOut").device.as_deref(),
+        Some("PLC7")
+    );
+
+    let r = &c.report;
+    assert_eq!(r.contained, 3);
+    assert_eq!(r.tag_convention_ok, 1);
+    assert_eq!(r.tag_convention_other_count, 0);
+    assert!(r.missing_containers.is_empty());
+    let m = r
+        .merge_suggestions
+        .iter()
+        .find(|m| m.templates.len() == 2)
+        .expect("merge suggestion for the transfers");
+    assert_eq!(m.name, "Kettle_xfer");
+}
+
+#[test]
+fn step_texts_from_string_arrays() {
+    let c = conv();
+    let texts: Vec<(i32, &str)> = c
+        .report
+        .step_texts
+        .iter()
+        .filter(|t| t.scope == "Kettle_Clean")
+        .map(|t| (t.step_no, t.text.as_str()))
+        .collect();
+    assert_eq!(texts, vec![(2, "Rinse"), (4, "Drain")]);
+    let t = tpl(&c, "Kettle_Clean");
+    assert!(t.attributes.iter().all(|a| a.name != "StepNum_Steps"));
+}
+
+#[test]
+fn merging_by_template_names() {
+    let (a, b) = (unit_file(), contained_file());
+    let dump = parse_many(&[&a, &b]).unwrap_or_else(|e| panic!("{e}"));
+    let mut opts = Options::default();
+    for t in ["$Kettle.AA100100xferIn", "$Kettle.BB200100xferOut"] {
+        opts.template_names.insert(t.into(), "Kettle_xfer".into());
+    }
+    let c = convert(&dump, &opts);
+    let t = tpl(&c, "Kettle_xfer");
+    assert!(t.attributes.iter().any(|a| a.name == "State"));
+    assert_eq!(inst(&c, "KT100100_AA100100xferIn").template, "Kettle_xfer");
+    assert_eq!(inst(&c, "KT100100_BB200100xferOut").template, "Kettle_xfer");
+    assert_eq!(
+        inst(&c, "KT100100_BB200100xferOut").parameters["base"],
+        "40"
+    );
+}

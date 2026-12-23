@@ -1,0 +1,24 @@
+[package]
+name = "skipper-dwh"
+description = "Skipper data warehouse: loads aggregates, batch and step facts from the historian into a separate star schema"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono.workspace = true
+skipper-events.workspace = true
+futures-util = "0.3"
+tokio-postgres.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+skipper-core.workspace = true
+skipper-historian.workspace = true
+skipper-sim.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

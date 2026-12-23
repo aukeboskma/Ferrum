@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skipper development</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --chg:#c77700; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --chg:#f0a33a; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; overflow:hidden; display:flex; flex-direction:column; font:13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:12px; align-items:center; padding:6px 12px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:15px; margin:0; }
+  header a { color:var(--accent); text-decoration:none; }
+  .meta { color:var(--muted); font-size:12px; }
+  .grow { flex:1; }
+  button, input, select { font:inherit; color:var(--text); }
+  input, select { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:3px 7px; }
+  .bar { display:flex; gap:2px; align-items:center; padding:3px 8px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .bar button { background:none; border:1px solid transparent; border-radius:5px; padding:4px 9px; cursor:pointer; white-space:nowrap; }
+  .bar button:hover:not(:disabled) { background:var(--bg); border-color:var(--line); }
+  .bar button:disabled { opacity:.4; cursor:default; }
+  .bar .sep { width:1px; height:20px; background:var(--line); margin:0 5px; }
+  main { flex:1; min-height:0; display:grid; grid-template-columns:var(--left, 330px) 5px minmax(0, 1fr); }
+  .left { display:grid; grid-template:var(--top, 50%) 5px minmax(0, 1fr) / minmax(0, 1fr); min-height:0; min-width:0; }
+  .split { background:var(--line); opacity:.6; } .split:hover { background:var(--accent); }
+  .split.v { cursor:col-resize; } .split.h { cursor:row-resize; }
+  .pane { display:flex; flex-direction:column; min-height:0; background:var(--panel); }
+  .tabs { display:flex; border-bottom:1px solid var(--line); background:var(--bg); flex:none; }
+  .tabs > button { background:none; border:0; border-right:1px solid var(--line); padding:6px 12px; cursor:pointer; color:var(--muted); }
+  .tabs > button.on { background:var(--panel); color:var(--text); box-shadow:inset 0 2px 0 var(--accent); }
+  .find { display:flex; gap:4px; padding:5px 6px; border-bottom:1px solid var(--line); }
+  .find input { flex:1; min-width:0; } .find select { max-width:120px; }
+  .find button { border:1px solid var(--line); background:none; border-radius:6px; cursor:pointer; padding:1px 8px; }
+  .tree { flex:1; overflow:auto; padding:4px 0 20px; outline:none; user-select:none; }
+  .row { display:flex; gap:5px; align-items:center; height:23px; padding-right:8px; white-space:nowrap; cursor:default; }
+  .row:hover { background:color-mix(in srgb, var(--accent) 7%, transparent); }
+  .row.sel { background:color-mix(in srgb, var(--accent) 20%, transparent); }
+  .row.drop { outline:2px solid var(--accent); outline-offset:-2px; }
+  .row .tw { width:14px; text-align:center; color:var(--muted); font-size:10px; flex:none; }
+  .row .ic { width:16px; height:16px; flex:none; }
+  .row .sub { color:var(--muted); font-size:11.5px; overflow:hidden; text-overflow:ellipsis; }
+  .dot { width:8px; height:8px; border-radius:50%; flex:none; border:1.5px solid var(--muted); }
+  .dot.ok { background:var(--good); border-color:var(--good); } .dot.chg { background:var(--chg); border-color:var(--chg); } .dot.del { background:var(--bad); border-color:var(--bad); }
+  .tree .hint { padding:10px 14px; color:var(--muted); white-space:pre-line; }
+  #work { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  #tabs { overflow-x:auto; scrollbar-width:thin; min-height:31px; }
+  #tabs .tab { display:flex; gap:6px; align-items:center; padding:5px 6px 5px 10px; border-right:1px solid var(--line); cursor:pointer; color:var(--muted); white-space:nowrap; }
+  #tabs .tab.on { background:var(--panel); color:var(--text); box-shadow:inset 0 2px 0 var(--accent); }
+  #tabs .tab .ic { width:15px; height:15px; }
+  #tabs .tab .x { border:0; background:none; border-radius:4px; cursor:pointer; color:var(--muted); padding:0 5px; }
+  #tabs .tab .x:hover { background:var(--line); color:var(--text); }
+  #tabs .tab.dirty .name::after { content:' ●'; color:var(--chg); }
+  #frames { flex:1; min-height:0; position:relative; }
+  #frames iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--bg); }
+  .dragging iframe { pointer-events:none; }
+  #start { padding:28px 34px; max-width:760px; } #start h2 { font-size:18px; margin:0 0 10px; } #start p { color:var(--muted); margin:6px 0; }
+  .menu { position:fixed; z-index:50; min-width:210px; background:var(--panel); border:1px solid var(--line); border-radius:7px; box-shadow:0 8px 24px rgba(0,0,0,.2); padding:4px; }
+  .menu button { display:flex; gap:8px; align-items:center; width:100%; text-align:left; background:none; border:0; border-radius:5px; padding:5px 10px; cursor:pointer; }
+  .menu button:hover:not(:disabled) { background:color-mix(in srgb, var(--accent) 14%, transparent); }
+  .menu button:disabled { opacity:.4; cursor:default; }
+  .menu .ic { width:16px; height:16px; } .menu hr { border:0; border-top:1px solid var(--line); margin:4px 0; }
+  dialog { border:1px solid var(--line); border-radius:9px; background:var(--panel); color:var(--text); min-width:420px; max-width:min(760px, 92vw); }
+  dialog h3 { margin:0 0 6px; } dialog label { display:block; margin:10px 0 3px; color:var(--muted); font-size:12px; }
+  dialog input:not([type=checkbox]), dialog label + select { width:100%; } dialog p { white-space:pre-line; }
+  dialog .foot { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  dialog table { width:100%; border-collapse:collapse; } dialog td, dialog th { text-align:left; padding:3px 6px; border-bottom:1px solid var(--line); }
+  .btn { background:var(--accent); color:#fff; border:1px solid transparent; border-radius:6px; padding:5px 13px; cursor:pointer; }
+  .btn.sec { background:none; color:var(--text); border-color:var(--line); } .btn.danger { background:var(--bad); } .btn:disabled { opacity:.5; }
+  .err { color:var(--bad); white-space:pre-line; } .muted { color:var(--muted); }
+  .scroll { max-height:50vh; overflow:auto; }
+  #toast { position:fixed; right:16px; bottom:16px; background:var(--panel); border:1px solid var(--good); border-radius:8px; padding:9px 14px; box-shadow:0 4px 16px rgba(0,0,0,.2); z-index:60; white-space:pre-line; max-width:60vw; }
+  #toast.bad { border-color:var(--bad); color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Skipper</h1>
+  <span class="grow"></span>
+  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
+  <a href="/diagnostics" data-i18n="nav.diagnostics">Diagnostics</a>
+  <a href="/nodes" data-i18n="nav.nodes">Servers</a>
+  <a href="/parameters" data-i18n="nav.parameters">Parameters</a>
+  <a href="/parameter-sets" data-i18n="nav.parameter_sets">Change sets</a>
+  <a href="/rights" data-i18n="nav.rights">Rights</a>
+  <a href="/hmi/layout" data-i18n="nav.layout">Screen layout</a>
+  <a href="/stations" data-i18n="nav.stations">Workstations</a>
+  <a href="/users" data-i18n="nav.users">Users</a>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<div class="bar" id="bar">
+  <button data-do="new" data-i18n="ide.new">+ New ▾</button>
+  <button data-do="open" data-i18n="ide.open">Open</button>
+  <button data-do="duplicate" data-i18n="ide.duplicate">Duplicate</button>
+  <button data-do="remove" data-i18n="ide.remove">Delete</button>
+  <span class="sep"></span>
+  <button data-do="export" data-i18n="ide.export" data-i18n-title="ide.export_tip">Export</button>
+  <button data-do="import" data-i18n="ide.import" data-i18n-title="ide.import_tip">Import</button>
+  <button data-do="bulk" data-i18n="ide.bulk" data-i18n-title="ide.bulk_tip">All objects</button>
+  <button data-do="io" data-i18n="io.title">I/O list</button>
+  <span class="sep"></span>
+  <button data-do="deploy" data-i18n="ide.deploy">Deploy</button>
+  <button data-do="refresh" data-i18n="common.refresh">Refresh</button>
+  <span class="grow"></span>
+  <span class="meta" id="state"></span>
+</div>
+<main id="main">
+  <div class="left" id="left">
+    <div class="pane" id="top"></div>
+    <div class="split h" id="split-h"></div>
+    <div class="pane" id="bottom"></div>
+  </div>
+  <div class="split v" id="split-v"></div>
+  <div id="work">
+    <div class="tabs" id="tabs"></div>
+    <div id="frames"><div id="start"></div></div>
+  </div>
+</main>
+<input type="file" id="file" accept=".json" multiple hidden>
+<dialog id="dlg"><form method="dialog" id="dlg-form"></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/alarm-scale.js"></script>
+<script src="/ide/ide.js"></script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skipper · Users</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  main { padding:16px; max-width:1100px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:16px; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; }
+  section h2 .grow { flex:1; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  tr.off td { color:var(--muted); }
+  input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .btn.danger { background:none; color:var(--bad); border:1px solid var(--line); }
+  .btn.small { padding:2px 8px; font-size:12px; }
+  .pill { font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .muted { color:var(--muted); }
+  .err { color:var(--bad); white-space:pre-wrap; }
+  .pad { padding:12px; }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); min-width:420px; max-width:90vw; }
+  dialog label { display:block; margin:10px 0 4px; color:var(--muted); font-size:12px; }
+  dialog input:not([type=checkbox]), dialog select { width:100%; }
+  dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+  dialog .check { display:flex; gap:8px; align-items:center; color:var(--text); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="users.title">Users</h1>
+  <span class="spacer"></span>
+  <a href="/rights" data-i18n="nav.rights">Rights</a>
+  <a href="/stations" data-i18n="nav.stations">Workstations</a>
+  <a href="/ide" data-i18n="nav.engineering">Engineering</a>
+  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<main>
+  <section>
+    <h2><span class="grow" data-i18n="users.list">User accounts</span>
+      <button class="btn small" id="new" data-i18n="users.new">+ New user</button>
+      <button class="btn small sec" id="own" data-i18n="users.own_password">Change my password</button></h2>
+    <div id="table"></div>
+    <p class="pad muted" data-i18n="users.file_hint">Emergency accounts come from the runtime configuration file. They keep working when the configuration database is down and cannot be changed here.</p>
+  </section>
+  <p class="err" id="err"></p>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h3 id="dlg-title"></h3>
+    <label for="f-name" data-i18n="users.col.name">User name</label>
+    <input id="f-name" required maxlength="64" pattern="[A-Za-z0-9._\-]+" autocomplete="off">
+    <label for="f-full" data-i18n="users.col.full_name">Full name</label>
+    <input id="f-full" autocomplete="off">
+    <label for="f-role" data-i18n="users.col.role">Role</label>
+    <select id="f-role">
+      <option value="viewer" data-i18n="users.role.viewer">Viewer (look only)</option>
+      <option value="operator" data-i18n="users.role.operator">Operator (operate the plant)</option>
+      <option value="engineer" data-i18n="users.role.engineer">Engineer (everything)</option>
+    </select>
+    <label for="f-lang" data-i18n="users.col.language">Language</label>
+    <select id="f-lang"></select>
+    <label for="f-pw" id="f-pw-label" data-i18n="users.password">Password</label>
+    <input id="f-pw" type="password" autocomplete="new-password">
+    <label class="check"><input id="f-enabled" type="checkbox" checked> <span data-i18n="users.enabled">Account enabled</span></label>
+    <label for="f-comment" data-i18n="users.comment">Reason (audit trail)</label>
+    <input id="f-comment" autocomplete="off">
+    <p class="err" id="dlg-err"></p>
+    <div class="row">
+      <button class="btn danger" id="del" type="button" data-i18n="users.delete">Delete</button>
+      <span style="flex:1"></span>
+      <button class="btn sec" value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button>
+      <button class="btn" id="ok" value="ok" data-i18n="common.save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pwdlg">
+  <form method="dialog" id="pwform">
+    <h3 data-i18n="users.own_password">Change my password</h3>
+    <label for="p-old" data-i18n="users.current_password">Current password</label>
+    <input id="p-old" type="password" autocomplete="current-password" required>
+    <label for="p-new" data-i18n="users.new_password">New password</label>
+    <input id="p-new" type="password" autocomplete="new-password" required>
+    <label for="p-new2" data-i18n="users.repeat_password">Repeat new password</label>
+    <input id="p-new2" type="password" autocomplete="new-password" required>
+    <p class="err" id="pw-err"></p>
+    <div class="row">
+      <button class="btn sec" value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button>
+      <button class="btn" value="ok" data-i18n="common.save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S = { users: [], me: '', editable: false, min: 8, editing: null };
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  if (!r.ok) throw new Error(text || r.status);
+  return text ? JSON.parse(text) : null;
+}
+const post = (path, data) => api(path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
+
+async function load() {
+  $('#err').textContent = '';
+  try {
+    const d = await api('/api/users');
+    S.users = d.users; S.me = d.me; S.editable = d.editable; S.min = d.min_password;
+    $('#who').textContent = d.me;
+    $('#new').hidden = !S.editable;
+    render();
+  } catch (e) { $('#err').textContent = T('common.error', { msg: e.message }); }
+}
+
+function render() {
+  const rows = S.users.map(u => {
+    const file = u.source === 'file';
+    return `<tr class="${u.enabled ? '' : 'off'}">
+      <td>${esc(u.name)}${u.name === S.me ? ` <span class="pill">${T('users.you')}</span>` : ''}</td>
+      <td>${esc(u.full_name)}</td>
+      <td>${T('users.role_short.' + u.role)}</td>
+      <td>${esc(u.language || '')}</td>
+      <td>${file ? `<span class="pill">${T('users.source.file')}</span>` : (u.enabled ? T('users.state.enabled') : T('users.state.disabled'))}</td>
+      <td class="muted">${u.changed_at ? esc(I18n.dateTime(u.changed_at)) + ' · ' + esc(u.changed_by) : ''}</td>
+      <td>${!file && S.editable ? `<button class="btn small sec" data-edit="${esc(u.name)}">${T('users.edit')}</button>` : ''}</td>
+    </tr>`;
+  }).join('');
+  $('#table').innerHTML = `<table><thead><tr>
+    <th>${T('users.col.name')}</th><th>${T('users.col.full_name')}</th><th>${T('users.col.role')}</th>
+    <th>${T('users.col.language')}</th><th>${T('users.col.state')}</th><th>${T('users.col.changed')}</th><th></th>
+  </tr></thead><tbody>${rows}</tbody></table>`;
+  for (const b of document.querySelectorAll('[data-edit]')) b.addEventListener('click', () => open(b.dataset.edit));
+}
+
+function open(name) {
+  const u = name ? S.users.find(x => x.name === name) : null;
+  S.editing = u;
+  $('#dlg-title').textContent = u ? T('users.edit_title', { name: u.name }) : T('users.new_title');
+  $('#f-name').value = u?.name || '';
+  $('#f-name').disabled = !!u;
+  $('#f-full').value = u?.full_name || '';
+  $('#f-role').value = u?.role || 'operator';
+  $('#f-lang').value = u?.language || '';
+  $('#f-pw').value = '';
+  $('#f-pw').required = !u;
+  $('#f-pw').minLength = S.min;
+  $('#f-pw').placeholder = u ? T('users.password_keep') : T('users.password_min', { n: S.min });
+  $('#f-enabled').checked = u ? u.enabled : true;
+  $('#f-comment').value = '';
+  $('#del').hidden = !u || u.name === S.me;
+  $('#dlg-err').textContent = '';
+  $('#dlg').showModal();
+}
+
+$('#form').addEventListener('submit', async ev => {
+  if (ev.submitter?.value !== 'ok') return;
+  ev.preventDefault();
+  const body = {
+    name: $('#f-name').value.trim(), full_name: $('#f-full').value.trim(), role: $('#f-role').value,
+    language: $('#f-lang').value || null, enabled: $('#f-enabled').checked, comment: $('#f-comment').value,
+  };
+  if ($('#f-pw').value) body.password = $('#f-pw').value;
+  try { await post('/api/users/save', body); $('#dlg').close(); load(); }
+  catch (e) { $('#dlg-err').textContent = e.message; }
+});
+
+$('#del').addEventListener('click', async () => {
+  const u = S.editing; if (!u) return;
+  if ($('#del').dataset.armed !== '1') {
+    // Two clicks instead of a browser dialog.
+    $('#del').dataset.armed = '1'; $('#del').textContent = T('users.delete_confirm');
+    setTimeout(() => { $('#del').dataset.armed = ''; $('#del').textContent = T('users.delete'); }, 4000);
+    return;
+  }
+  try { await post('/api/users/delete', { name: u.name, comment: $('#f-comment').value }); $('#dlg').close(); load(); }
+  catch (e) { $('#dlg-err').textContent = e.message; }
+});
+
+$('#new').addEventListener('click', () => open(null));
+$('#own').addEventListener('click', () => {
+  for (const id of ['#p-old', '#p-new', '#p-new2']) $(id).value = '';
+  $('#p-new').minLength = S.min;
+  $('#pw-err').textContent = '';
+  $('#pwdlg').showModal();
+});
+$('#pwform').addEventListener('submit', async ev => {
+  if (ev.submitter?.value !== 'ok') return;
+  ev.preventDefault();
+  if ($('#p-new').value !== $('#p-new2').value) { $('#pw-err').textContent = T('users.mismatch'); return; }
+  try {
+    await post('/api/me/password', { old: $('#p-old').value, new: $('#p-new').value });
+    $('#pwdlg').close();
+    // The browser still holds the old password for Basic auth: log in again.
+    $('#err').textContent = T('users.password_changed');
+  } catch (e) { $('#pw-err').textContent = e.message; }
+});
+
+(async () => {
+  await I18n.init();
+  $('#lang').appendChild(I18n.picker());
+  const sel = $('#f-lang');
+  sel.innerHTML = `<option value="">${esc(T('users.lang_default'))}</option>` + I18n.languages.map(l => `<option value="${esc(l.code)}">${esc(l.name)}</option>`).join('');
+  load();
+})();
+</script>
+</body>
+</html>

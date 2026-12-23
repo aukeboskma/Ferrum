@@ -144,7 +144,7 @@ objects and everything below them:
 ```html
 <script src="/i18n.js"></script><script src="/session.js"></script><script src="/alarms.js"></script>
 <script>
-  I18n.init().then(() => FerrumAlarms.list(document.querySelector('#box'), { objects: ['TA100100'] }));
+  I18n.init().then(() => SkipperAlarms.list(document.querySelector('#box'), { objects: ['TA100100'] }));
 </script>
 ```
 

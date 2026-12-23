@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skipper · Screenshots</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .spacer { flex:1; }
+  header nav { display:flex; gap:4px; flex-wrap:wrap; }
+  header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; }
+  header nav a.on { background:var(--accent); color:#fff; }
+  header .meta { color:var(--muted); font-size:12px; }
+  .btn { display:inline-block; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 12px; cursor:pointer; font:inherit; text-decoration:none; }
+  .btn:disabled { opacity:.4; cursor:default; }
+  .btn.danger { color:var(--bad); }
+  input:not([type=checkbox]) { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  .bar { display:flex; gap:14px; align-items:center; padding:14px 16px 0; flex-wrap:wrap; }
+  .bar label { display:flex; gap:6px; align-items:center; }
+  .muted { color:var(--muted); } .err { color:var(--bad); padding:0 16px; }
+  #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16px; padding:16px; }
+  .card { display:flex; flex-direction:column; align-items:stretch; width:100%; text-align:left; font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:0; cursor:pointer; overflow:hidden; }
+  .card:hover, .card:focus-visible { border-color:var(--accent); outline:1px solid var(--accent); }
+  .card img { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; background:#2b3138; }
+  .card div { padding:8px 10px 10px; }
+  .card b, .card .note { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .card small { color:var(--muted); }
+  #more { margin:0 auto 24px; display:block; }
+  .empty { padding:50px 16px; text-align:center; color:var(--muted); }
+  #view { width:100vw; height:100vh; max-width:none; max-height:none; margin:0; border:0; padding:0; background:var(--bg); color:var(--text); }
+  #view[open] { display:flex; flex-direction:column; }
+  #view .head { display:flex; gap:10px; align-items:center; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  #view .what { flex:1; min-width:200px; }
+  #view .what b { display:block; }
+  #view .foot { display:flex; gap:10px; align-items:center; padding:8px 14px; background:var(--panel); border-top:1px solid var(--line); }
+  #view .foot input { flex:1; min-width:0; }
+  #stage { flex:1; min-height:0; overflow:auto; background:#2b3138; display:flex; }
+  #stage img { margin:auto; max-width:100%; max-height:100%; cursor:zoom-in; }
+  #stage.full img { max-width:none; max-height:none; cursor:zoom-out; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Skipper</h1>
+  <button class="btn" id="back" hidden data-i18n="shot.back">‹ Back</button>
+  <span class="spacer"></span>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/batches" data-i18n="nav.batches">Batches</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/screenshots" class="on" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<div class="bar">
+  <input id="q" type="search" size="32" maxlength="200" data-i18n-ph="shot.search" placeholder="Search">
+  <label><input type="checkbox" id="mine"> <span data-i18n="shot.mine">Only mine</span></label>
+  <span class="muted" data-i18n="shot.help"></span>
+</div>
+<p class="err" id="err" role="alert"></p>
+<div id="grid"></div>
+<div class="empty" id="empty" hidden></div>
+<button class="btn" id="more" hidden data-i18n="shot.more">Older screenshots</button>
+<dialog id="view">
+  <div class="head">
+    <button class="btn" id="newer" data-i18n-title="shot.newer">‹</button><button class="btn" id="older" data-i18n-title="shot.older">›</button>
+    <div class="what"><b id="v-title"></b><span class="muted" id="v-meta"></span></div>
+    <button class="btn" id="v-copy" data-i18n="shot.copy">Copy</button>
+    <button class="btn" id="v-down" data-i18n="shot.download">Download</button>
+    <button class="btn" id="v-link" data-i18n="shot.copy_link">Copy link</button>
+    <a class="btn" id="v-page" data-i18n="shot.open_page">Open this screen</a>
+    <button class="btn danger" id="v-del" data-i18n="shot.delete">Delete</button>
+    <button class="btn" id="v-close" data-i18n="common.close">Close</button>
+  </div>
+  <div id="stage"><img id="v-img" alt=""></div>
+  <div class="foot"><label for="v-note" class="muted" data-i18n="shot.note">Note</label><input id="v-note" maxlength="300" data-i18n-ph="shot.note_ph"><span class="muted" id="v-state" role="status"></span></div>
+</dialog>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+let items = [], more = false, cur = null, turn = 0;
+
+async function api(path, method, body) {
+  const r = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+  if (!r.ok) throw new Error(await r.text() || r.status);
+  return r.status === 204 ? null : r.json();
+}
+const mk = (tag, props, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const fail = e => { $(cur ? '#v-state' : '#err').textContent = T('common.error', { msg: e.message }); };
+const when = s => `${I18n.dateTime(s.ts)} · ${s.user}`;
+
+async function load(next) {
+  const mine = ++turn;
+  const p = new URLSearchParams({ q: $('#q').value, mine: $('#mine').checked });
+  if (next && items.length) p.set('before', items.at(-1).id);
+  const r = await api('/api/screenshots?' + p);
+  if (mine !== turn) return; // typed on in the meantime
+  items = next ? items.concat(r.items) : r.items; more = r.more;
+  $('#err').textContent = ''; render();
+}
+function render() {
+  $('#grid').replaceChildren(...items.map(s => mk('button', { type: 'button', className: 'card', onclick: () => open(s) },
+    mk('img', { src: `/api/screenshots/${s.id}/thumb`, loading: 'lazy', alt: '' }),
+    mk('div', {}, mk('b', { textContent: s.title, title: s.title }), mk('small', { textContent: when(s) }), ...(s.note ? [mk('span', { className: 'note', textContent: s.note, title: s.note })] : [])))));
+  $('#more').hidden = !more;
+  $('#empty').hidden = items.length > 0;
+  $('#empty').textContent = $('#q').value || $('#mine').checked ? T('common.nothing_found') : T('shot.none');
+}
+
+function open(s) {
+  cur = s;
+  $('#v-title').textContent = s.title;
+  $('#v-meta').textContent = `${when(s)} · ${s.width} × ${s.height} · ${I18n.num(s.bytes / 1048576, 1, 1)} MB`;
+  $('#v-img').src = `/api/screenshots/${s.id}/image`; $('#stage').className = '';
+  $('#v-note').value = s.note; $('#v-note').readOnly = !s.can_edit; $('#v-del').hidden = !s.can_edit;
+  $('#v-page').href = s.page; $('#v-state').textContent = '';
+  const i = items.indexOf(s); $('#newer').disabled = i < 1; $('#older').disabled = i < 0 || i === items.length - 1;
+  if (!$('#view').open) $('#view').showModal();
+  history.replaceState(null, '', '/screenshots?id=' + s.id);
+}
+const step = n => { const s = items[items.indexOf(cur) + n]; if (s && items.includes(cur)) open(s); };
+$('#newer').onclick = () => step(-1);
+$('#older').onclick = () => step(1);
+$('#v-close').onclick = () => $('#view').close();
+$('#view').onclose = () => { cur = null; history.replaceState(null, '', '/screenshots'); };
+$('#view').onkeydown = ev => { if (ev.target.id === 'v-note') return; if (ev.key === 'ArrowLeft') step(-1); if (ev.key === 'ArrowRight') step(1); };
+$('#v-img').onclick = () => $('#stage').classList.toggle('full');
+$('#v-note').onchange = async () => {
+  const s = cur, note = $('#v-note').value.trim();
+  try { await api('/api/screenshots/' + s.id, 'PUT', { note }); s.note = note; render(); if (cur === s) $('#v-state').textContent = T('shot.note_saved'); } catch (e) { fail(e); }
+};
+const said = t => { $('#v-state').textContent = t; };
+$('#v-copy').onclick = async () => { try { await SkipperShot.copy(fetch(`/api/screenshots/${cur.id}/image`).then(r => r.blob())); said(T('shot.copied')); } catch (e) { fail(e); } };
+$('#v-link').onclick = async () => { try { await navigator.clipboard.writeText(`${location.origin}/screenshots?id=${cur.id}`); said(T('shot.link_copied')); } catch (e) { fail(e); } };
+$('#v-down').onclick = () => SkipperShot.save(`/api/screenshots/${cur.id}/image`, SkipperShot.fileName(cur.ts, cur.title));
+$('#v-del').onclick = async () => {
+  if (!confirm(T('shot.delete_confirm'))) return;
+  const i = items.indexOf(cur);
+  try {
+    await api('/api/screenshots/' + cur.id, 'DELETE');
+    if (i >= 0) items.splice(i, 1); render();
+    const next = items[i] || items[i - 1]; if (next) open(next); else $('#view').close();
+  } catch (e) { fail(e); }
+};
+let typing; $('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(() => load().catch(fail), 250); };
+$('#mine').onchange = () => load().catch(fail);
+$('#more').onclick = () => load(true).catch(fail);
+addEventListener('focus', () => { if (!cur && !more) load().catch(fail); }); // made in another window
+$('#back').hidden = history.length < 2; $('#back').onclick = () => history.back();
+
+(async () => {
+  await I18n.init(); $('#lang').append(I18n.picker()); document.title = 'Skipper · ' + T('nav.screenshots');
+  // session.js loads the sharing functions; the clipboard needs HTTPS.
+  const ready = () => { $('#v-copy').hidden = $('#v-link').hidden = !window.SkipperShot?.canCopy(); };
+  addEventListener('load', ready); ready();
+  try {
+    const info = await api('/api/info'); $('#who').textContent = info.user; $('#nav-eng').hidden = !info.can_engineer;
+    const id = +new URLSearchParams(location.search).get('id');
+    await load();
+    if (id) {
+      const s = items.find(x => x.id === id) || (await api('/api/screenshots?id=' + id)).items[0];
+      if (s) open(s); else $('#err').textContent = T('shot.gone');
+    }
+  } catch (e) { fail(e); }
+})();
+</script>
+</body>
+</html>

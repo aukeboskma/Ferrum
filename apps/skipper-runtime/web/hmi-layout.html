@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skipper · Screen layout</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  header .meta { color:var(--muted); font-size:12px; }
+  main { padding:16px; display:grid; grid-template-columns:240px minmax(0,1fr); gap:16px; align-items:start; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); }
+  #list button { display:block; width:100%; text-align:left; background:none; border:0; border-left:3px solid transparent; border-bottom:1px solid var(--line); color:inherit; font:inherit; padding:8px 12px; cursor:pointer; }
+  #list button.on { border-left-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, transparent); }
+  #list small { display:block; color:var(--muted); }
+  .bar { display:flex; gap:12px; align-items:end; padding:12px; flex-wrap:wrap; } .bar .grow { flex:1; }
+  label.f { display:flex; flex-direction:column; gap:3px; color:var(--muted); font-size:12px; }
+  label.c { display:flex; gap:7px; align-items:center; align-self:center; }
+  select, input:not([type=checkbox]) { font:inherit; font-size:14px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  input[type=number] { width:90px; } select { max-width:240px; }
+  .btn { background:var(--accent); color:#fff; border:1px solid transparent; border-radius:6px; padding:6px 13px; cursor:pointer; font:inherit; text-decoration:none; }
+  .btn.sec { background:none; color:var(--text); border-color:var(--line); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .muted { color:var(--muted); } .err { color:var(--bad); white-space:pre-wrap; } .pad { padding:0 12px 10px; margin:0; }
+  #plan { display:grid; margin:4px 12px 12px; width:min(640px, calc(100% - 24px)); border:2px solid #55606b; border-radius:6px; background:#55606b; gap:2px; overflow:hidden;
+    grid-template-areas:"top top top" "left mid right" "bottom bottom bottom"; }
+  #plan div { background:color-mix(in srgb, var(--accent) 16%, var(--panel)); display:flex; align-items:center; justify-content:center; text-align:center; font-size:12px; overflow:hidden; min-width:0; min-height:0; }
+  #plan .mid { background:var(--panel); flex-direction:column; font-size:13px; }
+  .area { border-top:1px solid var(--line); }
+  .area > .bar > b { align-self:center; width:70px; }
+  .rules { padding:0 12px 12px 94px; display:flex; flex-direction:column; gap:6px; align-items:start; }
+  .rules > div { display:flex; gap:8px; align-items:center; }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } .rules { padding-left:12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="layout.title">Screen layout</h1>
+  <span class="spacer"></span>
+  <a href="/hmi/edit" data-i18n="nav.edit_displays">Edit process displays</a>
+  <a href="/stations" data-i18n="nav.stations">Workstations</a>
+  <a href="/ide" data-i18n="nav.engineering">Engineering</a>
+  <a href="/hmi" data-i18n="nav.displays">Process displays</a>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<main>
+  <section>
+    <h2 data-i18n="layout.list">Layouts</h2>
+    <div id="list"></div>
+    <form class="bar" id="add"><input id="new-name" size="14" maxlength="80" required data-i18n-ph="layout.name_ph" placeholder="Name"><button class="btn sec" data-i18n="layout.add">Add</button></form>
+    <p class="pad muted" data-i18n="layout.intro">Fixed areas around the process displays, for a menu and a submenu. They stay while the middle changes.</p>
+  </section>
+  <section id="edit" hidden>
+    <h2 id="name"></h2>
+    <div class="bar">
+      <label class="f"><span data-i18n="layout.width">Screen width</span><input id="width" type="number" min="300" max="20000"></label>
+      <label class="f"><span data-i18n="layout.height">Screen height</span><input id="height" type="number" min="300" max="20000"></label>
+      <label class="c"><input type="checkbox" id="default"><span data-i18n="layout.default">Standard for all operator screens</span></label>
+      <label class="c"><input type="checkbox" id="sidebar"><span data-i18n="layout.sidebar">Show the list of displays and layers on the left</span></label>
+    </div>
+    <p class="pad muted" data-i18n="layout.size_help">Room below the bars of Skipper: on a 1920 × 1080 monitor about 1920 × 1000. Everything grows along on other monitors.</p>
+    <div id="plan"></div>
+    <div id="areas"></div>
+    <div class="bar" style="border-top:1px solid var(--line)">
+      <button class="btn sec" id="del" data-i18n="layout.delete">Delete</button>
+      <a class="btn sec" id="try" target="_blank" data-i18n="layout.preview">Preview</a>
+      <span class="grow"></span><span class="muted" id="state"></span>
+      <button class="btn sec" id="save" data-i18n="common.save">Save</button>
+      <button class="btn" id="release" data-i18n="layout.release">Save and release</button>
+    </div>
+    <p class="err pad" id="err" role="alert"></p>
+  </section>
+</main>
+<datalist id="dl-areas"></datalist>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/hmi/layout.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const L = window.SkipperLayout;
+const SIZE = { top: 80, bottom: 60, left: 200, right: 200 };
+const NAME = /^[\p{L}\p{N} _\-.+()&/]{1,80}$/u;
+let docs = [], displays = [], name = null, draft = null, saved = '', version = null, released = null;
+
+async function api(path, body) {
+  const r = await fetch(path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), text = await r.text();
+  if (!r.ok) { let t = text; try { t = JSON.parse(text).errors.join('\n'); } catch { /* plain text */ } throw new Error(t || r.status); }
+  return text ? JSON.parse(text) : null;
+}
+const mk = (tag, attrs, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k.startsWith('on') || typeof v === 'boolean') n[k] = v; else if (v !== null && v !== undefined) n.setAttribute(k, v); }
+  n.append(...kids.flat().filter(x => x !== null && x !== undefined)); return n;
+};
+const field = (label, input) => mk('label', { class: 'f' }, mk('span', {}, label), input);
+const pickDisplay = (value, empty, fn) => {
+  const known = !value || displays.some(d => d.name === value);
+  const s = mk('select', {}, mk('option', { value: '' }, empty), displays.map(d => mk('option', { value: d.name }, d.name + (d.released ? '' : ' · ' + T('hmie.draft')))), known ? null : mk('option', { value }, value));
+  s.value = value || ''; s.onchange = () => { fn(s.value); render(); }; return s;
+};
+const dirty = () => draft && JSON.stringify(draft) !== saved;
+const leave = () => !dirty() || confirm(T('layout.unsaved'));
+const fail = p => p.then(() => { $('#err').textContent = ''; }).catch(e => { $('#err').textContent = e.message; });
+
+const layouts = () => docs.filter(d => d.kind === 'layout');
+async function refresh() {
+  docs = (await api('/api/hmi/list')).docs;
+  displays = docs.filter(d => d.kind === 'display' && !d.templates?.length);
+}
+async function choose(n) {
+  if (n) { const r = await api(`/api/hmi/doc?kind=layout&name=${encodeURIComponent(n)}&version=latest`); name = n; draft = r.doc; version = r.version; released = r.released; saved = JSON.stringify(draft); }
+  else { name = draft = null; }
+  render();
+}
+
+function render() {
+  $('#list').replaceChildren(...[...layouts(), ...(name && !layouts().some(d => d.name === name) ? [{ name }] : [])].map(d => mk('button', { class: d.name === name ? 'on' : '', onclick: () => { if (d.name !== name && leave()) fail(choose(d.name)); } }, d.name,
+    mk('small', {}, d.released ? T('hmie.released_v', { version: d.released }) : T('hmie.not_released')))));
+  $('#edit').hidden = !draft; if (!draft) return;
+  $('#name').textContent = name;
+  for (const k of ['width', 'height']) $('#' + k).value = draft[k];
+  for (const k of ['default', 'sidebar']) $('#' + k).checked = !!draft[k];
+  $('#areas').replaceChildren(...L.SIDES.map(areaRow));
+  plan(); mark();
+}
+function mark() {
+  const d = dirty();
+  $('#save').disabled = !d; $('#release').disabled = !d && version === released;
+  $('#state').textContent = d ? T('hmie.unsaved') : version && version !== released ? T('layout.not_live') : '';
+  $('#try').hidden = !version; $('#try').href = '/hmi?layout=' + encodeURIComponent(name);
+}
+const areaOf = side => draft.areas.find(a => a.id === side);
+
+// The screen to scale.
+function plan() {
+  const m = L.middle(draft), p = $('#plan');
+  const px = s => areaOf(s)?.size || 0;
+  p.style.aspectRatio = `${Math.max(1, draft.width)} / ${Math.max(1, draft.height)}`;
+  p.style.gridTemplateRows = `${px('top')}fr ${Math.max(1, m.height)}fr ${px('bottom')}fr`;
+  p.style.gridTemplateColumns = `${px('left')}fr ${Math.max(1, m.width)}fr ${px('right')}fr`;
+  p.replaceChildren(...draft.areas.map(a => { const d = mk('div', { style: 'grid-area:' + a.id }, a.display || T('layout.side.' + a.id)); return d; }),
+    mk('div', { class: 'mid', style: 'grid-area:mid' }, mk('b', {}, T('layout.middle')), `${m.width} × ${m.height}`));
+}
+
+function areaRow(side) {
+  const a = areaOf(side), flat = ['top', 'bottom'].includes(side);
+  const use = mk('input', { type: 'checkbox', checked: !!a });
+  use.onchange = () => {
+    draft.areas = use.checked ? [...draft.areas, { id: side, size: SIZE[side] }].sort((x, y) => L.SIDES.indexOf(x.id) - L.SIDES.indexOf(y.id)) : draft.areas.filter(x => x !== a);
+    render();
+  };
+  const head = mk('div', { class: 'bar' }, mk('b', {}, T('layout.side.' + side)), mk('label', { class: 'c' }, use, T('layout.use')));
+  if (!a) return mk('div', { class: 'area' }, head);
+  const size = mk('input', { type: 'number', min: 10, max: 5000, value: a.size });
+  size.onchange = () => { a.size = Math.max(10, Math.round(+size.value) || SIZE[side]); render(); };
+  const s = L.areaSize(draft, a);
+  head.append(field(T(flat ? 'layout.area_height' : 'layout.area_width'), size),
+    field(T('layout.shows'), pickDisplay(a.display, T('layout.empty'), v => { if (v) a.display = v; else delete a.display; })),
+    mk('button', { class: 'btn sec', type: 'button', onclick: () => fail(newMenu(side, n => { a.display = n; })) }, T('layout.new_menu', { w: String(s.width), h: String(s.height) })),
+    ...(a.display ? [mk('a', { class: 'btn sec', target: '_blank', href: '/hmi/edit?d=' + encodeURIComponent(a.display) }, T('layout.draw'))] : []));
+  const rules = (a.by_area || []).map((r, i) => {
+    const area = mk('input', { list: 'dl-areas', value: r.area, size: 18, placeholder: T('hmie.nav.area') });
+    area.onchange = () => { r.area = area.value.trim(); mark(); };
+    return mk('div', {}, area, '→', pickDisplay(r.display, '–', v => { r.display = v; }),
+      mk('button', { class: 'btn sec', type: 'button', onclick: () => fail(newMenu(side, n => { r.display = n; }, r.area)) }, T('layout.new_short')),
+      r.display ? mk('a', { class: 'btn sec', target: '_blank', href: '/hmi/edit?d=' + encodeURIComponent(r.display) }, T('layout.draw')) : null,
+      mk('button', { class: 'btn sec', type: 'button', title: T('layout.remove_rule'), onclick: () => { a.by_area.splice(i, 1); if (!a.by_area.length) delete a.by_area; render(); } }, '✕'));
+  });
+  return mk('div', { class: 'area' }, head, mk('div', { class: 'rules' }, mk('span', { class: 'muted' }, T('layout.rules_help')), rules,
+    mk('button', { class: 'btn sec', type: 'button', onclick: () => { (a.by_area ||= []).push({ area: '', display: '' }); render(); } }, T('layout.add_rule'))));
+}
+
+// An empty display with the size of the area; the engineer draws the buttons.
+async function newMenu(side, use, area) {
+  let n = prompt(T('layout.menu_name'), area ? `Menu ${area}` : T('layout.menu_default.' + side)); if (!n) return;
+  n = n.trim();
+  if (!NAME.test(n)) throw new Error(T('hmie.name_rule'));
+  if (docs.some(d => d.kind === 'display' && d.name === n)) throw new Error(T('hmie.name_exists'));
+  const s = L.areaSize(draft, areaOf(side));
+  await api('/api/hmi/save', { kind: 'display', name: n, release: true, comment: T('layout.title') + ' ' + name, doc: { title: n, width: s.width, height: s.height, background: '#2b3138', layers: [{ id: 'menu', name: 'Menu', visible: true, operator: false }], elements: [] } });
+  await refresh(); use(n); render();
+}
+
+async function save(release) {
+  const doc = JSON.parse(JSON.stringify(draft));
+  if (dirty()) { const r = await api('/api/hmi/save', { kind: 'layout', name, doc, release }); version = r.version; if (r.released) released = version; }
+  else if (release) { await api('/api/hmi/release', { kind: 'layout', name, version }); released = version; }
+  saved = JSON.stringify(doc);
+  // Only one layout is the standard: release the others without that mark.
+  if (release && doc.default) for (const d of layouts().filter(d => d.name !== name && d.released)) {
+    const o = await api(`/api/hmi/doc?kind=layout&name=${encodeURIComponent(d.name)}`);
+    if (o.doc.default) await api('/api/hmi/save', { kind: 'layout', name: d.name, doc: { ...o.doc, default: false }, release: true, comment: T('layout.now_default', { name }) });
+  }
+  await refresh(); render();
+}
+
+for (const k of ['width', 'height']) $('#' + k).onchange = () => { draft[k] = Math.round(+$('#' + k).value) || L.DESIGN[k]; render(); };
+for (const k of ['default', 'sidebar']) $('#' + k).onchange = () => { draft[k] = $('#' + k).checked; mark(); };
+$('#save').onclick = () => fail(save(false));
+$('#release').onclick = () => fail(save(true));
+$('#del').onclick = () => fail((async () => {
+  if (!confirm(T('layout.delete_confirm', { name }))) return;
+  if (version) await api('/api/hmi/remove', { kind: 'layout', name });
+  await refresh(); await choose(layouts()[0]?.name);
+})());
+$('#add').onsubmit = ev => {
+  ev.preventDefault(); if (!leave()) return;
+  const n = $('#new-name').value.trim();
+  if (!NAME.test(n) || layouts().some(d => d.name === n)) { $('#new-name').setCustomValidity(T(NAME.test(n) ? 'hmie.name_exists' : 'hmie.name_rule')); $('#new-name').reportValidity(); return; }
+  $('#new-name').value = '';
+  name = n; version = released = null; saved = '';
+  draft = { title: n, default: !layouts().length, sidebar: false, ...L.DESIGN, areas: [{ id: 'top', size: SIZE.top }, { id: 'bottom', size: SIZE.bottom }] };
+  render();
+};
+$('#new-name').oninput = () => $('#new-name').setCustomValidity('');
+addEventListener('beforeunload', ev => { if (dirty()) ev.preventDefault(); });
+// Back from the editor: a menu may have been released there.
+addEventListener('focus', () => { if (draft && !document.activeElement?.closest('#areas')) refresh().then(render).catch(() => {}); });
+
+(async () => {
+  await I18n.init(); $('#lang').append(I18n.picker()); document.title = 'Skipper · ' + T('layout.title');
+  try {
+    $('#who').textContent = (await api('/api/info')).user;
+    await refresh(); await choose(layouts()[0]?.name);
+    const areas = new Set();
+    await Promise.all(displays.map(async d => { const a = (await api(`/api/hmi/doc?kind=display&name=${encodeURIComponent(d.name)}&version=latest`).catch(() => null))?.doc.area; if (a) areas.add(String(a).trim()); }));
+    $('#dl-areas').replaceChildren(...[...areas].sort(I18n.compare).map(a => mk('option', { value: a })));
+  } catch (e) { $('#list').replaceChildren(mk('p', { class: 'pad err' }, e.message)); }
+})();
+</script>
+</body>
+</html>

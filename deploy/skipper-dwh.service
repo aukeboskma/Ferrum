@@ -1,0 +1,24 @@
+# systemd unit voor de Skipper datawarehouse-loader.
+# Op twee servers mag hij allebei draaien: één laadt, de ander wacht als stand-by.
+#   sudo cp target/release/skipper-dwh /usr/local/bin/
+#   sudo cp deploy/skipper-dwh.service /etc/systemd/system/ && sudo systemctl enable --now skipper-dwh
+# /etc/skipper/skipper.env bevat SKIPPER_HISTORY_DB en SKIPPER_DWH_DB.
+[Unit]
+Description=Skipper datawarehouse-loader
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=skipper
+EnvironmentFile=/etc/skipper/skipper.env
+ExecStart=/usr/local/bin/skipper-dwh run --interval 60
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -2,7 +2,7 @@
 
 De editor (`/hmi/edit`, tab *Toevoegen*) heeft ruim honderd ingebouwde symbolen, in groepen
 en met een zoekveld. Ze staan in
-`apps/ferrum-runtime/web/hmi-symbols.js` en, voor de blokstijl, `hmi-symbols-pm.js`.
+`apps/skipper-runtime/web/hmi-symbols.js` en, voor de blokstijl, `hmi-symbols-pm.js`.
 
 ![Alle symbolen, met bij veel symbolen links de rusttoestand en rechts aan/open](images/symbol-library.png)
 

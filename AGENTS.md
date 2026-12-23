@@ -6,7 +6,7 @@ agent and every person; read them first. They are kept in one place so they cann
 ## Verification and handover
 
 - Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test --workspace` and `node --test scripts/tests/*.test.cjs`. Set `FERRUM_TEST_PG`,
+  `cargo test --workspace` and `node --test scripts/tests/*.test.cjs`. Set `SKIPPER_TEST_PG`,
   otherwise the database tests are skipped.
 - Every way to write to the PLC passes the same checks as `POST /api/write`
   ([docs/operating.md](docs/operating.md)): simulation-only, rights and confirmation.

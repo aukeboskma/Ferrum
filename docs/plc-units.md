@@ -1,15 +1,15 @@
 # PLC programs with standard unit blocks
 
 Some S7-400 programs are built from a library of standard blocks for units, with fixed
-data types such as `_STD_PLI_Stat` and `_USR_Xfer`. `ferrum step7 --units` turns such a program
-into Ferrum templates and objects for **tanks**, **lines** and **transfers (xfers)**, with
+data types such as `_STD_PLI_Stat` and `_USR_Xfer`. `skipper step7 --units` turns such a program
+into Skipper templates and objects for **tanks**, **lines** and **transfers (xfers)**, with
 the PLC addresses calculated from the AWL source. The same run also makes the control
 modules (valves, motors, I/O, controllers): see [control-modules.md](control-modules.md).
 
 ```text
-ferrum step7 --symbols PLC1.ASC --units plc1.json \
+skipper step7 --symbols PLC1.ASC --units plc1.json \
        --device PLC1 --area PLC1 [--address 10.1.1.10 --slot 3] PLC1.AWL
-ferrum import plc1.json
+skipper import plc1.json
 ```
 
 Export the symbol table (Symbol Editor > Export, `.ASC`/`.SDF`) and the AWL source of the
@@ -22,7 +22,7 @@ whole block folder (Generate Source, including the unit DBs) from the SIMATIC Ma
 | Tank unit data | Global DB named after the tank, e.g. `"TA100100"` = DB 1201 |
 | Phase of a tank | In that DB: `<phase>_C` (command), `<phase>_PL` (`_STD_PLI_Stat`), `<phase>_HMI` (`_STD_PhaseHMIStatus`), `<phase>_Seq` (`_STD_SeqType`, `StepNo`) |
 | Transfer status | In the **tank** DB, a struct of UDT `"_USR_Xfer"` per connected line: `<line>_XferIn` (tank → line) or `<line>_XferOut` (line → tank) |
-| Transfer logic | FB `<from>_<to>_Xfer` (e.g. `PL100100_TA100100_Xfer`, FB/DB 3030); Ferrum uses the same name for the object |
+| Transfer logic | FB `<from>_<to>_Xfer` (e.g. `PL100100_TA100100_Xfer`, FB/DB 3030); Skipper uses the same name for the object |
 | Recipe of a unit | DB `<unit>_Recipes`: `ActiveRecipe`, `QueuedRecipe`, `Stack2Recipe` (`RecipeNr`, `MaterialID...`) |
 | Conditions of a phase or transfer | DB `<unit>_Cond`: `<phase>_IL` (interlocks) and `<phase>_RF` (running faults), an array of `_STD_CondType` (`Value` = blocks) |
 | WorkID, BatchID, MaterialID | Unit DB: `WorkID`, `BatchID` (= allocation by the batch engine, > 10), `MaterialID` |
@@ -50,7 +50,7 @@ address). Attribute names follow the PLC; the xfer names follow the built-in xfe
 **Lines:** line addresses come from the line DB (`PL…`, `WW…`) as overrides. A line
 whose DB is not in the AWL sources gets a `TP_Lijn` object without addresses. Generate
 the source of every DB (SIMATIC Manager may need several selections) and pass all files
-to `ferrum step7`; blocks that appear in more than one file are fine.
+to `skipper step7`; blocks that appear in more than one file are fine.
 
 ## Phases, recipes and conditions of units
 
@@ -82,7 +82,7 @@ DBs named `..._Par`: one DB per kind of device with a struct per tag (`Valve_Par
 `Motor_Par`, `AI_Par`, `PID_Par`, ...) and one per unit (`TA100100_Par`). List them with:
 
 ```text
-ferrum step7 --symbols PLC1.ASC --parameters parameters.csv \
+skipper step7 --symbols PLC1.ASC --parameters parameters.csv \
        PLC1.AWL "PLC1 DBs 2.AWL"
 ```
 
@@ -96,17 +96,17 @@ The recipes in `<unit>_Recipes` are included, without the copies the PLC makes p
 results of the running CIP; `--db CipRecipe` lists it, or any other DB, on its own.
 
 With a name ending in `.json` the same command writes templates and objects instead, every
-attribute marked as a parameter, so that Ferrum backs them up daily and records what
+attribute marked as a parameter, so that Skipper backs them up daily and records what
 changed ([parameters.md](parameters.md)):
 
 ```text
-ferrum step7 --symbols PLC1.ASC --parameters parameters.json --device PLC1 \
+skipper step7 --symbols PLC1.ASC --parameters parameters.json --device PLC1 \
        PLC1.AWL "PLC1 DBs 2.AWL"
 ```
 
 `PV300621` in `Valve_Par_300-302` becomes object `PV300621_Par` of template
 `TP_Valve_Par`, `TA100100_Par` keeps its name. Counters are left out and all attributes
-are read-only. Add `--area` for a parent object that exists in Ferrum, and `--address` to
+are read-only. Add `--area` for a parent object that exists in Skipper, and `--address` to
 write the PLC as well.
 
 Give `--units` in the same command to put the parameters under their device in the tree:
@@ -115,10 +115,10 @@ case may differ between the DBs. The command lists the parameter objects without
 device; those stay in the area.
 
 ```text
-ferrum step7 --symbols PLC1.ASC --units units.json --parameters parameters.json \
+skipper step7 --symbols PLC1.ASC --units units.json --parameters parameters.json \
        --device PLC1 PLC1.AWL "PLC1 DBs 2.AWL"
-ferrum import units.json
-ferrum import parameters.json
+skipper import units.json
+skipper import parameters.json
 ```
 
 This also moves parameter objects that were loaded before without a parent. Their names do
@@ -138,19 +138,19 @@ same xfer names; tank cards of `TP_` objects get the status colours of the table
 process displays and faceplates can be tried with the real DB layout:
 
 ```text
-ferrum step7 --symbols PLC1.ASC --units plc1.json --device PLC1 \
+skipper step7 --symbols PLC1.ASC --units plc1.json --device PLC1 \
   --area PLC1 --address 127.0.0.1:10103 --slot 2 PLC1.AWL "PLC1 DBs 2.AWL"
-ferrum import plc1.json && ferrum deploy --node demo
-cargo run -p ferrum-runtime --example units_demo_plc -- plc1.json
+skipper import plc1.json && skipper deploy --node demo
+cargo run -p skipper-runtime --example units_demo_plc -- plc1.json
 ```
 
 Tanks fill and empty with their phases and transfers, lines run production, and a
-transfer is queued or active depending on its line. To Ferrum this is a real PLC, so the
+transfer is queued or active depending on its line. To Skipper this is a real PLC, so the
 faceplate buttons are refused; to operate, use a simulation environment. In the display editor, *Tank/line
 matrix…* draws the tanks and lines; cards of `TP_Tank` show level, material, temperature
 and weight, cards of `TP_Lijn` the production step, material and batch id.
 
-Displays made on one Ferrum can be loaded into another with
+Displays made on one Skipper can be loaded into another with
 `deploy/load-displays.sh <displays.json> [user] [address]`: it saves and releases every
 display that does not exist yet and leaves displays with the same name untouched. The
 file holds `{"documents": [{"kind": "display", "name": ..., "doc": ...}]}`, where `doc` is

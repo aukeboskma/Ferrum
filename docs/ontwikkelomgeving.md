@@ -55,7 +55,7 @@ verwijderde visualisatie blijven bewaard in de tabel `hmi_removed`.
 ## Bestandsformaat
 
 ```json
-{ "ferrum": "export", "format": 1,
+{ "skipper": "export", "format": 1,
   "templates": [], "instances": [], "devices": [],
   "visuals": [ { "kind": "display", "name": "Hoofdmenu", "version": "1.0.0", "doc": {} } ] }
 ```

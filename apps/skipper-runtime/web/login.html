@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skipper · Log in</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  form { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:28px; width:340px; max-width:92vw; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 18px; font-size:13px; }
+  label { display:block; margin:12px 0 4px; color:var(--muted); font-size:12px; }
+  input { width:100%; font:inherit; font-size:16px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  button { width:100%; margin-top:20px; background:var(--accent); color:#fff; border:0; border-radius:6px; padding:10px; cursor:pointer; font:inherit; font-size:15px; }
+  button:disabled { opacity:.6; cursor:default; }
+  .err { color:var(--bad); min-height:1.4em; margin:12px 0 0; font-size:13px; }
+  .lang { text-align:right; margin-top:14px; }
+</style>
+</head>
+<body>
+<form id="f" autocomplete="on">
+  <h1>Skipper</h1>
+  <div id="env"></div>
+  <p class="sub" data-i18n="session.title">Log in to continue</p>
+  <label for="user" data-i18n="session.user">User name</label>
+  <input id="user" name="username" autocomplete="username" autocapitalize="none" required autofocus>
+  <label for="pw" data-i18n="session.password">Password</label>
+  <input id="pw" name="password" type="password" autocomplete="current-password" required>
+  <button id="go" type="submit" data-i18n="session.login">Log in</button>
+  <p class="err" id="err"></p>
+  <div class="lang" id="lang"></div>
+</form>
+<script src="/i18n.js"></script>
+<script src="/environment.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+// Only paths on this site, never another host.
+function target() {
+  const n = new URLSearchParams(location.search).get('next') || '/';
+  return n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/login') ? n : '/';
+}
+// Logged in on another monitor or tab of this browser: this one follows.
+const others = new BroadcastChannel('skipper-session');
+others.onmessage = ev => { if (ev.data === 'login') location.replace(target()); };
+(async () => {
+  await I18n.init();
+  $('#lang').append(I18n.picker());
+})();
+$('#f').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  $('#err').textContent = '';
+  $('#go').disabled = true;
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user: $('#user').value, password: $('#pw').value }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) { others.postMessage('login'); location.replace(target()); return; }
+    $('#pw').value = '';
+    $('#err').textContent = r.status === 429
+      ? T('session.locked', { s: d.seconds || 300 })
+      : T('session.wrong');
+  } catch (e) {
+    $('#err').textContent = T('common.error', { msg: e.message });
+  } finally {
+    $('#go').disabled = false;
+  }
+});
+</script>
+</body>
+</html>

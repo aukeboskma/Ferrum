@@ -3,9 +3,9 @@ name: Windows client
 on:
   push:
     branches: [main]
-    paths: ["apps/ferrum-client/**", ".github/workflows/client.yml"]
+    paths: ["apps/skipper-client/**", ".github/workflows/client.yml"]
   pull_request:
-    paths: ["apps/ferrum-client/**", ".github/workflows/client.yml"]
+    paths: ["apps/skipper-client/**", ".github/workflows/client.yml"]
 
 env:
   CARGO_TERM_COLOR: always
@@ -21,15 +21,15 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy --locked --release -p ferrum-client --all-targets -- -D warnings
-      - run: cargo test --locked --release -p ferrum-client
-      - run: cargo build --locked --release -p ferrum-client
-      - run: python apps/ferrum-client/tests/smoke.py target/release/ferrum-client.exe smoke
+      - run: cargo clippy --locked --release -p skipper-client --all-targets -- -D warnings
+      - run: cargo test --locked --release -p skipper-client
+      - run: cargo build --locked --release -p skipper-client
+      - run: python apps/skipper-client/tests/smoke.py target/release/skipper-client.exe smoke
         timeout-minutes: 6
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ferrum-client-windows
+          name: skipper-client-windows
           path: |
-            target/release/ferrum-client.exe
+            target/release/skipper-client.exe
             smoke/*.png
