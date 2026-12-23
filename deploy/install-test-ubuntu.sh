@@ -105,6 +105,7 @@ if [[ $TIMESCALE -eq 1 ]]; then
 fi
 systemctl enable -q postgresql
 systemctl restart postgresql
+"$REPO/deploy/tune-postgres.sh" || echo "Let op: PostgreSQL houdt zijn eigen instellingen; veel waarden opslaan gaat dan trager."
 fi
 
 say "2. Databases"
