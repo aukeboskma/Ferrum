@@ -145,7 +145,7 @@ window.onAlarmObject = obj => {
   const f = displayPane();
   if (f) f.contentWindow.onAlarmObject(obj); else open('/alarms');
 };
-function open(url) { const f = frame(1); if (f) f.src = url; }
+function open(url) { const f = frame(1); if (f && !f.contentWindow.FerrumLayout?.show(url)) f.src = url; }
 document.addEventListener('click', ev => {
   const a = ev.target.closest('#alarm-line a[href^="/"]');
   if (a) { ev.preventDefault(); open(a.getAttribute('href')); }

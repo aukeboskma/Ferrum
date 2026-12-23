@@ -54,6 +54,9 @@ Monitors are numbered from left to right as they are placed in Windows (*Setting
 Display*); monitors above each other from top to bottom. Without a set-up monitor 1 shows the
 start display, 2 the alarms and 3 the trend.
 
+A display pane with *Tabs to other displays* on shows the fixed header and footer of the standard
+[screen layout](screen-layout.md), if there is one.
+
 ## Resolutions
 
 - A process display always fits its pane and keeps its proportions; it is drawn as vectors, so

@@ -92,3 +92,18 @@ test('a synoptic in a faceplate is let go together with the faceplate', async ()
   assert.equal(H.destroyed, true);
   assert.deepEqual(plain(sockets[0].sent.at(-1).tags), []);
 });
+
+test('a display keeps the inherited fields of the context of a screen area', () => {
+  const { H } = page();
+  let seen;
+  const base = { value: () => 7, lib: { symbols: {} } };
+  const area = Object.create(base, { layerVisible: { value: () => true } });
+  const spy = { ...H };
+  const context = { window: { FerrumHMI: spy }, queueMicrotask, console };
+  spy.renderDisplay = (node, d, c) => { seen = c; return {}; };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), context);
+  spy.renderDisplay({}, { elements: [] }, area);
+  assert.equal(seen.lib, base.lib);
+  assert.equal(seen.layerVisible(), true);
+  assert.equal(seen.value('X'), 7);
+});

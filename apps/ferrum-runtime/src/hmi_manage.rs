@@ -93,9 +93,11 @@ struct Use {
 async fn find_uses(c: &Client, d: &Doc) -> Result<Vec<Use>, Error> {
     // The fields that name a visual of each kind.
     let path = match d.kind {
-        DocKind::Display => "$.**.target ? (@ == $name)",
+        DocKind::Display => "$.** ? (@.target == $name || @.display == $name)",
         DocKind::Symbol => "$.**.symbol ? (@ == $name)",
         DocKind::Faceplate => "$.**.faceplate ? (@ == $name)",
+        // Nothing names a layout.
+        DocKind::Layout => return Ok(Vec::new()),
     };
     let rows = c
         .query(
@@ -298,7 +300,8 @@ mod tests {
                 ('display', 'A', 1, 0, 0, '{"elements": []}', 'x'),
                 ('display', 'A', 1, 1, 0, '{"elements": [{"action": {"target": "A"}}]}', 'x'),
                 ('display', 'B', 1, 0, 0, '{"elements": [{"action": {"target": "A"}}]}', 'x'),
-                ('display', 'C', 1, 0, 0, '{"elements": [{"text": "A"}]}', 'x');
+                ('display', 'C', 1, 0, 0, '{"elements": [{"text": "A"}]}', 'x'),
+                ('layout', 'L', 1, 0, 0, '{"areas": [{"id": "top", "display": "A"}]}', 'x');
                INSERT INTO hmi_release (kind, name, version, released_by) VALUES
                 ('display', 'A', '1.0.0', 'x')"#,
         )
@@ -309,8 +312,8 @@ mod tests {
             name: name.into(),
         };
         let used = find_uses(&c, &doc("A")).await.unwrap();
-        assert_eq!(used.len(), 1);
-        assert_eq!(used[0].name, "B");
+        let used: Vec<&str> = used.iter().map(|u| u.name.as_str()).collect();
+        assert_eq!(used, ["B", "L"]);
 
         let tx = c.transaction().await.unwrap();
         assert_eq!(do_rename(&tx, &doc("A"), "B").await.unwrap(), Some(false));

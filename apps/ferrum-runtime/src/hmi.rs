@@ -1,6 +1,6 @@
 //! Graphic process displays: layered screens, symbols and faceplates.
 //!
-//! Three kinds of HMI documents live in the configuration database, each with its
+//! Four kinds of HMI documents live in the configuration database, each with its
 //! own SemVer history:
 //!
 //! * `display`   – a process screen: layers (P&ID, tanks/lines/machines, values, …)
@@ -8,7 +8,8 @@
 //! * `symbol`    – a reusable graphic (valve, tank, pump, …) built from shapes, with
 //!   state rules on attributes of the object it is bound to;
 //! * `faceplate` – the operating window of an object: values, Hand/Auto, open/close,
-//!   phase commands (start, stop, pause, …), all configured per template.
+//!   phase commands (start, stop, pause, …), all configured per template;
+//! * `layout`    – fixed areas around the displays, see [`crate::hmi_layout`].
 //!
 //! Saving creates a new version; the step is computed like for engineering objects
 //! (an element, layer or control removed = MAJOR, added = MINOR, otherwise PATCH).
@@ -93,6 +94,7 @@ const MIGRATIONS: &[(i32, &str)] = &[
     "#,
     ),
     (2, crate::hmi_manage::SCHEMA),
+    (3, crate::hmi_layout::SCHEMA),
 ];
 
 pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
@@ -134,6 +136,7 @@ pub enum DocKind {
     Display,
     Symbol,
     Faceplate,
+    Layout,
 }
 
 impl DocKind {
@@ -142,6 +145,7 @@ impl DocKind {
             DocKind::Display => "display",
             DocKind::Symbol => "symbol",
             DocKind::Faceplate => "faceplate",
+            DocKind::Layout => "layout",
         }
     }
 }
@@ -364,12 +368,13 @@ pub fn validate(kind: DocKind, doc: &Value) -> Result<(), Vec<String>> {
                 if !doc
                     .get(k)
                     .and_then(Value::as_f64)
-                    .is_some_and(|v| (100.0..=20_000.0).contains(&v))
+                    .is_some_and(|v| (10.0..=20_000.0).contains(&v))
                 {
-                    errs.push(format!("'{k}' moet tussen 100 en 20000 liggen"));
+                    errs.push(format!("'{k}' moet tussen 10 en 20000 liggen"));
                 }
             }
         }
+        DocKind::Layout => crate::hmi_layout::check(doc, &mut errs),
         DocKind::Symbol => {
             let shapes = array(doc, "shapes", &mut errs);
             if shapes.is_empty() {
@@ -703,6 +708,7 @@ async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
             let kind = match r.get::<_, &str>(0) {
                 "display" => DocKind::Display,
                 "symbol" => DocKind::Symbol,
+                "layout" => DocKind::Layout,
                 _ => DocKind::Faceplate,
             };
             let released: Option<String> = r.get(6);

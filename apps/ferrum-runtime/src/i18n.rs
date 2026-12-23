@@ -333,6 +333,8 @@ mod tests {
                 "hmi-faceplates-cm.js",
                 include_str!("../web/hmi-faceplates-cm.js"),
             ),
+            ("hmi-layout.html", include_str!("../web/hmi-layout.html")),
+            ("hmi-layout.js", include_str!("../web/hmi-layout.js")),
             ("hmi-pipes.js", include_str!("../web/hmi-pipes.js")),
             ("hmi-unit.js", include_str!("../web/hmi-unit.js")),
             ("hmi-render.js", include_str!("../web/hmi-render.js")),

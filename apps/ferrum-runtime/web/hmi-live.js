@@ -39,7 +39,9 @@
     // A display inside a faceplate (synoptic) belongs to that faceplate and closes with it.
     if (ctx.liveOwner) { deps.forEach(ctx.liveOwner.read); return renderDisplay(svg, doc, ctx); }
     const owner = selections.owner(svg, deps);
-    const view = renderDisplay(svg, doc, tracked(ctx, owner));
+    // Inherit instead of copy: the context of a screen area has its fields in a prototype.
+    const own = Object.create(ctx, { liveOwner: { value: owner, enumerable: true }, value: { value: tag => { owner.read(tag); return ctx.value(tag); }, enumerable: true } });
+    const view = renderDisplay(svg, doc, own);
     view.release = owner.release; return view;
   };
   H.renderFaceplate = function (node, fp, obj, ctx) {
