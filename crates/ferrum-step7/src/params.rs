@@ -10,7 +10,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ferrum_core::DataType;
-use ferrum_model::{runtime::PARAMETER_GROUP, Attribute, EquipmentLevel, Instance, Template};
+use ferrum_model::{
+    runtime::PARAMETER_GROUP, Attribute, Confirm, EquipmentLevel, Instance, Operate, Template,
+};
 use ferrum_s7::S7Address;
 use serde::Serialize;
 
@@ -157,6 +159,10 @@ pub fn library(
                     a = a.unit(p.unit.clone());
                 }
                 a.description.clone_from(&p.description);
+                if db.ends_with("_Recipes") {
+                    // A recipe from Ferrum can be put here, in a simulation only.
+                    a = a.simulated_command(Operate::new("recipe.download", Confirm::Confirm));
+                }
                 a
             })
             .collect();
@@ -328,6 +334,7 @@ fn plain_value(v: &str, dt: DataType) -> String {
 mod tests {
     use super::*;
     use crate::{layouts, symbols, Source};
+    use ferrum_model::Access;
 
     const AWL: &str = r#"
 TYPE "_STD_Valve_Par"
@@ -464,6 +471,18 @@ END_DATA_BLOCK
             .unwrap_or_else(|e| panic!("{e}"));
         let tags = r.all_tags().unwrap_or_else(|e| panic!("{e}"));
         assert!(tags.iter().all(|t| t.parameter));
+        // Recipes can be written in a simulation; every other setting is read-only.
+        for t in &lib.templates {
+            let access = match t.name.as_str() {
+                "TP_WW_Recipes" => Access::Simulation,
+                _ => Access::Read,
+            };
+            assert!(
+                t.attributes.iter().all(|a| a.access == access),
+                "{}",
+                t.name
+            );
+        }
         let got: std::collections::BTreeSet<String> = tags
             .iter()
             .filter_map(|t| t.address.as_ref().map(ToString::to_string))

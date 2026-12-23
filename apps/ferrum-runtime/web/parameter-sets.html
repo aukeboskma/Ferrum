@@ -184,6 +184,7 @@ $('#rule').onsubmit = ev => {
     info = await api('/api/info');
     $('#new').hidden = !info.can_write; $('#rules').hidden = $('#nav-eng').hidden = !info.can_engineer;
     addRow(); await load();
+    const id = Number(new URLSearchParams(location.search).get('id')); if (id) await show(id);
   } catch (e) { fail(e); }
 })();
 </script>

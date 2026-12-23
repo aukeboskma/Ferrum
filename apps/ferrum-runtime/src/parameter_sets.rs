@@ -301,6 +301,19 @@ async fn create(State(st): State<St>, h: HeaderMap, Json(req): Json<Proposal>) -
         Ok(json!({"id":id}))
     }.await)
 }
+/// A proposal made by another screen: the same checks and preview as one made by hand.
+pub(crate) async fn propose(
+    st: St,
+    h: HeaderMap,
+    reason: String,
+    changes: Vec<(String, String)>,
+) -> Response {
+    let changes = changes
+        .into_iter()
+        .map(|(tag, value)| Change { tag, value })
+        .collect();
+    create(State(st), h, Json(Proposal { reason, changes })).await
+}
 async fn detail(State(st): State<St>, h: HeaderMap, Query(id): Query<Id>) -> Response {
     if let Err(r) = require(&st, &h, Role::Viewer) {
         return r;

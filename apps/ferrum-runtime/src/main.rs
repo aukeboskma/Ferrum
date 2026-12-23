@@ -43,6 +43,7 @@ mod nodes;
 mod operate;
 mod parameter_sets;
 mod parameters;
+mod recipes;
 mod rights;
 mod screenshots;
 mod scripts;
