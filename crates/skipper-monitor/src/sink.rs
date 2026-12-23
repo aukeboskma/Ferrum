@@ -158,9 +158,8 @@ impl Store {
 
 async fn connect(conn: &str) -> Result<Client, String> {
     let fut = async {
-        let (mut client, connection) = tokio_postgres::connect(conn, tokio_postgres::NoTls)
-            .await
-            .map_err(|e| e.to_string())?;
+        let (mut client, connection) =
+            skipper_pg::connect(conn).await.map_err(|e| e.to_string())?;
         tokio::spawn(async move {
             if let Err(e) = connection.await {
                 warn!(error = %e, "monitor database connection closed");

@@ -2671,6 +2671,7 @@
       "too_many_connections": "the database has no free connections.",
       "unreachable": "the database server cannot be reached: it does not run, or the network is down.",
       "unknown": "not recognised; see the details.",
+      "votes": "too few of them run: two of the three votes must be reachable.",
       "watchdog": "the program stopped responding (watchdog).",
       "write": "the write was refused."
     },

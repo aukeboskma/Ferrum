@@ -727,7 +727,7 @@ where
     let client = match slot.take().filter(|c| !c.is_closed()) {
         Some(c) => c,
         None => {
-            let fut = tokio_postgres::connect(conn, tokio_postgres::NoTls);
+            let fut = skipper_pg::connect(conn);
             match tokio::time::timeout(Duration::from_secs(5), fut).await {
                 Ok(Ok((c, connection))) => {
                     tokio::spawn(connection);

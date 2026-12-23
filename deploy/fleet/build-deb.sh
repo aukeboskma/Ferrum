@@ -21,6 +21,7 @@ install -d "$ROOT"/{DEBIAN,usr/bin,usr/lib/systemd/system,usr/share/skipper}
 for b in skipper skipper-agent skipper-runtime skipper-s7 skipper-dwh; do install -m 755 "target/release/$b" "$ROOT/usr/bin/"; done
 install -m 755 target/release/examples/units_demo_plc "$ROOT/usr/bin/skipper-demo-plc"
 install -m 755 deploy/fleet/skipper-node deploy/fleet/skipper-fleet "$ROOT/usr/bin/"
+install -m 644 deploy/fleet/skipper_pair.py "$ROOT/usr/share/skipper/"
 install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/prepare-template.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_create.py deploy/proxmox/skipper-vm.sh "$ROOT/usr/share/skipper/"
@@ -30,6 +31,7 @@ for u in skipper-agent.service skipper-runtime.service skipper-dwh.service skipp
         -e 's|/etc/skipper/runtime.env|/etc/skipper/skipper.env|' "deploy/$u" > "$ROOT/usr/lib/systemd/system/$u"
     chmod 644 "$ROOT/usr/lib/systemd/system/$u"
 done
+install -m 644 deploy/fleet/skipper-{votes,firewall}.service "$ROOT/usr/lib/systemd/system/"
 install -m 644 deploy/fleet/skipper-backup.{service,timer} "$ROOT/usr/lib/systemd/system/"
 cat > "$ROOT/DEBIAN/control" <<CONTROL
 Package: skipper

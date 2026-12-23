@@ -1,0 +1,15 @@
+# Only the Skipper VMs that need them reach the votes and Patroni on this VM.
+[Unit]
+Description=Skipper: who may reach the votes and Patroni
+Before=network-pre.target
+Wants=network-pre.target
+ConditionPathExists=/etc/skipper-votes/firewall.nft
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/skipper-votes/firewall.nft
+ExecReload=/usr/sbin/nft -f /etc/skipper-votes/firewall.nft
+
+[Install]
+WantedBy=multi-user.target

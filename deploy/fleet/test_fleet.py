@@ -36,7 +36,7 @@ class Monitoring(unittest.TestCase):
 
     def test_every_vm_reaches_the_monitoring_database(self):
         conf = self.settings("conf-1")
-        self.assertEqual(sorted(conf["allow"]), ["dwh-1", "hist-1", "plc-1a", "plc-1b", "scherm-1"])
+        self.assertEqual(sorted(conf["allow"]), ["conf-1", "dwh-1", "hist-1", "plc-1a", "plc-1b", "scherm-1"])
         self.assertEqual(self.settings("hist-1")["hosts"]["monitor"], "conf-1")
 
     def test_agent_settings_per_role(self):
@@ -194,6 +194,8 @@ class Create(unittest.TestCase):
         self.assertEqual(warn("other", ("x", 900)), [])
         self.assertIn("plc-1a en plc-1b", warn("pve", ("x", 900))[0])
         self.assertIn("120 GB", warn("other", ("x", 100))[0])
+        vms = {n: [r, *skipper_create.SIZES[r]] for n, r in (("conf-1a", "conf"), ("stem-1", "stem"))}
+        self.assertIn("stem-1 en conf-1a", warn("other", ("x", 900))[0])
 
 
 if __name__ == "__main__":

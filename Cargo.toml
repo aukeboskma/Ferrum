@@ -25,6 +25,7 @@ skipper-monitor = { path = "crates/skipper-monitor", version = "0.1.0" }
 skipper-mqtt = { path = "crates/skipper-mqtt", version = "0.1.0" }
 skipper-events = { path = "crates/skipper-events", version = "0.1.0" }
 skipper-dwh = { path = "crates/skipper-dwh", version = "0.1.0" }
+skipper-pg = { path = "crates/skipper-pg", version = "0.1.0" }
 skipper-sim = { path = "crates/skipper-sim", version = "0.1.0" }
 skipper-spool = { path = "crates/skipper-spool", version = "0.1.0" }
 

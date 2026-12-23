@@ -7,6 +7,8 @@ on the management VM; you do not need to run it by hand.
   skipper-node status                   role, version and health as JSON
   skipper-node check                    wait until Skipper on this VM is healthy
   skipper-node release                  hand over to the other server of the pair
+  skipper-node votes < settings.json    make this VM one of the three votes (skipper_pair.py)
+  skipper-node votes-check              wait until the votes find each other
   skipper-node install <file.deb>       install a package, keep the previous one
   skipper-node rollback                 go back to the previous package
   skipper-node backup                   dump of the configuration and audit databases (tar)
@@ -17,6 +19,7 @@ management VM, not here.
 """
 
 import grp
+import importlib.util
 import json
 import os
 import re
@@ -105,8 +108,21 @@ def settings():
     return json.loads(SETTINGS.read_text())
 
 
-def services(role):
-    return SERVICES.get(role, ["postgresql"])
+def services(s):
+    own = SERVICES.get(s["role"], ["patroni" if s.get("cluster") else "postgresql"])
+    return ([] if s["role"] == "stem" else own) + (["skipper-votes"] if votes_here(s) else [])
+
+
+def votes_here(s):
+    return s["name"] in s.get("votes", {}).get("members", {})
+
+
+def pair():
+    """skipper_pair.py: databases on two VMs, and the votes."""
+    spec = importlib.util.spec_from_file_location("skipper_pair", SHARE / "skipper_pair.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 # --- databases ---------------------------------------------------------------
@@ -122,7 +138,7 @@ def psql(sql, db="postgres"):
     return r.stdout.strip()
 
 
-def timescale(version):
+def timescale(version, tune=True):
     """TimescaleDB from its own repository, when it has packages for this Ubuntu."""
     if output("dpkg-query", "-W", "-f=${Status}", f"timescaledb-2-postgresql-{version}").endswith("installed"):
         return True
@@ -137,6 +153,8 @@ def timescale(version):
         source.write_text(f"deb {repo}/ubuntu/ {codename} main\n")
         apt("update")
         apt("install", f"timescaledb-2-postgresql-{version}", "timescaledb-tools")
+        if not tune:
+            return True
         run("timescaledb-tune", "--quiet", "--yes", f"--pg-config=/usr/lib/postgresql/{version}/bin/pg_config",
             stdout=sys.stderr)
         run("systemctl", "restart", "postgresql")
@@ -147,22 +165,28 @@ def timescale(version):
         return False
 
 
-def apply_database(s):
-    # Always asked for: it also repairs a half-finished installation.
-    apt("install", "postgresql", "curl", "gnupg", "lsb-release")
-    version = Path(psql("SHOW config_file")).parent.parent.name
-    history = "skipper_history" in DATABASES[s["role"]] or s["role"] == "dwh"
-    compressed = history and timescale(version)
+def make_databases(s, databases, compressed):
     password = s["db_password"]
     if not re.fullmatch(r"[A-Za-z0-9]+", password):
         raise Failed("unexpected characters in the database password")
     verb = "ALTER" if psql("SELECT 1 FROM pg_roles WHERE rolname = 'skipper'") else "CREATE"
     psql(f"{verb} ROLE skipper LOGIN PASSWORD '{password}'")
-    for db in DATABASES[s["role"]]:
+    for db in databases:
         if not psql(f"SELECT 1 FROM pg_database WHERE datname = '{db}'"):
             psql(f"CREATE DATABASE {db} OWNER skipper")
         if compressed and db in ("skipper_history", "skipper_dwh"):
             psql("CREATE EXTENSION IF NOT EXISTS timescaledb", db)
+
+
+def apply_database(s):
+    if s.get("cluster"):
+        return pair().setup_database(sys.modules[__name__], s, DATABASES[s["role"]])
+    # Always asked for: it also repairs a half-finished installation.
+    apt("install", "postgresql", "curl", "gnupg", "lsb-release")
+    version = Path(psql("SHOW config_file")).parent.parent.name
+    history = "skipper_history" in DATABASES[s["role"]] or s["role"] == "dwh"
+    compressed = history and timescale(version)
+    make_databases(s, DATABASES[s["role"]], compressed)
     conf = Path(psql("SHOW config_file"))
     hba = Path(psql("SHOW hba_file"))
     # Only the VMs that need the databases get in.
@@ -186,6 +210,8 @@ def apply_database(s):
 
 def conn(s, name):
     host = "127.0.0.1" if name == "dwh" else s["hosts"][name]
+    # Of two servers the one that accepts changes.
+    host += " target_session_attrs=read-write" if "," in host else ""
     return f"host={host} user=skipper password={s['db_password']} dbname=skipper_{name}"
 
 
@@ -208,6 +234,8 @@ def runtime_toml(s):
         does = f"node = {q(s['name'])}\nscreen = true"
     else:
         does = f"node = {q(s['pair'])}\n\n[redundancy]\ngroup = {q(s['pair'])}\nnode_id = {q(s['name'])}\nttl_ms = 3000"
+        if votes := s.get("votes"):
+            does += f"\nvotes = {q([a + ':2379' for a in votes['members'].values()])}"
     return f"""# {MARK}: change it on the management VM.
 [historian]
 conn = {db("history")}
@@ -283,7 +311,7 @@ def apply_dwh(s):
 
 
 def apply_sim(s):
-    run("systemctl", "enable", "-q", "--now", *services("plc-sim"))
+    run("systemctl", "enable", "-q", "--now", *SERVICES["plc-sim"])
     check(s)
 
 
@@ -294,7 +322,7 @@ def agent_toml(s):
     """The agent on every VM: which services must run here, and where to report."""
     q = json.dumps
     conn = f"host={monitor_host(s)} user=skipper password=" + s["db_password"] + " dbname=skipper_monitor"
-    units = ", ".join(q(u) for u in services(s["role"]))
+    units = ", ".join(q(u) for u in services(s))
     text = f"""# {MARK}: change it on the management VM. Holds the database password.
 node = {q(s["name"])}
 role = {q(s["role"])}
@@ -336,12 +364,12 @@ def apply():
         # In place: /etc/hosts can be a mount.
         hosts.write_text("\n".join(lines + [f"127.0.1.1 {s['name']}"]) + "\n")
     # Ubuntu installs security updates by itself. Not on both servers of a pair at once.
-    day, hour = ("Thu", "05:00") if s["name"].endswith("b") else ("Tue", "05:00")
+    day, hour = ("Wed" if s["role"] == "stem" else "Thu" if s["name"].endswith("b") else "Tue"), "05:00"
     timer = Path("/etc/systemd/system/apt-daily-upgrade.timer.d/skipper.conf")
     if write(timer, f"# {MARK}\n[Timer]\nOnCalendar=\nOnCalendar={day} {hour}\nRandomizedDelaySec=30m\n", 0o644):
         run("systemctl", "daemon-reload")
         run("systemctl", "try-restart", "apt-daily-upgrade.timer")
-    {"plc": apply_runtime, "scherm": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim}.get(s["role"], apply_database)(s)
+    {"plc": apply_runtime, "scherm": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim, "stem": check}.get(s["role"], apply_database)(s)
     apply_agent(s)
     write(SETTINGS, json.dumps(s, indent=2) + "\n", 0o600)
 
@@ -375,8 +403,8 @@ def check(s, wait=40, steady=5):
     end = time.monotonic() + wait
     since, pids = None, None
     while True:
-        now = [pid(x) for x in services(s["role"]) if x != "postgresql"]
-        ok = all(output("systemctl", "is-active", x) == "active" for x in services(s["role"]))
+        now = [pid(x) for x in services(s) if x != "postgresql"]
+        ok = all(output("systemctl", "is-active", x) == "active" for x in services(s))
         ok = ok and (s["role"] not in ("plc", "scherm") or screen_answers())
         if not ok:
             since = None
@@ -385,7 +413,7 @@ def check(s, wait=40, steady=5):
         elif time.monotonic() - since >= steady:
             return
         if time.monotonic() > end:
-            raise Failed(f"{s['name']} is not healthy; see: journalctl -u {services(s['role'])[-1]} -n 50")
+            raise Failed(f"{s['name']} is not healthy; see: journalctl -u {services(s)[-1]} -n 50")
         time.sleep(0.5)
 
 
@@ -408,15 +436,20 @@ def status():
     if SETTINGS.exists():
         s = settings()
         out.update(name=s["name"], role=s["role"])
-        out["down"] = [x for x in services(s["role"]) if output("systemctl", "is-active", x) != "active"]
+        out["down"] = [x for x in services(s) if output("systemctl", "is-active", x) != "active"]
         if s["role"] == "plc":
             out["holder"] = lease_holder(s)
+        if s.get("cluster"):
+            out.update(pair().status(s))
+        if votes_here(s):
+            out["vote"] = pair().vote_works()
     print(json.dumps(out))
 
 
 def restart_services():
     if SETTINGS.exists():
-        own = [x for x in services(settings()["role"]) if x != "postgresql"]
+        # The databases and the votes stay up: this package does not change them.
+        own = [x for x in SERVICES.get(settings()["role"], []) if x != "postgresql"]
         if AGENT.exists():
             own.append("skipper-agent")
         if own:
@@ -446,6 +479,8 @@ def rollback():
 def release():
     """Stopping hands over at once; starting makes this server the standby."""
     s = settings()
+    if s.get("cluster"):
+        return pair().hand_over(sys.modules[__name__], s)
     run("systemctl", "stop", "skipper-runtime")
     try:
         end = time.monotonic() + 15
@@ -486,9 +521,14 @@ def restore(*dbs):
             ALTER DATABASE {db}_new RENAME TO {db};""")
 
 
+def votes():
+    pair().setup_votes(sys.modules[__name__], json.load(sys.stdin))
+
+
 def main():
     commands = {
         "apply": apply, "changes": changes, "status": status, "check": lambda: check(settings()), "release": release,
+        "votes": votes, "votes-check": lambda: pair().check_votes(sys.modules[__name__]),
         "install": install, "rollback": rollback, "backup": backup,
         "restore": restore,
     }

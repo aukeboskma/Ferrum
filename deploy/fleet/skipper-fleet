@@ -17,6 +17,9 @@
 Rollen: conf (configuratie en audit trail), hist (historian), db (die twee samen, voor een
 kleine test), plc (PLC's lezen; naam eindigt op a of b), scherm (alle PLC-servers samen op
 één scherm), dwh (datawarehouse) en plc-sim (gesimuleerde PLC's voor een test).
+
+Een database met een kopie: twee VM's waarvan de naam eindigt op a en b, zoals conf-1a en
+conf-1b, en een VM met de rol stem. Zie docs/databases-dubbel.md.
 """
 
 import argparse
@@ -46,7 +49,7 @@ BACKUPS = DATA / "backups"
 KEEP_BACKUPS = 30
 USER = "skipper-fleet"
 # Databases first: the others need them.
-ROLES = ["db", "conf", "hist", "plc-sim", "plc", "scherm", "dwh"]
+ROLES = ["stem", "db", "conf", "hist", "plc-sim", "plc", "scherm", "dwh"]
 DATABASE_ROLES = ("db", "conf", "hist")
 
 
@@ -89,9 +92,19 @@ def check_list(fleet):
         raise Failed("er staan nog geen VM's in de lijst; zie: skipper-fleet add")
     if by_role(fleet, "db") and by_role(fleet, "conf", "hist"):
         raise Failed("gebruik óf db, óf conf en hist, niet allebei")
-    for role in DATABASE_ROLES + ("plc-sim",):
-        if len(by_role(fleet, role)) > 1:
-            raise Failed(f"er kan maar één {role} zijn (een kopie van de database kan nog niet)")
+    if len(by_role(fleet, "plc-sim")) > 1:
+        raise Failed("er kan maar één plc-sim zijn")
+    for role in DATABASE_ROLES:
+        names = by_role(fleet, role)
+        if len(names) > 1 and (len(names) > 2 or not database_pair(fleet, names[0])):
+            raise Failed(f"er kan één {role} zijn, of twee met dezelfde naam en a of b erachter, zoals {role}-1a en {role}-1b")
+    first = by_role(fleet, "db", "conf")
+    doubled = [n for n in by_role(fleet, *DATABASE_ROLES) if database_pair(fleet, n)]
+    if doubled and len(first) < 2:
+        raise Failed("maak eerst de configuratie dubbel: conf-1a en conf-1b")
+    if len(by_role(fleet, "stem")) != (1 if doubled else 0):
+        raise Failed("bij een database met een kopie hoort één VM met de rol stem, bijvoorbeeld stem-1" if doubled
+                     else "een stem is alleen nodig bij een database met een kopie, zoals conf-1a en conf-1b")
     if by_role(fleet, "scherm") and not by_role(fleet, "plc"):
         raise Failed("een schermserver toont wat de PLC-servers lezen; voeg eerst een VM toe met de rol plc")
     if by_role(fleet, "plc", "dwh") and not by_role(fleet, "db", "hist"):
@@ -102,8 +115,31 @@ def check_list(fleet):
 
 
 def host_of(fleet, *roles):
-    found = by_role(fleet, *roles)
-    return fleet["vms"][found[0]]["address"] if found else None
+    """The address; of a database with a copy both, with a comma."""
+    return ",".join(fleet["vms"][n]["address"] for n in sorted(by_role(fleet, *roles))) or None
+
+
+def database_pair(fleet, name):
+    """Both names when this is a database with a copy, else nothing."""
+    vms = fleet["vms"]
+    if vms[name]["role"] not in DATABASE_ROLES or name[-1] not in "ab":
+        return []
+    names = [pair_of(name) + x for x in "ab"]
+    return names if all(vms.get(n, {}).get("role") == vms[name]["role"] for n in names) else []
+
+
+def voters(fleet):
+    """The three VMs that decide who is active: both of the configuration, and the vote."""
+    return sorted(by_role(fleet, "db", "conf")) + by_role(fleet, "stem") if by_role(fleet, "stem") else []
+
+
+def switches(fleet, name):
+    """One of a pair of which one is active."""
+    return fleet["vms"][name]["role"] == "plc" or bool(database_pair(fleet, name))
+
+
+def address_of(fleet, name):
+    return fleet["vms"][name]["address"]
 
 
 def node_settings(fleet, name):
@@ -111,7 +147,8 @@ def node_settings(fleet, name):
     addresses = lambda *r: [fleet["vms"][n]["address"] for n in by_role(fleet, *r)]  # noqa: E731
     runtimes = addresses("plc", "scherm")
     # The agent on every VM writes to the monitoring database next to the configuration.
-    everyone = [v["address"] for n, v in fleet["vms"].items() if n != name]
+    # Itself too: it uses its own address for that.
+    everyone = [v["address"] for v in fleet["vms"].values()]
     allow = {"conf": everyone, "hist": runtimes + addresses("dwh"), "db": everyone}
     s = {
         "name": name,
@@ -126,6 +163,15 @@ def node_settings(fleet, name):
         },
         "allow": allow.get(vm["role"], []),
     }
+    if votes := voters(fleet):
+        members = {n: address_of(fleet, n) for n in votes}
+        clients = [address_of(fleet, n) for n in fleet["vms"] if switches(fleet, n) and n not in votes]
+        s["votes"] = {"members": members, "clients": clients, "join": bool(fleet.get("votes_formed"))}
+    if names := database_pair(fleet, name):
+        s["cluster"] = {
+            "scope": pair_of(name), "password": fleet["cluster_password"],
+            "members": {n: address_of(fleet, n) for n in names},
+        }  # fmt: skip
     if vm["role"] == "plc":
         s.update(pair=pair_of(name), demo_plc=host_of(fleet, "plc-sim"))
     if vm["role"] in ("plc", "scherm"):
@@ -175,6 +221,12 @@ def problem(st):
         return "gestopt: " + ", ".join(st["down"])
     if st.get("holder") == "?":
         return "configuratiedatabase antwoordt niet"
+    if "copy" in st and not st["holder"]:
+        return "geen van beide databases is actief"
+    if st.get("copy") is False:
+        return "de kopie van de database loopt niet mee"
+    if st.get("vote") is False:
+        return "de stemmen vinden elkaar niet"
     return None
 
 
@@ -212,7 +264,7 @@ def order(fleet, names=None):
 
 def switch(fleet, pair):
     """Make the standby active, after checking that it can take over."""
-    names = [n for n in by_role(fleet, "plc") if pair_of(n) == pair]
+    names = [n for n in fleet["vms"] if switches(fleet, n) and pair_of(n) == pair]
     if len(names) != 2:
         raise Failed(f"{pair} is geen paar van twee servers")
     sts = {n: status(fleet["vms"][n]) for n in names}
@@ -237,12 +289,12 @@ def rolling(fleet, names, work, interrupts=lambda name: True):
         if name in done:
             continue
         vm = fleet["vms"][name]
-        if vm["role"] != "plc":
+        if not switches(fleet, name):
             work(name)
             done.add(name)
             continue
-        pair = [n for n in names if fleet["vms"][n]["role"] == "plc" and pair_of(n) == pair_of(name)]
-        whole = [n for n in by_role(fleet, "plc") if pair_of(n) == pair_of(name)]
+        whole = [n for n in fleet["vms"] if switches(fleet, n) and pair_of(n) == pair_of(name)]
+        pair = [n for n in names if n in whole]
         sts = {n: status(fleet["vms"][n]) for n in whole}
         for n, st in sts.items():
             if problem(st):
@@ -379,6 +431,26 @@ def cmd_remove(args):
     print(f"{args.name} staat niet meer in de lijst. De VM zelf draait nog; zet hem uit in Proxmox.")
 
 
+def votes(fleet, install):
+    """The votes come first, all three together: one alone cannot decide anything."""
+    names = voters(fleet)
+    if not names:
+        return
+    if "cluster_password" not in fleet:
+        fleet["cluster_password"] = secrets.token_hex(16)
+        save(fleet)
+    say(f"Stemmen: {', '.join(names)}")
+    for n in names:
+        install(n)
+        remote(address_of(fleet, n), "skipper-node votes", data=json.dumps(node_settings(fleet, n)).encode())
+    for n in names:
+        remote(address_of(fleet, n), "skipper-node votes-check")
+    if not fleet.get("votes_formed"):
+        fleet["votes_formed"] = True
+        save(fleet)
+    print("klaar")
+
+
 def cmd_apply(args):
     fleet = load()
     check_list(fleet)
@@ -386,10 +458,9 @@ def cmd_apply(args):
         creator().finish(sys.modules[__name__], fleet)
     names = order(fleet, args.names)
     # The databases admit VMs by address, so a new VM also changes them.
-    names = order(fleet, set(names) | set(by_role(fleet, *DATABASE_ROLES)))
+    names = order(fleet, set(names) | set(by_role(fleet, *DATABASE_ROLES, "stem")))
 
-    def work(name):
-        say(f"{name} ({fleet['vms'][name]['role']})")
+    def install(name):
         address = fleet["vms"][name]["address"]
         if "error" in status(fleet["vms"][name]):
             send_package(address)
@@ -397,11 +468,17 @@ def cmd_apply(args):
             remote(address, "sh -c 'cd /var/cache/skipper && dpkg-deb --fsys-tarfile new.deb"
                             " | tar -xO ./usr/bin/skipper-node > node && python3 node install new.deb; r=$?;"
                             " rm -f node; exit $r'")  # fmt: skip
-        remote(address, "skipper-node apply", data=json.dumps(node_settings(fleet, name)).encode())
+
+    def work(name):
+        say(f"{name} ({fleet['vms'][name]['role']})")
+        install(name)
+        remote(address_of(fleet, name), "skipper-node apply", data=json.dumps(node_settings(fleet, name)).encode())
         print("klaar")
 
     package_version()  # there must be one
-    databases = by_role(fleet, *DATABASE_ROLES)
+    votes(fleet, install)
+    databases = by_role(fleet, *DATABASE_ROLES, "stem")
+    # Of a new pair the first one makes the databases; then the other one copies them.
     for n in names:
         if n in databases:
             work(n)
@@ -432,7 +509,7 @@ def cmd_list(args):
         text = problem(st)
         bad |= text is not None
         if text is None:
-            text = "ok" if vm["role"] != "plc" else ("actief" if st["holder"] == n else "stand-by")
+            text = "ok" if not switches(fleet, n) else ("actief" if st["holder"] == n else "kopie" if "copy" in st else "stand-by")
         if st.get("reboot"):
             text += ", herstart nodig"
         v = st.get("version", "")
@@ -471,7 +548,11 @@ def cmd_update(args):
             ) from e
         print("gezond")
 
-    rolling(fleet, order(fleet), work, lambda n: status(fleet["vms"][n]).get("version") != newest)
+    def interrupts(name):
+        # A new Skipper does not touch the databases.
+        return fleet["vms"][name]["role"] == "plc" and status(fleet["vms"][name]).get("version") != newest
+
+    rolling(fleet, order(fleet), work, interrupts)
     say("Alle VM's zijn bij")
 
 
@@ -479,7 +560,7 @@ def cmd_os_update(args):
     fleet = load()
     names = order(fleet, args.names)
     if not args.names:
-        skipped = [n for n in names if fleet["vms"][n]["role"] in DATABASE_ROLES]
+        skipped = [n for n in names if fleet["vms"][n]["role"] in DATABASE_ROLES and not database_pair(fleet, n)]
         names = [n for n in names if n not in skipped]
         if skipped:
             print(f"Overgeslagen: {', '.join(skipped)}. Een herstart van de database onderbreekt alles;")
@@ -511,11 +592,22 @@ def cmd_switch(args):
     switch(load(), args.pair)
 
 
+def active_database(fleet):
+    """The VM with the configuration; of two the active one."""
+    names = by_role(fleet, "db", "conf")
+    if not names:
+        raise Failed("er is nog geen configuratiedatabase")
+    if not database_pair(fleet, names[0]):
+        return names[0]
+    for n in names:
+        if (holder := status(fleet["vms"][n]).get("holder")) in names:
+            return holder
+    raise Failed("geen van beide configuratiedatabases is actief")
+
+
 def cmd_backup(args):
     fleet = load()
-    name = next(iter(by_role(fleet, "db", "conf")), None)
-    if name is None:
-        raise Failed("er is nog geen configuratiedatabase")
+    name = active_database(fleet)
     BACKUPS.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = BACKUPS / f"{datetime.datetime.now():%Y-%m-%d_%H%M%S}.tar"
     tmp = target.with_suffix(".tmp")
@@ -540,7 +632,7 @@ def cmd_restore(args):
     path = Path(args.file) if "/" in args.file else BACKUPS / args.file
     if not path.is_file():
         raise Failed(f"{path} bestaat niet; de back-ups staan in {BACKUPS}")
-    address = fleet["vms"][by_role(fleet, "db", "conf")[0]]["address"]
+    address = address_of(fleet, active_database(fleet))
     servers = order(fleet, by_role(fleet, "plc", "scherm"))
     dbs = "skipper_config" + (" skipper_audit" if args.audit else "")
     print(f"Dit zet {dbs.replace(' ', ' en ')} terug naar {path.name}.")

@@ -36,6 +36,9 @@ conn = "host=127.0.0.1 user=skipper password=${SKIPPER_DB_PASSWORD} dbname=skipp
 # group = "hal1"
 # node_id = "scada-a"
 # ttl_ms = 3000
+# Drie stemmen (etcd) kiezen wie actief is. Zonder deze regel kiest de configuratiedatabase,
+# en leest niemand zolang die weg is. Zie docs/databases-dubbel.md.
+# votes = ["192.0.2.61:2379", "192.0.2.62:2379", "192.0.2.63:2379"]
 
 # Omgevingen (docs/omgevingen.md): maken en kiezen op /environments. Werkt vanzelf met
 # [config_db] en [api]; de databaserol heeft CREATEDB nodig.

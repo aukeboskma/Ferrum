@@ -21,14 +21,15 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 | `scherm` | Waarden en alarmen van alle PLC-servers samen op één scherm | `scherm-1` |
 | `dwh` | Datawarehouse, met een eigen database | `dwh-1` |
 | `plc-sim` | Gesimuleerde PLC's, alleen om te testen | `plc-sim` |
+| `stem` | Derde stem bij databases met een kopie, zie [databases-dubbel.md](databases-dubbel.md) | `stem-1` |
 | `db` | `conf` en `hist` op één VM, voor een kleine test | `db-1` |
 
 Er kunnen meer paren PLC-servers zijn, zoals `plc-2a` met `plc-2b`. Welk paar welke PLC leest,
 kies je in Skipper: zie [plc-verdeling.md](plc-verdeling.md). Met meer dan één paar wil je ook een
 [schermserver](schermserver.md). Daar mogen er meer van zijn.
 
-**Wat nog niet kan:** er kan nog geen kopie van de databases zijn. Valt `conf-1` uit, dan
-stoppen alle PLC-servers met lezen.
+**Let op:** valt `conf-1` uit, dan stoppen alle PLC-servers met lezen. Voor productie geef je de
+databases een kopie: zie [databases-dubbel.md](databases-dubbel.md).
 
 ## 1. De beheer-VM maken
 
@@ -96,7 +97,7 @@ sudo skipper-fleet create 192.168.1.10 plc-3a dwh-1 --first 192.168.1.70
 | `hist`, `db` | 2 | 3072 MB | 100 GB |
 | `plc`, `scherm` | 2 | 1536 MB | 20 GB |
 | `dwh` | 2 | 2048 MB | 40 GB |
-| `plc-sim` | 1 | 1024 MB | 15 GB |
+| `plc-sim`, `stem` | 1 | 1024 MB | 15 GB |
 
 Dit is genoeg voor een test. Voor echt gebruik geef je `hist` en `plc` meer: zet de VM uit, pas in
 Proxmox bij **Hardware** het geheugen, de cores of de schijf aan en start hem weer. Ubuntu gebruikt een

@@ -11,6 +11,7 @@ repository.workspace = true
 chrono.workspace = true
 skipper-core.workspace = true
 skipper-model.workspace = true
+skipper-pg.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
