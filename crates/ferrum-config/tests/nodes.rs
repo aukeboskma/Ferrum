@@ -1,6 +1,6 @@
 //! PLCs spread over nodes. Needs FERRUM_TEST_PG; skipped otherwise.
 
-use ferrum_config::nodes::Refused;
+use ferrum_config::nodes::{Refused, Server};
 use ferrum_config::{Changes, ConfigStore};
 use ferrum_model::{Device, DeviceKind};
 use std::time::Duration;
@@ -135,4 +135,38 @@ async fn a_plc_is_never_read_by_two_nodes() {
     // A node that is gone keeps its PLCs until the time is over.
     tokio::time::sleep(ttl * 2).await;
     assert!(claim("plc-1", &both).await.is_empty());
+}
+
+#[tokio::test]
+async fn servers_can_be_found() {
+    let Some(s) = store("servers").await else {
+        return;
+    };
+    let server = |node: &str, token: &str| Server {
+        node: node.into(),
+        name: format!("{node}a"),
+        url: "https://192.0.2.10:8443".into(),
+        cert: None,
+        token: token.into(),
+    };
+    // Not of a node that is not in the list.
+    s.register_server(&server("plc-9", "x"))
+        .await
+        .expect("register");
+    assert!(s.servers().await.expect("servers").is_empty());
+    s.register_node("plc-1").await.expect("node");
+    s.register_node("plc-2").await.expect("node");
+    for (node, token) in [("plc-1", "old"), ("plc-1", "new"), ("plc-2", "x")] {
+        s.register_server(&server(node, token))
+            .await
+            .expect("register");
+    }
+    let found = s.servers().await.expect("servers");
+    assert!(found == [server("plc-1", "new"), server("plc-2", "x")]);
+    // Its servers go with a node.
+    s.remove_node("plc-2")
+        .await
+        .expect("remove")
+        .expect("accepted");
+    assert_eq!(s.servers().await.expect("servers").len(), 1);
 }

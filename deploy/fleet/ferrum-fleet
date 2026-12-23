@@ -14,8 +14,8 @@
   ferrum-fleet password                      ander wachtwoord voor de eerste gebruiker
 
 Rollen: conf (configuratie en audit trail), hist (historian), db (die twee samen, voor een
-kleine test), plc (PLC's lezen; naam eindigt op a of b), dwh (datawarehouse) en
-plc-sim (gesimuleerde PLC's voor een test).
+kleine test), plc (PLC's lezen; naam eindigt op a of b), scherm (alle PLC-servers samen op
+één scherm), dwh (datawarehouse) en plc-sim (gesimuleerde PLC's voor een test).
 """
 
 import argparse
@@ -44,7 +44,7 @@ BACKUPS = DATA / "backups"
 KEEP_BACKUPS = 30
 USER = "ferrum-fleet"
 # Databases first: the others need them.
-ROLES = ["db", "conf", "hist", "plc-sim", "plc", "dwh"]
+ROLES = ["db", "conf", "hist", "plc-sim", "plc", "scherm", "dwh"]
 DATABASE_ROLES = ("db", "conf", "hist")
 
 
@@ -90,6 +90,8 @@ def check_list(fleet):
     for role in DATABASE_ROLES + ("plc-sim",):
         if len(by_role(fleet, role)) > 1:
             raise Failed(f"er kan maar één {role} zijn (een kopie van de database kan nog niet)")
+    if by_role(fleet, "scherm") and not by_role(fleet, "plc"):
+        raise Failed("een schermserver toont wat de PLC-servers lezen; voeg eerst een VM toe met de rol plc")
     if by_role(fleet, "plc", "dwh") and not by_role(fleet, "db", "hist"):
         raise Failed("er is nog geen historian; voeg een VM toe met de rol hist")
     if by_role(fleet, "plc") and not by_role(fleet, "db", "conf"):
@@ -105,7 +107,8 @@ def host_of(fleet, *roles):
 def node_settings(fleet, name):
     vm = fleet["vms"][name]
     addresses = lambda *r: [fleet["vms"][n]["address"] for n in by_role(fleet, *r)]  # noqa: E731
-    allow = {"conf": addresses("plc"), "hist": addresses("plc", "dwh"), "db": addresses("plc", "dwh")}
+    runtimes = addresses("plc", "scherm")
+    allow = {"conf": runtimes, "hist": runtimes + addresses("dwh"), "db": runtimes + addresses("dwh")}
     s = {
         "name": name,
         "role": vm["role"],
@@ -119,7 +122,9 @@ def node_settings(fleet, name):
         "allow": allow.get(vm["role"], []),
     }
     if vm["role"] == "plc":
-        s.update(pair=pair_of(name), user=fleet["user"], demo_plc=host_of(fleet, "plc-sim"))
+        s.update(pair=pair_of(name), demo_plc=host_of(fleet, "plc-sim"))
+    if vm["role"] in ("plc", "scherm"):
+        s["user"] = fleet["user"]
         s["extra"] = EXTRA.read_text() if EXTRA.exists() else ""
     return s
 
@@ -383,7 +388,7 @@ def cmd_apply(args):
 
     rolling(fleet, [n for n in names if n not in databases and n not in fresh], work, interrupts)
     say("Klaar")
-    for n in by_role(fleet, "plc"):
+    for n in by_role(fleet, "scherm") or by_role(fleet, "plc"):
         print(f"Scherm van {n}: https://{fleet['vms'][n]['address']}:8443/")
 
 
@@ -507,7 +512,7 @@ def cmd_restore(args):
     if not path.is_file():
         raise Failed(f"{path} bestaat niet; de back-ups staan in {BACKUPS}")
     address = fleet["vms"][by_role(fleet, "db", "conf")[0]]["address"]
-    servers = by_role(fleet, "plc")
+    servers = order(fleet, by_role(fleet, "plc", "scherm"))
     dbs = "ferrum_config" + (" ferrum_audit" if args.audit else "")
     print(f"Dit zet {dbs.replace(' ', ' en ')} terug naar {path.name}.")
     print("Tijdens het terugzetten leest geen enkele server de PLC's, ongeveer een halve minuut.")

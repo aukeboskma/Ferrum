@@ -18,12 +18,14 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 | `conf` | Configuratie, audit trail en de keuze welke server actief is | `conf-1` |
 | `hist` | Historian: meetwaarden, alarmjournaal en batches | `hist-1` |
 | `plc` | PLC's lezen, alarmen, scripts en het bedienscherm | `plc-1a` en `plc-1b` |
+| `scherm` | Waarden en alarmen van alle PLC-servers samen op één scherm | `scherm-1` |
 | `dwh` | Datawarehouse, met een eigen database | `dwh-1` |
 | `plc-sim` | Gesimuleerde PLC's, alleen om te testen | `plc-sim` |
 | `db` | `conf` en `hist` op één VM, voor een kleine test | `db-1` |
 
 Er kunnen meer paren PLC-servers zijn, zoals `plc-2a` met `plc-2b`. Welk paar welke PLC leest,
-kies je in Ferrum: zie [plc-verdeling.md](plc-verdeling.md).
+kies je in Ferrum: zie [plc-verdeling.md](plc-verdeling.md). Met meer dan één paar wil je ook een
+[schermserver](schermserver.md). Daar mogen er meer van zijn.
 
 **Wat nog niet kan:** er kan nog geen kopie van de databases zijn. Valt `conf-1` uit, dan
 stoppen alle PLC-servers met lezen.
@@ -77,6 +79,7 @@ en start hem. Zoek het adres op bij **Summary**, maak het in je router vast en h
 | `hist-1` | 1 | 4096 of meer | vergroot naar 200 GB of meer |
 | `plc-1a` | 1 | 4096 | 40 GB |
 | `plc-1b` | **2** | 4096 | 40 GB |
+| `scherm-1` | 1 of 2 | 4096 | 40 GB |
 | `dwh-1` | 2 | 4096 | 40 GB |
 | `plc-sim` | 2 | 2048 | 40 GB |
 
@@ -92,6 +95,7 @@ sudo ferrum-fleet add hist-1  hist    192.168.1.62
 sudo ferrum-fleet add plc-sim plc-sim 192.168.1.63
 sudo ferrum-fleet add plc-1a  plc     192.168.1.64
 sudo ferrum-fleet add plc-1b  plc     192.168.1.65
+sudo ferrum-fleet add scherm-1 scherm 192.168.1.67
 sudo ferrum-fleet add dwh-1   dwh     192.168.1.66
 sudo ferrum-fleet apply
 ```

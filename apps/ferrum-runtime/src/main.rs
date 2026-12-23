@@ -34,6 +34,7 @@ mod i18n;
 mod ide;
 mod io;
 mod io_import;
+mod link;
 mod live_stream;
 mod logfilter;
 mod mqtt;
@@ -42,6 +43,7 @@ mod operate;
 mod parameter_sets;
 mod parameters;
 mod rights;
+mod screen;
 mod scripts;
 mod session;
 mod simplc;
@@ -125,7 +127,13 @@ impl Plan {
     }
 }
 
-async fn plan_from_db(store: &ConfigStore, node: &str, simulation: bool) -> Result<Plan> {
+/// `whole`: also what the other nodes run, for a screen server.
+async fn plan_from_db(
+    store: &ConfigStore,
+    node: &str,
+    simulation: bool,
+    whole: bool,
+) -> Result<Plan> {
     let deployment = store.latest_deployment(node).await?;
     let model = store.deployed(node).await?;
     let (mut drivers, mut tags) = ferrum_model::runtime::driver_configs(&model)?;
@@ -133,7 +141,8 @@ async fn plan_from_db(store: &ConfigStore, node: &str, simulation: bool) -> Resu
     let mut batch = ferrum_model::runtime::batch_units(&model)?;
     // With several nodes on this configuration only the own part runs here. The objects of
     // the others stay known, for the object tree and the displays.
-    let share = store.deployed_placement(node).await?.map(|p| {
+    let placement = store.deployed_placement(node).await?;
+    let share = placement.filter(|_| !whole).map(|p| {
         nodes::Share::split(
             &p,
             node,
@@ -236,6 +245,9 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     let cfg = config::Config::load(&cli.config)?;
+    if cfg.config_db.as_ref().is_some_and(|c| c.screen) {
+        return screen::run(&cfg, cli.check).await;
+    }
     let base = cli.config.parent().map(PathBuf::from).unwrap_or_default();
 
     let store = match &cfg.config_db {
@@ -251,7 +263,7 @@ async fn main() -> Result<()> {
         s.register_node(node).await?;
     }
     let mut plan = match &store {
-        Some((s, node, _)) => plan_from_db(s, node, environments.simulation()).await?,
+        Some((s, node, _)) => plan_from_db(s, node, environments.simulation(), false).await?,
         None => {
             let drivers = cfg.drivers(&base)?;
             let tags = drivers
@@ -332,25 +344,7 @@ async fn main() -> Result<()> {
     }
     let historian = Historian::start(hcfg);
     let max_interval = Duration::from_secs(cfg.historian.max_interval_s.max(1));
-    let audit_log = match &cfg.audit {
-        Some(a) => {
-            let conn = config::expand_env(&a.conn)?;
-            match AuditLog::connect(&conn).await {
-                Ok(l) => Some(Arc::new(l)),
-                Err(e) => {
-                    // Keep going: the log reconnects by itself, and events wait in the spool.
-                    error!(error = %e, "audit database unavailable at start; will keep retrying");
-                    Some(Arc::new(AuditLog::lazy(&conn)))
-                }
-            }
-        }
-        None => None,
-    };
-    let audit = Audit::new(
-        audit_log.clone(),
-        storage::open_spool(spool_dir, "audit", cfg.storage.audit_spool_max_mb),
-        std::env::var("HOSTNAME").unwrap_or_else(|_| "ferrum".into()),
-    );
+    let (audit_log, audit) = storage::open_audit(&cfg, spool_dir).await?;
     audit
         .record(
             AuditEvent::new(Category::System, "service_start", "ferrum-runtime")
@@ -430,49 +424,22 @@ async fn main() -> Result<()> {
         audit.clone(),
     );
     if let Some(a) = &cfg.api {
-        if a.users.is_empty() && cfg.config_db.is_none() {
-            warn!("[api] has no users and there is no [config_db]; nobody can log in");
-        }
-        let state = Arc::new(api::ApiState {
+        serve_api(Serve {
+            cfg: &cfg,
+            api: a,
             live: live.clone(),
-            auth: auth::Authenticator::new(a.users.clone()),
-            sessions: Arc::new(session::Sessions::new(
-                Duration::from_secs(a.session_idle_minutes.max(1) * 60),
-                Duration::from_secs(a.session_max_hours.max(1) * 3600),
-                match &cfg.config_db {
-                    Some(c) => Some(config::expand_env(&c.conn)?),
-                    None => None,
-                },
-                a.tls,
-            )),
-            rights: rights::Rights::new(cfg.config_db.is_some()),
             audit: audit.clone(),
             audit_log: audit_log.clone(),
             historian_conn: historian_conn.clone(),
-            // Its own connection: a long engineering save must not hold up the lease
-            // renewal (and with it the fencing) on the runtime's connection.
-            config: match &cfg.config_db {
-                Some(c) => Some(Arc::new(
-                    ConfigStore::connect(&config::expand_env(&c.conn)?).await?,
-                )),
-                None => None,
-            },
-            config_conn: match &cfg.config_db {
-                Some(c) => Some(config::expand_env(&c.conn)?),
-                None => None,
-            },
-            node: store
-                .as_ref()
-                .map_or_else(|| "local".to_string(), |s| s.1.clone()),
-            i18n: Arc::new(i18n::Catalogs::load(&cfg.i18n)?),
-            mqtt_prefix: cfg.mqtt.as_ref().map(|m| m.prefix.clone()),
             environments: environments.clone(),
-        });
-        users::spawn_refresh(state.clone());
-        rights::spawn_refresh(state.clone());
-        tls::serve(a, api::router(state)).await?;
-        // After this one listens, so a shared self-signed certificate exists.
-        environments.start_all().await;
+            deploy_node: node_name.clone(),
+            server: Some(
+                redundancy
+                    .as_ref()
+                    .map_or_else(|| audit.station.clone(), |r| r.1.clone()),
+            ),
+        })
+        .await?;
     }
     if let Some((s, node, _)) = &store {
         if let Err(e) = s.report_running(node, &plan.running).await {
@@ -600,7 +567,7 @@ async fn main() -> Result<()> {
                     Err(_) => Err("configuration database does not answer".to_string()),
                 };
                 match latest {
-                    Ok(id) if id != plan.deployment => match plan_from_db(s, node, live.simulation).await {
+                    Ok(id) if id != plan.deployment => match plan_from_db(s, node, live.simulation, false).await {
                         // Something for another node only: nothing to restart here.
                         Ok(mut p) if p.share.is_some() && p.runs_the_same(&plan) => {
                             info!(from = ?plan.deployment, to = ?p.deployment, "new deployment, nothing changes on this node");
@@ -672,6 +639,89 @@ async fn main() -> Result<()> {
             "ferrum-runtime",
         ))
         .await;
+    Ok(())
+}
+
+/// What the API needs, see [`serve_api`].
+struct Serve<'a> {
+    cfg: &'a config::Config,
+    api: &'a config::ApiConfig,
+    live: Arc<api::Live>,
+    audit: Arc<Audit>,
+    audit_log: Option<Arc<AuditLog>>,
+    historian_conn: String,
+    environments: Arc<environments::Environments>,
+    deploy_node: String,
+    /// Name of this server for the screen servers; `None` on a screen server itself.
+    server: Option<String>,
+}
+
+/// Start the API with the screens, and the other environments of this server.
+async fn serve_api(s: Serve<'_>) -> Result<()> {
+    let Serve {
+        cfg,
+        api: a,
+        live,
+        audit,
+        audit_log,
+        historian_conn,
+        environments,
+        deploy_node,
+        server,
+    } = s;
+    if a.users.is_empty() && cfg.config_db.is_none() {
+        warn!("[api] has no users and there is no [config_db]; nobody can log in");
+    }
+    // Only with a configuration database can a screen server find this one.
+    let server = server.filter(|_| cfg.config_db.is_some());
+    let link_token = server.is_some().then(link::new_token);
+    let state = Arc::new(api::ApiState {
+        live,
+        auth: auth::Authenticator::new(a.users.clone()),
+        sessions: Arc::new(session::Sessions::new(
+            Duration::from_secs(a.session_idle_minutes.max(1) * 60),
+            Duration::from_secs(a.session_max_hours.max(1) * 3600),
+            match &cfg.config_db {
+                Some(c) => Some(config::expand_env(&c.conn)?),
+                None => None,
+            },
+            a.tls,
+        )),
+        rights: rights::Rights::new(cfg.config_db.is_some()),
+        audit,
+        audit_log,
+        historian_conn,
+        // Its own connection: a long engineering save must not hold up the lease
+        // renewal (and with it the fencing) on the runtime's connection.
+        config: match &cfg.config_db {
+            Some(c) => Some(Arc::new(
+                ConfigStore::connect(&config::expand_env(&c.conn)?).await?,
+            )),
+            None => None,
+        },
+        config_conn: match &cfg.config_db {
+            Some(c) => Some(config::expand_env(&c.conn)?),
+            None => None,
+        },
+        node: cfg
+            .config_db
+            .as_ref()
+            .map_or_else(|| "local".to_string(), |c| c.node.clone()),
+        deploy_node,
+        link_token: link_token.clone(),
+        i18n: Arc::new(i18n::Catalogs::load(&cfg.i18n)?),
+        mqtt_prefix: cfg.mqtt.as_ref().map(|m| m.prefix.clone()),
+        environments: environments.clone(),
+    });
+    users::spawn_refresh(state.clone());
+    rights::spawn_refresh(state.clone());
+    let (config, node) = (state.config.clone(), state.node.clone());
+    tls::serve(a, api::router(state)).await?;
+    if let (Some(store), Some(name), Some(token)) = (config, server, link_token) {
+        link::spawn_register(store, node, name, token, a);
+    }
+    // After this one listens, so a shared self-signed certificate exists.
+    environments.start_all().await;
     Ok(())
 }
 

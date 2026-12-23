@@ -168,6 +168,9 @@ pub struct ApiConfig {
     /// host name, `localhost` and the bind address are always in it).
     #[serde(default)]
     pub tls_names: Vec<String>,
+    /// How screen servers reach this server, e.g. `https://192.0.2.10:8443`. Only needed
+    /// when the address that the databases see is not the right one.
+    pub url: Option<String>,
     /// Plain HTTP listener that only redirects to HTTPS, e.g. `0.0.0.0:8080`.
     pub http_redirect: Option<String>,
     /// A login session ends after this long without use.
@@ -196,6 +199,10 @@ pub struct ConfigDb {
     pub conn: String,
     /// Runtime node name, as used in `ferrum deploy --node`.
     pub node: String,
+    /// Show the values and alarms of all nodes instead of reading PLCs, see [`crate::screen`].
+    /// `node` is then only the name of this screen server.
+    #[serde(default)]
+    pub screen: bool,
     /// Seconds between checks for a new deployment.
     #[serde(default = "default_poll")]
     pub poll_secs: u64,

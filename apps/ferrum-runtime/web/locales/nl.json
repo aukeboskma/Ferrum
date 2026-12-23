@@ -1793,6 +1793,10 @@
     },
     "now_default": "{name} is nu de standaardindeling"
   },
+  "links": {
+    "down": "Geen verbinding met {nodes}: waarden en alarmen van die PLC's zijn de laatst bekende en bedienen kan niet.",
+    "self": "Geen verbinding met deze server: dit scherm is niet actueel."
+  },
   "live": {
     "col": {
       "quality": "Kwaliteit",
