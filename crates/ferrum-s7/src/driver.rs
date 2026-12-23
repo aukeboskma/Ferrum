@@ -94,9 +94,21 @@ pub enum LinkState {
     Stopped,
 }
 
+/// Poll timing independent of whether the value changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ScanStatus {
+    pub name: String,
+    pub requested_interval_ms: u64,
+    pub actual_interval_ms: Option<u64>,
+    pub last_completed: Option<chrono::DateTime<Utc>>,
+    pub last_good: Option<chrono::DateTime<Utc>>,
+    pub duration_us: u64,
+}
+
 /// Live diagnostics, published through a `watch` channel.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DriverStatus {
+    pub scan_groups: Vec<ScanStatus>,
     pub state: LinkState,
     pub connects: u64,
     pub cycles: u64,
@@ -165,6 +177,18 @@ impl S7Driver {
         let (cmd_tx, cmd_rx) = mpsc::channel(256);
         let (upd_tx, _) = broadcast::channel(1024);
         let (st_tx, st_rx) = watch::channel(DriverStatus {
+            scan_groups: cfg
+                .groups
+                .iter()
+                .map(|g| ScanStatus {
+                    name: g.name.clone(),
+                    requested_interval_ms: g.interval.as_millis().max(10) as u64,
+                    actual_interval_ms: None,
+                    last_completed: None,
+                    last_good: None,
+                    duration_us: 0,
+                })
+                .collect(),
             state: LinkState::Connecting,
             connects: 0,
             cycles: 0,
@@ -258,6 +282,7 @@ struct GroupState {
     isolated: HashSet<usize>,
     plan: Option<ReadPlan>,
     due: Instant,
+    last_started: Option<Instant>,
 }
 
 struct Worker {
@@ -294,6 +319,7 @@ impl Worker {
                 isolated: HashSet::new(),
                 plan: None,
                 due: now,
+                last_started: None,
             })
             .collect();
         let status = status_tx.borrow().clone();
@@ -434,6 +460,10 @@ impl Worker {
     ) -> Flow {
         let started = Instant::now();
         let g = &mut self.groups[gi];
+        let actual_interval_ms = g
+            .last_started
+            .map(|t| started.duration_since(t).as_millis() as u64);
+        g.last_started = Some(started);
         if g.plan.is_none() {
             let plan = ReadPlan::build(g.addrs.iter().enumerate(), pcfg, &g.isolated);
             debug!(group = %g.name, tags = plan.tag_count(), jobs = plan.jobs.len(), bytes = plan.bytes_per_cycle(), "read plan built");
@@ -496,6 +526,7 @@ impl Worker {
             g.plan = Some(plan);
         }
 
+        let all_good = !values.is_empty() && values.iter().all(|(_, r)| r.is_ok());
         let mut batch = Vec::new();
         for (i, r) in values {
             let sample = match r {
@@ -524,6 +555,14 @@ impl Worker {
         }
         self.status.cycles += 1;
         let us = started.elapsed().as_micros() as u64;
+        if let Some(scan) = self.status.scan_groups.get_mut(gi) {
+            scan.actual_interval_ms = actual_interval_ms;
+            scan.last_completed = Some(Utc::now());
+            if all_good {
+                scan.last_good = scan.last_completed;
+            }
+            scan.duration_us = us;
+        }
         match self
             .status
             .last_cycle_us

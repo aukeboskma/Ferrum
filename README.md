@@ -84,6 +84,10 @@ modules instead of loose tag lists.
 - **Daily parameter backup:** settings read from the PLC every day, with a table of what
   changed, from which value to which, and whether that was done through Ferrum
   ([docs](docs/parameters.md)).
+- **Change sets for parameters:** up to 50 settings in one go, with a preview, limits per
+  parameter, and every write read back ([docs](docs/parameter-sets.md)).
+- **Diagnostics page:** scan times per PLC, queues of the historian, MQTT and browser
+  traffic ([docs](docs/diagnostics.md)).
 - **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
   and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
   strips and pens shifted back in time to compare with yesterday or last week. The same

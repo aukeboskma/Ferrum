@@ -1182,6 +1182,7 @@ dependencies = [
  "time",
  "tokio",
  "tokio-postgres",
+ "tokio-tungstenite",
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
