@@ -111,7 +111,7 @@ async fn model(State(st): State<St>, headers: HeaderMap, Query(q): Query<NodeQ>)
         Ok(x) => x,
         Err(r) => return r,
     };
-    let node = q.node.unwrap_or_else(|| st.node.clone());
+    let node = q.node.unwrap_or_else(|| st.deploy_node.clone());
     let configured = match store.configured().await {
         Ok(m) => m,
         Err(e) => return fail(e),
@@ -258,7 +258,7 @@ async fn plan(State(st): State<St>, headers: HeaderMap, Query(q): Query<NodeQ>) 
         Ok(x) => x,
         Err(r) => return r,
     };
-    let node = q.node.unwrap_or_else(|| st.node.clone());
+    let node = q.node.unwrap_or_else(|| st.deploy_node.clone());
     match store.deploy(&node, "", None, true).await {
         Ok(p) => {
             // Nodes that share the PLCs are deployed together.
@@ -287,7 +287,7 @@ async fn deploy(State(st): State<St>, headers: HeaderMap, Json(req): Json<Deploy
         Ok(x) => x,
         Err(r) => return r,
     };
-    let node = req.node.unwrap_or_else(|| st.node.clone());
+    let node = req.node.unwrap_or_else(|| st.deploy_node.clone());
     let comment = req.comment.as_deref().filter(|c| !c.trim().is_empty());
     match store.deploy(&node, &user, comment, false).await {
         Ok(p) => {
@@ -348,7 +348,7 @@ async fn deployments(State(st): State<St>, headers: HeaderMap, Query(q): Query<N
         Ok(x) => x,
         Err(r) => return r,
     };
-    let node = q.node.unwrap_or_else(|| st.node.clone());
+    let node = q.node.unwrap_or_else(|| st.deploy_node.clone());
     match store.deployments(&node, 20).await {
         Ok(d) => Json(d).into_response(),
         Err(e) => fail(e),

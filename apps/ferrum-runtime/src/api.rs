@@ -112,6 +112,8 @@ pub struct Live {
     pub scripts: RwLock<std::collections::BTreeMap<String, crate::scripts::ScriptStatus>>,
     /// Deployed objects (instances) for the object view.
     pub objects: RwLock<Vec<ObjectInfo>>,
+    /// Set on a screen server: values, alarms and commands go by the servers of the nodes.
+    pub screen: std::sync::OnceLock<Arc<crate::link::screen::Screen>>,
     /// MQTT publisher status while it runs (active node with `[mqtt]`).
     pub mqtt: RwLock<Option<tokio::sync::watch::Receiver<ferrum_mqtt::MqttStatus>>>,
 }
@@ -142,6 +144,8 @@ pub enum WriteError {
     Parse(String),
     NotRunning,
     Device(String),
+    /// From the server of the node, or there was none.
+    Remote(crate::link::Refusal),
 }
 
 impl WriteError {
@@ -152,6 +156,9 @@ impl WriteError {
             WriteError::ReadOnly | WriteError::SimulationOnly => StatusCode::FORBIDDEN,
             WriteError::Parse(_) => StatusCode::BAD_REQUEST,
             WriteError::Device(_) => StatusCode::BAD_GATEWAY,
+            WriteError::Remote(r) => {
+                StatusCode::from_u16(r.status).unwrap_or(StatusCode::BAD_GATEWAY)
+            }
         }
     }
 }
@@ -168,6 +175,7 @@ impl std::fmt::Display for WriteError {
             WriteError::Parse(e) => f.write_str(e),
             WriteError::NotRunning => f.write_str("device not running"),
             WriteError::Device(e) => f.write_str(e),
+            WriteError::Remote(r) => f.write_str(&r.error),
         }
     }
 }
@@ -194,6 +202,7 @@ impl Live {
             objects: RwLock::new(Vec::new()),
             mqtt: RwLock::new(None),
             param_writes: Default::default(),
+            screen: Default::default(),
             tx,
         })
     }
@@ -229,6 +238,9 @@ impl Live {
         self.may_write(&info)?;
         let value =
             Value::parse_as(text, info.data_type).map_err(|e| WriteError::Parse(e.to_string()))?;
+        if let Some(screen) = self.screen.get() {
+            return screen.write(&info, text, by).await.map(|old| (old, value));
+        }
         let old = self
             .values
             .read()
@@ -253,6 +265,21 @@ impl Live {
             });
         }
         Ok((old, value))
+    }
+
+    /// The PLCs with their status, for the screens.
+    pub fn driver_status(&self) -> Vec<serde_json::Value> {
+        if let Some(screen) = self.screen.get() {
+            return screen.driver_status();
+        }
+        let drivers = self.drivers.read();
+        drivers
+            .map(|d| {
+                d.iter()
+                    .map(|(n, drv)| json!({ "name": n, "status": drv.status().borrow().clone() }))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// Store a batch of updates and pass it on to WebSocket clients.
@@ -296,16 +323,19 @@ impl Live {
         drivers: &[(String, S7Driver)],
         deployment: Option<i64>,
     ) {
-        let defs: Vec<(Arc<str>, Vec<AlarmDef>)> = tags
-            .iter()
-            .map(|t| (Arc::from(t.name.as_str()), t.alarms.clone()))
-            .collect();
-        let gone = self
-            .alarms
-            .lock()
-            .map(|mut e| e.set_definitions(defs))
-            .unwrap_or_default();
-        self.emit(gone);
+        // A screen server evaluates no alarms, it takes over the list of the others.
+        if self.screen.get().is_none() {
+            let defs: Vec<(Arc<str>, Vec<AlarmDef>)> = tags
+                .iter()
+                .map(|t| (Arc::from(t.name.as_str()), t.alarms.clone()))
+                .collect();
+            let gone = self
+                .alarms
+                .lock()
+                .map(|mut e| e.set_definitions(defs))
+                .unwrap_or_default();
+            self.emit(gone);
+        }
         if let Ok(mut t) = self.tags.write() {
             *t = tags.into_iter().map(|x| (x.name.clone(), x)).collect();
             if let Ok(mut v) = self.values.write() {
@@ -335,6 +365,10 @@ pub struct ApiState {
     /// Connection string of the configuration database (step texts, phase views).
     pub config_conn: Option<String>,
     pub node: String,
+    /// Node whose deployments the engineering screen shows. A deployment goes to all nodes.
+    pub deploy_node: String,
+    /// Secret of the link with the screen servers; `None`: no link.
+    pub link_token: Option<String>,
     /// Message catalogues of the screens.
     pub i18n: Arc<crate::i18n::Catalogs>,
     /// MQTT topic prefix of this node (to show topics in the engineering screen).
@@ -365,6 +399,8 @@ pub fn router(state: St) -> Router {
         .merge(crate::trend::routes())
         .merge(crate::i18n::routes())
         .merge(crate::io::routes())
+        .merge(crate::link::routes())
+        .merge(crate::link::screen::routes())
         .merge(crate::nodes::routes())
         .merge(crate::hmi::routes())
         .merge(crate::hmi_layout::routes())
@@ -450,16 +486,7 @@ async fn info(State(st): State<St>, headers: HeaderMap) -> Response {
     let deployment = st.live.deployment.read().ok().and_then(|d| *d);
     let node_role = st.live.role.read().map(|r| *r).unwrap_or("single");
     let tags = st.live.tags.read().map(|t| t.len()).unwrap_or(0);
-    let devices: Vec<serde_json::Value> = st
-        .live
-        .drivers
-        .read()
-        .map(|d| {
-            d.iter()
-                .map(|(n, drv)| json!({ "name": n, "status": drv.status().borrow().clone() }))
-                .collect()
-        })
-        .unwrap_or_default();
+    let devices = st.live.driver_status();
     let mqtt = st
         .live
         .mqtt

@@ -34,8 +34,7 @@ Een deploy die voor een node niets verandert, onderbreekt het lezen daar niet.
 
 ## Wat nog niet kan
 
-- **Een scherm toont alleen de waarden en alarmen van zijn eigen node.** Trends en het
-  alarmjournaal tonen alles, want die komen uit de historian. Een schermserver die alle nodes
-  samenbrengt is de volgende stap.
+- Het scherm van een PLC-server toont alleen de waarden en alarmen van zijn eigen node. Gebruik
+  voor het geheel een [schermserver](schermserver.md).
 - Met MQTT schrijven alle nodes hun alarmoverzicht naar hetzelfde topic
   (`_alarms/summary`). Geef elke node een eigen `prefix` als je dat overzicht gebruikt.

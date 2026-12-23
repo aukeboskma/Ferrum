@@ -25,6 +25,7 @@ const NOT_COPIED: &[&str] = &[
     "runtime_lease",
     "runtime_node",
     "runtime_object",
+    "runtime_server",
 ];
 
 /// Where the database name stands in a connection string: `dbname=x` or `postgres://../x`.

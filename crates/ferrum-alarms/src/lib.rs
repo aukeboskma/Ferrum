@@ -18,6 +18,7 @@
 //! Every transition is a [`Transition`]; [`journal`] stores them in PostgreSQL.
 
 pub mod journal;
+mod mirror;
 pub mod occurrence;
 mod priorities;
 pub mod shelf;
@@ -68,8 +69,13 @@ impl Event {
     }
 }
 
+/// For [`AlarmState::count`] from a server of an earlier version.
+fn once() -> u32 {
+    1
+}
+
 /// An alarm that is in the alarm list.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AlarmState {
     pub tag: Arc<str>,
     pub alarm: String,
@@ -77,16 +83,20 @@ pub struct AlarmState {
     pub priority: u16,
     pub message: String,
     /// The message in other languages, `{value}` filled in.
-    #[serde(skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "ferrum_core::i18n::Translations::is_empty"
+    )]
     pub message_i18n: ferrum_core::i18n::Translations,
     pub value: Option<String>,
     pub raised_at: DateTime<Utc>,
     pub changed_at: DateTime<Utc>,
     pub acked_by: Option<String>,
     /// Set by [`AlarmEngine::list_all`] for a shelved alarm.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shelved_until: Option<DateTime<Utc>>,
     /// How many times it came in since it was last acknowledged and gone.
+    #[serde(default = "once")]
     pub count: u32,
 }
 

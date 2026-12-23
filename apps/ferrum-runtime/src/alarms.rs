@@ -30,9 +30,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use ferrum_alarms::journal::Filter;
-use ferrum_alarms::Transition;
+use ferrum_alarms::{Event, Transition};
 use ferrum_audit::{AuditEvent, Category};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -213,6 +213,95 @@ fn refuse(live: &Live, items: &[Item]) -> Option<Response> {
 }
 
 /// Audit event for a transition by a user.
+/// A change by a user of some alarms.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Change {
+    /// Tag and alarm.
+    pub items: Vec<(String, String)>,
+    pub by: String,
+    pub what: What,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum What {
+    Ack,
+    Shelve {
+        reason: String,
+        until: DateTime<Utc>,
+    },
+    Unshelve,
+}
+
+/// Carry a change out on the alarms of this server.
+pub fn change(live: &Live, c: &Change) -> Vec<Transition> {
+    let mut out = Vec::new();
+    if let Ok(mut e) = live.alarms.lock() {
+        for (tag, alarm) in &c.items {
+            match &c.what {
+                What::Ack => out.extend(e.ack(tag, alarm, &c.by)),
+                What::Shelve { reason, until } => {
+                    out.extend(e.shelve(tag, alarm, &c.by, reason, *until));
+                }
+                What::Unshelve => out.extend(e.unshelve(tag, alarm, &c.by)),
+            }
+        }
+    }
+    live.emit(out.clone());
+    out
+}
+
+/// Carry a change out, here or on the servers that have the alarms, and record it.
+async fn carry_out(
+    st: &ApiState,
+    headers: &HeaderMap,
+    c: Change,
+    comment: Option<&str>,
+) -> Response {
+    let (action, user) = match c.what {
+        What::Ack => ("ack", c.by.clone()),
+        What::Shelve { .. } => ("shelve", c.by.clone()),
+        What::Unshelve => ("unshelve", c.by.clone()),
+    };
+    let (done, refused) = match st.live.screen.get() {
+        Some(s) => s.change_alarms(c).await,
+        None => (change(&st.live, &c), None),
+    };
+    // Acknowledging an alarm that is over also makes it normal: one event is enough.
+    let events: Vec<AuditEvent> = done
+        .iter()
+        .filter(|t| t.event != Event::Normal)
+        .map(|t| {
+            let ev = audit(headers, action, &user, t);
+            match comment {
+                Some(c) => ev.comment(c.to_string()),
+                None => ev,
+            }
+        })
+        .collect();
+    let count = events.len();
+    // Its own task: thousands of events take seconds, and a browser that goes away in the
+    // meantime must not cancel them.
+    let trail = st.audit.clone();
+    tokio::spawn(async move { trail.record_many(events).await });
+    match refused {
+        // The others are done, but the user must know about these.
+        Some(r) => {
+            let status = StatusCode::from_u16(r.status).unwrap_or(StatusCode::BAD_GATEWAY);
+            (status, r.error).into_response()
+        }
+        None if count == 0 && action == "ack" => {
+            (StatusCode::NOT_FOUND, "no unacknowledged alarm").into_response()
+        }
+        None if count == 0 => (StatusCode::NOT_FOUND, "no such alarm").into_response(),
+        None => Json(json!({ "ok": true, "count": count })).into_response(),
+    }
+}
+
+fn pairs(items: Vec<Item>) -> Vec<(String, String)> {
+    items.into_iter().map(|i| (i.tag, i.alarm)).collect()
+}
+
 fn audit(headers: &HeaderMap, action: &str, user: &str, t: &Transition) -> AuditEvent {
     let station = headers
         .get("x-forwarded-for")
@@ -239,26 +328,12 @@ async fn ack(State(st): State<St>, headers: HeaderMap, Json(mut req): Json<AckRe
         return r;
     }
     let comment = req.comment.filter(|c| !c.trim().is_empty());
-    let (mut events, mut transitions) = (Vec::new(), Vec::new());
-    if let Ok(mut e) = st.live.alarms.lock() {
-        for i in &req.items {
-            let t = e.ack(&i.tag, &i.alarm, &user);
-            if let Some(first) = t.first() {
-                let ev = audit(&headers, "ack", &user, first);
-                events.push(match &comment {
-                    Some(c) => ev.comment(c.clone()),
-                    None => ev,
-                });
-            }
-            transitions.extend(t);
-        }
-    }
-    let count = events.len();
-    if count == 0 {
-        return (StatusCode::NOT_FOUND, "no unacknowledged alarm").into_response();
-    }
-    apply(&st, events, transitions);
-    Json(json!({ "ok": true, "count": count })).into_response()
+    let change = Change {
+        items: pairs(req.items),
+        by: user,
+        what: What::Ack,
+    };
+    carry_out(&st, &headers, change, comment.as_deref()).await
 }
 
 /// When the shelving ends, or why the request is refused.
@@ -300,23 +375,16 @@ async fn shelve(State(st): State<St>, headers: HeaderMap, Json(req): Json<Shelve
         Ok(u) => u,
         Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
     };
-    let reason = req.reason.trim();
-    let transitions: Vec<Transition> = st
-        .live
-        .alarms
-        .lock()
-        .map(|mut e| {
-            req.items
-                .iter()
-                .filter_map(|i| e.shelve(&i.tag, &i.alarm, &user, reason, until))
-                .collect()
-        })
-        .unwrap_or_default();
-    let events = transitions
-        .iter()
-        .map(|t| audit(&headers, "shelve", &user, t).comment(reason.to_string()))
-        .collect();
-    finish(&st, events, transitions)
+    let reason = req.reason.trim().to_string();
+    let change = Change {
+        items: pairs(req.items),
+        by: user,
+        what: What::Shelve {
+            reason: reason.clone(),
+            until,
+        },
+    };
+    carry_out(&st, &headers, change, Some(&reason)).await
 }
 
 #[derive(Deserialize)]
@@ -336,40 +404,12 @@ async fn unshelve(
     if let Some(r) = refuse(&st.live, &req.items) {
         return r;
     }
-    let transitions: Vec<Transition> = st
-        .live
-        .alarms
-        .lock()
-        .map(|mut e| {
-            req.items
-                .iter()
-                .filter_map(|i| e.unshelve(&i.tag, &i.alarm, &user))
-                .collect()
-        })
-        .unwrap_or_default();
-    let events = transitions
-        .iter()
-        .map(|t| audit(&headers, "unshelve", &user, t))
-        .collect();
-    finish(&st, events, transitions)
-}
-
-/// Pass the transitions on and record the actions. It is done already, so the screens hear it
-/// first; the audit trail has its own task, because thousands of events take seconds and a
-/// browser that goes away in the meantime must not cancel them.
-fn apply(st: &ApiState, events: Vec<AuditEvent>, transitions: Vec<Transition>) {
-    st.live.emit(transitions);
-    let audit = st.audit.clone();
-    tokio::spawn(async move { audit.record_many(events).await });
-}
-
-fn finish(st: &ApiState, events: Vec<AuditEvent>, transitions: Vec<Transition>) -> Response {
-    let count = transitions.len();
-    if count == 0 {
-        return (StatusCode::NOT_FOUND, "no such alarm").into_response();
-    }
-    apply(st, events, transitions);
-    Json(json!({ "ok": true, "count": count })).into_response()
+    let change = Change {
+        items: pairs(req.items),
+        by: user,
+        what: What::Unshelve,
+    };
+    carry_out(&st, &headers, change, None).await
 }
 
 #[derive(Deserialize)]

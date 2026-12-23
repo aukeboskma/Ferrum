@@ -78,6 +78,10 @@ whole plant) and `size` (font size). A click in the tree filters the lists on th
 except those with `follow` off. When an alarm line for the whole plant is on the screen, the
 one at the top makes room for it.
 
+With several server pairs, a server shows the alarms of its own PLCs. A
+[screen server](schermserver.md) shows those of all pairs together, and sends an
+acknowledgement to the pair that has the alarm.
+
 ## One number per alarm
 
 Every time an alarm comes in it gets a number. Its acknowledgement, shelving and return carry

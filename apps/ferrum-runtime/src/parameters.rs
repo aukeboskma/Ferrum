@@ -522,6 +522,11 @@ fn internal(e: impl std::fmt::Display) -> Response {
 }
 
 async fn db(st: &ApiState) -> Result<Client, Response> {
+    if st.live.screen.get().is_some() {
+        // Every node backs up its own parameters.
+        let e = "this is a screen server: open this page on the server that reads the PLC";
+        return Err((StatusCode::CONFLICT, e).into_response());
+    }
     connect(&st.historian_conn)
         .await
         .map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response())

@@ -389,6 +389,8 @@ mod tests {
             config: None,
             config_conn: None,
             node: "test".into(),
+            deploy_node: "test".into(),
+            link_token: None,
             i18n: Arc::new(ok(crate::i18n::Catalogs::load(&cfg.i18n))),
             mqtt_prefix: None,
             environments,
