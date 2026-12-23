@@ -35,7 +35,7 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-type St = Arc<ApiState>;
+pub type St = Arc<ApiState>;
 
 pub fn routes() -> Router<St> {
     Router::new()
@@ -260,7 +260,17 @@ async fn plan(State(st): State<St>, headers: HeaderMap, Query(q): Query<NodeQ>) 
     };
     let node = q.node.unwrap_or_else(|| st.node.clone());
     match store.deploy(&node, "", None, true).await {
-        Ok(p) => Json(json!({ "node": node, "plan": p })).into_response(),
+        Ok(p) => {
+            // Nodes that share the PLCs are deployed together.
+            let mut nodes: Vec<String> = match store.nodes().await {
+                Ok(l) => l.into_iter().map(|n| n.name).collect(),
+                Err(e) => return fail(e),
+            };
+            if !nodes.contains(&node) {
+                nodes = vec![node.clone()];
+            }
+            Json(json!({ "node": node, "nodes": nodes, "plan": p })).into_response()
+        }
         Err(e) => fail(e),
     }
 }

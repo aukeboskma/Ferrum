@@ -26,6 +26,7 @@ pub mod hierarchy;
 pub mod io;
 pub mod object;
 pub mod operate;
+pub mod placement;
 pub mod resolve;
 pub mod runtime;
 pub mod versioning;

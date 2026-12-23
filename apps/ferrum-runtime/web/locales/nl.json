@@ -1843,6 +1843,7 @@
     "live": "Live",
     "objects": "Objecten",
     "operate": "Bedienen",
+    "nodes": "Servers",
     "operator_screen": "Bedienscherm",
     "parameters": "Parameters",
     "parameter_sets": "Wijzigingssets",
@@ -1854,6 +1855,50 @@
   "node": {
     "active": "actief",
     "standby": "stand-by"
+  },
+  "nodes": {
+    "title": "PLC's per serverpaar",
+    "intro": "Elke PLC wordt door één server of één paar gelezen. Een wijziging hier werkt na de volgende deploy, die naar alle servers tegelijk gaat.",
+    "nodes": "Servers",
+    "col": {
+      "name": "Naam",
+      "active": "Actieve server",
+      "deployed": "Laatste deploy",
+      "plcs": "PLC's",
+      "plc": "PLC",
+      "tags": "Tags",
+      "pair": "Hoort bij",
+      "reads": "Wordt nu gelezen door"
+    },
+    "default": "nieuwe PLC's komen hier",
+    "none_active": "geen",
+    "unknown": "onbekend",
+    "never": "nooit",
+    "remove": "Verwijderen",
+    "remove_confirm": "{name} uit de lijst halen? Dit is voor een server die niet meer bestaat.",
+    "plcs": "PLC's",
+    "disabled": "uitgeschakeld",
+    "nobody": "niemand",
+    "save": "Opslaan",
+    "undo": "Ongedaan maken",
+    "saved": "Opgeslagen. Het werkt na de volgende deploy.",
+    "one": "Er is één server of paar, en die leest alle PLC's. Start een tweede met een eigen naam bij `node`, dan verschijnt hij hier vanzelf.",
+    "pending": "De opgeslagen indeling is nog niet gedeployd.",
+    "deploy": "Deploy naar {nodes}",
+    "deploy_confirm": "Alles wat is opgeslagen deployen naar {nodes}? Een PLC die verhuist heeft een paar seconden geen waarden.",
+    "deployed": "Gedeployd. De servers volgen binnen een paar seconden.",
+    "moving": "{plc} wordt nog gelezen door {from}; {to} neemt over zodra die stopt.",
+    "cross": "Heeft waarden van een andere server nodig",
+    "cross_help": "Deze scripts en batches draaien op één server, maar gebruiken een tag die een andere server leest. Daarvan krijgen ze geen waarde. Zet die PLC's bij elkaar.",
+    "cross_script": "script {name}",
+    "cross_batch": "batch",
+    "cross_line": "{object} ({what}) draait op {node} en gebruikt {tag}, die {other} leest.",
+    "refused": {
+      "unknown_node": "{node} bestaat niet.",
+      "default_node": "{node} kan niet weg: die leest elke PLC die niet is toegewezen.",
+      "has_devices": "{node} heeft nog PLC's. Verplaats die eerst en deploy.",
+      "active": "{node} draait nog. Zet hem eerst uit."
+    }
   },
   "objects": {
     "alarms": "Alarmen",
