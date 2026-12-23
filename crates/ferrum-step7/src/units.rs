@@ -23,7 +23,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use ferrum_core::DataType;
-use ferrum_model::{Attribute, AttributeOverride, EquipmentLevel, Instance, TagRole, Template};
+use ferrum_model::{
+    Attribute, AttributeOverride, BatchBinding, EquipmentLevel, Instance, TagRole, Template,
+};
 use ferrum_s7::S7Address;
 use serde::Serialize;
 
@@ -202,6 +204,19 @@ const LINE_UNIT: &[Spec] = &[
     spec("WorkID", "WorkID", Kind::DInt).role(TagRole::Identity),
     spec("BatchID", "BatchID", Kind::DInt).role(TagRole::Identity),
 ];
+
+/// The runtime records the batches and steps of every unit from these members.
+pub(crate) fn batch_binding() -> BatchBinding {
+    BatchBinding {
+        batch_id: "BatchID".into(),
+        step: "Prod_StepNo".into(),
+        work_id: Some("WorkID".into()),
+        product: Some("MaterialID".into()),
+        recipe: None,
+        recipe_version: None,
+        held: None,
+    }
+}
 
 /// `_USR_Xfer` (60 bytes): attribute, byte offset, bit, kind. Names follow the
 /// built-in xfer symbols and faceplate (`Gevraagd`, `Actief`, `Storing`, `Volgorde`).
@@ -635,6 +650,7 @@ pub fn convert(dbs: &[DbLayout], symbols: &[Symbol], opts: &Options) -> Conversi
     // Lines: every line a tank is connected to, with a DB symbol.
     let mut line = Template::new(LINE, EquipmentLevel::Unit).param("db");
     line.description = "Line or production unit (unit DB)".into();
+    line.batch = Some(batch_binding());
     for s in LINE_UNIT {
         let a = attribute(s.name, s.kind);
         line = line.attr(finish(

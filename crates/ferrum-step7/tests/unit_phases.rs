@@ -50,6 +50,27 @@ fn address(c: &Conversion, name: &str, attr: &str) -> Option<String> {
 }
 
 #[test]
+fn units_record_their_batches() {
+    let (c, _) = conversion();
+    let r = Resolver::new(&c.templates, &c.instances).unwrap_or_else(|e| panic!("{e}"));
+    let tags = r
+        .batch_tags(object(&c, "WW200500"))
+        .unwrap_or_else(|e| panic!("{e}"))
+        .unwrap_or_default();
+    for (field, attr) in [
+        ("batch_id", "BatchID"),
+        ("step", "Prod_StepNo"),
+        ("work_id", "WorkID"),
+        ("recipe", "Recipe"),
+    ] {
+        assert!(
+            tags.contains(&(field, format!("WW200500.{attr}"))),
+            "{field}"
+        );
+    }
+}
+
+#[test]
 fn a_phase_becomes_an_object_below_its_unit() {
     let (c, report) = conversion();
     assert_eq!(report.phases, 5, "{report:?}");

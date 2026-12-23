@@ -311,6 +311,7 @@ mod tests {
             ("alarm-line.js", include_str!("../web/alarm-line.js")),
             ("alarms.html", include_str!("../web/alarms.html")),
             ("alarms.js", include_str!("../web/alarms.js")),
+            ("batches.html", include_str!("../web/batches.html")),
             ("index.html", include_str!("../web/index.html")),
             ("eng.html", include_str!("../web/eng.html")),
             (

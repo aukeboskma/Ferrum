@@ -144,7 +144,9 @@ fn from_step7(source: &Source, table: &[symbols::Symbol], opts: &Options, out: &
 fn text(bytes: &[u8]) -> String {
     let utf16 = |le: bool| -> String {
         let units: Vec<u16> = bytes[2..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| {
                 let b = [c[0], c[1]];
                 if le {

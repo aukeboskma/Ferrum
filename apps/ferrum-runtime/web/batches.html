@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrum · Batches</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --warn:#8a5a00; --good:#2e7d4f; --accent:#2457c5; --plot:#f7f8f9; --grid:#e1e4e8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --warn:#e0b050; --good:#6fc28f; --accent:#6c9cff; --plot:#181c20; --grid:#2a3036; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); display:flex; flex-direction:column; }
+  header { display:flex; gap:16px; align-items:center; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .spacer { flex:1; }
+  header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; }
+  header nav a.on { color:var(--text); background:var(--bg); }
+  .meta, .muted { color:var(--muted); font-size:12px; }
+  main { flex:1; min-height:0; display:grid; grid-template-columns:340px minmax(0, 1fr); gap:12px; padding:12px; }
+  aside, #report { background:var(--panel); border:1px solid var(--line); border-radius:8px; min-height:0; overflow:hidden; }
+  aside { display:flex; flex-direction:column; }
+  #report { overflow:auto; padding:16px 20px; }
+  .top { display:flex; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; min-width:0; }
+  .top input { flex:1 1 100%; } .top select { flex:1; }
+  button, a.btn { font:inherit; font-size:13px; color:var(--text); background:none; border:1px solid var(--line); border-radius:6px; padding:5px 12px; cursor:pointer; text-decoration:none; }
+  button.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  #list { flex:1; overflow:auto; }
+  .run { display:grid; grid-template-columns:1fr auto; gap:0 8px; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:7px 12px; }
+  .run:hover { background:color-mix(in srgb, var(--accent) 7%, transparent); }
+  .run.on { background:color-mix(in srgb, var(--accent) 16%, transparent); }
+  .run span:nth-child(even) { justify-self:end; }
+  .run b, .run span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .st-running { color:var(--accent); } .st-aborted { color:var(--bad); } .st-no_end { color:var(--warn); } .st-done { color:var(--good); }
+  .hint { padding:12px; color:var(--muted); font-size:13px; }
+  .title { display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  .title h2 { margin:0; font-size:22px; } .title .grow { flex:1; }
+  .facts { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px 20px; margin:16px 0 8px; }
+  .facts dt { color:var(--muted); font-size:12px; } .facts dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+  .note { color:var(--warn); font-weight:600; margin:6px 0; }
+  h3 { font-size:15px; margin:22px 0 6px; display:flex; gap:10px; align-items:center; }
+  h3 .grow { flex:1; }
+  .wide { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:4px 10px 4px 0; border-bottom:1px solid var(--line); vertical-align:top; font-variant-numeric:tabular-nums; }
+  th { color:var(--muted); font-weight:500; font-size:12px; white-space:nowrap; } td.t { white-space:nowrap; } td.w { overflow-wrap:anywhere; min-width:140px; }
+  td a { color:var(--accent); text-decoration:none; }
+  .chart { margin:0 0 14px; }
+  dialog { border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); width:min(620px, 94vw); padding:16px; }
+  dialog h3 { margin-top:0; }
+  #pen-list { height:45vh; overflow:auto; border:1px solid var(--line); border-radius:6px; margin:8px 0; padding:4px 0; }
+  #pen-list label { display:flex; gap:8px; padding:3px 10px; } #pen-list .muted { margin-left:auto; text-align:right; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .row .grow { flex:1; }
+  @media (max-width: 800px) { main { grid-template-columns:1fr; grid-template-rows:220px minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ferrum</h1>
+  <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/batches" class="on" data-i18n="nav.batches">Batches</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<main>
+  <aside>
+    <div class="top">
+      <input id="q" type="search" data-i18n-ph="batch.search" data-i18n-title="batch.search">
+      <select id="period"><option value="1" data-i18n="batch.period.1d"></option><option value="7" selected data-i18n="batch.period.7d"></option><option value="30" data-i18n="batch.period.30d"></option><option value="365" data-i18n="batch.period.365d"></option></select>
+      <select id="unit"><option value="" data-i18n="batch.all_units"></option></select>
+    </div>
+    <div id="list"></div>
+  </aside>
+  <div id="report"><div class="hint" data-i18n="batch.choose"></div></div>
+</main>
+<dialog id="pens">
+  <h3 data-i18n="batch.pens_title"></h3>
+  <input id="pen-q" type="search" data-i18n-ph="batch.pens_search" style="width:100%">
+  <div id="pen-list"></div>
+  <div class="row"><label class="muted"><input type="checkbox" id="pen-all"> <span data-i18n="batch.pens_all"></span></label><span class="grow"></span><span class="muted" id="pen-count"></span></div>
+  <p class="muted" id="pen-help"></p>
+  <div class="row"><button id="pen-usual" data-i18n="batch.pens_usual"></button><button id="pen-save" hidden></button><span class="grow"></span><button id="pen-cancel" data-i18n="common.cancel"></button><button class="pri" id="pen-show" data-i18n="batch.pens_show"></button></div>
+</dialog>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/alarms.js"></script>
+<script src="/trend-embed.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), mk = window.FerrumAlarms.mk;
+const MAX_PENS = 16;
+const url = new URLSearchParams(location.search);
+let runs = [], report = null, engineer = false, listing = 0, loading = 0;
+// The batch on the right: { unit, batch, start, tags }.
+let chosen = url.get('batch') ? { unit: url.get('unit') || '', batch: url.get('batch'), start: url.get('start'), tags: url.get('tags') } : null;
+
+async function get(path) { const r = await fetch(path); if (!r.ok) throw new Error((await r.text()) || r.status); return r.json(); }
+function dur(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+const when = ms => ms ? I18n.dateTime(ms) : '';
+const state = s => mk('span', { class: 'st-' + s }, T('batch.state.' + s));
+function value(v) { return v === null || v === undefined ? '–' : typeof v === 'boolean' ? T(v ? 'batch.on' : 'batch.off') : typeof v === 'number' ? I18n.num(v) : typeof v === 'object' ? JSON.stringify(v) : String(v); }
+
+// ---- list ----
+async function loadList() {
+  const my = ++listing, search = $('#q').value.trim(), to = new Date(), from = new Date(to - $('#period').value * 86400e3);
+  const p = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
+  if (search) p.set('search', search);
+  if ($('#unit').value) p.set('unit', $('#unit').value);
+  $('#period').disabled = !!search;
+  try {
+    const r = await get('/api/batches?' + p); if (my !== listing) return;
+    runs = r.batches;
+    for (const u of [...new Set(runs.map(b => b.unit))].sort(I18n.compare)) if (![...$('#unit').options].some(o => o.value === u)) $('#unit').add(new Option(u, u));
+    const rows = runs.map(b => {
+      const n = mk('button', { class: 'run', onclick: () => open({ unit: b.unit, batch: b.batch_id, start: b.start }) },
+        mk('b', {}, `${b.unit} · ${b.batch_id}`), state(b.status),
+        mk('span', { class: 'muted' }, [b.work_id, b.product].filter(Boolean).join(' · ') || '–'), mk('span'),
+        mk('span', { class: 'muted' }, when(b.start)), mk('span', { class: 'muted' }, dur((b.end ?? Date.now()) - b.start)));
+      n.dataset.key = key(b.unit, b.batch_id, b.start); return n;
+    });
+    if (!rows.length) rows.push(mk('div', { class: 'hint' }, T(search ? 'batch.none_found' : 'batch.none')));
+    if (r.more) rows.push(mk('div', { class: 'hint' }, T('batch.more', { count: runs.length })));
+    $('#list').replaceChildren(...rows); mark();
+  } catch (e) { if (my === listing) $('#list').replaceChildren(mk('div', { class: 'hint' }, T('common.error', { msg: e.message }))); }
+}
+const key = (unit, batch, start) => JSON.stringify([unit, batch, Number(start)]);
+function mark() { const k = report && key(report.unit, report.batch_id, report.start); document.querySelectorAll('.run').forEach(n => n.classList.toggle('on', n.dataset.key === k)); }
+
+// ---- report ----
+function params(c) { const p = new URLSearchParams({ unit: c.unit, batch: c.batch }); if (c.start) p.set('start', c.start); if (c.tags !== null && c.tags !== undefined) p.set('tags', c.tags); return p; }
+function open(c, keep) {
+  chosen = c;
+  if (!keep) history.pushState(null, '', '/batches?' + params(c));
+  return load();
+}
+addEventListener('popstate', () => { const u = new URLSearchParams(location.search); if (u.get('batch')) open({ unit: u.get('unit') || '', batch: u.get('batch'), start: u.get('start'), tags: u.get('tags') }, true); });
+function table(cols, rows) { return mk('div', { class: 'wide' }, mk('table', {}, mk('thead', {}, mk('tr', {}, cols.map(c => mk('th', {}, T('batch.' + c))))), mk('tbody', {}, rows.map(r => mk('tr', {}, r))))); }
+const td = (v, c) => mk('td', { class: c || '' }, v ?? '');
+const none = k => mk('div', { class: 'muted' }, T('batch.' + k));
+const trendLink = tag => mk('a', { href: '/trend#' + encodeURIComponent(JSON.stringify({ pens: [{ tag }], span: report.to - report.start, to: report.to })) }, tag);
+let mounted = [];
+
+async function load() {
+  const my = ++loading, box = $('#report');
+  if (!report) box.replaceChildren(mk('div', { class: 'hint' }, T('common.loading')));
+  try {
+    const p = params(chosen); p.set('lang', I18n.lang);
+    const r = await get('/api/batches/report?' + p); if (my !== loading) return;
+    report = r; mounted.forEach(m => m.destroy()); mounted = []; draw(box); mark();
+  } catch (e) { if (my === loading) { report = null; box.replaceChildren(mk('div', { class: 'hint' }, T('common.error', { msg: e.message }))); mark(); } }
+}
+function draw(box) {
+  const r = report, h = (k, n) => mk('h3', {}, T('batch.' + k) + (n === undefined ? '' : ` (${n})`));
+  const lost = k => r.warnings.includes(k);
+  const held = r.holds.reduce((s, x) => s + (x.end ?? r.to) - x.start, 0);
+  const pdf = mk('button', { class: 'pri', onclick: download }, T('batch.pdf'));
+  const out = [
+    mk('div', { class: 'title' }, mk('div', {}, mk('h2', {}, T('batch.heading', { batch: r.batch_id })), mk('div', {}, [r.unit, r.unit_description].filter(Boolean).join(' · '))),
+      mk('span', { class: 'grow' }), mk('button', { onclick: load }, T('common.refresh')), pdf),
+    mk('dl', { class: 'facts' }, [['work_id', r.work_id || '–'], ['product', r.product || '–'], ['recipe', r.recipe ? r.recipe + (r.recipe_version ? ` (${r.recipe_version})` : '') : '–'], ['status', state(r.status)],
+      ['start', when(r.start)], ['end', when(r.end) || '–'], ['duration', dur(r.to - r.start)], ['held', dur(held)]].map(([k, v]) => mk('div', {}, mk('dt', {}, T('batch.' + k)), mk('dd', {}, v)))),
+  ];
+  if (r.status === 'running') out.push(mk('div', { class: 'note' }, T('batch.still_running', { time: when(r.to) })));
+  if (r.status === 'no_end') out.push(mk('div', { class: 'note' }, T('batch.no_end')));
+  for (const w of r.warnings) out.push(mk('div', { class: 'note' }, T('batch.warn.' + w)));
+
+  const phases = r.steps.some(s => s.phase);
+  out.push(h('steps'), r.steps.length ? table(['step', 'text', ...(phases ? ['phase'] : []), 'start', 'end', 'duration'], r.steps.map(s =>
+    [td(s.step_no === null ? s.element : String(s.step_no)), td(s.text, 'w'), ...(phases ? [td(s.phase)] : []), td(when(s.start), 't'), td(when(s.end), 't'), td(dur((s.end ?? r.to) - s.start), 't')])) : none('no_steps'));
+  if (r.holds.length) out.push(h('holds'), table(['start', 'end', 'duration'], r.holds.map(x => [td(when(x.start), 't'), td(when(x.end), 't'), td(dur((x.end ?? r.to) - x.start))])));
+
+  const trends = h('trends'); trends.append(mk('span', { class: 'grow' }), mk('button', { onclick: choosePens }, T('batch.pens')));
+  const charts = r.charts.map(() => mk('div', { class: 'chart' }));
+  out.push(trends, ...(charts.length ? charts : [none('no_trends')]));
+
+  out.push(lost('alarms') ? h('alarms') : h('alarms', r.alarms.length), lost('alarms') ? none('warn.alarms') : r.alarms.length ? table(['prio', 'tag', 'message', 'raised', 'cleared', 'acked', 'acked_by'], r.alarms.map(a =>
+    [td(mk('span', { class: 'fa-prio fa-p' + Math.min(4, a.priority) }, String(a.priority))), td(trendLink(a.tag), 'w'), td(a.message || a.alarm, 'w'), td(when(a.raised), 't'), td(when(a.cleared), 't'), td(when(a.acked), 't'), td(a.acked_by)])) : none('no_alarms'));
+  out.push(lost('actions') ? h('actions') : h('actions', r.actions.length), lost('actions') ? none('warn.actions') : r.actions.length ? table(['time', 'user', 'tag', 'action_what', 'comment'], r.actions.map(a =>
+    [td(when(a.t), 't'), td([a.user, a.second].filter(Boolean).join(' + ')), td(trendLink(a.tag), 'w'), td(a.action === 'write' ? `${value(a.old)} → ${value(a.new)} ${a.unit || ''}` : I18n.has('batch.action.' + a.action) ? T('batch.action.' + a.action) : a.action, 'w'),
+      td([a.comment, a.failed && T('batch.failed', { why: a.failed })].filter(Boolean).join(' · '), 'w')])) : none('no_actions'));
+  if (r.notes.length) out.push(h('notes', r.notes.length), table(['time', 'user', 'tag', 'note'], r.notes.map(n => [td([n.t, n.end].filter(Boolean).map(when).join(' – '), 't'), td(n.user), td(n.tag, 'w'), td(n.text, 'w')])));
+  if (r.same_work.length) out.push(mk('h3', {}, T('batch.same_work', { work: r.work_id })), table(['unit', 'batch', 'product', 'start', 'end', 'status'], r.same_work.map(b =>
+    [td(b.unit), td(mk('a', { href: '/batches?' + params({ unit: b.unit, batch: b.batch_id, start: b.start }) }, b.batch_id)), td(b.product), td(when(b.start), 't'), td(when(b.end), 't'), td(state(b.status))])));
+  box.replaceChildren(...out);
+
+  const bands = [...r.steps.map(s => ({ start: s.start, end: s.end ?? r.to, short: String(s.step_no ?? s.element), label: [s.step_no ?? s.element, s.text].filter(Boolean).join(' '), key: s.phase || s.step_no || s.element })),
+    ...r.holds.map(x => ({ start: x.start, end: x.end ?? r.to, color: '#d9730d' }))];
+  r.charts.forEach((c, i) => mounted.push(FerrumTrend.mount(charts[i], { tags: c.tags, object: r.unit, from: r.start, to: Math.max(r.to, r.start + 1000), bands, height: 210 })));
+}
+
+async function download() {
+  const b = this, old = b.textContent; b.disabled = true; b.textContent = T('batch.making');
+  try {
+    const p = params({ ...chosen, start: report.start }); p.set('lang', I18n.lang); p.set('tz', Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+    const r = await fetch('/api/batches/report.pdf?' + p); if (!r.ok) throw new Error((await r.text()) || r.status);
+    const a = mk('a', { href: URL.createObjectURL(await r.blob()), download: /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || 'batch.pdf' });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+  } catch (e) { b.after(mk('span', { class: 'note' }, T('common.error', { msg: e.message }))); } finally { b.disabled = false; b.textContent = old; }
+}
+
+// ---- choice of trends ----
+let tags = null, picked = new Set();
+async function choosePens() {
+  tags ||= (await get('/api/trend/tags')).filter(t => t.kind !== 'identity');
+  picked = new Set(report.charts.flatMap(c => c.tags)); $('#pen-q').value = '';
+  $('#pen-help').textContent = T('batch.pens_help', { max: MAX_PENS });
+  $('#pen-save').hidden = !engineer || !report.template; $('#pen-save').textContent = T('batch.pens_save', { template: report.template || '' });
+  penList(); $('#pens').showModal();
+}
+function penList() {
+  const q = $('#pen-q').value.trim().toLowerCase(), all = $('#pen-all').checked;
+  const hit = tags.filter(t => (all || picked.has(t.name) || t.name.startsWith(report.unit)) && (!q || `${t.name} ${I18n.text(t, 'description')}`.toLowerCase().includes(q)));
+  hit.sort((a, b) => picked.has(b.name) - picked.has(a.name) || I18n.compare(a.name, b.name));
+  $('#pen-list').replaceChildren(...hit.slice(0, 500).map(t => {
+    const c = mk('input', { type: 'checkbox', onchange: () => { c.checked && picked.size < MAX_PENS ? picked.add(t.name) : picked.delete(t.name); c.checked = picked.has(t.name); count(); } });
+    c.checked = picked.has(t.name);
+    return mk('label', {}, c, mk('span', {}, t.name), mk('span', { class: 'muted' }, [I18n.text(t, 'description'), t.unit].filter(Boolean).join(' · ')));
+  }));
+  count();
+}
+const count = () => { $('#pen-count').textContent = `${picked.size} / ${MAX_PENS}`; };
+$('#pen-q').oninput = $('#pen-all').onchange = penList;
+$('#pen-cancel').onclick = () => $('#pens').close();
+$('#pen-show').onclick = () => { $('#pens').close(); open({ ...chosen, start: report.start, tags: [...picked].join() }); };
+$('#pen-usual').onclick = () => { $('#pens').close(); open({ ...chosen, start: report.start, tags: null }); };
+$('#pen-save').onclick = async () => {
+  // Attributes of the unit without its name, so that they fit every unit of the template.
+  const own = report.unit + '.', attributes = [...picked].map(t => t.startsWith(own) ? t.slice(own.length) : t);
+  const r = await fetch('/api/trend/phaseview', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scope: report.template, phase: 'batch_report', attributes }) });
+  if (!r.ok) { $('#pen-help').textContent = T('common.error', { msg: await r.text() }); return; }
+  $('#pens').close(); open({ ...chosen, start: report.start, tags: null });
+};
+
+let typing = 0;
+$('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(loadList, 300); };
+$('#period').onchange = $('#unit').onchange = loadList;
+I18n.init().then(async () => {
+  document.title = 'Ferrum · ' + T('nav.batches'); $('#lang').append(I18n.picker());
+  try {
+    const info = await get('/api/info');
+    $('#meta').textContent = `node ${info.node} · v${info.version}`; $('#who').textContent = info.user;
+    engineer = info.can_engineer; $('#nav-eng').hidden = !engineer;
+  } catch (e) { $('#meta').textContent = T('common.error', { msg: e.message }); }
+  loadList(); if (chosen) load();
+  setInterval(() => { if (!document.hidden) loadList(); }, 60e3);
+});
+</script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>

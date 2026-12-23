@@ -14,14 +14,16 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use ferrum_model::{Attribute, AttributeOverride, EquipmentLevel, Instance, TagRole, Template};
+use ferrum_model::{
+    Attribute, AttributeOverride, BatchBinding, EquipmentLevel, Instance, TagRole, Template,
+};
 use ferrum_s7::S7Address;
 use serde::Serialize;
 
 use crate::awl::DbLayout;
 use crate::units::{
-    absolute, attribute, finish, io, members, most_common, offset, set_io, spec, Conversion, Kind,
-    Options, Spec, LINE, XFER,
+    absolute, attribute, batch_binding, finish, io, members, most_common, offset, set_io, spec,
+    Conversion, Kind, Options, Spec, LINE, XFER,
 };
 
 pub mod cip;
@@ -463,6 +465,10 @@ pub fn extend(
     if report.units > 0 {
         let mut t = Template::new(UNIT, EquipmentLevel::Unit).derive_from(LINE);
         t.description = "Production unit with recipes and a batch queue (unit DB)".into();
+        t.batch = Some(BatchBinding {
+            recipe: Some("Recipe".into()),
+            ..batch_binding()
+        });
         for s in UNIT_DATA {
             t = t.attr(template_attribute(s));
         }
