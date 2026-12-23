@@ -529,6 +529,7 @@
       "merge_btn": "Samenvoegen als {name}",
       "plcs": "PLC's",
       "plcs_help": "Elk AVEVA DI-object (PLC-verbinding) wordt een Skipper-PLC. Kies een bestaande of geef een nieuwe naam en IP-adres.",
+      "same_plc_btn": "Koppel aan één PLC {name}",
       "col": {
         "di": "DI-object",
         "skipper": "Skipper-template",

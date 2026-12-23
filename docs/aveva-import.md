@@ -41,7 +41,9 @@ file is analysed on the server and nothing is saved yet. The screen shows:
   **Merge as ...** turns them into one Skipper template; every object keeps its own address
   parameters. Typing the same Skipper name for several templates does the same.
 - **PLCs**: every DI object (PLC connection) found in the I/O references. Map it to an
-  existing Skipper PLC, or keep the name and fill in an IP address to create it.
+  existing Skipper PLC, or keep the name and fill in an IP address to create it. AVEVA often
+  has one DI object per scan rate for the same PLC (`PLC1_Slow1`, `PLC1_Slow3`): **Map to one
+  PLC ...** gives them all the same Skipper PLC.
 - **Version after saving**: `new 1.0.0`, `unchanged`, or `1.0.0 → 1.1.0` with what changed,
   computed exactly as Save would (Semantic Versioning, see [versioning.md](versioning.md)).
   Importing a newer dump of the same templates again updates them with a new version and
@@ -115,6 +117,17 @@ parameters. Objects that use a second or third DB as well get `db2`/`base2` and
 become per-object addresses. When the I/O reference lacks the DI object, the `IODevice`
 column (`PLC01.Fast`) gives the PLC and scan group.
 
+**Status bits.** `me.Status.03` in an `InputSource` is bit 3 of the object's own `Status`
+attribute. When `Status` reads the PLC, the attribute gets that bit's address: bits count from
+the least significant one, and S7 stores the most significant byte first, so bit 3 of the
+DINT at `DBD{base}` is `DBX{base+3}.3`.
+
+**Writable areas.** Control modules often have no `OutputDest`: their scripts write
+commands and parameters through address strings such as `IOAdr_Control` and
+`IOAdr_Parameter` (`PLC1.Slow.DB30,DINT120`). Every attribute in such a DB from that
+byte on becomes writable (read/write); areas named `...Status` stay read-only. The report
+lists these attributes per area, so they can be checked.
+
 Item syntax understood: SIDirect / DASSIDirect / DAS S7 (`DB10,X4.3`, `DB10,X4.03`, `DB10,B4`, `DB10,INT4`,
 `DB10,DINT4`, `DB10,REAL4`, `DB10,STRING4.20`, `DB10,W4`, `DB10,DW4`, `MX10.3`, `MW20`,
 `MREAL20`, `I0.0`/`E0.0`, `QB4`/`AB4`, `PIW256`), OPC item ids with a connection prefix
@@ -138,7 +151,11 @@ written to the audit trail.
 - **Acknowledge write-back** (`<alarm>.Acked.OutputDest`): counted per template.
 - **Arrays** other than step texts (UDA `IsArray`, `MxString[]`), and types such as `MxReferenceType`, `MxStatus`, custom enums.
 - **References to other objects** in I/O fields (`me.Level`, `Tank1.PV`): counted in the
-  report; Skipper attributes read PLC memory or are set by scripts.
+  report; Skipper attributes read PLC memory or are set by scripts. Status bits
+  (`me.Status.03`) are converted, see above. A setting linked to another attribute
+  (`EUValue.TrendHi.InputSource = me.MaxEU`) is left out.
+- **Alarms on attributes without a PLC address** (set by a script in AVEVA) are imported
+  but stay inactive until a Skipper script sets the attribute; the report names them.
 - **Separate feedback**: when input and output addresses differ, only the input is used.
 - **Other settings** (security groups, execution order, ROC/deviation/bad-value alarms,
   historian specifics such as `ForceStoragePeriod`, `TrendHi`): listed per template under
@@ -152,6 +169,7 @@ written to the audit trail.
 
 Tested against generated dumps (including UTF-16 files of 12,000 objects) and against a
 real dump of one unit with 41 contained objects (typed columns, empty definitions,
-contained templates, two DBs per object, discrete alarms, step texts): every column is
-either mapped or reported. Anything the import does not recognise ends up under *Not
+contained templates, two DBs per object, discrete alarms, step texts) and real exports of
+eight control-module templates (valve, motor, PID, analog in and out, digital in and out,
+counter): every column is either mapped or reported. Anything the import does not recognise ends up under *Not
 imported* rather than being guessed.

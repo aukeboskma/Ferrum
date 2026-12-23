@@ -833,7 +833,7 @@ function renderAveva() {
   if (missing.length) warn.push(T('eng.imp.missing_devices', { list: missing.map(([d, n]) => `${d} (${n})`).join(', ') }));
   warn.push(...rep.warnings);
   const notImported = rep.templates.filter(t => t.unmapped_columns.length || t.skipped_attributes.length || t.separate_feedback.length || t.references || t.notes.length || t.scripts_without_code.length);
-  const merges = rep.merge_suggestions || [], steps = rep.step_texts || [];
+  const merges = rep.merge_suggestions || [], steps = rep.step_texts || [], samePlc = rep.same_plc || [];
   const scripts = rep.templates.flatMap(t => t.scripts.map(sc => ({ ...sc, template: t.aveva })));
   el.innerHTML = `
     <div class="imp-sum">
@@ -850,6 +850,7 @@ function renderAveva() {
     <h3>${T('eng.imp.templates')}</h3>
     <div class="wide"><table id="aveva-tpls"><thead><tr><th></th><th>AVEVA</th><th>${T('eng.imp.col.skipper')}</th><th>${T('eng.f.level')}</th><th>${T('eng.imp.col.objects')}</th><th>${T('eng.attributes')}</th><th>${T('eng.imp.col.io')}</th><th title="${esc(T('eng.imp.col.overrides_tip'))}">${T('eng.imp.col.overrides')}</th><th>${T('eng.col.alarms')}</th><th>${T('eng.imp.col.historized')}</th><th>${T('eng.imp.col.version')}</th></tr></thead><tbody>${tplRows}</tbody></table></div>
     ${devRows ? `<h3>${T('eng.imp.plcs')}</h3><p class="muted" style="margin:0 0 6px">${T('eng.imp.plcs_help')}</p>
+    ${samePlc.length ? `<ul id="aveva-same-plc">${samePlc.map((m, i) => `<li><button class="btn" data-plc="${i}">${esc(T('eng.imp.same_plc_btn', { name: m.name }))}</button> <span class="muted">${esc(m.templates.join(', '))}</span></li>`).join('')}</ul>` : ''}
     <div class="wide"><table id="aveva-devs-t"><thead><tr><th>${T('eng.imp.col.di')}</th><th>${T('eng.imp.col.objects')}</th><th>${T('eng.imp.col.tags')}</th><th>${T('eng.scan_groups')}</th><th>${T('eng.imp.col.plc')}</th><th>${T('eng.imp.col.new_plc')}</th></tr></thead><tbody>${devRows}</tbody></table></div>
     <datalist id="aveva-devs">${devs.map(d => `<option value="${esc(d.name)}">`).join('')}</datalist>` : ''}
     ${warn.length ? `<h3>${T('eng.imp.warnings')} <span class="pill">${warn.length}</span></h3><ul>${warn.slice(0, 40).map(w => `<li>${esc(w)}</li>`).join('')}${warn.length > 40 ? `<li>${T('eng.and_more', { count: warn.length - 40 })}</li>` : ''}</ul>` : ''}
@@ -874,6 +875,10 @@ function renderAveva() {
     tr.querySelector('[data-f=use]').onchange = e => { const sk = new Set(IMP.opts.skip); members.forEach(m => e.target.checked ? sk.delete(m) : sk.add(m)); IMP.opts.skip = [...sk]; analyse(); };
     tr.querySelector('[data-f=name]').onchange = e => { const v = e.target.value.trim(); members.forEach(m => { if (v && v !== orig) IMP.opts.template_names[m] = v; else delete IMP.opts.template_names[m]; }); analyse(); };
     tr.querySelector('[data-f=level]').onchange = e => { const name = IMP.opts.template_names[av] || orig; IMP.opts.levels[name] = e.target.value; analyse(); };
+  });
+  // Several DI objects (one per scan rate) for one PLC: map them all to one Skipper PLC.
+  el.querySelectorAll('#aveva-same-plc [data-plc]').forEach(b => b.onclick = () => {
+    const m = samePlc[+b.dataset.plc]; m.templates.forEach(di => { IMP.opts.devices[di] = { name: m.name, rack: 0, slot: 2 }; }); analyse();
   });
   el.querySelectorAll('#aveva-merge [data-merge]').forEach(b => b.onclick = () => {
     const m = merges[+b.dataset.merge]; m.templates.forEach(av => { IMP.opts.template_names[av] = m.name; }); analyse();
