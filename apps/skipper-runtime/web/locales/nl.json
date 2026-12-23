@@ -884,6 +884,12 @@
     "script_open": "script bij openen van {name}",
     "sent": "{what}: verstuurd",
     "standard_faceplate": "standaard faceplate",
+    "tagnames": {
+      "button": "Tags",
+      "copied": "{name} gekopieerd",
+      "copy": "{name} (klik om te kopiëren)",
+      "tip": "Toon de object- en tagnamen op het beeld (Alt+T)"
+    },
     "cip": {
       "activity": {
         "a100": "Voorspoelen",

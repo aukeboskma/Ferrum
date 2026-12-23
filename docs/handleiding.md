@@ -363,6 +363,8 @@ audit trail.
   niet-opgeslagen werk blijft als concept in de browser en is na een crash te herstellen.
 - **Scripts in beelden.** Een knop kan een kort script uitvoeren (schrijven, als/dan, popup,
   bericht), en een beeld een script bij openen en sluiten; schrijven gaat via rechten en audit trail.
+- **Tagnamen tonen.** De knop *Tags* (Alt+T) in het operatorscherm toont de object- en tagnamen
+  op het beeld; klik op een naam om hem te kopiëren.
 - **Formules.** Een waarde, balk, animatie of voorwaarde kan een formule gebruiken, zoals
   `Niveau / Max * 100`, `Draait en niet Storing` of `bit(Status, 3)`.
 - **Tanks, lijnen en xfers.** Objectkaarten tonen een tank of lijn als blok met
