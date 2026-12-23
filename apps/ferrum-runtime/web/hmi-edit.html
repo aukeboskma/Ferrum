@@ -279,6 +279,7 @@
 <script src="/hmi/faceplates-cm.js"></script>
 <script src="/hmi/unit.js"></script>
 <script src="/hmi/valve.js"></script>
+<script src="/hmi/layout.js"></script>
 <script>
 'use strict';
 const H = window.FerrumHMI;
@@ -297,6 +298,7 @@ let sel = new Set(), activeLayer = null, tool = 'select';
 let undo = [], redo = [];
 let vb = null, view = null;
 let clipboard = null;
+let screenLayout = null;        // the standard screen layout: a new display gets the size of its middle
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -324,7 +326,7 @@ const condText = cs => (cs || []).map(c => `${c.attr ?? c.tag} ${c.op || '=='} $
 
 // ---------------------------------------------------------------- documents
 function emptyDoc(k) {
-  if (k === 'display') return { title: T('hmie.new_display'), width: 1920, height: 1080, background: H.C.bg, layers: [
+  if (k === 'display') return { title: T('hmie.new_display'), ...FerrumLayout.middle(screenLayout), background: H.C.bg, layers: [
     { id: 'pid', name: 'P&ID', visible: true, operator: true },
     { id: 'eq', name: T('hmie.layer_eq'), visible: true, operator: true },
     { id: 'val', name: T('hmi.values'), visible: true, operator: true },
@@ -1212,11 +1214,13 @@ function renderProps() {
 
 // Click action: on a button always, on other elements optional (then it wins over the faceplate).
 function actionFields(e, add, optional) {
-  const opts = [['display', T('hmie.act.display')], ['popup', T('hmie.act.popup')], ['back', T('hmie.act.back')], ['forward', T('hmie.act.forward')], ['home', T('hmie.act.home')], ['close', T('hmie.act.close')], ['faceplate', T('hmie.act.faceplate')], ['write', T('hmie.act.write')], ['toggle', T('hmie.act.toggle')]];
+  const opts = [['display', T('hmie.act.display')], ['popup', T('hmie.act.popup')], ['back', T('hmie.act.back')], ['forward', T('hmie.act.forward')], ['home', T('hmie.act.home')], ['close', T('hmie.act.close')], ['faceplate', T('hmie.act.faceplate')], ['write', T('hmie.act.write')], ['toggle', T('hmie.act.toggle')], ['url', T('hmie.act.url')], ['area', T('hmie.act.area')]];
   add(['action.type', T('hmie.action'), 'select', optional ? [['', T('hmie.act.none')]].concat(opts) : opts], optional ? T('hmie.act.help') : undefined);
   const t = e.action?.type || (optional ? '' : 'display');
   if (t === 'display') add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]);
   if (t === 'popup') { add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]); add(['action.title', T('hmie.title'), 'text'], T('hmie.act.popup_help')); add(['action.object', T('eng.col.object'), 'text', { list: 'dl-obj' }], T('hmie.tpl.help_popup')); }
+  if (t === 'url') add(['action.target', T('hmie.act.screen'), 'select', [['', '–'], ['/alarms', T('nav.alarms')], ['/trend', T('nav.trend')], ['/', T('nav.live')]]]);
+  if (t === 'area') { add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]); add(['action.area', T('hmie.act.fixed_area'), 'select', [['', T('layout.side.bottom')], ['top', T('layout.side.top')], ['left', T('layout.side.left')], ['right', T('layout.side.right')]]], T('hmie.act.area_help')); }
   if (t === 'faceplate') { add(['action.object', T('eng.col.object'), 'text', { list: 'dl-obj' }]); }
   if (t === 'write' || t === 'toggle') { add(['action.tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); if (t === 'write') add(['action.value', T('hmie.t.value'), 'value']); add(['action.confirm', T('hmie.confirm'), 'check', { defaultOn: true }]); }
   if (optional && e.action && !e.action.type) delete e.action;
@@ -1718,6 +1722,7 @@ async function start() {
     const [tl, ol] = await Promise.all([api('/api/tags'), api('/api/objects').catch(() => [])]);
     tl.forEach(t => tags.set(t.name, t)); ol.forEach(o => objects.set(o.name, o));
     await Promise.all([refreshList(), loadLib()]);
+    screenLayout = await FerrumLayout.standard(docs);
     datalists();
     const want = new URLSearchParams(location.search).get('d');
     const last = want && docs.some(d => d.kind === 'display' && d.name === want) ? want : localStorage.getItem('hmi-edit-display');

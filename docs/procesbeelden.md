@@ -100,6 +100,9 @@ gaat zoals altijd via `/api/write` en komt in de audit trail.
   het huidige, met live waarden; symbolen en knoppen erin werken zoals op een gewoon
   beeld. Het venster is te verslepen en blijft open bij wisselen van beeld. `close` op een
   knop in de popup sluit hem.
+- `url` (`target`: `/alarms`, `/trend` of `/`) opent een ander scherm van Ferrum en `area`
+  (`target`, `area`: `top`, `bottom`, `left` of `right`) toont een menubeeld in een vast
+  gebied; zie [screen-layout.md](screen-layout.md) (Engels).
 - `back`, `forward` en `home` gaan naar het vorige, volgende of startscherm.
 - In de viewer staat boven het beeld een balk met ◀ ▶ ⌂ en tabbladen per gebied. Een beeld
   met `area` (bv. `"Ontvangst"`) komt onder dat tabblad; de beelden van het gekozen gebied

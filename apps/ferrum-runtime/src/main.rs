@@ -25,6 +25,7 @@ mod config;
 mod eng;
 mod environments;
 mod hmi;
+mod hmi_layout;
 mod hmi_manage;
 mod hmi_object;
 mod i18n;
