@@ -389,6 +389,7 @@ mod tests {
                 include_str!("../web/parameter-sets.html"),
             ),
             ("parameters.html", include_str!("../web/parameters.html")),
+            ("recipes.html", include_str!("../web/recipes.html")),
             ("rights.html", include_str!("../web/rights.html")),
             ("screenshot.js", include_str!("../web/screenshot.js")),
             ("screenshots.html", include_str!("../web/screenshots.html")),

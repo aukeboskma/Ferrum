@@ -47,10 +47,18 @@ const BUILT_IN: &[&str] = &[
     DEFAULT_FUNCTION,
     "alarm.ack",
     "alarm.shelve",
+    "recipe.edit",
+    "recipe.approve",
+    "recipe.download",
 ];
 
 /// Functions that an operator does not have until an engineer gives them.
-const ENGINEER_ONLY: &[&str] = &["mode.service"];
+const ENGINEER_ONLY: &[&str] = &[
+    "mode.service",
+    "recipe.edit",
+    "recipe.approve",
+    "recipe.download",
+];
 
 const SCHEMA: &str = r#"
     CREATE TABLE operate_right (

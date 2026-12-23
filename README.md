@@ -93,6 +93,9 @@ modules instead of loose tag lists.
   ([docs](docs/parameters.md)).
 - **Change sets for parameters:** up to 50 settings in one go, with a preview, limits per
   parameter, and every write read back ([docs](docs/parameter-sets.md)).
+- **Recipe management** (ISA-88): master recipes per unit with parameters, limits and a
+  procedure. Versions are approved by a second person and then fixed, taken over from the PLC
+  and compared with it all the time ([docs](docs/recipes.md)).
 - **Diagnostics page:** scan times per PLC, queues of the historian, MQTT and browser
   traffic ([docs](docs/diagnostics.md)).
 - **System monitoring:** CPU per core, memory, disks and services of every VM on one page,
