@@ -6,7 +6,7 @@
 - Alarmen tijdelijk onderdrukken met een reden en een eindtijd (hoogstens 7 dagen), in de
   historie en de audit trail. Blijft bestaan na een herstart of overname.
 - Meer alarmen tegelijk bevestigen.
-- `ferrum step7 --units` geeft elke klep, motor, in- en uitgang en teller een storingsalarm.
+- `skipper step7 --units` geeft elke klep, motor, in- en uitgang en teller een storingsalarm.
 
 ### Gewijzigd
 - Schermen krijgen alleen de gewijzigde alarmen in plaats van steeds de hele lijst.

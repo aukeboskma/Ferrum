@@ -1,6 +1,6 @@
 # Units: phases, recipes and interlock texts
 
-`ferrum step7 --units` (see [plc-units.md](plc-units.md)) reads more than the line data of a
+`skipper step7 --units` (see [plc-units.md](plc-units.md)) reads more than the line data of a
 production unit such as `WW200500`: all its phases, the running and queued recipe, and the
 interlocks and running faults with their texts. The built-in faceplate *TP Unit* shows it.
 
@@ -75,7 +75,7 @@ shows as a number.
 ## Where the texts come from
 
 The PLC stores a condition as a bit and a text number. The texts are the comments of the DB
-`"TextID"`, and the program decides which text goes where. Ferrum reads both ways:
+`"TextID"`, and the program decides which text goes where. Skipper reads both ways:
 
 ```text
 CALL "_USR_Interlock_10x" (
@@ -90,7 +90,7 @@ T "WW200500_Cond".Prod_IL.IL[1].Text;
 The call of the phase block (`Interlock :=`, `RunningFault :=`, `CMD :=`) tells which lists
 belong to which phase. The text becomes the description of the attribute. A position without
 a text is not in use and gets no address. Phases and transfers for which the sources hold no
-texts are counted in the output of `ferrum step7`; the faceplate then shows the summary bits.
+texts are counted in the output of `skipper step7`; the faceplate then shows the summary bits.
 
 Export the function blocks as well as the DBs, otherwise there are no texts.
 
@@ -99,7 +99,7 @@ Export the function blocks as well as the DBs, otherwise there are no texts.
 The comments of the step bits (`Prod_Step125 : BOOL; //Production`) become step texts of the
 phase and, for `Prod`, of the unit. The texts of `Reason` are in the same catalogue under
 the scope `TextID`. They are in the import file as `step_texts`. The import in `/ide` stores
-them; `ferrum import` loads only the templates and objects.
+them; `skipper import` loads only the templates and objects.
 
 ## Faceplate *TP Unit*
 

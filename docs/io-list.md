@@ -88,5 +88,5 @@ addresses.
 | `POST /api/eng/io/import` | Files (base64) -> tags, saves nothing |
 | `POST /api/eng/io/save` | `upsert`, `delete`, `rename`, `links`, `comment`, `dry_run` |
 
-`/api/eng/save` and `ferrum import` take the same changes to the list under `io`, next to
+`/api/eng/save` and `skipper import` take the same changes to the list under `io`, next to
 templates and objects.

@@ -6,7 +6,7 @@ are while the operator navigates; only the middle changes.
 
 ![A header with the menu, a footer with the submenu](images/screen-layout.png)
 
-Without a layout the operator screen keeps the tabs of Ferrum.
+Without a layout the operator screen keeps the tabs of Skipper.
 
 ## Setting it up
 
@@ -24,7 +24,7 @@ Open *Screen layout* (`/hmi/layout`, engineers) from the engineering screen, or 
 
 | Setting | Meaning |
 |---|---|
-| Screen width and height | room below the bars of Ferrum; about 1920 × 1000 on a 1920 × 1080 monitor |
+| Screen width and height | room below the bars of Skipper; about 1920 × 1000 on a 1920 × 1080 monitor |
 | Standard for all operator screens | the layout that operators get; only one layout has this mark |
 | Show the list of displays and layers | the list on the left, off by default |
 | Shows | the display in the area |
@@ -57,14 +57,14 @@ There are two ways to change the submenu, and they work together:
   it is.
 - **By a button** with *Show a menu in a fixed area*.
 
-Ferrum marks the button of what is open, and puts a dot on a button when there is an alarm on
+Skipper marks the button of what is open, and puts a dot on a button when there is an alarm on
 its display. A button that is the only one of its menu for a process area counts for all
 displays of that area.
 
 Texts in a fixed area may contain `{time}`, `{date}` and `{display}` (title of the open display).
 
 Faceplates and popups open in the middle, so the menu stays within reach. If the display of an
-area is missing or not released, the tabs of Ferrum come back.
+area is missing or not released, the tabs of Skipper come back.
 
 ## Format
 

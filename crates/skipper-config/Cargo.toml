@@ -1,0 +1,24 @@
+[package]
+name = "skipper-config"
+description = "Skipper configuration database: versioned objects, deployments and what runs where"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono.workspace = true
+skipper-core.workspace = true
+skipper-model.workspace = true
+skipper-pg.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-postgres.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

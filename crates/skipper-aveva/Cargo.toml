@@ -1,0 +1,20 @@
+[package]
+name = "skipper-aveva"
+description = "Skipper import from AVEVA System Platform (Wonderware): Galaxy dump CSV to Skipper templates, objects and PLCs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+skipper-core.workspace = true
+skipper-model.workspace = true
+skipper-s7.workspace = true
+roxmltree.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -7,26 +7,27 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.92"
 license = "UNLICENSED"
-repository = "https://github.com/aukeboskma/Ferrum"
-authors = ["Ferrum contributors"]
+repository = "https://github.com/aukeboskma/Skipper"
+authors = ["Skipper contributors"]
 
 [workspace.dependencies]
-ferrum-core = { path = "crates/ferrum-core", version = "0.1.0" }
-ferrum-s7 = { path = "crates/ferrum-s7", version = "0.1.0" }
-ferrum-historian = { path = "crates/ferrum-historian", version = "0.1.0" }
-ferrum-audit = { path = "crates/ferrum-audit", version = "0.1.0" }
-ferrum-model = { path = "crates/ferrum-model", version = "0.1.0" }
-ferrum-alarms = { path = "crates/ferrum-alarms", version = "0.1.0" }
-ferrum-config = { path = "crates/ferrum-config", version = "0.1.0" }
-ferrum-dexpi = { path = "crates/ferrum-dexpi", version = "0.1.0" }
-ferrum-aveva = { path = "crates/ferrum-aveva", version = "0.1.0" }
-ferrum-step7 = { path = "crates/ferrum-step7", version = "0.1.0" }
-ferrum-mqtt = { path = "crates/ferrum-mqtt", version = "0.1.0" }
-ferrum-events = { path = "crates/ferrum-events", version = "0.1.0" }
-ferrum-dwh = { path = "crates/ferrum-dwh", version = "0.1.0" }
-ferrum-pg = { path = "crates/ferrum-pg", version = "0.1.0" }
-ferrum-sim = { path = "crates/ferrum-sim", version = "0.1.0" }
-ferrum-spool = { path = "crates/ferrum-spool", version = "0.1.0" }
+skipper-core = { path = "crates/skipper-core", version = "0.1.0" }
+skipper-s7 = { path = "crates/skipper-s7", version = "0.1.0" }
+skipper-historian = { path = "crates/skipper-historian", version = "0.1.0" }
+skipper-audit = { path = "crates/skipper-audit", version = "0.1.0" }
+skipper-model = { path = "crates/skipper-model", version = "0.1.0" }
+skipper-alarms = { path = "crates/skipper-alarms", version = "0.1.0" }
+skipper-config = { path = "crates/skipper-config", version = "0.1.0" }
+skipper-dexpi = { path = "crates/skipper-dexpi", version = "0.1.0" }
+skipper-aveva = { path = "crates/skipper-aveva", version = "0.1.0" }
+skipper-step7 = { path = "crates/skipper-step7", version = "0.1.0" }
+skipper-monitor = { path = "crates/skipper-monitor", version = "0.1.0" }
+skipper-mqtt = { path = "crates/skipper-mqtt", version = "0.1.0" }
+skipper-events = { path = "crates/skipper-events", version = "0.1.0" }
+skipper-dwh = { path = "crates/skipper-dwh", version = "0.1.0" }
+skipper-pg = { path = "crates/skipper-pg", version = "0.1.0" }
+skipper-sim = { path = "crates/skipper-sim", version = "0.1.0" }
+skipper-spool = { path = "crates/skipper-spool", version = "0.1.0" }
 
 anyhow = "1"
 rumqttc = { version = "0.25", default-features = false, features = ["use-rustls-no-provider"] }

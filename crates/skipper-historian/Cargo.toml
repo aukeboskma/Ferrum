@@ -1,0 +1,24 @@
+[package]
+name = "skipper-historian"
+description = "Skipper historian: process values in PostgreSQL (TimescaleDB when available)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono.workspace = true
+skipper-core.workspace = true
+skipper-pg.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-postgres.workspace = true
+tracing.workspace = true
+skipper-spool.workspace = true
+futures-util = "0.3"
+
+[lints]
+workspace = true

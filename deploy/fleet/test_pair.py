@@ -21,7 +21,7 @@ def load(name, file):
     return module
 
 
-fleet, node, pair = load("fleet", "ferrum-fleet"), load("node", "ferrum-node"), load("pair", "ferrum_pair.py")
+fleet, node, pair = load("fleet", "skipper-fleet"), load("node", "skipper-node"), load("pair", "skipper_pair.py")
 
 
 class Pairs(unittest.TestCase):
@@ -59,12 +59,12 @@ class Pairs(unittest.TestCase):
         self.assertIn("host=192.0.2.2,192.0.2.3 ", config["config_db"]["conn"])
         self.assertIn("host=192.0.2.4,192.0.2.5 ", config["historian"]["conn"])
         self.assertIn("target_session_attrs=read-write", node.conn(self.settings("plc-1a"), "history"))
-        self.assertEqual(node.services(self.settings("plc-1a")), ["ferrum-runtime"])
+        self.assertEqual(node.services(self.settings("plc-1a")), ["skipper-runtime"])
 
     def test_votes(self):
         for name, services in [
-            ("stem-1", ["ferrum-votes"]),
-            ("conf-1b", ["patroni", "ferrum-votes"]),
+            ("stem-1", ["skipper-votes"]),
+            ("conf-1b", ["patroni", "skipper-votes"]),
             ("hist-1a", ["patroni"]),
         ]:
             self.assertEqual(node.services(self.settings(name)), services)
@@ -83,7 +83,7 @@ class Pairs(unittest.TestCase):
         config = pair.patroni_config(self.settings("hist-1b"), 16, True, 4096, 100000)
         self.assertEqual((config["scope"], config["name"]), ("hist-1", "hist-1b"))
         self.assertTrue(config["bootstrap"]["dcs"]["synchronous_mode"])
-        self.assertIn("host all ferrum 192.0.2.8/32 scram-sha-256", config["postgresql"]["pg_hba"])
+        self.assertIn("host all skipper 192.0.2.8/32 scram-sha-256", config["postgresql"]["pg_hba"])
         # Without this a database that lost its network never follows again.
         self.assertIn("host replication replicator 127.0.0.1/32 scram-sha-256", config["postgresql"]["pg_hba"])
         self.assertEqual(config["postgresql"]["parameters"]["shared_buffers"], "1024MB")
@@ -99,7 +99,7 @@ class Pairs(unittest.TestCase):
 
         def release(address, command, **_):
             n = names[address]
-            self.assertEqual((self.active[n[:-1]], command), (n, "ferrum-node release"))
+            self.assertEqual((self.active[n[:-1]], command), (n, "skipper-node release"))
             self.active[n[:-1]] = n[:-1] + ("b" if n.endswith("a") else "a")
             self.log.append("switch")
 

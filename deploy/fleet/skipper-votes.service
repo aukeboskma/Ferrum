@@ -1,0 +1,24 @@
+# One of the three votes (etcd) that decide which server of a pair is active.
+# Settings: written by skipper-node, see skipper_pair.py.
+[Unit]
+Description=Skipper vote: which server is active
+After=network-online.target skipper-firewall.service
+Wants=network-online.target skipper-firewall.service
+ConditionPathExists=/etc/skipper-votes/etcd.json
+
+[Service]
+Type=exec
+User=etcd
+ExecStart=/usr/bin/etcd --config-file /etc/skipper-votes/etcd.json
+StateDirectory=skipper-votes
+StateDirectoryMode=0700
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+# It has to answer in time, also when the database on this VM is busy.
+Nice=-10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=0
+
+[Install]
+WantedBy=multi-user.target

@@ -51,22 +51,22 @@ jobs:
         # TimescaleDB image, so the hypertable path is tested too.
         image: timescale/timescaledb:latest-pg16
         env:
-          POSTGRES_USER: ferrum
-          POSTGRES_PASSWORD: ferrum
-          POSTGRES_DB: ferrum_test
+          POSTGRES_USER: skipper
+          POSTGRES_PASSWORD: skipper
+          POSTGRES_DB: skipper_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U ferrum" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U skipper" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      FERRUM_TEST_PG: "host=127.0.0.1 user=ferrum password=ferrum dbname=ferrum_test"
-      FERRUM_MQTT_TEST_REQUIRE: "1"
+      SKIPPER_TEST_PG: "host=127.0.0.1 user=skipper password=skipper dbname=skipper_test"
+      SKIPPER_MQTT_TEST_REQUIRE: "1"
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      # Broker for the MQTT tests (crates/ferrum-mqtt/tests/broker.rs).
+      # Broker for the MQTT tests (crates/skipper-mqtt/tests/broker.rs).
       - run: sudo apt-get update -q && sudo apt-get install -y -q mosquitto mosquitto-clients && sudo systemctl stop mosquitto
       - uses: actions/setup-node@v4
         with:

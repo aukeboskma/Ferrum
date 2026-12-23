@@ -1,7 +1,7 @@
 # Parameters: daily backup and differences
 
 Parameters are settings in the PLC: valve delays, controller gains, level limits, flush
-times. The PLC is the master. Ferrum reads them, keeps a backup of every day, and records
+times. The PLC is the master. Skipper reads them, keeps a backup of every day, and records
 each value that differs from the previous backup. It never writes a backup to the PLC.
 
 ![Parameter screen](images/parameters.png)
@@ -9,7 +9,7 @@ each value that differs from the previous backup. It never writes a backup to th
 ## Which attributes are parameters
 
 Tick **Param.** for the attribute in its template (Engineering > Templates), save and
-deploy. For a program with standard unit blocks, `ferrum step7 --parameters parameters.json`
+deploy. For a program with standard unit blocks, `skipper step7 --parameters parameters.json`
 makes the objects for every parameter DB at once, see [plc-units.md](plc-units.md#parameters).
 
 Use scan group `parameters` for them (the import does): a PLC that has no interval set
@@ -36,8 +36,8 @@ read it compares with the last known value.
 
 | | Meaning |
 |---|---|
-| Ferrum | The new value is the last one written through Ferrum, with the user (or `script:...`) and time |
-| Outside Ferrum | Anything else: STEP 7, another panel, the PLC program |
+| Skipper | The new value is the last one written through Skipper, with the user (or `script:...`) and time |
+| Outside Skipper | Anything else: STEP 7, another panel, the PLC program |
 | Address changed | The attribute points to another PLC address since the previous backup |
 
 Only the values at the moment of the backup are compared: a value that was changed and put
@@ -51,7 +51,7 @@ back in between leaves no trace here. Turn on *Log* for a parameter to see every
 | `param_backup` | One row per backup |
 | `param_value` | Values, stored once in the backup where they first appear |
 | `param_unread` | Parameters without a good value in a backup |
-| `param_write` | Parameters written through Ferrum |
+| `param_write` | Parameters written through Skipper |
 | `param_settings` | Schedule per node |
 
 Nothing is deleted. An unchanged parameter takes no space, so years of backups stay small.

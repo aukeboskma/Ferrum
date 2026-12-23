@@ -1,0 +1,21 @@
+[package]
+name = "skipper-step7"
+description = "Skipper STEP 7 Classic import: symbol tables (.SDF/.ASC/.SEQ) and AWL sources with DB address calculation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+skipper-core.workspace = true
+skipper-model.workspace = true
+skipper-s7.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -1,0 +1,16 @@
+[package]
+name = "skipper-sim"
+description = "Skipper plant simulator: a small dairy plant with batches, steps and deadband logging, for testing without PLCs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono.workspace = true
+skipper-core.workspace = true
+skipper-events.workspace = true
+
+[lints]
+workspace = true

@@ -1,32 +1,32 @@
-# Ferrum runtime — voorbeeldconfiguratie.
+# Skipper runtime — voorbeeldconfiguratie.
 # Tijdelijk formaat voor fase 1; vanaf fase 2 staat dit in de configuratiedatabase
 # en bewerk je het in de engineering-GUI.
 
 [historian]
 # max_interval_s = 900   # kleine wijzigingen binnen de deadband toch opslaan na zoveel seconden
 # Wachtwoord uit een omgevingsvariabele, zodat het niet in dit bestand staat.
-conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_history"
+conn = "host=127.0.0.1 user=skipper password=${SKIPPER_DB_PASSWORD} dbname=skipper_history"
 
 # Store-and-forward: wat niet naar een database kan (die is even weg) gaat naar de
 # lokale schijf en wordt later alsnog weggeschreven, oudste eerst. Geldt voor
 # procesdata, alarmovergangen en de audit trail, en overleeft een herstart.
 # Zonder spool_dir blijft alleen een buffer in geheugen (ongeveer een minuut procesdata).
 [storage]
-spool_dir = "/var/lib/ferrum/spool"
+spool_dir = "/var/lib/skipper/spool"
 # historian_spool_max_mb = 20480   # daarboven gaat de oudste procesdata verloren
 # alarm_spool_max_mb = 1024
 # audit_spool_max_mb = 1024
 
 # Aparte database voor de audit trail (bedieningen, systeemgebeurtenissen).
 [audit]
-conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_audit"
+conn = "host=127.0.0.1 user=skipper password=${SKIPPER_DB_PASSWORD} dbname=skipper_audit"
 
 # Optie A: PLC's en tags uit de configuratiedatabase (aanbevolen).
 # Met [config_db] beheer je ook de gebruikers in de browser op /users.
-# Alles wat met `ferrum deploy --node logger1` is gedeployd wordt gelogd
+# Alles wat met `skipper deploy --node logger1` is gedeployd wordt gelogd
 # (alleen attributen met historize = true). Dan zijn de [[plc]]-secties niet nodig.
 # [config_db]
-# conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_config"
+# conn = "host=127.0.0.1 user=skipper password=${SKIPPER_DB_PASSWORD} dbname=skipper_config"
 # node = "logger1"
 # poll_secs = 10
 
@@ -44,12 +44,12 @@ conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_
 # [config_db] en [api]; de databaserol heeft CREATEDB nodig.
 # [environments]
 # enabled = true
-# dir = "/var/lib/ferrum/environments"
+# dir = "/var/lib/skipper/environments"
 # first_port = 8444     # standaard de poort na [api] bind
 
 # Python-scripts uit de templates (alleen op de actieve node).
 # [scripts]
-# python = "python3"   # of een pad naar een virtualenv: /opt/ferrum/venv/bin/python
+# python = "python3"   # of een pad naar een virtualenv: /opt/skipper/venv/bin/python
 # enabled = true
 
 # Waarden en alarmen publiceren via MQTT (camerasysteem, dashboards, unified namespace).
@@ -61,15 +61,15 @@ conn = "host=127.0.0.1 user=ferrum password=${FERRUM_DB_PASSWORD} dbname=ferrum_
 # and are merged over the built-in ones. See docs/i18n.md.
 # [i18n]
 # default_language = "nl"          # when empty, the browser language decides
-# dir = "/etc/ferrum/locales"
+# dir = "/etc/skipper/locales"
 
 # [mqtt]
 # host = "mqtt.fabriek.local"
 # port = 8883                      # standaard 8883 met TLS, 1883 zonder
-# username = "ferrum"
-# password = "${FERRUM_MQTT_PASSWORD}"
+# username = "skipper"
+# password = "${SKIPPER_MQTT_PASSWORD}"
 # tls = true
-# ca_file = "/etc/ferrum/mqtt-ca.crt"
+# ca_file = "/etc/skipper/mqtt-ca.crt"
 # prefix = "zuivelfabriek"         # eerste topicniveau
 # qos = 0                          # waarden; alarmen gaan altijd met QoS 1
 # alarms = "all"                   # all | published | none
@@ -107,14 +107,14 @@ slot = 2                    # S7-300: CPU in slot 2
 # [api]
 # bind = "0.0.0.0:8443"
 # tls = true                        # HTTPS; zonder tls_cert/tls_key een zelfgemaakt certificaat
-# tls_cert = "/etc/ferrum/tls/scada.crt"   # eigen certificaat (PEM), wordt herladen bij vervanging
-# tls_key = "/etc/ferrum/tls/scada.key"
+# tls_cert = "/etc/skipper/tls/scada.crt"   # eigen certificaat (PEM), wordt herladen bij vervanging
+# tls_key = "/etc/skipper/tls/scada.key"
 # tls_names = ["scada-a.fabriek.local", "10.10.1.20"]   # extra namen voor het zelfgemaakte certificaat
 # http_redirect = "0.0.0.0:8080"    # oude http-links doorsturen naar https
 # session_idle_minutes = 720        # inlogsessie vervalt na 12 uur niet gebruiken
 # session_max_hours = 168           # en uiterlijk 7 dagen na inloggen
 # [[api.user]]
 # name = "auke"
-# password_hash = "<uitvoer van: ferrum-runtime --hash-password 'wachtwoord'>"
+# password_hash = "<uitvoer van: skipper-runtime --hash-password 'wachtwoord'>"
 # role = "engineer"   # viewer | operator | engineer
 # language = "nl"     # optional UI language for this user (see docs/i18n.md)

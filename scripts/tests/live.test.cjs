@@ -1,11 +1,11 @@
-// Tags that process displays follow (apps/ferrum-runtime/web/hmi-live.js).
+// Tags that process displays follow (apps/skipper-runtime/web/hmi-live.js).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const file = path.join(__dirname, '../../apps/ferrum-runtime/web/hmi-live.js');
+const file = path.join(__dirname, '../../apps/skipper-runtime/web/hmi-live.js');
 const { Selections } = require(file);
 const settle = () => new Promise(r => queueMicrotask(r));
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -59,7 +59,7 @@ function page() {
       return { destroy: () => { H.destroyed = true; } };
     },
   };
-  const context = { window: { FerrumHMI: H }, WebSocket: WS, location: { protocol: 'http:', host: 'test' }, queueMicrotask, setTimeout: fn => timers.push(fn), console };
+  const context = { window: { SkipperHMI: H }, WebSocket: WS, location: { protocol: 'http:', host: 'test' }, queueMicrotask, setTimeout: fn => timers.push(fn), console };
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), context);
   return { H, sockets, timers };
 }
@@ -99,7 +99,7 @@ test('a display keeps the inherited fields of the context of a screen area', () 
   const base = { value: () => 7, lib: { symbols: {} } };
   const area = Object.create(base, { layerVisible: { value: () => true } });
   const spy = { ...H };
-  const context = { window: { FerrumHMI: spy }, queueMicrotask, console };
+  const context = { window: { SkipperHMI: spy }, queueMicrotask, console };
   spy.renderDisplay = (node, d, c) => { seen = c; return {}; };
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), context);
   spy.renderDisplay({}, { elements: [] }, area);

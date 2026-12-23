@@ -36,7 +36,7 @@ again in the same unit is a new batch.
 
 The template of a unit tells which attributes hold the batch ID, the step and optionally the
 work ID, product, recipe and hold (*Batch* in the template editor). The templates `TP_Lijn` and
-`TP_Unit` of `ferrum step7 --units` have this. For objects imported before this
+`TP_Unit` of `skipper step7 --units` have this. For objects imported before this
 report existed, make and import a new file, or set *Batch* on the template yourself:
 `BatchID`, `Prod_StepNo` and `WorkID`.
 

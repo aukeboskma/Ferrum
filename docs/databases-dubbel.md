@@ -30,8 +30,9 @@ stoppen alle PLC-servers met lezen en schakelt de database niet om. Voor een tes
 
 ## Inrichten
 
-Dit gaat vanaf de beheer-VM, zie [beheer-vm.md](beheer-vm.md). Maak deze VM's en voeg ze toe, met je
-eigen adressen. De namen eindigen op `a` en `b`:
+Dit gaat vanaf de beheer-VM, zie [beheer-vm.md](beheer-vm.md). Laat `sudo skipper-fleet create` de
+VM's maken: één keer per Proxmox-server, met **Zelf kiezen**. Ze staan daarna vanzelf in de lijst. Of
+maak ze zelf en voeg ze toe. De namen eindigen op `a` en `b`:
 
 | VM | Op fysieke server | Geheugen | Schijf |
 |---|---|---|---|
@@ -39,15 +40,17 @@ eigen adressen. De namen eindigen op `a` en `b`:
 | `hist-1a`, `hist-1b` | 1 en 2 | 4096 MB of meer | allebei even groot, 200 GB of meer |
 | `stem-1` | 3 | 1024 MB | 15 GB |
 
+Voor een test zijn de kleinere schijven die `create` maakt genoeg. Zelf toevoegen, met je eigen adressen:
+
 ```bash
-sudo ferrum-fleet add conf-1a conf 192.168.1.61
-sudo ferrum-fleet add conf-1b conf 192.168.1.62
-sudo ferrum-fleet add stem-1  stem 192.168.1.63
-sudo ferrum-fleet add hist-1a hist 192.168.1.64
-sudo ferrum-fleet add hist-1b hist 192.168.1.65
-sudo ferrum-fleet add plc-1a  plc  192.168.1.66
-sudo ferrum-fleet add plc-1b  plc  192.168.1.67
-sudo ferrum-fleet apply
+sudo skipper-fleet add conf-1a conf 192.168.1.61
+sudo skipper-fleet add conf-1b conf 192.168.1.62
+sudo skipper-fleet add stem-1  stem 192.168.1.63
+sudo skipper-fleet add hist-1a hist 192.168.1.64
+sudo skipper-fleet add hist-1b hist 192.168.1.65
+sudo skipper-fleet add plc-1a  plc  192.168.1.66
+sudo skipper-fleet add plc-1b  plc  192.168.1.67
+sudo skipper-fleet apply
 ```
 
 - Alleen de configuratie dubbel mag ook: gebruik dan één `hist-1`.
@@ -55,7 +58,7 @@ sudo ferrum-fleet apply
 - Een database die al draait zonder kopie, kan niet worden omgebouwd. Maak nieuwe VM's en zet de
   back-up van de configuratie terug. Meetwaarden gaan daarbij niet mee.
 
-`sudo ferrum-fleet list` laat zien wie wat doet:
+`sudo skipper-fleet list` laat zien wie wat doet:
 
 ```text
 NAAM     ROL   ADRES         STAAT     VERSIE
@@ -75,7 +78,7 @@ langer duren.
 | Actieve historian | gaat door, waarden wachten op schijf en komen later aan | terug na ongeveer 30 s |
 | Een kopie, of de derde stem | gaat door | gaat door |
 | Actieve PLC-server | 3 tot 4,5 s onderbroken | gaat door |
-| Hele server met PLC-server én beide databases actief | 4,3 s onderbroken | terug na ongeveer 25 s |
+| Hele server met PLC-server én beide databases actief | 4 tot 6 s onderbroken | terug na ongeveer 25 s |
 | Twee van de drie stemmen | **stopt**, tot er weer twee zijn | alleen nog lezen |
 | Stroom van alles | tot de VM's weer gestart zijn | komt vanzelf terug |
 
@@ -91,8 +94,8 @@ niet, want ze zijn gelijk.
 
 | Wat | Hoe |
 |---|---|
-| Omschakelen, bijvoorbeeld om server 1 uit te zetten | `sudo ferrum-fleet switch conf-1`, en zo ook `hist-1` en `plc-1` |
-| Ubuntu bijwerken | `sudo ferrum-fleet os-update`: steeds de kopie eerst, dan omschakelen, dan de andere |
+| Omschakelen, bijvoorbeeld om server 1 uit te zetten | `sudo skipper-fleet switch conf-1`, en zo ook `hist-1` en `plc-1` |
+| Ubuntu bijwerken | `sudo skipper-fleet os-update`: steeds de kopie eerst, dan omschakelen, dan de andere |
 | Een VM vervangen | Zet de oude uit, maak een nieuwe en geef `remove`, `add` en `apply`, zie [beheer-vm.md](beheer-vm.md) |
 | Back-up | Blijft nodig. Een fout, zoals iets per ongeluk verwijderen, staat ook meteen in de kopie |
 
@@ -102,15 +105,15 @@ Zet nooit twee stemmen tegelijk uit. `os-update` let daar zelf op.
 
 | Wat `list` zegt | Wat je doet |
 |---|---|
-| `de kopie van de database loopt niet mee` | Even wachten. Blijft het zo: `sudo ferrum-fleet apply`, dat maakt de kopie zo nodig opnieuw |
+| `de kopie van de database loopt niet mee` | Even wachten. Blijft het zo: `sudo skipper-fleet apply`, dat maakt de kopie zo nodig opnieuw |
 | `geen van beide databases is actief` | Draaien er twee stemmen? Zo ja, op die VM: `sudo journalctl -u patroni -n 50 --no-pager` |
-| `de stemmen vinden elkaar niet` | Staan de andere twee aan? Op die VM: `sudo journalctl -u ferrum-votes -n 50 --no-pager` |
+| `de stemmen vinden elkaar niet` | Staan de andere twee aan? Op die VM: `sudo journalctl -u skipper-votes -n 50 --no-pager` |
 
 ## Voor wie het wil weten
 
 - De stemmen zijn [etcd](https://etcd.io), de databases worden bewaakt door
   [Patroni](https://patroni.readthedocs.io). Beide komen uit Ubuntu zelf.
-- Zonder `ferrum-fleet` zet je de stemmen in `runtime.toml`: `[redundancy] votes = [...]`. Beide
+- Zonder `skipper-fleet` zet je de stemmen in `runtime.toml`: `[redundancy] votes = [...]`. Beide
   databases staan in één regel: `conn = "host=192.0.2.1,192.0.2.2 ..."`.
 - Een PLC-server die zijn plek kwijtraakt, stopt na 2,4 s met lezen. Lukt dat door een fout niet, dan
   sluit het programma zichzelf af voordat de ander kan overnemen.

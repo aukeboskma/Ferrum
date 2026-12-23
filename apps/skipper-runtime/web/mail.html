@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper · E-mail</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  main { padding:16px; max-width:1100px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:16px; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; }
+  section h2 .grow { flex:1; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  tr.off td { color:var(--muted); }
+  input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .btn.danger { background:none; color:var(--bad); border:1px solid var(--line); }
+  .btn.small { padding:2px 8px; font-size:12px; }
+  .pill { font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .muted { color:var(--muted); }
+  .err { color:var(--bad); white-space:pre-wrap; }
+  .pad { padding:12px; }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); min-width:420px; max-width:90vw; }
+  dialog label { display:block; margin:10px 0 4px; color:var(--muted); font-size:12px; }
+  dialog input:not([type=checkbox]), dialog select { width:100%; }
+  dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+  dialog .check { display:flex; gap:8px; align-items:center; color:var(--text); font-size:13px; }
+  .form { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:4px 16px; padding:12px; align-items:start; }
+  .form label, .lb { color:var(--muted); font-size:12px; display:block; margin:6px 0 3px; }
+  .form input:not([type=checkbox]), .form select, .form textarea { width:100%; }
+  .form .wide { grid-column:1 / -1; }
+  textarea { resize:vertical; } textarea.pem { font:11px/1.3 ui-monospace, monospace; }
+  .help { color:var(--muted); font-size:12px; margin:3px 0 0; }
+  .check { display:flex !important; gap:8px; align-items:center; color:var(--text) !important; font-size:13px !important; }
+  .check input { width:auto; flex:none; }
+  .bar { display:flex; gap:8px; align-items:center; padding:10px 12px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .good { color:var(--good); }
+  .note { padding:10px 12px; border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:6px; background:var(--panel); margin:0 0 16px; }
+  .scroll { max-height:420px; overflow:auto; } td.w { white-space:normal; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="mail.title">E-mail</h1>
+  <span class="spacer"></span>
+  <a href="/alarms" data-i18n="nav.alarms">Alarms</a>
+  <a href="/ide" data-i18n="nav.engineering">Engineering</a>
+  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<main>
+  <p class="note" id="sim" hidden data-i18n="mail.simulation"></p>
+  <section>
+    <h2><span class="grow" data-i18n="mail.rules"></span><button class="btn small" id="new" data-i18n="mail.new_rule"></button></h2>
+    <table><thead><tr><th data-i18n="mail.col.name"></th><th data-i18n="mail.col.to"></th><th data-i18n="mail.col.what"></th><th data-i18n="mail.col.when"></th><th></th></tr></thead><tbody id="rules"></tbody></table>
+    <p class="pad muted" style="margin:0" data-i18n="mail.rules_help"></p>
+  </section>
+  <section>
+    <h2 data-i18n="mail.server"></h2>
+    <div class="form">
+      <label class="check wide"><input type="checkbox" id="s-enabled"> <span data-i18n="mail.enabled"></span></label>
+      <div><label for="s-host" data-i18n="mail.host"></label><input id="s-host" placeholder="mail.example.com" spellcheck="false"></div>
+      <div><label for="s-security" data-i18n="mail.security"></label><select id="s-security"><option value="start_tls" data-i18n="mail.sec.start_tls"></option><option value="tls" data-i18n="mail.sec.tls"></option><option value="none" data-i18n="mail.sec.none"></option></select></div>
+      <div><label for="s-port" data-i18n="mail.port"></label><input id="s-port" type="number" min="1" max="65535"></div>
+      <div><label for="s-from" data-i18n="mail.from"></label><input id="s-from" placeholder="scada@example.com" spellcheck="false"></div>
+      <div><label for="s-user" data-i18n="mail.user"></label><input id="s-user" autocomplete="off" spellcheck="false"><p class="help" data-i18n="mail.user_help"></p></div>
+      <div><label for="s-pw" data-i18n="mail.password"></label><input id="s-pw" type="password" autocomplete="new-password"></div>
+      <div><label for="s-url" data-i18n="mail.url"></label><input id="s-url" spellcheck="false"></div>
+      <div><label for="s-zone" data-i18n="mail.zone"></label><input id="s-zone" list="zones" spellcheck="false"><datalist id="zones"></datalist></div>
+      <details class="wide"><summary class="lb" data-i18n="mail.ca"></summary><textarea id="s-ca" class="pem" rows="4" placeholder="-----BEGIN CERTIFICATE-----" spellcheck="false" aria-label="PEM"></textarea></details>
+    </div>
+    <div class="bar"><input id="t-to" type="email" size="28" data-i18n-ph="mail.test_to" data-i18n-title="mail.test_to"><button class="btn sec" id="test" data-i18n="mail.test"></button><span id="s-msg" class="grow" role="status"></span><button class="btn" id="s-save" data-i18n="common.save"></button></div>
+  </section>
+  <section>
+    <h2><span class="grow" data-i18n="mail.log"></span><button class="btn small sec" id="reload" data-i18n="common.refresh"></button></h2>
+    <div class="scroll"><table><thead><tr><th data-i18n="mail.col.time"></th><th data-i18n="mail.col.to"></th><th data-i18n="mail.col.subject"></th><th data-i18n="mail.col.state"></th></tr></thead><tbody id="log"></tbody></table></div>
+  </section>
+</main>
+<dialog id="dlg" style="width:min(680px, 94vw)"><form method="dialog" id="form">
+  <h3 data-i18n="mail.edit_rule"></h3>
+  <label class="check"><input type="checkbox" id="r-enabled"> <span data-i18n="mail.rule_on"></span></label>
+  <div class="form" style="padding:0">
+    <div><label for="r-name" data-i18n="mail.rule_name"></label><input id="r-name" required maxlength="100"></div>
+    <div><label for="r-lang" data-i18n="mail.lang"></label><select id="r-lang"></select></div>
+    <div class="wide"><label for="r-to" data-i18n="mail.to"></label><textarea id="r-to" rows="2" required spellcheck="false"></textarea></div>
+    <label class="check wide"><input type="checkbox" id="r-alarms"> <b data-i18n="mail.about_alarms"></b></label>
+    <div><label for="r-priority" data-i18n="mail.priority"></label><input id="r-priority" type="number" min="1" max="999" required></div>
+    <div><label for="r-delay" data-i18n="mail.delay"></label><input id="r-delay" type="number" min="0" max="1440" required></div>
+    <label class="check"><input type="checkbox" id="r-unacked"> <span data-i18n="mail.unacked"></span></label>
+    <label class="check"><input type="checkbox" id="r-cleared"> <span data-i18n="mail.cleared"></span></label>
+    <div class="wide"><label for="r-objects" data-i18n="mail.objects"></label><textarea id="r-objects" rows="2" spellcheck="false"></textarea></div>
+    <div class="wide"><b data-i18n="mail.about_system"></b>
+      <label class="check"><input type="checkbox" data-topic="plc"> <span data-i18n="mail.topic.plc"></span></label>
+      <label class="check"><input type="checkbox" data-topic="takeover"> <span data-i18n="mail.topic.takeover"></span></label>
+      <label class="check"><input type="checkbox" data-topic="script"> <span data-i18n="mail.topic.script"></span></label></div>
+    <div class="wide"><b data-i18n="mail.when"></b><div id="days" style="display:flex;gap:12px;flex-wrap:wrap"></div></div>
+    <div><label for="r-from" data-i18n="mail.from_time"></label><input id="r-from" type="time" required></div>
+    <div><label for="r-till" data-i18n="mail.till_time"></label><input id="r-till" type="time" required></div>
+    <p class="wide help" data-i18n="mail.all_day"></p>
+    <div><label for="r-every" data-i18n="mail.every"></label><input id="r-every" type="number" min="0" max="1440" required></div>
+  </div>
+  <p class="err" id="r-err" role="alert"></p>
+  <div class="row"><button type="button" class="btn danger" id="r-del" data-i18n="mail.delete"></button><span style="flex:1"></span><button class="btn sec" value="cancel" formnovalidate data-i18n="common.cancel"></button><button class="btn" value="ok" data-i18n="common.save"></button></div>
+</form></dialog>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }), text = await r.text();
+  if (!r.ok) throw new Error(text || r.status);
+  return text ? JSON.parse(text) : null;
+}
+const lines = s => s.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean);
+function say(el, text, good) { el.textContent = text; el.className = 'grow ' + (good ? 'good' : 'err'); }
+let D = null, editing = null;
+const PORTS = { start_tls: 587, tls: 465, none: 25 };
+const NEW = { id: 0, name: '', enabled: true, to: [], alarms: true, priority: 250, objects: [], delay_min: 0, unacked: false, cleared: false, every_min: 5, days: [1, 2, 3, 4, 5, 6, 7], from: '00:00:00', till: '00:00:00', topics: [] };
+// 1 is Monday; 2024-01-01 was one.
+const dayName = d => new Intl.DateTimeFormat(I18n.lang, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, d)));
+const hm = t => t.slice(0, 5);
+
+function showServer() {
+  const s = D.server, fresh = !s.host;
+  $('#s-enabled').checked = s.enabled; $('#s-host').value = s.host; $('#s-port').value = s.port; $('#s-security').value = s.security; $('#s-user').value = s.user;
+  $('#s-from').value = s.from; $('#s-ca').value = s.ca_pem; $('#s-pw').value = ''; $('#s-pw').placeholder = D.has_password ? T('mail.password_keep') : '';
+  $('#s-url').value = fresh ? location.origin : s.url;
+  $('#s-zone').value = fresh ? Intl.DateTimeFormat().resolvedOptions().timeZone : s.zone;
+}
+const server = () => ({ enabled: $('#s-enabled').checked, host: $('#s-host').value, port: +$('#s-port').value || 0, security: $('#s-security').value, user: $('#s-user').value, from: $('#s-from').value, ca_pem: $('#s-ca').value, url: $('#s-url').value, zone: $('#s-zone').value });
+
+function when(r) {
+  const out = [];
+  if (r.days.length < 7) out.push(r.days.map(dayName).join(' '));
+  if (r.from !== r.till) out.push(`${hm(r.from)}–${hm(r.till)}`);
+  return out.join(', ') || T('mail.always');
+}
+function showRules() {
+  $('#rules').innerHTML = D.rules.map(r => {
+    const what = [];
+    if (r.alarms) what.push(T('mail.what_prio', { prio: r.priority }) + (r.objects.length ? ': ' + r.objects.join(', ') : ''));
+    for (const t of r.topics) what.push(T('mail.topic.' + t));
+    return `<tr class="${r.enabled ? '' : 'off'}"><td>${esc(r.name)}${r.enabled ? '' : ` <span class="pill">${esc(T('mail.off'))}</span>`}</td><td class="w">${esc(r.to.join(', '))}</td><td class="w">${esc(what.join('; '))}</td><td class="w">${esc(when(r))}</td><td><button class="btn small sec" data-id="${r.id}">${esc(T('users.edit'))}</button></td></tr>`;
+  }).join('') || `<tr><td colspan="5" class="muted">${esc(T('mail.no_rules'))}</td></tr>`;
+  document.querySelectorAll('#rules [data-id]').forEach(b => b.onclick = () => edit(D.rules.find(r => r.id === +b.dataset.id)));
+}
+function showLog() {
+  $('#log').innerHTML = D.sent.map(m => `<tr><td>${esc(I18n.dateTime(m.sent || m.made))}</td><td>${esc(m.to)}</td><td class="w"><details><summary>${esc(m.subject)}</summary><pre style="white-space:pre-wrap;font:12px ui-monospace,monospace">${esc(m.body)}</pre></details></td><td class="w ${m.state === 'sent' ? 'good' : m.error ? 'err' : ''}">${esc(T('mail.state.' + m.state))}${m.error && m.state !== 'sent' ? ': ' + esc(m.error) : ''}</td></tr>`).join('')
+    || `<tr><td colspan="4" class="muted">${esc(D.sent_error ? T('mail.log_error', { msg: D.sent_error }) : T('mail.log_empty'))}</td></tr>`;
+}
+async function load(all) {
+  try {
+    D = await api('GET', '/api/mail');
+    if (all) { showServer(); $('#sim').hidden = !D.simulation; }
+    showRules(); showLog();
+  } catch (e) { say($('#s-msg'), T('common.error', { msg: e.message })); }
+}
+
+$('#s-security').onchange = () => { $('#s-port').value = PORTS[$('#s-security').value]; };
+$('#s-save').onclick = async () => {
+  $('#s-save').disabled = true;
+  try { await api('PUT', '/api/mail/server', { server: server(), password: $('#s-pw').value || null }); await load(true); say($('#s-msg'), T('mail.saved'), true); }
+  catch (e) { say($('#s-msg'), T('common.error', { msg: e.message })); } finally { $('#s-save').disabled = false; }
+};
+$('#test').onclick = async () => {
+  $('#test').disabled = true; $('#s-msg').className = 'grow muted'; $('#s-msg').textContent = T('mail.testing');
+  try {
+    const r = await api('POST', '/api/mail/test', { server: server(), password: $('#s-pw').value || null, to: $('#t-to').value, lang: I18n.lang });
+    say($('#s-msg'), r.ok ? T('mail.test_ok') : T('mail.test_failed', { msg: r.error }), r.ok);
+  } catch (e) { say($('#s-msg'), T('common.error', { msg: e.message })); } finally { $('#test').disabled = false; }
+};
+$('#reload').onclick = () => load(false);
+
+function edit(r) {
+  editing = r; const n = { lang: I18n.lang, ...r };
+  $('#r-enabled').checked = n.enabled; $('#r-name').value = n.name; $('#r-to').value = n.to.join('\n'); $('#r-lang').value = n.lang;
+  $('#r-alarms').checked = n.alarms; $('#r-priority').value = n.priority; $('#r-delay').value = n.delay_min; $('#r-unacked').checked = n.unacked; $('#r-cleared').checked = n.cleared;
+  $('#r-objects').value = n.objects.join('\n'); $('#r-from').value = hm(n.from); $('#r-till').value = hm(n.till); $('#r-every').value = n.every_min;
+  document.querySelectorAll('[data-topic]').forEach(c => { c.checked = n.topics.includes(c.dataset.topic); });
+  $('#days').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(d => `<label class="check"><input type="checkbox" data-day="${d}" ${n.days.includes(d) ? 'checked' : ''}> ${esc(dayName(d))}</label>`).join('');
+  $('#r-err').textContent = ''; $('#r-del').hidden = !n.id; $('#r-del').dataset.sure = ''; $('#r-del').textContent = T('mail.delete');
+  $('#dlg').showModal();
+}
+$('#new').onclick = () => edit(NEW);
+$('#form').onsubmit = async ev => {
+  if (ev.submitter?.value !== 'ok') return;
+  ev.preventDefault();
+  const picked = (sel, f) => [...document.querySelectorAll(sel)].filter(c => c.checked).map(f);
+  try {
+    await api('PUT', '/api/mail/rules', {
+      id: editing.id, name: $('#r-name').value, enabled: $('#r-enabled').checked, to: lines($('#r-to').value), lang: $('#r-lang').value,
+      alarms: $('#r-alarms').checked, priority: +$('#r-priority').value, objects: lines($('#r-objects').value), delay_min: +$('#r-delay').value, unacked: $('#r-unacked').checked, cleared: $('#r-cleared').checked,
+      every_min: +$('#r-every').value, days: picked('[data-day]', c => +c.dataset.day), from: $('#r-from').value, till: $('#r-till').value, topics: picked('[data-topic]', c => c.dataset.topic),
+    });
+    $('#dlg').close(); load(false);
+  } catch (e) { $('#r-err').textContent = e.message; }
+};
+$('#r-del').onclick = async () => {
+  if (!$('#r-del').dataset.sure) { $('#r-del').dataset.sure = '1'; $('#r-del').textContent = T('mail.delete_sure'); return; }
+  try { await api('DELETE', '/api/mail/rules/' + editing.id); $('#dlg').close(); load(false); } catch (e) { $('#r-err').textContent = e.message; }
+};
+(async () => {
+  await I18n.init();
+  $('#lang').append(I18n.picker());
+  $('#r-lang').innerHTML = I18n.languages.map(l => `<option value="${esc(l.code)}">${esc(l.name)}</option>`).join('');
+  $('#zones').innerHTML = (Intl.supportedValuesOf?.('timeZone') || []).map(z => `<option>${esc(z)}</option>`).join('');
+  try { $('#who').textContent = (await api('GET', '/api/info')).user; } catch { /* load says it */ }
+  await load(true);
+  setInterval(() => { if (!document.hidden && !$('#dlg').open && !document.querySelector('#log details[open]')) load(false); }, 10e3);
+})();
+</script>
+</body>
+</html>
