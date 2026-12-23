@@ -9,7 +9,8 @@
 //
 // An alarm list with `children: true` also shows what is below the object.
 //
-// Phases are objects `<unit>_<phase>` of template TP_Fase below the unit; transfers are named
+// Phases are objects `<unit>_<phase>` of template TP_Fase below the unit (a CIP circuit is
+// one too, TP_CIP, see hmi-cip.js); transfers are named
 // <from>_<to>_Xfer. Conditions are the attributes IL1.. and RF1..: true = blocks, and the
 // description of the attribute is the text. Every command goes through ctx.write.
 'use strict';
@@ -19,7 +20,7 @@
   const { L, tagOf, C } = H;
   const TOGGLE = 1073741824, STOP = 4194304;
   const RUNNING = 1152, HELD = 4224;
-  const PHASE_ORDER = ['Prod', 'ProdCream', 'ProdCirc', 'ProdCh', 'WCirc', 'Ster', 'Hiber', 'Cool', 'PrTest', 'QA', 'Maint', 'Common'];
+  const PHASE_ORDER = ['Prod', 'ProdCream', 'ProdCirc', 'ProdCh', 'WCirc', 'Ster', 'CIP', 'Hiber', 'Cool', 'PrTest', 'QA', 'Maint', 'Common'];
 
   document.head.append(Object.assign(document.createElement('style'), { textContent: `
   .fp { max-width:calc(100% - 20px); }
@@ -70,6 +71,8 @@
   @container (max-width:640px) { .ub, .ub.phases, .ub-lists { grid-template-columns:minmax(0,1fr); } }
   ` }));
 
+  const RELEASE = { get text() { return T('hmi.cip.release'); }, value: TOGGLE, allowedIn: [512], confirm: true };
+
   const ICONS = {
     play: 'M5 3l14 9-14 9z', pause: 'M5 3h5v18H5zM14 3h5v18h-5z', stop: 'M4 4h16v16H4z',
     reset: 'M12 5V1L6 6l6 5V8a5 5 0 1 1-5 5H4a8 8 0 1 0 8-8z',
@@ -106,11 +109,13 @@
   function phasesOf(obj, ctx, template, only) {
     const rank = p => { const i = PHASE_ORDER.indexOf(p); return i < 0 ? 99 : i; };
     return [...(ctx.objects?.values?.() || [])]
-      .filter(o => o.parent === obj && templates(o).includes(template || 'TP_Fase'))
+      .filter(o => (o.parent === obj || o.name === obj) && templates(o).includes(template || 'TP_Fase'))
       .map(o => { const key = o.name.startsWith(obj + '_') ? o.name.slice(obj.length + 1) : o.name; return { object: o.name, key, text: L(o, 'description') || key }; })
       .filter(p => !only?.length || only.includes(p.key))
       .sort((a, b) => rank(a.key) - rank(b.key) || natural(a.key, b.key));
   }
+  // A CIP circuit that waits for its station or has it. Starting it again would give the request back.
+  const requested = (object, ctx) => ['Queued', 'Selected'].some(a => yes(ctx.value(tagOf(object, a))?.v));
   // The object, everything below it and its transfers, for the alarm list.
   function below(obj, ctx) {
     const out = new Set([obj]);
@@ -130,11 +135,13 @@
     }
   }
   // What last changed the state of a phase. The catalogue falls back to general step texts; those are not reasons.
-  function reasonText(v, ctx) {
-    const n = Number(v); if (!n || !ctx.stepText) return '';
-    const t = ctx.stepText('TextID', n);
-    return t && t !== ctx.stepText('', n) ? t : String(n);
+  const reasonText = (v, ctx) => { const n = Number(v); return n ? textOf('TextID', n, ctx) || String(n) : ''; };
+  function textOf(scope, n, ctx) {
+    const t = ctx.stepText?.(scope, n);
+    return t && t !== ctx.stepText('', n) ? t : '';
   }
+
+  H.unit = { phasesOf, requested, textOf, can, yes, setText, setIcon };
 
   // ---------------------------------------------------------------- batch table
   H.CONTROLS.batchtable = (body, c, obj, ctx, { h, updaters }) => {
@@ -204,9 +211,9 @@
       const ul = h('div', 'ub-list', undefined, col);
       if (!phases.length) h('div', 'fp-note', T('hmi.unit.no_phases'), ul);
       for (const it of phases) {
-        const x = Object.assign({ cmd: 'C', kind: 'phase' }, it), row = item(ul, x);
+        const x = Object.assign({ cmd: 'C', kind: 'phase', cip: templates(ctx.objects?.get?.(it.object)).includes('TP_CIP') }, it), row = item(ul, x);
         const go = cm => () => { const m = cm(row.state); if (m) sendPhase(x, m); };
-        row.btns = [[() => row.play, 'play'], [() => command(262144), 'pause'], [() => command(STOP), 'stop']].map(([cm, icon]) => [button(row.r, icon, '', go(cm)), cm]);
+        row.btns = [[() => row.play, 'play'], [() => command(262144), 'pause'], [() => x.cip && row.state === 512 && requested(x.object, ctx) ? RELEASE : command(STOP), 'stop']].map(([cm, icon]) => [button(row.r, icon, '', go(cm)), cm]);
         rows.push(row);
       }
     };
@@ -225,7 +232,7 @@
     const whyLine = h('div', 'fp-note', '', cond); cmds.after(whyLine);
 
     const val = (o, a) => ctx.value(tagOf(o, a))?.v;
-    const allowed = (x, m, state) => !!m && (m.allowedIn || []).includes(state) && !(m.interlocked && val(x.object, 'IL') !== false) && can(ctx, tagOf(x.object, x.cmd), m.value);
+    const allowed = (x, m, state) => !!m && !(x.cip && m.value === 65536 && (requested(x.object, ctx) || !val(x.object, 'Program'))) && (m.allowedIn || []).includes(state) && !(m.interlocked && val(x.object, 'IL') !== false) && can(ctx, tagOf(x.object, x.cmd), m.value);
     const stateName = s => { const f = H.TP_STATES.find(y => y.value === Number(s)); return f ? L(f, 'text') : s === undefined || s === null ? '–' : String(s); };
 
     function updateRow(row) {
@@ -237,7 +244,8 @@
         r.classList.toggle('run', s === RUNNING); r.classList.toggle('fault', yes(v('RF')) || s === 8192);
         setText(ic, s === RUNNING ? '▶' : s === HELD ? '❚❚' : s === 2048 ? '✓' : s === 8192 || s === 16384 ? '■' : yes(v('IL')) ? '⛔' : '');
         const st = step === undefined || step === null ? '' : ctx.stepText?.(x.object, step) || (Number(step) ? String(step) : '');
-        setText(sub, [stateName(v('State')), s === RUNNING || s === HELD ? st : ''].filter(Boolean).join(' · '));
+        const wait = x.cip && s === 512 && requested(x.object, ctx) ? T(yes(v('Selected')) ? 'hmi.cip.selected' : 'hmi.cip.queued', { place: v('QueuePlace') || '–' }) : '';
+        setText(sub, [wait || stateName(v('State')), s === RUNNING || s === HELD ? st : ''].filter(Boolean).join(' · '));
         // After a stop the first button resets the phase.
         const reset = command(131072), needsReset = reset.allowedIn.includes(s);
         if (needsReset) row.play = reset;
@@ -445,6 +453,7 @@
           { when: [], text: 'Empty', text_i18n: { nl: 'Leeg' } }] },
       ]),
       tab('Phases', 'Fases', [{ id: 'c7', type: 'unitboard' }]),
+      tab('CIP', 'CIP', [{ id: 'c13', type: 'cip' }, { id: 'c14', type: 'unitboard', phaseTemplate: 'TP_CIP' }]),
       tab('Parameters', 'Parameters', [{ id: 'c8', type: 'parameters', object: '{object}_Par' }]),
       tab('Alarms', 'Alarmen', [{ id: 'c9', type: 'alarms', children: true }]),
       tab('Notes', 'Notities', [{ id: 'c10', type: 'notes' }]),
@@ -454,7 +463,7 @@
   };
 
   // ---------------------------------------------------------------- editor: names, start values and fields
-  H.UNIT_CONTROLS = () => [['batchtable', T('hmie.unit.batchtable')], ['unitboard', T('hmie.unit.unitboard')], ['parameters', T('hmie.unit.parameters')], ['notes', T('hmie.unit.notes')], ['synoptic', T('hmie.unit.synoptic')]];
+  H.UNIT_CONTROLS = () => [['batchtable', T('hmie.unit.batchtable')], ['unitboard', T('hmie.unit.unitboard')], ['cip', T('hmie.unit.cip')], ['parameters', T('hmie.unit.parameters')], ['notes', T('hmie.unit.notes')], ['synoptic', T('hmie.unit.synoptic')]];
   H.newUnitControl = type => {
     const all = H.BUILTIN_FACEPLATES['TP Unit'], c = all.header.concat(...all.sections.map(s => s.controls)).find(x => x.type === type);
     return c && JSON.parse(JSON.stringify(c));

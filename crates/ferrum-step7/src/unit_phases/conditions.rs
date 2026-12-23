@@ -16,6 +16,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use super::cip::Circuits;
+
 /// Path of a condition list or command: `(DB name, member path)`.
 pub type Path = (String, String);
 
@@ -27,10 +29,12 @@ pub struct Conditions {
     slots: HashMap<Path, BTreeMap<u32, String>>,
     /// Phase command -> interlock list and running-fault list.
     phases: HashMap<Path, (Option<Path>, Option<Path>)>,
+    /// CIP circuits, which are found in the same pass.
+    pub(super) circuits: Circuits,
 }
 
 /// `"DB name".member.path` -> (DB name, member path).
-fn operand(s: &str) -> Option<Path> {
+pub(super) fn operand(s: &str) -> Option<Path> {
     let (db, path) = s.trim().strip_prefix('"')?.split_once("\".")?;
     let path = path.trim_end_matches([',', ';', ')', ' ']);
     (!path.is_empty()).then(|| (db.to_string(), path.replace('"', "")))
@@ -55,6 +59,7 @@ impl Conditions {
         let mut call: Option<Vec<(String, String)>> = None;
         for raw in text.lines() {
             let line = raw.trim();
+            self.circuits.line(line);
             if line.starts_with("DATA_BLOCK") {
                 in_ids = line == "DATA_BLOCK \"TextID\"";
                 continue;
@@ -119,6 +124,7 @@ impl Conditions {
     }
 
     fn call(&mut self, args: &[(String, String)]) {
+        self.circuits.call(args);
         let get = |k: &str| {
             args.iter()
                 .find(|(a, _)| a == k)

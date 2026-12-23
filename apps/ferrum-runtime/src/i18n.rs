@@ -324,6 +324,7 @@ mod tests {
             ("trend-objects.js", include_str!("../web/trend-objects.js")),
             ("hmi.html", include_str!("../web/hmi.html")),
             ("hmi-nav.js", include_str!("../web/hmi-nav.js")),
+            ("hmi-cip.js", include_str!("../web/hmi-cip.js")),
             ("hmi-edit.html", include_str!("../web/hmi-edit.html")),
             (
                 "hmi-edit-shell.js",
