@@ -67,6 +67,52 @@ pub fn parse_source(text: &str) -> Source {
     Source::Reference(s.to_string())
 }
 
+/// `me.Status.03`: bit 3 of attribute `Status` of the same object. Returns the attribute
+/// and the bit number.
+pub fn bit_reference(text: &str) -> Option<(String, u8)> {
+    let rest = text
+        .trim()
+        .strip_prefix("me.")
+        .or_else(|| text.trim().strip_prefix("Me."))?;
+    let (attr, bit) = rest.rsplit_once('.')?;
+    if attr.is_empty()
+        || attr.contains('.')
+        || bit.is_empty()
+        || !bit.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let n: u8 = bit.parse().ok()?;
+    (n < 32).then(|| (attr.to_string(), n))
+}
+
+impl IoRef {
+    /// Bit `n` of an integer in PLC memory, counted from the least significant bit as
+    /// AVEVA does. S7 stores the most significant byte first, so bit 3 of the DINT at
+    /// `DBD10` is `DBX13.3`.
+    pub fn bit(&self, n: u8) -> Option<IoRef> {
+        let size = match self.address.data_type {
+            DataType::Byte | DataType::Char => 1,
+            DataType::Word | DataType::Int => 2,
+            DataType::DWord | DataType::DInt => 4,
+            _ => return None,
+        };
+        let n = u32::from(n);
+        if n >= size * 8 {
+            return None;
+        }
+        let mut address = self.address.clone();
+        address.start = self.address.start + size - 1 - n / 8;
+        address.bit = (n % 8) as u8;
+        address.data_type = DataType::Bool;
+        Some(IoRef {
+            address,
+            typed: true,
+            ..self.clone()
+        })
+    }
+}
+
 /// Parse one PLC item. Returns the address and whether its type was explicit.
 pub fn parse_item(text: &str) -> Option<(S7Address, bool)> {
     let mut up: String = text

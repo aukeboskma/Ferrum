@@ -100,6 +100,9 @@ pub struct Report {
     pub missing_containers: Vec<(String, usize)>,
     /// AVEVA templates with exactly the same attributes, that could be one Skipper template.
     pub merge_suggestions: Vec<MergeSuggestion>,
+    /// DI objects that look like several connections to one PLC (`PLC1_Slow1`,
+    /// `PLC1_Slow3`): map them to one Skipper PLC.
+    pub same_plc: Vec<MergeSuggestion>,
     /// Step texts found in string arrays (`StepNum_Steps`); scope is a Skipper template
     /// or, where an instance has other texts, that instance.
     pub step_texts: Vec<StepTextHint>,
@@ -244,7 +247,7 @@ const MAX_DB_GROUPS: usize = 3;
 
 /// Settings Skipper has no equivalent for. Most are defaults; [`Notes`] counts the ones
 /// that are switched on.
-const IGNORED_PROPS: [&str; 33] = [
+const IGNORED_PROPS: [&str; 39] = [
     "HasStatistics",
     "AlarmShelveCmd",
     "Alarm.TimeDeadband",
@@ -278,6 +281,23 @@ const IGNORED_PROPS: [&str; 33] = [
     "Acked.OutputEveryScan",
     "Acked.InvertValue",
     "UseOffOnMsg",
+    "TrendHi.InputSource",
+    "TrendLo.InputSource",
+    "EngUnitsMax.EngUnits",
+    "EngUnitsMin.EngUnits",
+    "TrendHi.Deadband",
+    "TrendLo.Deadband",
+];
+
+/// Settings of an attribute that AVEVA can link to another attribute
+/// (`EUValue.TrendHi.InputSource = me.MaxEU`).
+const LINKED_SETTINGS: [&str; 6] = [
+    "TrendHi",
+    "TrendLo",
+    "EngUnitsMax",
+    "EngUnitsMin",
+    "RawMax",
+    "RawMin",
 ];
 
 /// Counts of AVEVA settings that are in use but have no Skipper equivalent.
@@ -634,6 +654,8 @@ struct Vals {
     out_differs: bool,
     reference: bool,
     has_output: bool,
+    /// The address is a bit of this attribute (`me.Status.03`).
+    bit_of: Option<String>,
     historize: bool,
     deadband: Option<f64>,
     unit: Option<String>,
@@ -1105,7 +1127,13 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                         let al = a.to_ascii_lowercase();
                         // `X.Input.InputSource` must not also yield `X.Input`; an alarm's
                         // acknowledge write-back (`X.Acked.OutputDest`) is no attribute.
+                        // `EUValue.TrendHi.InputSource`: a setting of `EUValue` linked to
+                        // another attribute, no attribute of its own.
+                        let setting = a.rsplit_once('.').is_some_and(|(_, last)| {
+                            LINKED_SETTINGS.iter().any(|x| x.eq_ignore_ascii_case(last))
+                        });
                         if !a.is_empty()
+                            && !setting
                             && !(suf == &"InputSource" && al.ends_with(".input"))
                             && !(suf == &"OutputDest" && al.ends_with(".output"))
                             && !al.ends_with(".acked")
@@ -1179,6 +1207,10 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
             mx: Option<String>,
             vals: Vec<Vals>,
         }
+        let script_areas: Vec<Vec<ScriptArea>> = insts
+            .iter()
+            .map(|(r, k)| script_areas(&all_cols[*k], r.row, &attr_names, &col_types))
+            .collect();
         let mut notes = Notes::default();
         let mut attrs: Vec<AttrData> = Vec::new();
         let mut skipper_names = BTreeSet::new();
@@ -1191,6 +1223,7 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
             if def.as_ref().is_some_and(|d| d.is_array) {
                 for c in &all_cols {
                     mark_prefix(c, a);
+                    c.find_top(a);
                 }
                 let texts = step_texts(a, mx.as_deref(), &insts, &all_cols, tname);
                 if !texts.is_empty() && !tr.step_text_arrays.is_empty() {
@@ -1219,9 +1252,20 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                 let (cols, row) = (&all_cols[*k], r.row);
                 // The top-level value column itself is the attribute.
                 cols.find_top(a);
-                let input = item::parse_source(cols.get(row, a, &IO_IN));
+                let mut input = item::parse_source(cols.get(row, a, &IO_IN));
                 let output = item::parse_source(cols.get(row, a, &IO_OUT));
                 let mut v = Vals::default();
+                // `me.Status.03`: a bit of another attribute that reads the PLC.
+                if let Source::Reference(r) = &input {
+                    if let Some((of, n)) = item::bit_reference(r) {
+                        if let Source::Io(base) = item::parse_source(cols.get(row, &of, &IO_IN)) {
+                            if let Some(bit) = base.bit(n) {
+                                v.bit_of = Some(of);
+                                input = Source::Io(bit);
+                            }
+                        }
+                    }
+                }
                 v.has_output = matches!(output, Source::Io(_));
                 v.reference =
                     matches!(input, Source::Reference(_)) || matches!(output, Source::Reference(_));
@@ -1434,6 +1478,8 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
         let mut overrides: Vec<BTreeMap<String, AttributeOverride>> = vec![BTreeMap::new(); n];
         let mut groups_used = 0usize;
         let mut memory = 0usize;
+        let mut script_written: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let (mut bit_attrs, mut alarm_without_io) = (Vec::new(), Vec::new());
         for (a, dt) in &attrs {
             let mut attr = Attribute::new(a.skipper.clone(), *dt);
             let writable = a.vals.iter().any(|v| v.has_output)
@@ -1441,8 +1487,34 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                     d.extensions.iter().any(|e| e.contains("output"))
                         || (d.writeable && d.operate && a.vals.iter().all(|v| v.io.is_none()))
                 });
-            if writable {
+            // Written by the AVEVA scripts through an address string (`IOAdr_Parameter`).
+            let by_script: BTreeSet<&str> = a
+                .vals
+                .iter()
+                .zip(&script_areas)
+                .filter_map(|(v, areas)| {
+                    let io = v.io.as_ref()?;
+                    areas
+                        .iter()
+                        .find(|x| x.contains(io))
+                        .map(|x| x.name.as_str())
+                })
+                .collect();
+            if writable || !by_script.is_empty() {
                 attr.access = Access::ReadWrite;
+            }
+            for name in &by_script {
+                script_written
+                    .entry(name.to_string())
+                    .or_default()
+                    .push(a.skipper.clone());
+            }
+            if a.vals.iter().any(|v| v.bit_of.is_some()) {
+                bit_attrs.push(a.skipper.clone());
+            }
+            if a.vals.iter().all(|v| v.io.is_none()) && a.vals.iter().any(|v| !v.alarms.is_empty())
+            {
+                alarm_without_io.push(a.skipper.clone());
             }
             if a.vals.iter().any(|v| v.out_differs) {
                 tr.separate_feedback.push(a.skipper.clone());
@@ -1606,6 +1678,24 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
         tr.memory_attributes = memory;
         tr.attributes = template.attributes.len();
         tr.notes = notes.into_lines();
+        if !bit_attrs.is_empty() {
+            tr.notes.push(format!(
+                "read as a bit of another attribute (`me.Status.03`): {}",
+                bit_attrs.join(", ")
+            ));
+        }
+        for (area, names) in &script_written {
+            tr.notes.push(format!(
+                "writable, because the AVEVA scripts write this area through `{area}`: {}",
+                names.join(", ")
+            ));
+        }
+        if !alarm_without_io.is_empty() {
+            tr.notes.push(format!(
+                "alarm on an attribute without PLC address (set by a script in AVEVA): {}",
+                alarm_without_io.join(", ")
+            ));
+        }
 
         // Unused columns.
         for (s, cols) in secs.iter().zip(&all_cols) {
@@ -1721,6 +1811,7 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
         }
     }
     rep.di_objects = di.into_values().collect();
+    rep.same_plc = same_plc(&rep.di_objects, &opts.devices);
 
     // 6. Tag convention: equipment only, not areas or contained objects.
     let area_like: BTreeSet<&str> = conv
@@ -1792,6 +1883,79 @@ fn step_texts(
         }
     }
     out
+}
+
+/// A PLC area an object's scripts write to, named by a string attribute such as
+/// `IOAdr_Parameter = PLC1.Slow.DB30,DINT120`: every attribute in that DB from that
+/// byte on. Status areas (`IOAdr_Status`) are only read.
+struct ScriptArea {
+    name: String,
+    db: u16,
+    start: u32,
+}
+
+impl ScriptArea {
+    fn contains(&self, io: &IoRef) -> bool {
+        io.address.area == skipper_s7::Area::DataBlock
+            && io.address.db == self.db
+            && io.address.start >= self.start
+    }
+}
+
+fn script_areas(
+    cols: &Cols,
+    row: &Row,
+    attr_names: &BTreeSet<String>,
+    col_types: &BTreeMap<String, String>,
+) -> Vec<ScriptArea> {
+    let mut out = Vec::new();
+    for a in attr_names {
+        let lc = a.to_ascii_lowercase();
+        let is_addr = lc.starts_with("ioadr_") || lc.starts_with("ioaddr_");
+        let is_string = col_types
+            .get(a)
+            .is_some_and(|t| t.eq_ignore_ascii_case("MxString"));
+        if !is_addr || !is_string || lc.contains("status") {
+            continue;
+        }
+        if let Source::Io(io) = item::parse_source(cols.top(row, a)) {
+            if io.address.area == skipper_s7::Area::DataBlock {
+                out.push(ScriptArea {
+                    name: a.clone(),
+                    db: io.address.db,
+                    start: io.address.start,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// `PLC1_Slow1`, `PLC1_Slow3` -> `PLC1`: AVEVA often has one DI object per scan
+/// rate or area for the same PLC. Only DI objects not mapped yet are grouped.
+fn same_plc(di: &[DiObject], mapped: &BTreeMap<String, DeviceMap>) -> Vec<MergeSuggestion> {
+    let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for d in di.iter().filter(|d| !mapped.contains_key(&d.name)) {
+        let Some((base, suffix)) = d.name.rsplit_once('_') else {
+            continue;
+        };
+        let letters = suffix.trim_end_matches(|c: char| c.is_ascii_digit());
+        if base.is_empty()
+            || letters.is_empty()
+            || !letters.chars().all(|c| c.is_ascii_alphabetic())
+        {
+            continue;
+        }
+        groups
+            .entry(base.to_string())
+            .or_default()
+            .push(d.name.clone());
+    }
+    groups
+        .into_iter()
+        .filter(|(_, v)| v.len() > 1)
+        .map(|(name, templates)| MergeSuggestion { templates, name })
+        .collect()
 }
 
 fn mark_prefix(cols: &Cols, attr: &str) {

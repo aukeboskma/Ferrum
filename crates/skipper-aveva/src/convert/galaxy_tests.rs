@@ -221,3 +221,118 @@ fn merging_by_template_names() {
         "40"
     );
 }
+
+/// A control module as the plant library builds them: command word, status word and
+/// parameters in three DBs, named by address strings the scripts use; status bits read as
+/// `me.Status.03`.
+fn control_module_file() -> Vec<u8> {
+    let text = format!(
+        "; Created on: 1-1-2030 from Galaxy: Demo\n\
+         :TEMPLATE=$CM_Valve\n\
+         :{FIXED},IOAdr_Control(MxString),IOAdr_Parameter(MxString),IOAdr_Status(MxString),Control(MxInteger),Control.InputSource(MxReferenceType),Control.OutputDest(MxReferenceType),Status(MxInteger),Status.InputSource(MxReferenceType),Active(MxBoolean),Active.InputSource(MxReferenceType),Active.ValueDeadBand(MxFloat),Config(MxInteger),Config.InputSource(MxReferenceType),Delay(MxInteger),Delay.InputSource(MxReferenceType),EUValue(MxFloat),EUValue.InputSource(MxReferenceType),EUValue.TrendHi.InputSource(MxReferenceType),EUValue.TrendHi.Deadband(MxDouble),MaxEU(MxFloat),MaxEU.InputSource(MxReferenceType),Symbol(MxBoolean[]),Alm_Faulted(MxBoolean),Alm_Faulted.Priority(MxInteger),Alm_Faulted.Category(MxQualifiedEnum),Alm_Faulted.ActiveAlarmState(MxBoolean)\n"
+    );
+    let mut text = text;
+    for (tag, n) in [("PV100101", 0u32), ("PV100102", 1)] {
+        let (c, st, p) = (20 + 2 * n, 40 + 4 * n, 60 + 16 * n);
+        text.push_str(&format!(
+            "{tag},Hall1,Default,,,,PLC1.Slow,,0,,{EMPTY_DEFS},\
+             \"PLC1.Slow.DB11,DINT{c}\",\"PLC1.Slow.DB13,DINT{p}\",\"PLC1.Slow.DB12,DINT{st}\",\
+             0,\"PLC1.Slow.DB11,INT{c}\",---,\
+             0,\"PLC1.Slow.DB12,DINT{st}\",\
+             false,me.Status.03,\"0,0\",\
+             0,\"PLC1.Slow.DB13,DINT{p}\",\
+             0,\"PLC1.Slow.DB13,INT{}\",\
+             0,\"PLC1.Slow.DB12,REAL{}\",me.MaxEU,\"0,0\",\
+             0,\"PLC1.Slow.DB13,REAL{}\",\
+             \"false,false\",false,250,Discrete,true\n",
+            p + 4,
+            st + 4,
+            p + 8
+        ));
+    }
+    utf16(&text)
+}
+
+#[test]
+fn control_module_bits_and_script_areas() {
+    let f = control_module_file();
+    let dump = parse_many(&[&f]).unwrap_or_else(|e| panic!("{e}"));
+    let c = convert(&dump, &Options::default());
+    let t = tpl(&c, "CM_Valve");
+    let attr = |n: &str| {
+        t.attributes
+            .iter()
+            .find(|a| a.name == n)
+            .unwrap_or_else(|| panic!("attribute {n}"))
+    };
+    // Bit 3 of the DINT at DBD{base}: the least significant byte comes last.
+    let active = attr("Active");
+    assert_eq!(active.data_type, DataType::Bool);
+    let status_io = attr("Status").io.clone().unwrap_or_default();
+    let (db_param, base_param) = status_io
+        .trim_start_matches("DB{")
+        .split_once("}.DBD{")
+        .map(|(d, b)| (d.to_string(), b.trim_end_matches('}').to_string()))
+        .unwrap_or_default();
+    assert_eq!(
+        active.io.as_deref(),
+        Some(format!("DB{{{db_param}}}.DBX{{{base_param}+3}}.3").as_str())
+    );
+    // Command word and parameters are written by the scripts; the status is only read.
+    assert_eq!(attr("Control").access, Access::ReadWrite);
+    assert_eq!(attr("Config").access, Access::ReadWrite);
+    assert_eq!(attr("Delay").access, Access::ReadWrite);
+    assert_eq!(attr("MaxEU").access, Access::ReadWrite);
+    assert_eq!(attr("Status").access, Access::Read);
+    assert_eq!(attr("EUValue").access, Access::Read);
+    // A linked trend limit is no attribute.
+    assert!(t.attributes.iter().all(|a| !a.name.starts_with("EUValue_")));
+    assert_eq!(attr("Alm_Faulted").alarms.len(), 1);
+
+    let tr = &c
+        .report
+        .templates
+        .iter()
+        .find(|x| x.skipper == "CM_Valve")
+        .expect("report");
+    assert!(tr.unmapped_columns.is_empty(), "{:?}", tr.unmapped_columns);
+    assert_eq!(tr.db_groups, 3);
+    let notes = tr.notes.join("\n");
+    assert!(notes.contains("me.Status.03"), "{notes}");
+    assert!(notes.contains("IOAdr_Parameter"), "{notes}");
+    assert!(!notes.contains("IOAdr_Status"), "{notes}");
+    assert!(notes.contains("Alm_Faulted"), "{notes}");
+    assert_eq!(inst(&c, "PV100102").device.as_deref(), Some("PLC1"));
+}
+
+#[test]
+fn several_di_objects_for_one_plc() {
+    let di = |name: &str| DiObject {
+        name: name.into(),
+        device: name.into(),
+        scan_groups: vec!["Slow".into()],
+        instances: 1,
+        tags: 1,
+    };
+    let list = [
+        di("PLC1_Slow1"),
+        di("PLC1_Slow3"),
+        di("PLC2b"),
+        di("PLC3_Fast"),
+    ];
+    let s = same_plc(&list, &BTreeMap::new());
+    assert_eq!(s.len(), 1);
+    assert_eq!(s[0].name, "PLC1");
+    assert_eq!(s[0].templates, vec!["PLC1_Slow1", "PLC1_Slow3"]);
+    let mut mapped = BTreeMap::new();
+    mapped.insert(
+        "PLC1_Slow1".to_string(),
+        DeviceMap {
+            name: "PLC1".into(),
+            address: None,
+            rack: 0,
+            slot: 2,
+        },
+    );
+    assert!(same_plc(&list, &mapped).is_empty());
+}

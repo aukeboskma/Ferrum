@@ -1037,6 +1037,13 @@ fn aveva(
             scopes.len()
         );
     }
+    for m in &r.same_plc {
+        println!(
+            "  probably one PLC `{}` (map them in --options devices): {}",
+            m.name,
+            m.templates.join(", ")
+        );
+    }
     for m in &r.merge_suggestions {
         println!(
             "  same attributes, could be one template `{}`: {}",

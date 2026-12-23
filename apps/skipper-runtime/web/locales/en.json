@@ -532,6 +532,7 @@
       "merge_btn": "Merge as {name}",
       "plcs": "PLCs",
       "plcs_help": "Each AVEVA DI object (PLC connection) becomes a Skipper PLC. Pick an existing one or give a new name and IP address.",
+      "same_plc_btn": "Map to one PLC {name}",
       "col": {
         "di": "DI object",
         "skipper": "Skipper template",
