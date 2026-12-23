@@ -317,6 +317,7 @@ mod tests {
                 "environments.html",
                 include_str!("../web/environments.html"),
             ),
+            ("diagnostics.html", include_str!("../web/diagnostics.html")),
             ("environment.js", include_str!("../web/environment.js")),
             ("trend.html", include_str!("../web/trend.html")),
             ("trend-embed.js", include_str!("../web/trend-embed.js")),
@@ -352,6 +353,10 @@ mod tests {
             ("login.html", include_str!("../web/login.html")),
             ("operate.js", include_str!("../web/operate.js")),
             ("eng-operate.js", include_str!("../web/eng-operate.js")),
+            (
+                "parameter-sets.html",
+                include_str!("../web/parameter-sets.html"),
+            ),
             ("parameters.html", include_str!("../web/parameters.html")),
             ("rights.html", include_str!("../web/rights.html")),
             ("session.js", include_str!("../web/session.js")),

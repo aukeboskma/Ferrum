@@ -212,3 +212,36 @@ async fn many_tags_are_batched_into_few_jobs() {
     assert!(status.jobs / status.cycles.max(1) <= 5, "{status:?}");
     driver.shutdown().await;
 }
+
+#[tokio::test]
+async fn diagnostics_refresh_for_unchanged_values() {
+    let memory = DataStore::new();
+    memory.write_bytes(10, 0, &[0, 7]);
+    let addr = start_plc("127.0.0.1:0", memory).await;
+    let driver = S7Driver::spawn(config(addr, &[("P.SP", "DB10.DBW0:INT")]));
+    let mut status = driver.status();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        let mut first = None;
+        loop {
+            status.changed().await.expect("status");
+            let s = status.borrow().clone();
+            let Some(group) = s.scan_groups.first() else {
+                continue;
+            };
+            if let Some(ts) = group.last_good {
+                if let Some(before) = first {
+                    if ts > before {
+                        assert_eq!(group.requested_interval_ms, 50);
+                        assert!(group.actual_interval_ms.is_some());
+                        break;
+                    }
+                } else {
+                    first = Some(ts);
+                }
+            }
+        }
+    })
+    .await
+    .expect("successful scans");
+    driver.shutdown().await;
+}

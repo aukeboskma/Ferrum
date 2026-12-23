@@ -1,0 +1,153 @@
+{
+  "devices": [
+    {
+      "name": "PLC1",
+      "kind": "s7",
+      "address": "127.0.0.1:10103",
+      "rack": 0,
+      "slot": 2,
+      "scan_groups": {
+        "default": 1000,
+        "fast": 500
+      }
+    },
+    {
+      "name": "PLC2",
+      "kind": "s7",
+      "address": "127.0.0.1:10104",
+      "rack": 0,
+      "slot": 2,
+      "scan_groups": {
+        "default": 1000,
+        "fast": 500
+      }
+    }
+  ],
+  "templates": [
+    {
+      "name": "TP_Tank",
+      "level": "unit",
+      "parameters": [
+        "db"
+      ],
+      "attributes": [
+        {
+          "name": "Counter",
+          "data_type": "D_INT",
+          "io": "DB{db}.DBD0",
+          "historize": true,
+          "scan_group": "fast",
+          "description": "Counts every half second"
+        },
+        {
+          "name": "Level",
+          "data_type": "REAL",
+          "io": "DB{db}.DBD4",
+          "unit": "%",
+          "historize": true,
+          "role": "analog",
+          "alarms": [
+            {
+              "name": "HI",
+              "condition": {
+                "op": "above",
+                "limit": 40
+              },
+              "priority": 2,
+              "deadband": 1,
+              "message": "Level high: {value} %"
+            }
+          ]
+        },
+        {
+          "name": "Temp",
+          "data_type": "REAL",
+          "io": "DB{db}.DBD8",
+          "unit": "°C",
+          "historize": true,
+          "role": "analog"
+        },
+        {
+          "name": "Volume",
+          "data_type": "REAL",
+          "io": "DB{db}.DBD12",
+          "unit": "l"
+        },
+        {
+          "name": "Fill_State",
+          "data_type": "INT",
+          "io": "DB{db}.DBW16",
+          "historize": true
+        },
+        {
+          "name": "Fill_C",
+          "data_type": "D_INT",
+          "io": "DB{db}.DBD18",
+          "access": "read_write"
+        },
+        {
+          "name": "Empt_State",
+          "data_type": "INT",
+          "io": "DB{db}.DBW22",
+          "historize": true
+        },
+        {
+          "name": "Empt_C",
+          "data_type": "D_INT",
+          "io": "DB{db}.DBD24",
+          "access": "read_write"
+        }
+      ]
+    }
+  ],
+  "instances": [
+    {
+      "name": "TA100100",
+      "template": "TP_Tank",
+      "device": "PLC1",
+      "parameters": {
+        "db": "101"
+      }
+    },
+    {
+      "name": "TA100200",
+      "template": "TP_Tank",
+      "device": "PLC1",
+      "parameters": {
+        "db": "102"
+      }
+    },
+    {
+      "name": "TA100300",
+      "template": "TP_Tank",
+      "device": "PLC1",
+      "parameters": {
+        "db": "103"
+      }
+    },
+    {
+      "name": "TA200100",
+      "template": "TP_Tank",
+      "device": "PLC2",
+      "parameters": {
+        "db": "201"
+      }
+    },
+    {
+      "name": "TA200200",
+      "template": "TP_Tank",
+      "device": "PLC2",
+      "parameters": {
+        "db": "202"
+      }
+    },
+    {
+      "name": "TA200300",
+      "template": "TP_Tank",
+      "device": "PLC2",
+      "parameters": {
+        "db": "203"
+      }
+    }
+  ]
+}

@@ -45,6 +45,7 @@ after its first login, with its monitors as they stand on the desk. Click a moni
 | Shows | per pane: a process display, the alarms, a (shared) trend or the live values |
 | Chosen displays open on | a click on a button or tab in this pane opens the display in another pane or on another monitor |
 | Tabs to other displays | off: the pane keeps its display |
+| Header and footer | the standard screen layout, another one, or none; per pane |
 
 *Sound for unacknowledged alarms* plays on monitor 1 until the alarms up to that priority are
 acknowledged. After saving, the workstation follows within 15 seconds, without anybody there.
@@ -54,8 +55,8 @@ Monitors are numbered from left to right as they are placed in Windows (*Setting
 Display*); monitors above each other from top to bottom. Without a set-up monitor 1 shows the
 start display, 2 the alarms and 3 the trend.
 
-A display pane with *Tabs to other displays* on shows the fixed header and footer of the standard
-[screen layout](screen-layout.md), if there is one.
+A display pane with *Tabs to other displays* on shows the fixed header and footer of a
+[screen layout](screen-layout.md): the standard one, or the one chosen at *Header and footer*.
 
 ## Resolutions
 

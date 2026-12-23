@@ -139,6 +139,7 @@
 <script src="/operate.js"></script>
 <script src="/trend-embed.js"></script>
 <script src="/hmi/render.js"></script>
+<script src="/hmi/live.js"></script>
 <script src="/hmi/symbols.js"></script>
 <script src="/hmi/symbols-pm.js"></script>
 <script src="/hmi/pipes.js"></script>
@@ -382,16 +383,21 @@ function setAlarms(list, objs) {
   view?.redrawObjects(changed); FerrumLayout.redraw();
   openFps.forEach(f => f.view.update());
 }
+function showNode() {
+  $('#meta').textContent = `node ${info.node}${info.role && info.role !== 'single' ? ` (${T(info.role === 'active' ? 'node.active' : 'node.standby')})` : ''} · v${info.version}`;
+}
 function connect() {
-  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws?alarms=false');
   let pending = new Set(), timer = null;
+  const redraw = () => { view?.redrawAll(); FerrumLayout.redraw(); openFps.forEach(f => f.view.update()); };
   const flush = () => { timer = null; const t = pending; pending = new Set(); view?.redraw(t); FerrumLayout.redraw(t); openFps.forEach(f => f.view.update()); };
-  ws.onmessage = ev => {
-    const m = JSON.parse(ev.data);
-    if (m.snapshot) { values.clear(); m.snapshot.forEach(s => values.set(s.tag, s)); view?.redrawAll(); FerrumLayout.redraw(); openFps.forEach(f => f.view.update()); }
+  H.live.connect(m => {
+    if (m.snapshot) { clearTimeout(timer); timer = null; pending.clear(); values.clear(); m.snapshot.forEach(s => values.set(s.tag, s)); redraw(); showNode(); }
     if (m.updates) { m.updates.forEach(s => { values.set(s.tag, s); pending.add(s.tag); }); if (!timer) timer = setTimeout(flush, 100); }
-  };
-  ws.onclose = () => { $('#meta').textContent = T('live.reconnecting'); setTimeout(() => { connect(); }, 2000); };
+  }, () => {
+    clearTimeout(timer); timer = null; pending.clear();
+    for (const [tag, sample] of values) values.set(tag, { ...sample, good: false, q: 'bad: disconnected' });
+    redraw(); $('#meta').textContent = T('live.reconnecting');
+  }, error => toast(error));
 }
 
 FerrumAlarms.onChange(ev => setAlarms(FerrumAlarms.active(), ev.objects));
@@ -399,8 +405,7 @@ window.onAlarmObject = obj => openFaceplate(obj);
 
 async function start() {
   try {
-    info = await api('/api/info');
-    $('#meta').textContent = `node ${info.node}${info.role && info.role !== 'single' ? ` (${T(info.role === 'active' ? 'node.active' : 'node.standby')})` : ''} · v${info.version}`;
+    info = await api('/api/info'); showNode();
     $('#who').textContent = info.user; $('#nav-eng').hidden = !info.can_engineer; $('#nav-edit').hidden = !info.can_engineer;
     const [tl, ol, lst, lb] = await Promise.all([api('/api/tags'), api('/api/objects').catch(() => []), api('/api/hmi/list'), api('/api/hmi/library' + (preview ? '?drafts=1' : ''))]);
     tl.forEach(t => tags.set(t.name, t)); ol.forEach(o => objects.set(o.name, o));
