@@ -152,7 +152,7 @@
     const px = a.x !== undefined ? a.x : (cr.width - w) / 2, py = a.y !== undefined ? a.y : Math.max(10, (cr.height - hh) / 2 - 20);
     node.style.left = Math.max(10, Math.min(cr.width - w - 10, px)) + 'px'; node.style.top = Math.max(10, py) + 'px';
     node.style.zIndex = 11 + openFps.size;
-    const close = () => { node.remove(); openFps.delete(key); };
+    const close = () => { pview.release?.(); node.remove(); openFps.delete(key); };
     openFps.set(key, { node, view: { update: () => pview.redrawAll() } });
     x0.onclick = close;
     svg.addEventListener('click', ev2 => {

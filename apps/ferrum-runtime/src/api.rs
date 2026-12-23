@@ -90,6 +90,7 @@ impl TagInfo {
 pub struct Live {
     /// Every driver of this process talks to a simulated PLC. Fixed at start.
     pub simulation: bool,
+    pub diagnostics: crate::diagnostics::Metrics,
     pub values: RwLock<HashMap<Arc<str>, Sample>>,
     pub tags: RwLock<HashMap<String, TagInfo>>,
     pub drivers: RwLock<HashMap<String, S7Driver>>,
@@ -174,6 +175,7 @@ impl Live {
         let (alarm_tx, _) = broadcast::channel(1024);
         Arc::new(Live {
             simulation,
+            diagnostics: crate::diagnostics::Metrics::default(),
             alarms: std::sync::Mutex::new(AlarmEngine::new()),
             alarm_tx,
             alarm_feed: Default::default(),
@@ -339,6 +341,7 @@ pub fn router(state: St) -> Router {
     Router::new()
         .route("/", get(index))
         .route("/api/info", get(info))
+        .merge(crate::diagnostics::routes())
         .route("/api/tags", get(tags))
         .route("/api/values", get(values))
         .route("/api/ws", get(ws))
@@ -359,6 +362,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::hmi_object::routes())
         .merge(crate::ide::routes())
         .merge(crate::operate::routes())
+        .merge(crate::parameter_sets::routes())
         .merge(crate::parameters::routes())
         .merge(crate::rights::routes())
         .merge(crate::session::routes())
@@ -414,7 +418,7 @@ pub fn plain(v: &Value) -> serde_json::Value {
     }
 }
 
-fn sample_json(tag: &str, s: &Sample) -> serde_json::Value {
+pub(crate) fn sample_json(tag: &str, s: &Sample) -> serde_json::Value {
     json!({ "tag": tag, "v": s.value.as_ref().map(plain), "q": s.quality.to_string(), "good": s.quality.is_good(), "ts": s.timestamp })
 }
 
@@ -499,6 +503,9 @@ async fn values(State(st): State<St>, headers: HeaderMap) -> Response {
 struct WsQ {
     /// `alarms=false`: without the alarm list, for screens that follow `/api/alarms/ws`.
     alarms: Option<bool>,
+    /// `scoped=true`: only the tags the client asks for, see [`crate::live_stream`].
+    #[serde(default)]
+    scoped: bool,
 }
 
 async fn ws(
@@ -510,12 +517,18 @@ async fn ws(
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
+    if q.scoped {
+        return upgrade
+            .max_message_size(crate::live_stream::MAX_MESSAGE)
+            .on_upgrade(move |socket| crate::live_stream::serve(st, socket));
+    }
     upgrade.on_upgrade(move |socket| live_socket(st, socket, q.alarms.unwrap_or(true)))
 }
 
 /// Sends `{"snapshot":[...]}` first, then `{"updates":[...]}` at most every 100 ms and
 /// (with `alarms`) the whole alarm list at most every second.
 async fn live_socket(st: St, mut socket: WebSocket, alarms: bool) {
+    let _connection = crate::diagnostics::Connection::new(st.live.clone());
     let mut rx = st.live.tx.subscribe();
     let mut arx = st.live.alarm_tx.subscribe();
     let mut first = json!({ "snapshot": snapshot(&st.live) });

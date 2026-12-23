@@ -100,6 +100,7 @@ window.FerrumLayout = (() => {
   function put(r, name) {
     if (name === r.name) return;
     const d = name ? menus.get(name) : null;
+    r.view?.release?.();
     r.name = name; r.doc = d ? JSON.parse(JSON.stringify(d)) : null; r.view = null; r.svg.textContent = '';
     r.div.style.background = d?.background || '';
     if (!d) return;

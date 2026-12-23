@@ -55,7 +55,7 @@ impl HistorianConfig {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct HistorianStats {
     pub connected: bool,
     pub timescale: bool,

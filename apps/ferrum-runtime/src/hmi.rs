@@ -514,6 +514,7 @@ pub fn routes() -> Router<St> {
         .route("/hmi/edit", get(editor))
         .route("/hmi/pipes.js", get(pipes_js))
         .route("/hmi/render.js", get(render_js))
+        .route("/hmi/live.js", get(live_js))
         .route("/hmi/faceplates-cm.js", get(faceplates_cm_js))
         .route("/hmi/unit.js", get(unit_js))
         .route("/hmi/symbols.js", get(symbols_js))
@@ -580,6 +581,17 @@ async fn editor_shell_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/hmi-edit-shell.js"),
+    )
+        .into_response()
+}
+
+async fn live_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "application/javascript")],
+        include_str!("../web/hmi-live.js"),
     )
         .into_response()
 }
