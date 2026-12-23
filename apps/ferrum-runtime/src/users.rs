@@ -99,7 +99,8 @@ pub struct UserInfo {
     pub role: Role,
     pub language: Option<String>,
     pub enabled: bool,
-    /// `database` or `file` (emergency account from the runtime TOML, read-only).
+    /// `database`, `file` (emergency account from the runtime TOML, read-only) or `directory`
+    /// (Windows account that is logged in, see [`crate::directory`]).
     pub source: &'static str,
     pub changed_at: Option<DateTime<Utc>>,
     pub changed_by: Option<String>,
@@ -271,6 +272,18 @@ async fn get_users(State(st): State<St>, headers: HeaderMap) -> Response {
         None => Vec::new(),
     };
     out.extend(db);
+    let windows = st.auth.directory.members().into_iter();
+    out.extend(windows.map(|(name, m)| UserInfo {
+        name,
+        full_name: m.full_name,
+        role: m.role,
+        language: None,
+        enabled: true,
+        source: "directory",
+        changed_at: Some(m.checked_at),
+        changed_by: None,
+        password_changed_at: None,
+    }));
     Json(json!({
         "me": me,
         "users": out,
@@ -477,6 +490,9 @@ async fn own_password(
     };
     if st.auth.file_users().iter().any(|(n, _)| *n == me) {
         return bad("emergency accounts are changed in the runtime configuration file");
+    }
+    if !st.auth.is_own(&me) {
+        return bad("this is a Windows account; change the password in Windows");
     }
     if st.auth.verify(&me, &req.old).is_none() {
         st.audit

@@ -89,6 +89,7 @@
       <input id="q" type="search" data-i18n-ph="alarm.search" placeholder="Search tag or text" style="flex:1;min-width:140px">
       <button class="fa-btn" id="reset" data-i18n="alarm.reset">Clear filters</button>
       <button class="fa-btn" id="reload" hidden data-i18n="common.refresh">Refresh</button>
+      <button class="fa-btn" id="xlsx" hidden data-i18n="export.excel">Excel</button>
     </div>
     <div class="list" id="list"></div>
     <div class="hist" id="hist" hidden><table><thead id="occ-head"><tr><th data-i18n="alarm.col.number">No.</th><th data-i18n="alarm.col.prio">Prio</th><th data-i18n="alarm.col.object">Object</th><th data-i18n="alarm.col.message">Message</th><th data-i18n="alarm.col.raised">Raised</th><th data-i18n="alarm.col.acked">Acknowledged</th><th data-i18n="alarm.col.operator">Operator</th><th data-i18n="alarm.col.cleared">Gone</th><th data-i18n="alarm.col.active_for">Active for</th><th data-i18n="alarm.col.waited">Not ack. for</th></tr></thead><thead id="event-head"><tr><th data-i18n="alarm.col.prio">Prio</th><th data-i18n="alarm.col.time">Time</th><th data-i18n="alarm.col.object">Object</th><th data-i18n="alarm.col.message">Message</th><th data-i18n="alarm.col.event">Event</th><th data-i18n="alarm.col.value">Value</th><th data-i18n="alarm.col.by">By</th><th data-i18n="alarm.reason">Reason</th></tr></thead><tbody id="hist-rows"></tbody></table><div class="fa-empty" id="hist-empty" hidden data-i18n="alarm.no_history">Nothing in this period with these filters.</div></div>
@@ -97,6 +98,7 @@
 </main>
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/export.js"></script>
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
 <script src="/alarm-classes.js"></script>
@@ -247,7 +249,7 @@ function apply() {
   document.querySelectorAll('#per button').forEach(b => b.classList.toggle('on', b.dataset.v === st.per));
   $('#per').hidden = !history; $('#event').hidden = !history || st.per !== 'event'; $('#occ-head').hidden = st.per !== 'alarm'; $('#event-head').hidden = st.per === 'alarm';
   $('#place').textContent = st.object || st.section;
-  $('#state').hidden = history; $('#period').hidden = $('#reload').hidden = !history;
+  $('#state').hidden = history; $('#period').hidden = $('#reload').hidden = $('#xlsx').hidden = !history;
   $('#custom').hidden = !history || !!$('#period').value;
   $('#list').hidden = history; $('#hist').hidden = !history;
   if (history) { table?.destroy(); table = null; drawn = ''; buttons(); loadHistory(); } else {
@@ -274,6 +276,7 @@ $('#q').addEventListener('input', () => { clearTimeout(typing); typing = setTime
 $('#state').onchange = () => { st.state = $('#state').value; apply(); };
 for (const id of ['event', 'period', 'from', 'to']) $('#' + id).onchange = apply;
 $('#reload').onclick = () => loadHistory();
+$('#xlsx').onclick = () => { const p = histParams(); p.delete('limit'); p.set('per', st.per); FerrumExport.get('alarms', p, $('#xlsx')); };
 $('#reset').onclick = () => { Object.assign(st, { object: '', section: '', q: '', state: '', prio: new Set() }); $('#q').value = $('#state').value = $('#event').value = ''; apply(); };
 
 // One button per class, with its range.

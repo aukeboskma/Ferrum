@@ -93,6 +93,7 @@
       <button class="btn" id="save-set" data-i18n="common.save">Save</button>
       <button class="btn" id="missing" hidden data-i18n-title="trend.step_texts_tip" data-i18n="trend.step_texts">Step texts</button>
       <button class="btn" id="csv" data-i18n="trend.csv">CSV</button>
+      <button class="btn" id="xlsx" data-i18n="export.excel">Excel</button>
       <button class="btn" id="share" data-i18n-title="trend.link_tip" data-i18n="trend.link">Link</button>
     </div>
     <div class="toolbar" id="phasebar" hidden style="background:color-mix(in srgb, var(--accent) 6%, transparent)">
@@ -162,6 +163,7 @@
 
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/export.js"></script>
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
 <script src="/trend-objects.js"></script>
@@ -1140,6 +1142,7 @@ $('#note-save').onclick = saveNote;
 $('#note-delete').onclick = deleteNote;
 cv.addEventListener('contextmenu', e => { if (st.mode !== 'time') return; e.preventDefault(); const L = draw.L; if (e.offsetX < L.left || e.offsetX > L.right) return; openNote(tAt(e.offsetX), null); });
 $('#csv').onclick = exportCsv;
+$('#xlsx').onclick = () => { const tags = st.pens.filter(p => p.visible).map(p => p.tag); if (tags.length) FerrumExport.trend(tags, ...windowRange()); };
 $('#missing').onclick = () => openTexts(null);
 $('#texts-save').onclick = saveTexts;
 $('#phase-save-unit').onclick = () => savePhaseView(st.phase.unit);

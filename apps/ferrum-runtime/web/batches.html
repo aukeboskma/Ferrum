@@ -70,6 +70,7 @@
       <input id="q" type="search" data-i18n-ph="batch.search" data-i18n-title="batch.search">
       <select id="period"><option value="1" data-i18n="batch.period.1d"></option><option value="7" selected data-i18n="batch.period.7d"></option><option value="30" data-i18n="batch.period.30d"></option><option value="365" data-i18n="batch.period.365d"></option></select>
       <select id="unit"><option value="" data-i18n="batch.all_units"></option></select>
+      <button id="xlsx" data-i18n="export.excel">Excel</button>
     </div>
     <div id="list"></div>
   </aside>
@@ -85,6 +86,7 @@
 </dialog>
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/export.js"></script>
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
 <script src="/trend-embed.js"></script>
@@ -104,11 +106,15 @@ const state = s => mk('span', { class: 'st-' + s }, T('batch.state.' + s));
 function value(v) { return v === null || v === undefined ? '–' : typeof v === 'boolean' ? T(v ? 'batch.on' : 'batch.off') : typeof v === 'number' ? I18n.num(v) : typeof v === 'object' ? JSON.stringify(v) : String(v); }
 
 // ---- list ----
-async function loadList() {
-  const my = ++listing, search = $('#q').value.trim(), to = new Date(), from = new Date(to - $('#period').value * 86400e3);
+function listParams() {
+  const search = $('#q').value.trim(), to = new Date(), from = new Date(to - $('#period').value * 86400e3);
   const p = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
   if (search) p.set('search', search);
   if ($('#unit').value) p.set('unit', $('#unit').value);
+  return p;
+}
+async function loadList() {
+  const my = ++listing, p = listParams(), search = p.get('search');
   $('#period').disabled = !!search;
   try {
     const r = await get('/api/batches?' + p); if (my !== listing) return;
@@ -237,6 +243,7 @@ $('#pen-save').onclick = async () => {
 let typing = 0;
 $('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(loadList, 300); };
 $('#period').onchange = $('#unit').onchange = loadList;
+$('#xlsx').onclick = () => FerrumExport.get('batches', listParams(), $('#xlsx'));
 I18n.init().then(async () => {
   document.title = 'Ferrum · ' + T('nav.batches'); $('#lang').append(I18n.picker());
   try {

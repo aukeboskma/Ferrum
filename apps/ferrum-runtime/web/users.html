@@ -44,6 +44,7 @@
   <h1 data-i18n="users.title">Users</h1>
   <span class="spacer"></span>
   <a href="/rights" data-i18n="nav.rights">Rights</a>
+  <a href="/directory" data-i18n="nav.directory">Windows accounts</a>
   <a href="/stations" data-i18n="nav.stations">Workstations</a>
   <a href="/ide" data-i18n="nav.engineering">Engineering</a>
   <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
@@ -136,14 +137,14 @@ async function load() {
 
 function render() {
   const rows = S.users.map(u => {
-    const file = u.source === 'file';
+    const file = u.source !== 'database';
     return `<tr class="${u.enabled ? '' : 'off'}">
       <td>${esc(u.name)}${u.name === S.me ? ` <span class="pill">${T('users.you')}</span>` : ''}</td>
       <td>${esc(u.full_name)}</td>
       <td>${T('users.role_short.' + u.role)}</td>
       <td>${esc(u.language || '')}</td>
-      <td>${file ? `<span class="pill">${T('users.source.file')}</span>` : (u.enabled ? T('users.state.enabled') : T('users.state.disabled'))}</td>
-      <td class="muted">${u.changed_at ? esc(I18n.dateTime(u.changed_at)) + ' · ' + esc(u.changed_by) : ''}</td>
+      <td>${file ? `<span class="pill">${T('users.source.' + u.source)}</span>` : (u.enabled ? T('users.state.enabled') : T('users.state.disabled'))}</td>
+      <td class="muted">${u.changed_at ? esc(I18n.dateTime(u.changed_at)) + (u.changed_by ? ' · ' + esc(u.changed_by) : '') : ''}</td>
       <td>${!file && S.editable ? `<button class="btn small sec" data-edit="${esc(u.name)}">${T('users.edit')}</button>` : ''}</td>
     </tr>`;
   }).join('');

@@ -15,7 +15,7 @@
 //! A PLC can use a batch id again. One *run* goes from a batch `start` to the next `start`
 //! of the same id in the same unit, and a report is always about one run.
 
-mod gather;
+pub(crate) mod gather;
 mod pdf;
 mod scope;
 

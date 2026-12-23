@@ -79,6 +79,8 @@ modules instead of loose tag lists.
   acknowledgement and an alarm journal. A banner on every operator screen, an alarm page with
   filters, counts per area and history, and shelving with a reason and an end time. See
   [docs/alarms.md](docs/alarms.md).
+- **E-mail about alarms:** rules on a screen say who gets which alarms, by priority, object and
+  hours, and after a switchover nothing is mailed twice ([docs](docs/mail.md)).
 - **Environments:** fully separate installations on one server (production, test, simulation), each with its own process and databases; a simulation never reaches a PLC ([docs](docs/omgevingen.md)).
 - **Heavy load in a simulation:** one switch makes every value of every simulated PLC change with each scan, and shows what the server, the database and each core do ([docs](docs/performance.md)).
 - **Operating with rights:** commands with a right per function, a confirmation, password or second person for critical ones, and simulation-only commands that the runtime refuses for a real PLC ([docs](docs/operating.md)).
@@ -109,6 +111,7 @@ modules instead of loose tag lists.
 - **Batch report** per batch: steps with times, holds, alarms, operator actions, notes and
   trends, on screen and as a PDF/A file for the archive
   ([docs/batch-report.md](docs/batch-report.md)).
+- **Export to Excel** of trends, alarms, batches and the audit trail ([docs](docs/excel.md)).
 - **Process displays** with layers, faceplates and a library of over 100 SVG symbols, in block or ISA-101 style
   ([docs/symbolen.md](docs/symbolen.md), Dutch): an editor for displays,
   symbols and faceplates (per template, with ISA-88 phase commands), each versioned with
@@ -132,6 +135,8 @@ modules instead of loose tag lists.
   screen. Sessions survive a failover and a restart, wrong passwords lock the account for a
   few minutes, and every login and logout goes to the audit trail. Scripts keep using HTTP
   Basic auth.
+- **Windows accounts:** log in with the Windows name and password; groups in Active Directory
+  decide the role ([docs](docs/windows-accounts.md)).
 - **User management in the browser:** accounts and roles in the configuration database,
   every change in the audit trail, emergency accounts in the configuration file for when the
   database is down.

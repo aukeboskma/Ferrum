@@ -13,11 +13,17 @@ use tokio_postgres::Client;
 const NOT_COPIED: &[&str] = &[
     "app_session",
     "app_user",
+    // Copied together with the accounts, see `fill`. Who is logged in stays here.
+    "directory_setting",
+    "directory_user",
     "deployment",
     "deployment_object",
     "deployment_placement",
     "device_node",
     "ferrum_schema",
+    // A copy must not mail anybody by itself.
+    "mail_rule",
+    "mail_server",
     // Copied together with the accounts, see `fill`.
     "operate_function",
     "operate_right",
@@ -144,6 +150,7 @@ pub async fn fill(
     let mut dst = connect(to).await?;
     for c in [&mut src, &mut dst] {
         crate::alarms::classes::migrate(c).await?;
+        crate::directory::migrate(c).await?;
         crate::users::migrate(c).await?;
         crate::hmi::migrate(c).await?;
         crate::hmi_object::migrate(c).await?;
@@ -160,6 +167,7 @@ pub async fn fill(
         .await?;
     let dst = dst.transaction().await?;
     copy_table(&src, &dst, "app_user").await?;
+    copy_table(&src, &dst, "directory_setting").await?;
     // Without these somebody could do more in the new environment than in this one.
     copy_table(&src, &dst, "operate_right").await?;
     copy_table(&src, &dst, "operate_function").await?;
