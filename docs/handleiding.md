@@ -188,6 +188,11 @@ De gebruikers in `[[api.user]]` blijven bestaan als **noodaccounts**: ze werken 
 de configuratiedatabase niet bereikbaar is. De pagina toont ze, maar je wijzigt ze
 alleen in `runtime.toml`. Houd er minstens één engineer-noodaccount in.
 
+### Inloggen met Windows-accounts
+
+Op `/directory` koppel je groepen in Active Directory aan een rol. Gebruikers loggen dan in
+met hun Windows-naam en -wachtwoord. Zie [windows-accounts.md](windows-accounts.md) (Engels).
+
 ### Inloggen en uitloggen
 
 De schermen sturen je naar het inlogscherm `/login` als je niet ingelogd bent; na het

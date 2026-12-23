@@ -100,20 +100,26 @@ impl From<WriteError> for Refused {
     }
 }
 
-/// Check a password, with the same lockout as logging in.
-fn password(st: &ApiState, user: &str, password: &str) -> Result<Role, Refused> {
+/// Check a password, with the same lockout as logging in. Returns the name of the user,
+/// which can differ from what was typed for a Windows account.
+async fn password(st: &ApiState, typed: &str, password: &str) -> Result<(String, Role), Refused> {
+    use crate::directory::{count_as, verify, Fail};
+    let user = &count_as(st, typed);
     if st.sessions.locked(user).is_some() {
         return Err(Refused::new(
             StatusCode::TOO_MANY_REQUESTS,
             format!("{user}: locked after too many wrong passwords"),
         ));
     }
-    match st.auth.verify(user, password) {
-        Some(role) => {
+    match verify(st, typed, password).await {
+        Ok(who) => {
             st.sessions.succeeded(user);
-            Ok(role)
+            Ok(who)
         }
-        None => {
+        Err(e @ (Fail::Unavailable(_) | Fail::Expired | Fail::NoRole)) => {
+            Err(Refused::new(StatusCode::FORBIDDEN, format!("{user}: {e}")))
+        }
+        Err(Fail::Wrong) => {
             st.sessions.failed(user);
             Err(Refused::new(
                 StatusCode::FORBIDDEN,
@@ -124,7 +130,7 @@ fn password(st: &ApiState, user: &str, password: &str) -> Result<Role, Refused> 
 }
 
 /// Whether the confirmation `level` was given. Returns the second person, if any.
-fn confirmed(
+async fn confirmed(
     st: &ApiState,
     user: &str,
     function: &str,
@@ -136,27 +142,27 @@ fn confirmed(
     }
     if level >= Confirm::Password {
         let p = req.password.as_deref().ok_or(Refused::need(level))?;
-        password(st, user, p)?;
+        password(st, user, p).await?;
     }
     if level < Confirm::Second {
         return Ok(None);
     }
     let second = req.second.as_ref().ok_or(Refused::need(level))?;
-    let name = second.user.trim();
+    // One person can write the own name in several ways, so compare what the check returns.
+    let (name, role) = password(st, second.user.trim(), &second.password).await?;
     if name.eq_ignore_ascii_case(user) {
         return Err(Refused::new(
             StatusCode::FORBIDDEN,
             "the second person must be somebody else",
         ));
     }
-    let role = password(st, name, &second.password)?;
-    if !crate::rights::allowed(st, name, role, function) {
+    if !crate::rights::allowed(st, &name, role, function) {
         return Err(Refused::new(
             StatusCode::FORBIDDEN,
             format!("{name} has no right for `{function}`"),
         ));
     }
-    Ok(Some(name.to_string()))
+    Ok(Some(name))
 }
 
 async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteReq>) -> Response {
@@ -198,7 +204,7 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
     }
 
     let mut level = Confirm::None;
-    let mut checks = || -> Result<Option<String>, Refused> {
+    let mut checks = || -> Result<(), Refused> {
         st.live.may_write(&info)?;
         if !crate::rights::allowed(&st, &user, role, function) {
             return Err(Refused::new(
@@ -218,9 +224,12 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
             }
         }
         level = level.max(st.rights.confirm(function));
-        confirmed(&st, &user, function, level, &req)
+        Ok(())
     };
-    let checked = checks();
+    let checked = match checks() {
+        Ok(()) => confirmed(&st, &user, function, level, &req).await,
+        Err(e) => Err(e),
+    };
     if level > Confirm::None {
         details["confirm"] = json!(level);
     }

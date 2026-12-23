@@ -32,8 +32,12 @@ ferrum-mqtt.workspace = true
 ferrum-s7.workspace = true
 ferrum-spool.workspace = true
 ferrum-step7.workspace = true
+# Windows accounts (Active Directory).
+ldap3 = { version = "0.12", default-features = false, features = ["tls-rustls-aws-lc-rs"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "aws-lc-rs", "rustls-native-certs", "hostname"] }
 # PDF of the batch report: PDF/A with embedded fonts.
 krilla = { version = "0.8", default-features = false, features = ["simple-text"] }
+rust_xlsxwriter = { version = "0.107", features = ["constant_memory"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["signal", "process"] }
@@ -51,6 +55,7 @@ axum-server = { version = "0.7", default-features = false, features = ["tls-rust
 time = "0.3"
 
 [dev-dependencies]
+calamine = "0.35"
 snap7-server.workspace = true
 tokio-tungstenite = "0.29"
 

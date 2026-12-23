@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrum · Windows accounts</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  main { padding:16px; max-width:1100px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:16px; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; }
+  section h2 .grow { flex:1; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  tr.off td { color:var(--muted); }
+  input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .btn.danger { background:none; color:var(--bad); border:1px solid var(--line); }
+  .btn.small { padding:2px 8px; font-size:12px; }
+  .pill { font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .muted { color:var(--muted); }
+  .err { color:var(--bad); white-space:pre-wrap; }
+  .pad { padding:12px; }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); min-width:420px; max-width:90vw; }
+  dialog label { display:block; margin:10px 0 4px; color:var(--muted); font-size:12px; }
+  dialog input:not([type=checkbox]), dialog select { width:100%; }
+  dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+  dialog .check { display:flex; gap:8px; align-items:center; color:var(--text); font-size:13px; }
+  .form { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:4px 16px; padding:12px; align-items:start; }
+  .form label, .lb { color:var(--muted); font-size:12px; display:block; margin:6px 0 3px; }
+  .form input:not([type=checkbox]), .form select, .form textarea { width:100%; }
+  .form .wide { grid-column:1 / -1; }
+  textarea { resize:vertical; } textarea.pem { font:11px/1.3 ui-monospace, monospace; }
+  .help { color:var(--muted); font-size:12px; margin:3px 0 0; }
+  .check { display:flex !important; gap:8px; align-items:center; color:var(--text) !important; font-size:13px !important; }
+  .check input { width:auto; flex:none; }
+  .bar { display:flex; gap:8px; align-items:center; padding:10px 12px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .good { color:var(--good); }
+  .note { padding:10px 12px; border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:6px; background:var(--panel); margin:0 0 16px; }
+  .scroll { max-height:420px; overflow:auto; } td.w { white-space:normal; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="directory.title">Windows accounts</h1>
+  <span class="spacer"></span>
+  <a href="/users" data-i18n="nav.users">Users</a>
+  <a href="/rights" data-i18n="nav.rights">Rights</a>
+  <a href="/ide" data-i18n="nav.engineering">Engineering</a>
+  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<main>
+  <p class="note"><span data-i18n="directory.intro"></span> <span data-i18n="directory.own_first"></span></p>
+  <section>
+    <h2 data-i18n="directory.connection">Domain</h2>
+    <div class="form">
+      <label class="check wide"><input type="checkbox" id="enabled"> <span data-i18n="directory.enabled"></span></label>
+      <div><label for="domain" data-i18n="directory.domain"></label><input id="domain" placeholder="example.lan" autocomplete="off" spellcheck="false"><p class="help" data-i18n="directory.domain_help"></p></div>
+      <div><label for="servers" data-i18n="directory.servers"></label><textarea id="servers" rows="2" placeholder="dc1.example.lan" spellcheck="false"></textarea><p class="help" data-i18n="directory.servers_help"></p></div>
+      <div><label for="transport" data-i18n="directory.transport"></label><select id="transport"><option value="ldaps" data-i18n="directory.ldaps"></option><option value="start_tls" data-i18n="directory.start_tls"></option></select></div>
+      <div><label for="hours" data-i18n="directory.hours"></label><input id="hours" type="number" min="1" max="168"><p class="help" data-i18n="directory.hours_help"></p></div>
+      <div class="wide"><label for="ca" data-i18n="directory.ca"></label><textarea id="ca" class="pem" rows="4" placeholder="-----BEGIN CERTIFICATE-----" spellcheck="false"></textarea>
+        <p class="help"><button type="button" class="btn small sec" id="ca-pick" data-i18n="directory.ca_file"></button> <span data-i18n="directory.ca_help"></span><input type="file" id="ca-file" accept=".cer,.crt,.pem,.der" hidden></p></div>
+    </div>
+  </section>
+  <section>
+    <h2><span class="grow" data-i18n="directory.groups"></span><button class="btn small sec" id="add" data-i18n="directory.add_group"></button></h2>
+    <p class="pad muted" style="margin:0" data-i18n="directory.groups_help"></p>
+    <table><thead><tr><th data-i18n="directory.group"></th><th data-i18n="directory.role"></th><th></th></tr></thead><tbody id="groups"></tbody></table>
+    <div class="bar"><span class="help" data-i18n="directory.save_note"></span><span id="msg" class="grow" role="status"></span><button class="btn" id="save" data-i18n="common.save"></button></div>
+  </section>
+  <section>
+    <h2 data-i18n="directory.test"></h2>
+    <form id="test"><div class="form">
+      <p class="wide help" data-i18n="directory.test_help"></p>
+      <div><label for="t-user" data-i18n="session.user"></label><input id="t-user" autocomplete="off" required></div>
+      <div><label for="t-pw" data-i18n="session.password"></label><input id="t-pw" type="password" autocomplete="off" required></div>
+    </div>
+    <div class="bar"><div id="result" class="grow" role="status"></div><button class="btn" id="go" data-i18n="directory.test_go"></button></div></form>
+  </section>
+</main>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }), text = await r.text();
+  if (!r.ok) throw new Error(text || r.status);
+  return text ? JSON.parse(text) : null;
+}
+const lines = s => s.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean);
+function say(el, text, good) { el.textContent = text; el.className = 'grow ' + (good ? 'good' : 'err'); }
+const ROLES = ['viewer', 'operator', 'engineer'];
+
+function groupRow(g) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><input class="g" size="34" placeholder="SCADA-Operators" aria-label="${esc(T('directory.group'))}"></td>
+    <td><select aria-label="${esc(T('directory.role'))}">${ROLES.map(r => `<option value="${r}">${esc(T('users.role.' + r))}</option>`).join('')}</select></td>
+    <td><button type="button" class="btn small sec">${esc(T('directory.remove'))}</button></td>`;
+  tr.querySelector('.g').value = g.name; tr.querySelector('select').value = g.role;
+  tr.querySelector('button').onclick = () => tr.remove();
+  $('#groups').append(tr); return tr;
+}
+function settings() {
+  return {
+    enabled: $('#enabled').checked, domain: $('#domain').value, servers: lines($('#servers').value), transport: $('#transport').value,
+    ca_pem: $('#ca').value, hours: +$('#hours').value || 0,
+    groups: [...document.querySelectorAll('#groups tr')].map(tr => ({ name: tr.querySelector('.g').value, role: tr.querySelector('select').value })),
+  };
+}
+async function load() {
+  try {
+    const s = await api('GET', '/api/directory');
+    $('#enabled').checked = s.enabled; $('#domain').value = s.domain; $('#servers').value = s.servers.join('\n'); $('#transport').value = s.transport;
+    $('#ca').value = s.ca_pem; $('#hours').value = s.hours;
+    $('#groups').replaceChildren(); s.groups.forEach(groupRow);
+    if (!s.groups.length) groupRow({ name: '', role: 'operator' });
+  } catch (e) { say($('#msg'), T('common.error', { msg: e.message })); }
+}
+$('#add').onclick = () => groupRow({ name: '', role: 'operator' }).querySelector('.g').focus();
+$('#save').onclick = async () => {
+  $('#save').disabled = true;
+  try { await api('PUT', '/api/directory', settings()); await load(); say($('#msg'), T('directory.saved'), true); }
+  catch (e) { say($('#msg'), T('common.error', { msg: e.message })); } finally { $('#save').disabled = false; }
+};
+// Windows exports a certificate as text or as binary.
+$('#ca-pick').onclick = () => $('#ca-file').click();
+$('#ca-file').onchange = async () => {
+  const f = $('#ca-file').files[0]; if (!f) return;
+  const b = new Uint8Array(await f.arrayBuffer()), text = new TextDecoder().decode(b);
+  $('#ca').value = text.includes('-----BEGIN') ? text.trim() : `-----BEGIN CERTIFICATE-----\n${btoa(Array.from(b, c => String.fromCharCode(c)).join('')).replace(/.{64}/g, '$&\n').trim()}\n-----END CERTIFICATE-----`;
+  $('#ca-file').value = '';
+};
+$('#test').onsubmit = async ev => {
+  ev.preventDefault(); $('#go').disabled = true; $('#result').className = 'grow muted'; $('#result').textContent = T('directory.testing');
+  try {
+    const r = await api('POST', '/api/directory/test', { settings: settings(), user: $('#t-user').value, password: $('#t-pw').value });
+    if (!r.ok) { say($('#result'), r.code === 'no_domain' ? T('directory.failed', { msg: r.error }) : T('session.' + r.code)); return; }
+    const f = r.found, out = [T('directory.ok', { name: f.name, full_name: f.full_name || '–' })];
+    out.push(f.role ? T('directory.ok_role', { role: T('users.role_short.' + f.role), groups: f.groups.join(', ') }) : T('directory.ok_none'));
+    if (f.unknown_groups.length) out.push(T('directory.unknown', { groups: f.unknown_groups.join(', ') }));
+    say($('#result'), '', !!f.role && !f.unknown_groups.length);
+    $('#result').replaceChildren(...out.map(t => Object.assign(document.createElement('div'), { textContent: t })));
+  } catch (e) { say($('#result'), T('directory.failed', { msg: e.message })); } finally { $('#go').disabled = false; $('#t-pw').value = ''; }
+};
+(async () => {
+  await I18n.init();
+  $('#lang').append(I18n.picker());
+  try { $('#who').textContent = (await api('GET', '/api/info')).user; } catch { /* load says it */ }
+  load();
+})();
+</script>
+</body>
+</html>

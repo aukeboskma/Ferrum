@@ -65,7 +65,7 @@ $('#f').addEventListener('submit', async ev => {
     $('#pw').value = '';
     $('#err').textContent = r.status === 429
       ? T('session.locked', { s: d.seconds || 300 })
-      : T('session.wrong');
+      : T('session.' + (['expired', 'no_role', 'no_domain'].includes(d.error) ? d.error : 'wrong'));
   } catch (e) {
     $('#err').textContent = T('common.error', { msg: e.message });
   } finally {

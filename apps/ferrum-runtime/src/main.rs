@@ -24,8 +24,10 @@ mod batch;
 mod batchreport;
 mod config;
 mod diagnostics;
+mod directory;
 mod eng;
 mod environments;
+mod export;
 mod hmi;
 mod hmi_layout;
 mod hmi_manage;
@@ -37,6 +39,7 @@ mod io_import;
 mod link;
 mod live_stream;
 mod logfilter;
+mod mail;
 mod mqtt;
 mod nodes;
 mod operate;
@@ -240,6 +243,8 @@ async fn main() -> Result<()> {
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
         .init();
+    // For every TLS connection. Several libraries bring their own, so rustls cannot choose.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let cli = Cli::parse();
     if let Some(pw) = &cli.hash_password {
         println!("{}", auth::hash_password(pw).map_err(anyhow::Error::msg)?);
@@ -717,6 +722,8 @@ async fn serve_api(s: Serve<'_>) -> Result<()> {
         environments: environments.clone(),
     });
     users::spawn_refresh(state.clone());
+    directory::spawn_refresh(state.clone());
+    mail::spawn(state.clone());
     rights::spawn_refresh(state.clone());
     alarms::classes::spawn_refresh(state.clone());
     let (config, node) = (state.config.clone(), state.node.clone());
