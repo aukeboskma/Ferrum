@@ -50,6 +50,62 @@ Het voorbeeld van een omschakeling na een crash:
 > **plc-1b is nu actief voor pair1** · Oorzaak: plc-1a verlengde zijn lease niet meer,
 > 382 ms geleden: gecrasht, vastgelopen, of de configuratiedatabase of het netwerk kwijt.
 
+## Grenswaarden en systeemalarmen
+
+Met **Grenswaarden en alarmen…** op de pagina Systeem stelt een engineer in:
+
+- **Grenzen voor alle VM's:** schijf waarschuwing (85 %) en bijna vol (95 %), geheugen (90 %),
+  CPU (90 %, pas na 120 s), en na hoeveel seconden een VM die niets meldt *weg* is (60 s,
+  minstens drie rondes van de agent).
+- **Andere grenzen per VM,** bijvoorbeeld een lagere schijfgrens voor de historian. Een leeg
+  veld neemt de grens voor alle VM's.
+- **Welke systeemalarmen er zijn en hun prioriteit** (1 tot 999, net als procesalarmen).
+
+De agents lezen de grenzen elke minuut uit `skipper_monitor`. Zolang niemand iets heeft
+opgeslagen, of de database weg is, gelden de grenzen uit `agent.toml` of de laatst gelezen
+grenzen. Wijzigingen staan in de audit trail (`system_settings`).
+
+| Systeemalarm | Prioriteit | Wanneer |
+|---|---|---|
+| VM weg | 200 | De agent meldt drie rondes (of de ingestelde tijd) niets |
+| Service draait niet | 300 | Een service die op de VM hoort te draaien draait niet |
+| Schijf boven de waarschuwingsgrens / bijna vol | 600 / 300 | Per schijf |
+| Geheugen, CPU boven de grens | 600, 700 | CPU pas als het langer duurt dan ingesteld |
+| Klok niet gesynchroniseerd | 700 | NTP |
+| PostgreSQL antwoordt niet | 300 | Op VM's met een database |
+| Omschakeling naar de reserve | 400 | Alleen als de actieve server zijn lease niet meer verlengde; niet bij netjes stoppen of de eerste start |
+| Server zelf gestopt (fencing) | 200 | Lezen van PLC's of uitvoeren van scripts, met de oorzaak |
+| Historian buffert op schijf | 400 | Aan tot alles is weggeschreven |
+| Historian is data kwijt | 250 | Buffer op schijf was vol |
+| Script mislukt | 500 | Exceptie, syntaxfout of vastgelopen script |
+| PLC-verbinding weg | 400, eerst uit | Mailen kan ook met het onderwerp *Verbinding met een PLC weg* |
+
+Systeemalarmen staan in de **gewone alarmlijst**, de alarmbanner en de pop-ups van elke
+server en schermserver, met gebied *System* en de VM als object (klik erop voor de pagina
+Systeem). Ze volgen dezelfde toestanden als procesalarmen:
+
+- een **toestand** (volle schijf, gestopte service, VM weg) is actief zolang hij duurt en wacht
+  daarna op accepteren;
+- een **moment** (omschakeling, scriptfout, fencing) is meteen voorbij en blijft staan tot
+  iemand accepteert; komt het terug voor dat, dan telt het (`2×`). Een script dat steeds faalt
+  geeft hoogstens één alarm per uur, zodat de lijst niet volloopt.
+
+Accepteren kan op elke actieve server; het geldt meteen overal. Onderdrukken (shelven) kan
+niet: los de oorzaak op of pas de grens aan. Een alarm dat je uitzet komt niet meer, en een
+alarm van die soort dat in de lijst staat verdwijnt na accepteren.
+
+**Per mail:** zet in een mailregel (pagina E-mail) het onderwerp *Systeemalarmen* aan. De
+prioriteit van de regel telt, de objecten van de regel niet. Omschakelingen en scriptfouten
+mailt Skipper al met hun eigen onderwerpen; kies er één van de twee om ze niet dubbel te
+krijgen.
+
+**Wie beoordeelt:** één runtime tegelijk zet de alarmen in `mon_alarm`: de houder van de lease
+`system-alarms` in `mon_lease` (een actieve server die mails mag sturen, geen standby,
+schermserver of simulatie). Valt hij weg, dan neemt binnen 20 seconden een andere het over en
+gaat verder bij de laatste melding die hij bekeek. Die runtime mailt ook. Wie het nu is staat
+naast de kop *Systeemalarmen*. Wat er met de alarmen gebeurde (in, voorbij, geaccepteerd door
+wie) staat onder de lijst en in `mon_alarm_event`.
+
 ## Hoe het werkt
 
 - **`skipper-agent`** draait op elke VM (systemd-service `skipper-agent`). Hij leest elke 10
@@ -71,7 +127,11 @@ Het voorbeeld van een omschakeling na een crash:
 
 ## Nog niet
 
-- Grenzen (85 %, 95 %, ...) en bewaartermijnen staan nu in `agent.toml`, nog niet in de GUI.
-- Systeemalarmen in de alarmlijst en meldingen per e-mail.
+- Bewaartermijnen staan in `agent.toml`, nog niet in de GUI.
+- Systeemalarmen staan niet in de alarmhistorie van de alarmpagina en niet in
+  `alarm_occurrence`, wel onder de lijst op de pagina Systeem.
+- Na het wisselen van de server die beoordeelt kan een open systeemalarm nog één keer gemaild
+  worden.
+- De tekst van een scriptfout (de Python-melding) blijft Engelstalig.
 - Een service herstarten of een script weer aanzetten vanaf de pagina.
 - De samenvatting per runtime op de tegel is nog Engelstalig.

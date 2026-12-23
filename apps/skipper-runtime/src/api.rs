@@ -311,7 +311,9 @@ impl Live {
     }
 
     pub fn alarm_list(&self) -> Vec<skipper_alarms::AlarmState> {
-        self.alarms.lock().map(|e| e.list()).unwrap_or_default()
+        let mut v = self.alarms.lock().map(|e| e.list()).unwrap_or_default();
+        v.extend(crate::monitor::alarms::states());
+        v
     }
 
     /// With the shelved alarms.

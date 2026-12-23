@@ -104,7 +104,8 @@ modules instead of loose tag lists.
   traffic ([docs](docs/diagnostics.md)).
 - **System monitoring:** CPU per core, memory, disks and services of every VM on one page,
   and every switch-over, period of buffering, lost PLC connection and script error with its
-  cause in plain words, such as the line a script hung on ([docs](docs/systeembewaking.md)).
+  cause in plain words, such as the line a script hung on. Limits per VM are set on the page;
+  system alarms go to the alarm list and by mail ([docs](docs/systeembewaking.md)).
 - **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
   and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
   strips and pens shifted back in time to compare with yesterday or last week. The same

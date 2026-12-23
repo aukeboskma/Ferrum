@@ -12,9 +12,11 @@
 //! * [`read`] answers the page.
 //! * [`cause`] turns error texts into a cause that a person understands.
 
+pub mod alarms;
 pub mod cause;
 pub mod read;
 pub mod schema;
+pub mod settings;
 pub mod sink;
 
 pub use sink::{Sink, SinkConfig, SinkStatus};

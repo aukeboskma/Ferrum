@@ -190,7 +190,7 @@
   const COLS = {
     prio: { w: '40px', label: 'alarm.col.prio', cmp: (a, b) => a.priority - b.priority, cell: a => mk('span', {}, badge(a.priority)) },
     time: { w: '104px', label: 'alarm.col.since', cmp: (a, b) => text(b.raised_at, a.raised_at), cell: a => mk('span', { title: I18n.dateTime(a.raised_at) }, when(a.raised_at)) },
-    object: { w: 'minmax(90px, .8fr)', label: 'alarm.col.object', cmp: (a, b) => text(a.object, b.object), cell: (a, o) => o.onObject ? mk('a', { class: 'fa-obj', title: a.tag, onclick: () => o.onObject(a.object, a) }, a.object) : mk('a', { class: 'fa-obj', title: T('alarm.open_trend', { tag: a.tag }), href: '/trend?tag=' + encodeURIComponent(a.tag) }, a.object) },
+    object: { w: 'minmax(90px, .8fr)', label: 'alarm.col.object', cmp: (a, b) => text(a.object, b.object), cell: (a, o) => a.system ? mk('a', { class: 'fa-obj', title: T('alarm.open_system'), href: '/system?node=' + encodeURIComponent(a.object) }, a.object) : o.onObject ? mk('a', { class: 'fa-obj', title: a.tag, onclick: () => o.onObject(a.object, a) }, a.object) : mk('a', { class: 'fa-obj', title: T('alarm.open_trend', { tag: a.tag }), href: '/trend?tag=' + encodeURIComponent(a.tag) }, a.object) },
     message: { w: 'minmax(120px, 3fr)', label: 'alarm.col.message', cmp: (a, b) => text(I18n.text(a, 'message'), I18n.text(b, 'message')), cell: a => mk('span', { title: `${a.tag} · ${a.alarm}` }, a.count > 1 ? mk('b', { title: T('alarm.times_tip', { count: a.count }) }, `${a.count}× `) : '', I18n.text(a, 'message') || a.alarm) },
     area: { w: 'minmax(80px, .9fr)', label: 'alarm.col.area', cmp: (a, b) => text(a.area, b.area), cell: a => mk('span', { class: 'fa-muted', title: (a.path || []).join(' / ') }, a.area || '') },
     state: { w: 'minmax(150px, 1.3fr)', label: 'alarm.col.state', cmp: (a, b) => text(phase(a), phase(b)), cell: a => mk('span', { class: 'fa-muted', title: phase(a) + (a.acked_by ? ` (${a.acked_by})` : '') }, phase(a) + (a.acked_by ? ` (${a.acked_by})` : '')) },
@@ -265,7 +265,8 @@
       const act = [];
       if (o.shelved) { if (can.shelve) act.push(mk('button', { class: 'fa-btn', onclick: () => unshelve([a]) }, T('alarm.unshelve'))); } else {
         if (can.ack && unacked(a)) act.push(mk('button', { class: 'fa-btn', onclick: () => ack([a]) }, T('alarm.ack')));
-        if (can.shelve) act.push(mk('button', { class: 'fa-btn', onclick: () => shelve([a]) }, T('alarm.shelve')));
+        // System alarms (a.system) are not shelved: fix the cause or change the limit.
+        if (can.shelve && !a.system) act.push(mk('button', { class: 'fa-btn', onclick: () => shelve([a]) }, T('alarm.shelve')));
       }
       const n = mk('div', { class: 'fa-row' + (unacked(a) ? ' unacked' : '') },
         o.select ? mk('input', { type: 'checkbox', onchange: ev => { ev.target.checked ? selected.add(k) : selected.delete(k); draw(); o.onUpdate?.(api); } }) : null,

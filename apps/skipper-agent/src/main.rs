@@ -6,6 +6,7 @@
 //! (and why: exit code, signal, out of memory), a disk that fills up, a clock that is not
 //! synchronised. While the database is away everything waits in a spool on disk.
 
+mod central;
 mod checks;
 mod config;
 mod machine;
@@ -77,6 +78,7 @@ async fn main() -> Result<()> {
     let mut pg_state: Json = Json::Null;
     let mut pg_checked: Option<Instant> = None;
     let started = chrono::Utc::now();
+    let mut central = central::Central::new(&cfg.conn, &cfg.node);
     let mut tick = tokio::time::interval(Duration::from_secs(cfg.interval_s));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut stop = std::pin::pin!(shutdown());
@@ -103,8 +105,9 @@ async fn main() -> Result<()> {
             }
         }
 
-        // Limits.
-        let l = &cfg.limits;
+        // Limits: those of the page System, or those of agent.toml.
+        let limits = central.limits().await.unwrap_or_else(|| cfg.limits.clone());
+        let l = &limits;
         for d in m["disks"].as_array().into_iter().flatten() {
             let (mount, p) = (
                 d["mount"].as_str().unwrap_or("?"),
@@ -224,6 +227,8 @@ async fn main() -> Result<()> {
             data: json!({
                 "health": health.as_str(),
                 "problems": levels.problems(),
+                "levels": levels.levels(),
+                "limits": l,
                 "machine": m,
                 "services": units,
                 "services_up": up,

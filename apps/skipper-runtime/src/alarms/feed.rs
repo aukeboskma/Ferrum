@@ -152,11 +152,14 @@ pub fn rows(live: &Live) -> Vec<Value> {
         .shelves()
         .map(|s| (s.tag.clone(), s.alarm.clone()))
         .filter(|k| e.state(k).is_none());
-    e.states()
+    let mut v: Vec<Value> = e
+        .states()
         .map(|s| (s.tag.clone(), s.alarm.clone()))
         .chain(inactive)
         .filter_map(|k| row(&e, &places, &k))
-        .collect()
+        .collect();
+    v.extend(crate::monitor::alarms::rows());
+    v
 }
 
 pub fn full(live: &Live) -> Arc<str> {

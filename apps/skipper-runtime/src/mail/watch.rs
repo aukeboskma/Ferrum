@@ -60,6 +60,8 @@ pub enum Topic {
     Takeover,
     /// A script failed.
     Script,
+    /// System alarms: limits, VMs and services ([`crate::monitor::alarms`]).
+    System,
 }
 
 /// Something that happened to Skipper itself.
@@ -200,8 +202,13 @@ impl Watch {
             let delay = Duration::minutes(r.delay_min.into());
             let due = |a: &&Seen| {
                 let since = a.since();
-                let wanted = r.alarms
-                    && !a.shelved
+                // System alarms go to who asked for the topic, whatever the plant objects.
+                let system = crate::monitor::alarms::is_system(&a.key.0);
+                let wanted = (if system {
+                    r.topics.contains(&Topic::System)
+                } else {
+                    r.alarms
+                }) && !a.shelved
                     && a.priority <= r.priority
                     && (a.active() || r.delay_min == 0)
                     && !(r.unacked && a.phase == Phase::ActiveAcked)
@@ -211,7 +218,9 @@ impl Watch {
                 let told = self.told.get(&(r.id, a.key.clone()));
                 wanted
                     && told.is_none_or(|t| t.over && a.active())
-                    && (r.objects.is_empty() || r.objects.iter().any(|o| below(&a.key.0, o)))
+                    && (system
+                        || r.objects.is_empty()
+                        || r.objects.iter().any(|o| below(&a.key.0, o)))
             };
             let raised: Vec<&Seen> = alarms.iter().filter(due).collect();
             let cleared: Vec<Key> = self
@@ -388,6 +397,33 @@ mod tests {
         list.push(alarm("TA100400.L", 100, ActiveUnacked, 44));
         assert_eq!(run(&mut w, 45, &r, &list), None);
         assert_eq!(run(&mut w, 48, &r, &list), Some((1, 0, 0)));
+    }
+
+    #[test]
+    fn system_alarms_go_by_their_topic() {
+        let list = [
+            alarm("system/plc-1a", 200, ActiveUnacked, 0),
+            alarm("TA100100.L", 100, ActiveUnacked, 0),
+        ];
+        // Alarms of the plant only, and only below TA1: not the system alarm.
+        let r = Rule {
+            objects: vec!["TA1".into()],
+            ..rule()
+        };
+        assert_eq!(run(&mut Watch::default(), 1, &r, &list), Some((1, 0, 0)));
+        // The topic, without the plant alarms: whatever the objects.
+        let r = Rule {
+            alarms: false,
+            objects: vec!["TA1".into()],
+            topics: vec![Topic::System],
+            ..rule()
+        };
+        let mut w = Watch::default();
+        assert_eq!(run(&mut w, 1, &r, &list), Some((1, 0, 0)));
+        assert!(w.told.keys().all(|(_, k)| &*k.0 == "system/plc-1a"));
+        // The priority still counts.
+        let r = Rule { priority: 150, ..r };
+        assert_eq!(run(&mut Watch::default(), 1, &r, &list), None);
     }
 
     #[test]
