@@ -91,6 +91,9 @@ modules instead of loose tag lists.
   parameter, and every write read back ([docs](docs/parameter-sets.md)).
 - **Diagnostics page:** scan times per PLC, queues of the historian, MQTT and browser
   traffic ([docs](docs/diagnostics.md)).
+- **System monitoring:** CPU per core, memory, disks and services of every VM on one page,
+  and every switch-over, period of buffering, lost PLC connection and script error with its
+  cause in plain words, such as the line a script hung on ([docs](docs/systeembewaking.md)).
 - **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
   and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
   strips and pens shifted back in time to compare with yesterday or last week. The same

@@ -115,5 +115,37 @@ class Rolling(unittest.TestCase):
             fleet.check_list(self.list)
 
 
+
+
+
+class Monitoring(unittest.TestCase):
+    def settings(self, name):
+        vms = {**VMS, "scherm-1": "scherm"}
+        f = {"vms": {n: {"role": r, "address": n} for n, r in vms.items()}, "db_password": "pw", "user": {}}
+        return fleet.node_settings(f, name)
+
+    def test_every_vm_reaches_the_monitoring_database(self):
+        conf = self.settings("conf-1")
+        self.assertEqual(sorted(conf["allow"]), ["dwh-1", "hist-1", "plc-1a", "plc-1b", "scherm-1"])
+        self.assertEqual(self.settings("hist-1")["hosts"]["monitor"], "conf-1")
+
+    def test_agent_settings_per_role(self):
+        a = tomllib.loads(node.agent_toml(self.settings("plc-1a")))
+        self.assertEqual((a["node"], a["role"], a["services"]), ("plc-1a", "plc", ["ferrum-runtime"]))
+        self.assertIn("host=conf-1", a["conn"])
+        self.assertNotIn("postgres", a)
+        h = tomllib.loads(node.agent_toml(self.settings("hist-1")))
+        self.assertEqual(h["services"], ["postgresql"])
+        self.assertIn("host=127.0.0.1", h["postgres"])
+
+    def test_runtime_reports_to_the_monitoring_database(self):
+        s = self.settings("plc-1a")
+        s["user"] = {"name": "u", "hash": "h"}
+        t = tomllib.loads(node.runtime_toml(s))
+        self.assertIn("dbname=ferrum_monitor", t["monitor"]["conn"])
+        del s["hosts"]["monitor"]  # settings from before the monitoring
+        self.assertIn("host=conf-1", tomllib.loads(node.runtime_toml(s))["monitor"]["conn"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,22 @@
+# systemd unit for ferrum-agent: machine figures and services of this VM for the central
+# system monitoring. ferrum-node writes /etc/ferrum/agent.toml and enables it on every VM.
+[Unit]
+Description=Ferrum agent (system monitoring of this VM)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ferrum
+ExecStart=/usr/local/bin/ferrum-agent --config /etc/ferrum/agent.toml
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# The spool for events while the monitoring database is away.
+StateDirectory=ferrum-agent
+
+[Install]
+WantedBy=multi-user.target

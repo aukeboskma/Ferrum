@@ -1,0 +1,25 @@
+[package]
+name = "ferrum-agent"
+description = "ferrum-agent: machine figures, services and their health of one VM, for the central system monitoring"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+ferrum-monitor.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network", "component"] }
+tokio = { workspace = true, features = ["process", "signal"] }
+tokio-postgres.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

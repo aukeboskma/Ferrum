@@ -108,7 +108,9 @@ def node_settings(fleet, name):
     vm = fleet["vms"][name]
     addresses = lambda *r: [fleet["vms"][n]["address"] for n in by_role(fleet, *r)]  # noqa: E731
     runtimes = addresses("plc", "scherm")
-    allow = {"conf": runtimes, "hist": runtimes + addresses("dwh"), "db": runtimes + addresses("dwh")}
+    # The agent on every VM writes to the monitoring database next to the configuration.
+    everyone = [v["address"] for n, v in fleet["vms"].items() if n != name]
+    allow = {"conf": everyone, "hist": runtimes + addresses("dwh"), "db": everyone}
     s = {
         "name": name,
         "role": vm["role"],
@@ -118,6 +120,7 @@ def node_settings(fleet, name):
             "history": host_of(fleet, "db", "hist"),
             "config": host_of(fleet, "db", "conf"),
             "audit": host_of(fleet, "db", "conf"),
+            "monitor": host_of(fleet, "db", "conf"),
         },
         "allow": allow.get(vm["role"], []),
     }
