@@ -21,6 +21,7 @@ ferrum-config = { path = "crates/ferrum-config", version = "0.1.0" }
 ferrum-dexpi = { path = "crates/ferrum-dexpi", version = "0.1.0" }
 ferrum-aveva = { path = "crates/ferrum-aveva", version = "0.1.0" }
 ferrum-step7 = { path = "crates/ferrum-step7", version = "0.1.0" }
+ferrum-monitor = { path = "crates/ferrum-monitor", version = "0.1.0" }
 ferrum-mqtt = { path = "crates/ferrum-mqtt", version = "0.1.0" }
 ferrum-events = { path = "crates/ferrum-events", version = "0.1.0" }
 ferrum-dwh = { path = "crates/ferrum-dwh", version = "0.1.0" }
