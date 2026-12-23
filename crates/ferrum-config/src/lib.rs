@@ -197,6 +197,18 @@ const MIGRATIONS: &[(i32, &str)] = &[
     ),
 ];
 
+/// Result of one lease call, see [`ConfigStore::lease_detail`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct LeaseOutcome {
+    pub held: bool,
+    /// Who holds the lease after the call.
+    pub holder: Option<String>,
+    /// Who held it before the call; `None`: nobody (first start, or it was handed over).
+    pub previous: Option<String>,
+    /// How long the previous lease had been expired, in ms; negative = still valid.
+    pub expired_ms: Option<f64>,
+}
+
 pub struct ConfigStore {
     client: Arc<Mutex<Client>>,
 }
@@ -630,23 +642,51 @@ impl ConfigStore {
         holder: &str,
         ttl: std::time::Duration,
     ) -> Result<bool, ConfigError> {
+        Ok(self.lease_detail(group, holder, ttl).await?.held)
+    }
+
+    /// [`lease`](Self::lease), and who had the lease before this call and since when it
+    /// had expired: that says *why* a node could take over (the other one stopped renewing,
+    /// or handed over), or who holds it instead.
+    pub async fn lease_detail(
+        &self,
+        group: &str,
+        holder: &str,
+        ttl: std::time::Duration,
+    ) -> Result<LeaseOutcome, ConfigError> {
         let c = self.client.lock().await;
         let secs = ttl.as_secs_f64();
         let row = c
-            .query_opt(
-                "INSERT INTO runtime_lease (grp, holder, expires_at)
-                 VALUES ($1, $2, now() + make_interval(secs => $3))
-                 ON CONFLICT (grp) DO UPDATE
-                   SET holder = EXCLUDED.holder,
-                       expires_at = EXCLUDED.expires_at,
-                       acquired_at = CASE WHEN runtime_lease.holder = EXCLUDED.holder
-                                          THEN runtime_lease.acquired_at ELSE now() END
-                 WHERE runtime_lease.holder = EXCLUDED.holder OR runtime_lease.expires_at < now()
-                 RETURNING holder",
+            .query_one(
+                "WITH old AS (SELECT holder, expires_at FROM runtime_lease WHERE grp = $1),
+                 up AS (
+                   INSERT INTO runtime_lease (grp, holder, expires_at)
+                   VALUES ($1, $2, now() + make_interval(secs => $3))
+                   ON CONFLICT (grp) DO UPDATE
+                     SET holder = EXCLUDED.holder,
+                         expires_at = EXCLUDED.expires_at,
+                         acquired_at = CASE WHEN runtime_lease.holder = EXCLUDED.holder
+                                            THEN runtime_lease.acquired_at ELSE now() END
+                   WHERE runtime_lease.holder = EXCLUDED.holder OR runtime_lease.expires_at < now()
+                   RETURNING holder)
+                 SELECT (SELECT holder FROM up), (SELECT holder FROM old),
+                        (SELECT (extract(epoch FROM now() - expires_at) * 1000)::float8 FROM old)",
                 &[&group, &holder, &secs],
             )
             .await?;
-        Ok(row.is_some())
+        let held = row.get::<_, Option<String>>(0).is_some();
+        let previous: Option<String> = row.get(1);
+        let expired_ms: Option<f64> = row.get(2);
+        Ok(LeaseOutcome {
+            held,
+            holder: if held {
+                Some(holder.to_string())
+            } else {
+                previous.clone()
+            },
+            previous,
+            expired_ms,
+        })
     }
 
     /// Give up the lease (clean shutdown), so the standby takes over at once.

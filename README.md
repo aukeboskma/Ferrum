@@ -42,7 +42,9 @@ modules instead of loose tag lists.
 - **Audit trail** in a separate database: append-only and protected with a hash chain.
   Old and new value, user and comment for every operator action.
 - **Data warehouse** with time-weighted hourly and minute values, batches, steps and a
-  KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC.
+  KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC. Kinds and
+  units come from the deployed model; ISA-95 equipment with history, alarm KPIs after
+  ISA-18.2 and shifts ([docs](docs/datawarehouse.md)).
 - **Plant simulator** (a dairy plant with a pasteuriser and fermentation tanks) to fill a
   historian with realistic data for testing and demos.
 
@@ -93,6 +95,9 @@ modules instead of loose tag lists.
   parameter, and every write read back ([docs](docs/parameter-sets.md)).
 - **Diagnostics page:** scan times per PLC, queues of the historian, MQTT and browser
   traffic ([docs](docs/diagnostics.md)).
+- **System monitoring:** CPU per core, memory, disks and services of every VM on one page,
+  and every switch-over, period of buffering, lost PLC connection and script error with its
+  cause in plain words, such as the line a script hung on ([docs](docs/systeembewaking.md)).
 - **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
   and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
   strips and pens shifted back in time to compare with yesterday or last week. The same

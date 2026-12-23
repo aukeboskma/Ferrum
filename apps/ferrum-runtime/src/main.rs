@@ -40,6 +40,7 @@ mod link;
 mod live_stream;
 mod logfilter;
 mod mail;
+mod monitor;
 mod mqtt;
 mod nodes;
 mod operate;
@@ -70,7 +71,7 @@ use ferrum_s7::{DriverConfig, LinkState, S7Driver};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use tracing::{error, info, warn};
+use tracing::{info, warn};
 
 pub use storage::Audit;
 
@@ -251,6 +252,9 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     let cfg = config::Config::load(&cli.config)?;
+    if !cli.check {
+        monitor::start(&cfg)?;
+    }
     if cfg.config_db.as_ref().is_some_and(|c| c.screen) {
         return link::screen::run(&cfg, cli.check).await;
     }
@@ -358,6 +362,7 @@ async fn main() -> Result<()> {
         )
         .await;
     info!(plcs = plan.drivers.len(), tags = tag_count, deployment = ?plan.deployment, "ferrum-runtime starting");
+    monitor::started(plan.deployment);
 
     session::set_environment(environments.id());
     let live = api::Live::new(environments.simulation());
@@ -393,6 +398,13 @@ async fn main() -> Result<()> {
     let node_name = store
         .as_ref()
         .map_or_else(|| "local".to_string(), |s| s.1.clone());
+    let spool_max = spool_dir.map_or(0, |_| {
+        cfg.storage.historian_spool_max_mb.max(1) * 1024 * 1024
+    });
+    monitor::watch(live.clone(), node_name.clone(), spool_max);
+    let mut lease_watch = redundancy
+        .as_ref()
+        .map(|(g, me, ttl)| monitor::LeaseWatch::new(g, me, *ttl));
     // Which PLCs another node still reads. A claim lasts a few polls, so that one slow answer
     // of the database does not lose it.
     let claim_ttl = Duration::from_secs(store.as_ref().map_or(10, |s| s.2.max(1)) * 4);
@@ -500,15 +512,20 @@ async fn main() -> Result<()> {
                 // The lease runs from when the database handled the request, which is
                 // after this moment: counting from here keeps fencing on the safe side.
                 let sent = tokio::time::Instant::now();
-                let renewed = match tokio::time::timeout(db_wait, s.lease(group, me, *ttl)).await {
+                let renewed = match tokio::time::timeout(db_wait, s.lease_detail(group, me, *ttl)).await {
                     Ok(r) => r.map_err(|e| e.to_string()),
                     Err(_) => Err("configuration database does not answer".to_string()),
                 };
-                match renewed {
+                let lw = lease_watch.as_mut().expect("set with redundancy");
+                lw.record(sent.elapsed(), renewed.as_ref().err().map(String::as_str));
+                let detail = renewed.as_ref().ok().cloned();
+                match renewed.map(|d| d.held) {
                     Ok(true) => {
                         last_renew = sent;
                         if !active {
-                            info!(group = %group, node = %me, "lease acquired: becoming ACTIVE");
+                            if let Some(d) = &detail {
+                                lw.became_active(d);
+                            }
                             active = true;
                             plan.withheld = nodes::claim(s, &node_name, &plan.drivers, claim_ttl, db_wait, &plan.withheld).await;
                             let scope = nodes::AlarmScope::new(&node_name, plan.share.as_ref(), &plan.tags, &plan.withheld);
@@ -523,7 +540,7 @@ async fn main() -> Result<()> {
                     }
                     Ok(false) => {
                         if active {
-                            warn!(group = %group, "another node holds the lease: becoming STANDBY");
+                            lw.became_standby(detail.as_ref().and_then(|d| d.holder.as_deref()));
                             stop_scripts(&mut host).await;
                             mqtt.stop(&mut publisher).await;
                             demote(&mut handles, &live, &plan).await;
@@ -535,7 +552,7 @@ async fn main() -> Result<()> {
                     Err(e) => {
                         // Self-fencing: without a renewed lease we must assume the standby takes over.
                         if active && last_renew.elapsed() >= *ttl * 4 / 5 {
-                            error!(error = %e, "lease cannot be renewed: stopping drivers (fencing)");
+                            lw.fenced(&e, last_renew.elapsed());
                             stop_scripts(&mut host).await;
                             mqtt.stop(&mut publisher).await;
                             demote(&mut handles, &live, &plan).await;
@@ -615,10 +632,10 @@ async fn main() -> Result<()> {
                                 .object(node.clone())
                                 .details(serde_json::json!({ "deployment": plan.deployment }))).await;
                         }
-                        Err(e) => error!(error = %e, "new deployment cannot be loaded; keeping the running one"),
+                        Err(e) => monitor::deploy_failed(&e.to_string()),
                     },
                     Ok(_) => {}
-                    Err(e) => warn!(error = %e, "configuration database unavailable"),
+                    Err(e) => monitor::config_db_unavailable(&e),
                 }
             }
         }
@@ -635,6 +652,9 @@ async fn main() -> Result<()> {
     mqtt.stop(&mut publisher).await;
     if let (Some((s, _, _)), Some((group, me, _)), true) = (&store, &redundancy, active) {
         // Hand over at once instead of letting the lease expire.
+        if let Some(lw) = &lease_watch {
+            lw.handed_over();
+        }
         let _ = s.release(group, me).await;
     }
     // Let the forwarders hand over the final (out of service) samples before the last flush.
@@ -965,7 +985,7 @@ fn spawn_script_events(
                 E::Loaded { count, errors } => {
                     info!(count, failed = errors.len(), "scripts loaded");
                     for (id, msg) in errors {
-                        error!(script = %id, %msg, "script does not compile");
+                        monitor::script_compile(&live, &id, &msg);
                         if let Ok(mut st) = live.scripts.write() {
                             if let Some(s) = st.get_mut(&id) {
                                 s.errors += 1;
@@ -983,7 +1003,7 @@ fn spawn_script_events(
                         .write_text(&tag, &text, &format!("script:{script}"))
                         .await
                     {
-                        warn!(script = %script, tag = %tag, error = %e, "script write failed");
+                        monitor::script_write_failed(&script, &tag, &e.to_string());
                         audit
                             .record(
                                 script_event("write", &script)
@@ -994,7 +1014,10 @@ fn spawn_script_events(
                             .await;
                     }
                 }
-                E::Log { script, msg } => info!(script = %script, "{msg}"),
+                E::Log { script, msg, level } if level != "info" => {
+                    monitor::script_log(&script, &level, &msg)
+                }
+                E::Log { script, msg, .. } => info!(script = %script, "{msg}"),
                 E::Done { script, ms } => {
                     if let Ok(mut st) = live.scripts.write() {
                         if let Some(s) = st.get_mut(&script) {
@@ -1004,7 +1027,14 @@ fn spawn_script_events(
                         }
                     }
                 }
-                E::Error { script, msg, line } => {
+                E::Error {
+                    script,
+                    msg,
+                    line,
+                    detail,
+                    trigger,
+                } => {
+                    monitor::script_error(&live, &script, &msg, &detail, trigger.as_deref());
                     let msg = match line {
                         Some(l) => format!("line {l}: {msg}"),
                         None => msg,
@@ -1020,16 +1050,18 @@ fn spawn_script_events(
                         })
                     });
                     if new {
-                        warn!(script = %script, %msg, "script error");
                         audit
                             .record(script_event("error", &script).failed(&msg))
                             .await;
                     }
                 }
-                E::Restart { reason, disabled } => {
-                    error!(%reason, "script host stopped; restarting");
+                E::Restart {
+                    reason,
+                    disabled,
+                    hang,
+                } => {
+                    monitor::script_restart(&live, &reason, disabled.as_deref(), hang.as_ref());
                     if let Some(id) = &disabled {
-                        error!(script = %id, "script disabled until the next deployment");
                         if let Ok(mut st) = live.scripts.write() {
                             if let Some(s) = st.get_mut(id) {
                                 s.errors += 1;

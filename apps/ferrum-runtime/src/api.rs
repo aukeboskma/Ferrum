@@ -404,6 +404,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::link::routes())
         .merge(crate::link::screen::routes())
         .merge(crate::mail::routes())
+        .merge(crate::monitor::routes())
         .merge(crate::nodes::routes())
         .merge(crate::hmi::routes())
         .merge(crate::hmi_layout::routes())

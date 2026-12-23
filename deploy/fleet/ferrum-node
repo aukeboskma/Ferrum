@@ -41,9 +41,9 @@ PLC_CONNECTIONS = ["history", "config", "audit"]
 
 # Databases per role; `db` has them all on one VM.
 DATABASES = {
-    "db": ["ferrum_history", "ferrum_config", "ferrum_audit"],
+    "db": ["ferrum_history", "ferrum_config", "ferrum_audit", "ferrum_monitor"],
     "hist": ["ferrum_history"],
-    "conf": ["ferrum_config", "ferrum_audit"],
+    "conf": ["ferrum_config", "ferrum_audit", "ferrum_monitor"],
     "dwh": ["ferrum_dwh"],
 }
 SERVICES = {
@@ -75,8 +75,13 @@ def apt(*args):
     env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_SUSPEND": "1"}
     # Another apt (Ubuntu's own updates) may hold the lock for a while. Output goes to
     # stderr, so that stdout stays free for the answer.
-    run("apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confold",
-        *args, env=env, stdout=sys.stderr)
+    command = ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confold", *args]
+    # The timeout does not cover the lock of `update`.
+    for _ in range(11 if args[0] == "update" else 0):
+        if subprocess.run(command, env=env, stdout=sys.stderr).returncode == 0:
+            return
+        time.sleep(10)
+    run(*command, env=env, stdout=sys.stderr)
 
 
 def write(path, text, mode=0o640):
@@ -191,9 +196,14 @@ def env_text(s, names):
     return text
 
 
+def monitor_host(s):
+    """Settings from before the monitoring have no host for it: it sits with the configuration."""
+    return s["hosts"].get("monitor") or s["hosts"].get("config")
+
+
 def runtime_toml(s):
     q = json.dumps  # a JSON string is a valid TOML basic string
-    db = lambda n: q(f"host={s['hosts'][n]} user=ferrum password=${{FERRUM_DB_PASSWORD}} dbname=ferrum_{n}")  # noqa: E731
+    db = lambda n: q(f"host={s['hosts'][n] if n != 'monitor' else monitor_host(s)} user=ferrum password=${{FERRUM_DB_PASSWORD}} dbname=ferrum_{n}")  # noqa: E731
     if s["role"] == "scherm":
         does = f"node = {q(s['name'])}\nscreen = true"
     else:
@@ -207,6 +217,9 @@ spool_dir = "/var/lib/ferrum/spool"
 
 [audit]
 conn = {db("audit")}
+
+[monitor]
+conn = {db("monitor")}
 
 [config_db]
 conn = {db("config")}
@@ -274,6 +287,40 @@ def apply_sim(s):
     check(s)
 
 
+AGENT = ETC / "agent.toml"
+
+
+def agent_toml(s):
+    """The agent on every VM: which services must run here, and where to report."""
+    q = json.dumps
+    conn = f"host={monitor_host(s)} user=ferrum password=" + s["db_password"] + " dbname=ferrum_monitor"
+    units = ", ".join(q(u) for u in services(s["role"]))
+    text = f"""# {MARK}: change it on the management VM. Holds the database password.
+node = {q(s["name"])}
+role = {q(s["role"])}
+conn = {q(conn)}
+services = [{units}]
+spool_dir = "/var/lib/ferrum-agent/spool"
+"""
+    if s["role"] in DATABASES:
+        local = "host=127.0.0.1 user=ferrum password=" + s["db_password"] + " dbname=postgres"
+        text += f"postgres = {q(local)}\n"
+    return text
+
+
+def apply_agent(s):
+    """Best effort: a VM without monitoring still does its own task."""
+    if not monitor_host(s) or not shutil.which("ferrum-agent"):
+        return
+    try:
+        changed = write(AGENT, agent_toml(s))
+        run("systemctl", "enable", "-q", "ferrum-agent")
+        if changed or output("systemctl", "is-active", "ferrum-agent") != "active":
+            run("systemctl", "restart", "ferrum-agent")
+    except Failed as e:
+        print(f"system monitoring not started on this VM: {e}", file=sys.stderr)
+
+
 def apply():
     s = json.load(sys.stdin)
     if SETTINGS.exists():
@@ -295,6 +342,7 @@ def apply():
         run("systemctl", "daemon-reload")
         run("systemctl", "try-restart", "apt-daily-upgrade.timer")
     {"plc": apply_runtime, "scherm": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim}.get(s["role"], apply_database)(s)
+    apply_agent(s)
     write(SETTINGS, json.dumps(s, indent=2) + "\n", 0o600)
 
 
@@ -369,6 +417,8 @@ def status():
 def restart_services():
     if SETTINGS.exists():
         own = [x for x in services(settings()["role"]) if x != "postgresql"]
+        if AGENT.exists():
+            own.append("ferrum-agent")
         if own:
             run("systemctl", "restart", *own)
 

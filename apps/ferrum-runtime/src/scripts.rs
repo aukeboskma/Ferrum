@@ -36,6 +36,8 @@ pub enum ScriptEvent {
     Log {
         script: String,
         msg: String,
+        /// `info`, `warn` or `error`.
+        level: String,
     },
     Done {
         script: String,
@@ -45,12 +47,18 @@ pub enum ScriptEvent {
         script: String,
         msg: String,
         line: Option<u64>,
+        /// Exception type, the text of the failing line and the script's frames.
+        detail: Json,
+        /// What started this run: an interval, or a change of a tag to a value.
+        trigger: Option<String>,
     },
     /// The host process stopped (crash or timeout) and will be restarted. A script that
     /// exceeded its timeout is disabled until the next deployment.
     Restart {
         reason: String,
         disabled: Option<String>,
+        /// For a timeout: the line the script was on, read from Python's stack dump.
+        hang: Option<Json>,
     },
 }
 
@@ -103,10 +111,11 @@ async fn supervise(
             .filter(|s| !disabled.contains(&s.id))
             .cloned()
             .collect();
-        let (reason, culprit) = match session(&python, &active, &live, &events, &mut stop).await {
-            Ok(()) => return, // asked to stop
-            Err(e) => e,
-        };
+        let (reason, culprit, hang) =
+            match session(&python, &active, &live, &events, &mut stop).await {
+                Ok(()) => return, // asked to stop
+                Err(e) => e,
+            };
         if let Some(id) = &culprit {
             disabled.insert(id.clone());
             backoff = Duration::from_millis(100); // not the host's fault: restart at once
@@ -115,6 +124,7 @@ async fn supervise(
             .send(ScriptEvent::Restart {
                 reason,
                 disabled: culprit,
+                hang,
             })
             .await;
         if started.elapsed() > Duration::from_secs(60) {
@@ -173,18 +183,46 @@ async fn session(
     live: &Live,
     events: &mpsc::Sender<ScriptEvent>,
     stop: &mut watch::Receiver<bool>,
-) -> Result<(), (String, Option<String>)> {
+) -> Result<(), (String, Option<String>, Option<Json>)> {
     session_inner(python, scripts, live, events, stop)
         .await
         .map_err(|e| match e {
-            Ended::Other(r) => (r, None),
-            Ended::Timeout(id) => (format!("script `{id}` exceeded its timeout"), Some(id)),
+            Ended::Other(r) => (r, None, None),
+            Ended::Timeout(id, hang) => (
+                format!("script `{id}` exceeded its timeout"),
+                Some(id),
+                hang,
+            ),
         })
 }
 
 enum Ended {
     Other(String),
-    Timeout(String),
+    Timeout(String, Option<Json>),
+}
+
+/// Last lines the host wrote to stderr (Python warnings, stack dumps).
+type ErrLines = Arc<std::sync::Mutex<VecDeque<String>>>;
+
+/// Where `script` was in the last stack dump: `{"line": 3, "text": "while True:"}`.
+fn hang_location(lines: &VecDeque<String>, script: &ResolvedScript) -> Option<Json> {
+    let start = lines
+        .iter()
+        .rposition(|l| l.contains("most recent call first"))?;
+    let needle = format!("File \"{}\", line ", script.id);
+    let line: u64 = lines.iter().skip(start).find_map(|l| {
+        let rest = &l[l.find(&needle)? + needle.len()..];
+        rest.split(|c: char| !c.is_ascii_digit())
+            .next()?
+            .parse()
+            .ok()
+    })?;
+    let text = script
+        .code
+        .lines()
+        .nth(usize::try_from(line).ok()?.checked_sub(1)?)
+        .map(str::trim);
+    Some(json!({ "line": line, "text": text }))
 }
 
 impl From<String> for Ended {
@@ -210,12 +248,28 @@ async fn session_inner(
         .args(["-I", "-u", "-c", HOST_PY])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::inherit())
+        .stderr(std::process::Stdio::piped())
         .kill_on_drop(true)
         .spawn()
         .map_err(|e| format!("cannot start `{python}`: {e}"))?;
     let mut stdin = child.stdin.take().ok_or("no stdin")?;
     let stdout = child.stdout.take().ok_or("no stdout")?;
+    let err_lines: ErrLines = Arc::default();
+    if let Some(stderr) = child.stderr.take() {
+        let keep = err_lines.clone();
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stderr).lines();
+            while let Ok(Some(l)) = lines.next_line().await {
+                warn!(target: "scripthost", "{l}");
+                if let Ok(mut k) = keep.lock() {
+                    k.push_back(l);
+                    while k.len() > 200 {
+                        k.pop_front();
+                    }
+                }
+            }
+        });
+    }
     let _guard = Session { child };
     let mut lines = BufReader::new(stdout).lines();
 
@@ -283,15 +337,23 @@ async fn session_inner(
     }
     let mut queue: VecDeque<&str> = VecDeque::new();
     let mut queued: HashSet<&str> = HashSet::new();
+    let mut triggers: HashMap<&str, String> = HashMap::new();
     let mut running: Option<(&str, Instant)> = None;
+    let mut running_trigger: Option<String> = None;
     let far = || Instant::now() + Duration::from_secs(3600);
 
     loop {
         if running.is_none() {
             if let Some(id) = queue.pop_front() {
                 queued.remove(id);
-                send(&mut stdin, &json!({ "op": "run", "id": id })).await?;
-                running = Some((id, Instant::now() + timeouts[id]));
+                let timeout = timeouts[id];
+                send(
+                    &mut stdin,
+                    &json!({ "op": "run", "id": id, "timeout_ms": timeout.as_millis() as u64 }),
+                )
+                .await?;
+                running = Some((id, Instant::now() + timeout));
+                running_trigger = triggers.remove(id);
             }
         }
         let next_timer = timers.iter().map(|t| t.2).min().unwrap_or_else(far);
@@ -300,7 +362,16 @@ async fn session_inner(
             _ = stop.changed() => return Ok(()),
             _ = sleep_until(deadline), if running.is_some() => {
                 let id = running.map(|r| r.0).unwrap_or_default();
-                return Err(Ended::Timeout(id.to_string()));
+                // The stack dump was written at 80 % of the timeout; give the reader a moment.
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                let hang = scripts.iter().find(|s| s.id == id).and_then(|s| {
+                    let lines = err_lines.lock().ok()?;
+                    let mut h = hang_location(&lines, s).unwrap_or_else(|| json!({}));
+                    h["trigger"] = json!(running_trigger);
+                    h["timeout_ms"] = json!(timeouts[id].as_millis() as u64);
+                    Some(h)
+                });
+                return Err(Ended::Timeout(id.to_string(), hang));
             }
             _ = sleep_until(next_timer) => {
                 let now = Instant::now();
@@ -311,6 +382,7 @@ async fn session_inner(
                     }
                     if queued.insert(t.0) {
                         queue.push_back(t.0);
+                        triggers.insert(t.0, format!("interval {} ms", t.1.as_millis()));
                     }
                 }
             }
@@ -323,6 +395,8 @@ async fn session_inner(
                             if queued.insert(id) {
                                 queue.push_back(id);
                             }
+                            let v = u.sample.value.as_ref().map_or_else(|| "no value".to_string(), |v| value_text(&plain(v)));
+                            triggers.insert(id, format!("change of {} to {v}", u.tag));
                         }
                     }
                 }
@@ -337,14 +411,15 @@ async fn session_inner(
                 let s = |k: &str| msg[k].as_str().unwrap_or_default().to_string();
                 let ev = match msg["op"].as_str() {
                     Some("write") => ScriptEvent::Write { script: s("script"), tag: s("tag"), value: msg["value"].clone() },
-                    Some("log") => ScriptEvent::Log { script: s("script"), msg: s("msg") },
+                    Some("log") => ScriptEvent::Log { script: s("script"), msg: s("msg"), level: msg["level"].as_str().unwrap_or("info").to_string() },
                     Some("done") => {
                         running = None;
                         ScriptEvent::Done { script: s("id"), ms: msg["ms"].as_f64().unwrap_or(0.0) }
                     }
                     Some("error") => {
                         running = None;
-                        ScriptEvent::Error { script: s("id"), msg: s("msg"), line: msg["line"].as_u64() }
+                        let detail = json!({ "type": msg["type"], "text": msg["text"], "trace": msg["trace"] });
+                        ScriptEvent::Error { script: s("id"), msg: s("msg"), line: msg["line"].as_u64(), detail, trigger: running_trigger.take() }
                     }
                     _ => continue,
                 };
@@ -372,6 +447,32 @@ pub fn announce(scripts: &[ResolvedScript]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn hang_script() -> ResolvedScript {
+        ResolvedScript {
+            id: "TA100100.Dosing".into(),
+            instance: "TA100100".into(),
+            code: "x = 1\nwhile True:\n    pass\n".into(),
+            interval_ms: Some(1000),
+            on_change: None,
+            timeout_ms: 300,
+        }
+    }
+
+    #[test]
+    fn hang_line_from_a_stack_dump() {
+        let dump: VecDeque<String> = [
+            "Thread 0x00007f (most recent call first):",
+            "  File \"TA100100.Dosing\", line 2 in <module>",
+            "  File \"<string>\", line 133 in _run",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let h = hang_location(&dump, &hang_script()).expect("test value");
+        assert_eq!(h["line"], 2);
+        assert_eq!(h["text"], "while True:");
+    }
     use ferrum_core::{Sample, Value};
     use ferrum_s7::TagUpdate;
 
@@ -429,22 +530,51 @@ mod tests {
                 script("T1.Double", "me.Out = me.In * 2", None, Some("T1.In")),
                 script("T1.Hang", "while True:\n    pass", Some(200), None),
                 script("T1.Bad", "x = (", Some(1000), None),
+                script("T1.Div", "y = 0\nz = 1 / y", Some(300), None),
             ],
             live.clone(),
             tx,
         );
         let loaded = next(&mut rx, |e| matches!(e, ScriptEvent::Loaded { .. })).await;
         assert!(
-            matches!(loaded, ScriptEvent::Loaded { count: 2, ref errors } if errors[0].0 == "T1.Bad")
+            matches!(loaded, ScriptEvent::Loaded { count: 3, ref errors } if errors[0].0 == "T1.Bad")
         );
-
         // The hanging script gets the host restarted and is then left out.
         let r = next(&mut rx, |e| matches!(e, ScriptEvent::Restart { .. })).await;
         assert!(
             matches!(r, ScriptEvent::Restart { disabled: Some(ref id), .. } if id == "T1.Hang")
         );
+        // ... and says on which line it hung, and what started it.
+        match &r {
+            ScriptEvent::Restart { hang: Some(h), .. } => {
+                // Python reports the loop's line or its body, depending on the version.
+                assert!(
+                    matches!(h["text"].as_str(), Some("while True:" | "pass")),
+                    "{h}"
+                );
+                assert_eq!(h["trigger"], "interval 200 ms");
+            }
+            other => panic!("no hang location: {other:?}"),
+        }
         let loaded = next(&mut rx, |e| matches!(e, ScriptEvent::Loaded { .. })).await;
-        assert!(matches!(loaded, ScriptEvent::Loaded { count: 1, .. }));
+        assert!(matches!(loaded, ScriptEvent::Loaded { count: 2, .. }));
+        // A run time error carries the failing line's text and what started the run.
+        let e = next(&mut rx, |e| matches!(e, ScriptEvent::Error { .. })).await;
+        match e {
+            ScriptEvent::Error {
+                script,
+                line,
+                detail,
+                trigger,
+                ..
+            } => {
+                assert_eq!((script.as_str(), line), ("T1.Div", Some(2)));
+                assert_eq!(detail["text"], "z = 1 / y");
+                assert_eq!(detail["type"], "ZeroDivisionError");
+                assert_eq!(trigger.as_deref(), Some("interval 300 ms"));
+            }
+            other => panic!("{other:?}"),
+        }
 
         // Change trigger: a new value of T1.In makes the script write T1.Out.
         tokio::time::sleep(Duration::from_millis(200)).await;

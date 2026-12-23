@@ -1098,6 +1098,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "ferrum-agent"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "clap",
+ "ferrum-monitor",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tokio",
+ "tokio-postgres",
+ "toml 0.8.23",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "ferrum-alarms"
 version = "0.1.0"
 dependencies = [
@@ -1213,11 +1231,15 @@ name = "ferrum-dwh"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "chrono-tz",
+ "ferrum-alarms",
  "ferrum-core",
  "ferrum-events",
  "ferrum-historian",
+ "ferrum-model",
  "ferrum-sim",
  "futures-util",
+ "semver",
  "tokio",
  "tokio-postgres",
  "tracing",
@@ -1229,9 +1251,12 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "chrono-tz",
  "clap",
+ "ferrum-config",
  "ferrum-dwh",
  "ferrum-historian",
+ "ferrum-model",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -1277,6 +1302,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferrum-monitor"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "ferrum-spool",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
 name = "ferrum-mqtt"
 version = "0.1.0"
 dependencies = [
@@ -1318,6 +1356,7 @@ dependencies = [
  "ferrum-events",
  "ferrum-historian",
  "ferrum-model",
+ "ferrum-monitor",
  "ferrum-mqtt",
  "ferrum-s7",
  "ferrum-spool",
@@ -2611,6 +2650,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ntapi"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3b335231dfd352ffb0f8017f3b6027a4917f7df785ea2143d8af2adc66980ae"
+dependencies = [
+ "winapi",
+]
+
+[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2798,6 +2846,16 @@ dependencies = [
  "bitflags",
  "block2",
  "objc2",
+ "objc2-core-foundation",
+]
+
+[[package]]
+name = "objc2-io-kit"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33fafba39597d6dc1fb709123dfa8289d39406734be322956a69f0931c73bb15"
+dependencies = [
+ "libc",
  "objc2-core-foundation",
 ]
 
@@ -4006,6 +4064,20 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "sysinfo"
+version = "0.40.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ebe31c61260d7bc4bfc204a2d096c428a4c9ef59ca48bfa693d17fec4f129ad"
+dependencies = [
+ "libc",
+ "memchr",
+ "ntapi",
+ "objc2-core-foundation",
+ "objc2-io-kit",
+ "windows",
 ]
 
 [[package]]

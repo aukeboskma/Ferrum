@@ -16,6 +16,11 @@
 //! 5. **Step statistics**: for every finished step whose time is loaded, the
 //!    time-weighted aggregates of the unit's fact tags over that step go to
 //!    `fact_step_tag`.
+//! 6. **Alarms**: new and still open alarm occurrences go to `fact_alarm`
+//!    (see [`crate::alarms`]).
+//!
+//! Every loaded hour also gets its row in `dim_time` (see [`crate::time_dim`]).
+//! The model (kinds, units, equipment) comes in through [`Loader::apply_model`].
 //!
 //! The historian samples are read once per hour, streamed in tag order, so
 //! memory use does not grow with the number of samples.
@@ -41,6 +46,8 @@ pub struct LoadConfig {
     pub max_hold: Duration,
     /// At most this many hours per run (keeps a run short while catching up).
     pub max_hours_per_run: usize,
+    /// The plant's time zone, for dates, weeks and shifts.
+    pub timezone: chrono_tz::Tz,
 }
 
 impl Default for LoadConfig {
@@ -49,6 +56,7 @@ impl Default for LoadConfig {
             lag: Duration::minutes(2),
             max_hold: Duration::hours(1),
             max_hours_per_run: 24,
+            timezone: chrono_tz::Europe::Amsterdam,
         }
     }
 }
@@ -62,6 +70,8 @@ pub struct RunReport {
     pub fact_rows: usize,
     pub events: usize,
     pub steps_with_stats: usize,
+    /// Alarm occurrences written (new or changed).
+    pub alarms: usize,
     /// Hours still to load after this run.
     pub hours_behind: i64,
 }
@@ -87,7 +97,7 @@ pub struct Loader {
     dwh: Client,
     cfg: LoadConfig,
     tags: HashMap<i32, TagInfo>,
-    /// object name -> historian tag ids of its fact tags.
+    /// unit (or, without a model, object name) -> historian tag ids of its fact tags.
     objects: HashMap<String, Vec<i32>>,
 }
 
@@ -136,10 +146,22 @@ impl Loader {
         self.reload_late(&mut rep).await?;
         self.load_events(&mut rep).await?;
         self.step_stats(&mut rep).await?;
-        if rep.hours > 0 || rep.events > 0 || rep.reloaded_hours > 0 {
+        rep.alarms = crate::alarms::load(&self.hist, &mut self.dwh).await?;
+        if rep.hours > 0 || rep.events > 0 || rep.reloaded_hours > 0 || rep.alarms > 0 {
             info!(?rep, "data warehouse run");
         }
         Ok(rep)
+    }
+
+    /// Take kinds, units and equipment from a deployed model (`deployment` is its id, for
+    /// `ferrum-dwh status`). Changes to the equipment take effect at `at`.
+    pub async fn apply_model(
+        &mut self,
+        snap: &crate::model_sync::ModelSnapshot,
+        deployment: i64,
+        at: DateTime<Utc>,
+    ) -> Result<crate::model_sync::ModelReport, tokio_postgres::Error> {
+        crate::model_sync::apply(&mut self.dwh, snap, deployment, at).await
     }
 
     async fn state(
@@ -207,12 +229,14 @@ impl Loader {
                 )
                 .await?;
         }
+        crate::model_sync::apply_tags(&self.dwh).await?;
         self.tags.clear();
         self.objects.clear();
         for r in self
             .dwh
             .query(
-                "SELECT hist_tag_id, tag_key, role, minute_detail, object_name FROM dim_tag",
+                "SELECT hist_tag_id, tag_key, role, minute_detail, coalesce(unit_name, object_name)
+                   FROM dim_tag",
                 &[],
             )
             .await?
@@ -388,6 +412,7 @@ impl Loader {
         .await?;
         copy_facts(&tx, "fact_tag_1h", &hours).await?;
         copy_facts(&tx, "fact_tag_1m", &mins).await?;
+        crate::time_dim::fill_hours(&tx, self.cfg.timezone, &[h]).await?;
         if advance {
             Self::set_state(&tx, "tag_hours", Some(end), 0).await?;
         }
@@ -450,6 +475,9 @@ impl Loader {
             }
             Self::set_state(&tx, "events", None, last).await?;
             tx.commit().await?;
+            if let Some(first) = events.iter().map(|e| e.event.ts).min() {
+                crate::alarms::relink_batches(&self.dwh, first - Duration::days(1)).await?;
+            }
             rep.events += events.len();
             if events.len() < 5000 {
                 return Ok(());
@@ -729,26 +757,51 @@ async fn apply_event<C: GenericClient>(
 }
 
 /// Set the kind of the tags whose name matches `pattern` (SQL `LIKE`, e.g.
-/// `FT%.FT.PV`), and optionally their minute detail. A tag that becomes a
-/// dimension loses its fact rows. Returns the number of tags changed.
+/// `FT%.FT.PV`), and optionally their minute detail. A kind set this way wins over the
+/// model; kind `auto` hands the tags back to the model (or the default for their data
+/// type). A tag that becomes a dimension loses its fact rows. Returns the number of tags
+/// changed.
 pub async fn set_kind(
     dwh: &Client,
     pattern: &str,
     kind: &str,
     minute_detail: Option<bool>,
 ) -> Result<u64, tokio_postgres::Error> {
-    let n = dwh
-        .execute(
-            "UPDATE dim_tag SET kind = $2, minute_detail = coalesce($3, minute_detail)
+    let n = if kind == "auto" {
+        let n = dwh
+            .execute(
+                &format!(
+                    "UPDATE dim_tag SET kind = {}, kind_source = 'default',
+                            minute_detail = coalesce($2, minute_detail)
+                      WHERE tag_name LIKE $1",
+                    crate::model_sync::DEFAULT_KIND_SQL
+                ),
+                &[&pattern, &minute_detail],
+            )
+            .await?;
+        crate::model_sync::apply_tags(dwh).await?;
+        n
+    } else {
+        dwh.execute(
+            "UPDATE dim_tag SET kind = $2, kind_source = 'manual',
+                    minute_detail = coalesce($3, minute_detail)
               WHERE tag_name LIKE $1",
             &[&pattern, &kind, &minute_detail],
         )
-        .await?;
-    dwh.batch_execute(
+        .await?
+    };
+    drop_dimension_facts(dwh).await?;
+    Ok(n)
+}
+
+/// Remove the fact rows of tags that are dimensions.
+pub(crate) async fn drop_dimension_facts<C: GenericClient>(
+    c: &C,
+) -> Result<(), tokio_postgres::Error> {
+    c.batch_execute(
         "DELETE FROM fact_tag_1h WHERE tag_key IN (SELECT tag_key FROM dim_tag WHERE role = 'dimension');
          DELETE FROM fact_tag_1m WHERE tag_key IN (SELECT tag_key FROM dim_tag WHERE role = 'dimension');
          DELETE FROM fact_step_tag WHERE tag_key IN (SELECT tag_key FROM dim_tag WHERE role = 'dimension');",
     )
-    .await?;
-    Ok(n)
+    .await
 }
