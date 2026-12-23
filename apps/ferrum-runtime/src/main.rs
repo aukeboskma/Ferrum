@@ -23,6 +23,7 @@ mod auth;
 mod batch;
 mod batchreport;
 mod config;
+mod diagnostics;
 mod eng;
 mod environments;
 mod hmi;
@@ -33,9 +34,11 @@ mod i18n;
 mod ide;
 mod io;
 mod io_import;
+mod live_stream;
 mod logfilter;
 mod mqtt;
 mod operate;
+mod parameter_sets;
 mod parameters;
 mod rights;
 mod scripts;
@@ -44,6 +47,8 @@ mod simplc;
 mod stations;
 mod steptext;
 mod storage;
+#[cfg(test)]
+mod test_support;
 mod tls;
 mod trend;
 mod trendlib;
@@ -318,6 +323,7 @@ async fn main() -> Result<()> {
     session::set_environment(environments.id());
     let simulator = environments.simulation().then(simplc::Simulator::default);
     let live = api::Live::new(environments.simulation());
+    let _ = live.diagnostics.historian.set(historian.stats());
     storage::spawn_alarm_journal(
         &live,
         historian_conn.clone(),

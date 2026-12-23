@@ -398,6 +398,7 @@ enkele node. Een node die stand-by wordt, vergeet zijn alarmlijst.
 
 Let op: de configuratiedatabase is nu het enige punt waar beide nodes van afhangen.
 Voor productie hoort daar PostgreSQL met replicatie bij (zie de open vragen in de PR).
+Zelf testen met virtuele machines: [test-redundantie.md](test-redundantie.md).
 
 ## Objecten maken en deployen (fase 2, eerste versie)
 
