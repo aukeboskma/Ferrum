@@ -697,7 +697,10 @@ afgeleid uit de contexttags die de PLC per unit bijhoudt: workid (werkorder, ISA
 batchid (ISA-88), product en stapnummer. Het datawarehouse maakt daar `dim_batch` en
 `fact_step` van, en berekent per afgeronde stap de tijdgewogen waarden van de
 feit-tags van die unit (`fact_step_tag`). Tags horen bij een unit via hun naam
-(`FT01.TT.PV` hoort bij unit `FT01`).
+(`FT01.TT.PV` hoort bij unit `FT01`), of via het model als dat gekoppeld is.
+
+Soort en unit uit het model, de ISA-95-apparatuur, alarmcijfers en ploegen staan in
+[datawarehouse.md](datawarehouse.md).
 
 **Rapporten.** De views in schema `rpt` zijn het vaste contract voor Power BI, Excel en
 de schermen (versie in `COMMENT ON SCHEMA rpt`): `rpt.tag_hour`, `rpt.tag_minute`,

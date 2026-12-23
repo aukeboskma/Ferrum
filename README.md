@@ -42,7 +42,9 @@ modules instead of loose tag lists.
 - **Audit trail** in a separate database: append-only and protected with a hash chain.
   Old and new value, user and comment for every operator action.
 - **Data warehouse** with time-weighted hourly and minute values, batches, steps and a
-  KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC.
+  KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC. Kinds and
+  units come from the deployed model; ISA-95 equipment with history, alarm KPIs after
+  ISA-18.2 and shifts ([docs](docs/datawarehouse.md)).
 - **Plant simulator** (a dairy plant with a pasteuriser and fermentation tanks) to fill a
   historian with realistic data for testing and demos.
 

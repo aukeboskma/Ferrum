@@ -1129,11 +1129,15 @@ name = "ferrum-dwh"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "chrono-tz",
+ "ferrum-alarms",
  "ferrum-core",
  "ferrum-events",
  "ferrum-historian",
+ "ferrum-model",
  "ferrum-sim",
  "futures-util",
+ "semver",
  "tokio",
  "tokio-postgres",
  "tracing",
@@ -1145,9 +1149,12 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "chrono-tz",
  "clap",
+ "ferrum-config",
  "ferrum-dwh",
  "ferrum-historian",
+ "ferrum-model",
  "tokio",
  "tracing",
  "tracing-subscriber",
