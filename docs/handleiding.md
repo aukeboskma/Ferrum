@@ -357,6 +357,8 @@ audit trail.
   krijgen een medium (product, CIP, water, stoom, regelsignaal) met vaste kleur.
 - **Navigatie en popups.** Tabbladen per gebied met alarmstip, terug/vooruit/startscherm,
   en elk beeld als popupvenster te openen vanaf een knop of symbool.
+- **Formules.** Een waarde, balk, animatie of voorwaarde kan een formule gebruiken, zoals
+  `Niveau / Max * 100`, `Draait en niet Storing` of `bit(Status, 3)`.
 - **Tanks, lijnen en xfers.** Objectkaarten tonen een tank of lijn als blok met
   status, product, temperatuur, gewicht en niveaubalk. De knop *Tank/lijn-matrix…* tekent
   tanks als kolommen en lijnen als rijen met een xfer-blokje (▽ naar de tank, △ uit de

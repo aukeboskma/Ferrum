@@ -27,6 +27,7 @@
 //! | `GET /hmi/nav.js`         | viewer   | Viewer navigation: area tabs, history, popups |
 //! | `GET /hmi/edit`           | engineer | Display, symbol and faceplate editor          |
 //! | `GET /hmi/edit-shell.js`  | engineer | Editor workbench: menus, toolbars, panels     |
+//! | `GET /hmi/expr.js`        | viewer   | Formulas in displays (conditions, values)     |
 //! | `GET /hmi/render.js`      | viewer   | Shared drawing code of viewer and editor      |
 //! | `GET /hmi/faceplates-cm.js` | viewer | Read-only faceplates of control modules       |
 //! | `GET /hmi/cip.js`    | viewer    | CIP circuits in the faceplate of a unit         |
@@ -527,6 +528,7 @@ pub fn routes() -> Router<St> {
         .route("/hmi/edit-shell.js", get(editor_shell_js))
         .route("/hmi/edit", get(editor))
         .route("/hmi/pipes.js", get(pipes_js))
+        .route("/hmi/expr.js", get(expr_js))
         .route("/hmi/render.js", get(render_js))
         .route("/hmi/draw.js", get(draw_js))
         .route("/hmi/live.js", get(live_js))
@@ -619,6 +621,17 @@ async fn live_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "application/javascript")],
         include_str!("../web/hmi-live.js"),
+    )
+        .into_response()
+}
+
+async fn expr_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-expr.js"),
     )
         .into_response()
 }

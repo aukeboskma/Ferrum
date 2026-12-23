@@ -412,6 +412,12 @@ window.SkipperHMI = (() => {
   }
   // Attribute of an object; a name with a dot is already a full tag (another object's).
   function tagOf(obj, attr, map) { const a = String((map && map[attr]) || attr || ''); return obj && !a.includes('.') ? obj + '.' + a : a; }
+  // Formula value (see hmi-expr.js): names resolve like attributes; missing → undefined.
+  function evalExpr(src, obj, ctx, map) {
+    if (!window.SkipperExpr) return undefined;
+    try { return SkipperExpr.compile(src).run(n => { const s = ctx.value(tagOf(obj, n, map)); return s ? s.v : undefined; }); } catch { return undefined; }
+  }
+  function exprDeps(src, obj, map, d) { try { for (const n of window.SkipperExpr?.compile(src).names || []) d.add(tagOf(obj, n, map)); } catch { /* bad formula */ } }
   function num(v) { if (typeof v === 'boolean') return v ? 1 : 0; const n = Number(v); return Number.isFinite(n) ? n : NaN; }
   function same(a, b) {
     if (typeof a === 'boolean' || typeof b === 'boolean') return (a === true || a === 1 || a === 'true') === (b === true || b === 1 || b === 'true');
@@ -421,6 +427,7 @@ window.SkipperHMI = (() => {
   // Conditions: [{attr | tag, op, value}], all must hold. Empty list = always.
   function test(conds, obj, ctx, map) {
     for (const c of conds || []) {
+      if (c.expr !== undefined) { if (!window.SkipperExpr?.truthy(evalExpr(c.expr, obj, ctx, map))) return false; continue; }
       const tag = c.tag || tagOf(obj, c.attr, map);
       const s = ctx.value(tag); const v = s ? s.v : undefined;
       if (v === undefined || v === null) return false;
@@ -746,7 +753,7 @@ window.SkipperHMI = (() => {
   const ANIM_TYPES = ['color', 'gradient', 'blink', 'fillpct', 'move', 'rotate', 'tooltip', 'enable'];
   function animTag(e, a) { return a.tag || (a.attr ? tagOf(e.object, a.attr) : ''); }
   function animFrac(e, a, ctx) {
-    const smp = ctx.value(animTag(e, a)); if (!smp || smp.v === null || smp.v === undefined) return null;
+    const smp = a.expr ? { v: evalExpr(a.expr, e.object, ctx) } : ctx.value(animTag(e, a)); if (!smp || smp.v === null || smp.v === undefined) return null;
     const min = a.min ?? 0, max = a.max ?? 100;
     return Math.max(0, Math.min(1, (num(smp.v) - min) / ((max - min) || 1)));
   }
@@ -767,7 +774,7 @@ window.SkipperHMI = (() => {
         case 'fillpct': { const f = animFrac(e, a, ctx); fx.fillpct = { f: f ?? 0, dir: a.dir || 'up', color: a.color || '#8c8ff0' }; break; }
         case 'move': { const f = animFrac(e, a, ctx); if (f === null) break; const dx = (a.dx || 0) * f, dy = (a.dy || 0) * f; if (e.type === 'line') out.points = e.points.map(p => [p[0] + dx, p[1] + dy]); else { out.x = (e.x || 0) + dx; out.y = (e.y || 0) + dy; } break; }
         case 'rotate': { const f = animFrac(e, a, ctx); if (f !== null) out.rot = (e.rot || 0) + (a.from ?? 0) + ((a.to ?? 360) - (a.from ?? 0)) * f; break; }
-        case 'tooltip': { const tag = animTag(e, a); const smp = tag ? ctx.value(tag) : null; fx.tip = fill(L(a, 'text'), { value: smp ? fmtValue(smp.v, a) : '–', object: e.object || '', description: L(ctx.objects?.get?.(e.object), 'description') }); break; }
+        case 'tooltip': { const tag = animTag(e, a); const smp = a.expr ? { v: evalExpr(a.expr, e.object, ctx) } : tag ? ctx.value(tag) : null; fx.tip = fill(L(a, 'text'), { value: smp ? fmtValue(smp.v, a) : '–', object: e.object || '', description: L(ctx.objects?.get?.(e.object), 'description') }); break; }
         case 'enable': if (!test(a.when, e.object, ctx)) fx.disabled = true; break;
       }
     }
@@ -832,7 +839,7 @@ window.SkipperHMI = (() => {
       case 'value': {
         const s = e.size || 14, w = e.w || 90, h = e.h || s + 10;
         const tag = e.tag || '';
-        const smp = ctx.editor ? null : ctx.value(tag);
+        const smp = ctx.editor ? null : e.expr ? { v: evalExpr(e.expr, e.object, ctx), good: true } : ctx.value(tag);
         const info = ctx.tags?.get?.(tag);
         const obj = tag.includes('.') ? tag.slice(0, tag.lastIndexOf('.')) : '';
         const a = !ctx.editor && obj ? (ctx.alarms ? ctx.alarms(obj).filter(x => x.tag === tag) : []) : [];
@@ -856,7 +863,7 @@ window.SkipperHMI = (() => {
       case 'trend': window.SkipperTrend?.svgElement(e, g, ctx); if (!ctx.editor) outer.classList.add('hmi-click'); break;
       case 'bar': {
         const w = e.w || 16, h = e.h || 100, min = e.min ?? 0, max = e.max ?? 100;
-        const smp = ctx.editor ? { v: min + (max - min) * 0.6 } : ctx.value(e.tag);
+        const smp = ctx.editor ? { v: min + (max - min) * 0.6 } : e.expr ? { v: evalExpr(e.expr, e.object, ctx) } : ctx.value(e.tag);
         const frac = smp && smp.v !== null && smp.v !== undefined ? Math.max(0, Math.min(1, (num(smp.v) - min) / ((max - min) || 1))) : 0;
         el('rect', { x: 0, y: 0, width: w, height: h, fill: e.bg || '#f4f5f6', stroke: '#7d868f' }, g);
         if (e.orient === 'horizontal') el('rect', { x: 0, y: 0, width: w * frac, height: h, fill: e.fill || '#7d868f' }, g);
@@ -894,15 +901,18 @@ window.SkipperHMI = (() => {
     const d = new Set();
     if (e.tag) d.add(e.tag);
     if (e.flowTag) d.add(e.flowTag);
-    for (const c of e.visibleWhen || []) d.add(c.tag || tagOf(e.object, c.attr));
+    const cd = (c, map) => { if (c.expr !== undefined) exprDeps(c.expr, e.object, map, d); else d.add(c.tag || tagOf(e.object, c.attr, map)); };
+    if (e.expr) exprDeps(e.expr, e.object, null, d);
+    for (const c of e.visibleWhen || []) cd(c);
     for (const a of e.anim || []) {
       const t = animTag(e, a); if (t) d.add(t);
-      for (const c of (a.when || []).concat(...(a.rules || []).map(r => r.when || []))) d.add(c.tag || tagOf(e.object, c.attr));
+      if (a.expr) exprDeps(a.expr, e.object, null, d);
+      for (const c of (a.when || []).concat(...(a.rules || []).map(r => r.when || []))) cd(c);
     }
     if (e.type === 'symbol') {
       const sym = resolvedSymbol(e, lib);
       const map = e.attrMap || {};
-      for (const s of sym?.states || []) for (const c of s.when || []) d.add(tagOf(e.object, c.attr, map));
+      for (const s of sym?.states || []) for (const c of s.when || []) cd(c, map);
       if (sym?.level) d.add(tagOf(e.object, sym.level.attr, map));
       for (const a of Object.values(sym?.markers || {})) d.add(tagOf(e.object, a, map));
       if (e.manualAttr) d.add(tagOf(e.object, e.manualAttr, map));
@@ -956,7 +966,7 @@ window.SkipperHMI = (() => {
       place(e);
       const ds = depsOf(e, ctx.lib);
       const grp = e.group && ctx.groups[e.group];
-      for (const c of grp?.visibleWhen || []) ds.add(c.tag || tagOf(grp.object, c.attr));
+      for (const c of grp?.visibleWhen || []) { if (c.expr !== undefined) exprDeps(c.expr, grp.object, null, ds); else ds.add(c.tag || tagOf(grp.object, c.attr)); }
       for (const t of ds) { if (!deps.has(t)) deps.set(t, new Set()); deps.get(t).add(e.id); }
     }
     return {
@@ -1202,5 +1212,5 @@ window.SkipperHMI = (() => {
     return { update, destroy: () => closers.forEach(f => f()) };
   }
 
-  return { L, MEDIA, ANIM_TYPES, animate, PARAM_RESERVED, paramValues, withParams, resolvedSymbol, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, CONTROLS, TP_STATES, TP_COMMANDS, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
+  return { L, MEDIA, evalExpr, ANIM_TYPES, animate, PARAM_RESERVED, paramValues, withParams, resolvedSymbol, valueText, cardHeight, drawLabelNode, C, NS, BUILTIN_SYMBOLS, BUILTIN_FACEPLATES, CONTROLS, TP_STATES, TP_COMMANDS, ISA88_STATES, ISA88_COMMANDS, el, bbox, test, tagOf, fill, fmtValue, symbolOf, faceplateFor, renderDisplay, renderSymbolPreview, renderFaceplate, drawElement, labelPos, depsOf };
 })();

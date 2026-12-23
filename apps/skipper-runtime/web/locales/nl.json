@@ -1059,6 +1059,12 @@
     "empty_always": "leeg = altijd",
     "empty_display": "leeg beeld met standaardlagen",
     "empty_else": "leeg = anders",
+    "expr": {
+      "label": "Formule",
+      "eg": "bv. Niveau / Max * 100",
+      "help": "Optioneel; gaat voor tag en attribuut. Attributen van het object of volledige tags, + - * /, vergelijkingen, en/of/niet, min max abs round clamp if bit.",
+      "error": "Formule: {msg}"
+    },
     "faceplate": "Faceplate",
     "faceplate_name": "Faceplate {name}",
     "faceplates": "Faceplates",
