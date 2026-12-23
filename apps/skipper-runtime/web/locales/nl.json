@@ -3045,6 +3045,19 @@
       "events": "acties",
       "phase": "{unit} fase"
     },
+    "run": {
+      "active": "actief sinds {start} ({dur})",
+      "held": "vastgehouden, actief sinds {start} ({dur})",
+      "label": "Fasen",
+      "result": {
+        "aborted": "afgebroken",
+        "complete": "klaar",
+        "idle": "rust",
+        "stopped": "gestopt"
+      },
+      "tip": "Tijdlijn met een balk per fase van de units in de trend, van begin tot eind; klik op een balk om in te zoomen",
+      "until": "tot {end}, {result}"
+    },
     "save_failed": "Opslaan mislukt: {msg}",
     "save_name": "Naam, bv. Pasteur temperaturen",
     "save_pens_all": "… voor alle units van dit type",

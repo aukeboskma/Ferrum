@@ -88,6 +88,7 @@
       <span class="small" id="set-name"></span>
       <span class="grow"></span>
       <label class="small"><input type="checkbox" id="show-batches" checked> <span data-i18n="trend.batches">Batches</span></label>
+      <label class="small" data-i18n-title="trend.run.tip"><input type="checkbox" id="show-runs" checked> <span data-i18n="trend.run.label">Phases</span></label>
       <button class="btn" id="stacked" data-i18n-title="trend.stacked_tip" data-i18n="trend.stacked">Stacked</button>
       <button class="btn" id="add-note" data-i18n-title="trend.note.add_tip" data-i18n="trend.note.add">Note</button>
       <button class="btn" id="open-lib" data-i18n-title="trend.lib.tip" data-i18n="trend.lib.open">Trends…</button>
@@ -168,6 +169,7 @@
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
 <script src="/trend-objects.js"></script>
+<script src="/trend-runs.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -189,6 +191,7 @@ const st = {
   data: new Map(),        // tag -> series from /api/trend/data
   batches: [],
   showBatches: true,
+  showRuns: true,
   sel: null,              // selected pen tag
   hover: null,            // ms under the mouse
   ref: null,              // reference cursor (ms)
@@ -287,6 +290,7 @@ function layout() {
   const units = st.mode === 'time' && st.showBatches ? batchUnits() : [];
   const rows = [];
   for (const u of units) { rows.push({ type: 'batch', unit: u }); if (phasesOf(u).length) rows.push({ type: 'phase', unit: u }); }
+  if (st.mode === 'time' && st.showRuns) rows.push(...TrendRuns.rows(...windowRange()));
   if (st.mode === 'time' && visibleAlarms().length) rows.push({ type: 'alarm' });
   if (st.mode === 'time' && (st.actions.length || st.notes.length)) rows.push({ type: 'events' });
   const groups = scaleGroups();
@@ -583,10 +587,12 @@ function drawRows(L) {
     const y = L.batchTop + i * M.batchH, h = M.batchH - 4;
     if (r.type === 'batch') drawBatchRow(L, r.unit, y, h);
     else if (r.type === 'phase') drawPhaseRow(L, r.unit, y, h);
+    else if (r.type === 'run') TrendRuns.draw(r, y, h, runHelpers(L));
     else if (r.type === 'events') drawEventsRow(L, y, h);
     else drawAlarmRow(L, y, h);
   });
 }
+function runHelpers(L) { return { ctx, css, L, hover: st.hover, hoverRow, color: phaseColor, fmtTime, fmtDur, esc, alarmColor: SkipperAlarms.color, alarms: st.alarms }; }
 function drawBatchRow(L, u, y, h) {
   rowLabel(L, T('trend.row.batch', { unit: u }), y, h);
   for (const b of st.batches.filter(b => b.unit === u)) {
@@ -703,6 +709,7 @@ function updateReadout(L) {
       const s = [...b.steps].reverse().find(s => s.start <= t); const ph = phaseAt(u, t);
       const stx = s ? (s.step_no !== null && s.step_no !== undefined ? `${T('trend.step_n', { step: String(s.step_no) })}${stepInfo(u, s.step_no) ? ' ' + stepInfo(u, s.step_no).text : ''}` : s.element) : '';
       rows += `<tr><td class="muted">${esc(u)}</td><td colspan="3">${esc(b.batch_id)}${b.work_id ? ' · ' + esc(b.work_id) : ''}${ph ? ' · <b>' + esc(ph.label) + '</b>' : ''}${stx ? ' · ' + esc(stx) : ''}</td></tr>`; }
+    if (st.showRuns) rows += TrendRuns.readout(t, runHelpers(L));
     const act = visibleAlarms().filter(a => t >= a.start && t <= (a.end ?? Date.now())).slice(0, 5);
     for (const a of act) rows += `<tr><td><span class="sw" style="background:${SkipperAlarms.color(a.priority)};height:8px;width:8px"></span> ${esc(a.tag)}</td><td colspan="3">${esc(I18n.text(a, 'message') || a.alarm)}</td></tr>`;
     const ev = eventsNear(L, L.X(t));
@@ -792,6 +799,7 @@ async function load() {
         tags.length ? api(`/api/trend/alarms?from=${iso(from)}&to=${iso(to)}`).catch(() => []) : [],
         tags.length ? api(`/api/trend/actions?tags=${encodeURIComponent([...new Set(tags)].join(','))}&from=${iso(from)}&to=${iso(to)}`).catch(() => []) : [],
         api(`/api/trend/notes?from=${iso(from)}&to=${iso(to)}`).catch(() => []),
+        st.showRuns ? TrendRuns.load(tags, from, to) : null,
       ]).then(([d, b, a, act, notes]) => { st.alarms = foldAlarms(a); st.actions = act; st.notes = notes; return [d, b]; });
       if (seq !== reqSeq) return;
       st.data.clear(); for (const s of data.series) { s.from = from; st.data.set(s.key, s); }
@@ -883,12 +891,13 @@ function setMode(m) {
 }
 
 // ---------- url, saved sets, csv ----------
-function stateObj() { return { pens: st.pens.map(p => ({ tag: p.tag, kind: p.kind, color: p.color, visible: p.visible, min: p.min, max: p.max, interp: p.interp, display: p.display, shift: p.shift || undefined })), stacked: st.stacked || undefined, span: st.span, to: st.live ? null : st.to, batches: st.showBatches, phase: st.phase ? { unit: st.phase.unit, name: st.phase.name, start: st.phase.start, end: st.phase.end, batch: st.phase.batch } : undefined }; }
+function stateObj() { return { pens: st.pens.map(p => ({ tag: p.tag, kind: p.kind, color: p.color, visible: p.visible, min: p.min, max: p.max, interp: p.interp, display: p.display, shift: p.shift || undefined })), stacked: st.stacked || undefined, span: st.span, to: st.live ? null : st.to, batches: st.showBatches, runs: st.showRuns ? undefined : false, phase: st.phase ? { unit: st.phase.unit, name: st.phase.name, start: st.phase.start, end: st.phase.end, batch: st.phase.batch } : undefined }; }
 function saveUrl() { history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(stateObj()))); }
 function applyState(o) {
   st.pens = []; st.data.clear(); for (const p of o.pens || []) addPen(p.tag, { ...p, silent: true });
   st.phase = o.phase || null; showPhaseBar(); st.stacked = !!o.stacked; $('#stacked').classList.toggle('on', st.stacked);
   st.span = o.span || 3600000; st.live = !o.to; st.to = o.to || Date.now(); st.showBatches = o.batches !== false; $('#show-batches').checked = st.showBatches;
+  st.showRuns = o.runs !== false; $('#show-runs').checked = st.showRuns;
   renderPens(); updateComparePenList(); load();
 }
 // ---------- trend library (configuration database) ----------
@@ -1071,7 +1080,7 @@ cv.addEventListener('pointermove', e => {
   }
   st.hover = x >= L.left && x <= L.right ? tAt(x) : null;
   const r = e.offsetY < L.mainTop ? L.rows[Math.floor((e.offsetY - L.batchTop) / M.batchH)] : null;
-  hoverRow = r ? `${r.type}:${r.unit ?? ''}` : null; cv.style.cursor = r && (r.type === 'phase' || r.type === 'batch') ? 'pointer' : 'crosshair';
+  hoverRow = r ? `${r.type}:${r.unit ?? ''}${r.phase ? ':' + r.phase : ''}` : null; cv.style.cursor = r && (r.type === 'phase' || r.type === 'batch' || r.type === 'run') ? 'pointer' : 'crosshair';
   draw();
 });
 cv.addEventListener('pointerleave', () => { if (!drag) { st.hover = null; draw(); } });
@@ -1087,6 +1096,7 @@ cv.addEventListener('pointerup', e => {
     if (st.mode === 'time' && y < L.mainTop) { const r = L.rows[Math.floor((y - L.batchTop) / M.batchH)]; const t = tAt(d.x0);
       if (r?.type === 'batch') { const b = batchAt(r.unit, t); if (b) { st.live = false; const pad = ((b.end ?? Date.now()) - b.start) * .05; setWindow((b.end ?? Date.now()) + pad, (b.end ?? Date.now()) - b.start + 2 * pad); return; } }
       if (r?.type === 'phase') { const ph = phaseAt(r.unit, t); if (ph) { openPhase(ph); return; } }
+      if (r?.type === 'run') { const run = TrendRuns.runAt(r, t); if (run) { st.live = false; const end = run.end ?? Date.now(), pad = Math.max(30000, (end - run.start) * .05); setWindow(end + pad, end - run.start + 2 * pad); return; } }
       if (r?.type === 'events') { const ev = eventsNear(L, d.x0); if (ev.notes.length) { openNote(null, ev.notes[0]); return; } } }
     st.ref = st.ref === null ? tAt(d.x0) : null; draw(); return;
   }
@@ -1110,6 +1120,7 @@ $('#zoom-out').onclick = () => { const mid = st.to - st.span / 2; const span = s
 $('#zoom-back').onclick = () => cv.dispatchEvent(new Event('dblclick'));
 $('#live').onclick = () => { st.live = !st.live; if (st.live) setWindow(Date.now(), st.span); else updateRangeText(); };
 $('#show-batches').onchange = e => { st.showBatches = e.target.checked; saveUrl(); load(); };
+$('#show-runs').onchange = e => { st.showRuns = e.target.checked; saveUrl(); load(); };
 document.querySelectorAll('#mode .btn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 $('#compare-pen').onchange = e => { st.comparePen = e.target.value; load(); };
 $('#batch-search').oninput = () => { clearTimeout(loadBatchList._t); loadBatchList._t = setTimeout(loadBatchList, 300); };

@@ -63,6 +63,7 @@ mod test_support;
 mod tls;
 mod trend;
 mod trendlib;
+mod trendphases;
 mod users;
 mod votes;
 

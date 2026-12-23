@@ -286,6 +286,13 @@ per pen wijzigen.
 - **Vergelijk met gisteren.** *Vergelijk…* bij een pen voegt dezelfde tag toe,
   verschoven met 1 uur tot 28 dagen, gestippeld getekend.
 - **Gestapeld** zet elke feit-pen in een eigen strook met een eigen schaal.
+- **Fasen** (vinkje naast *Batches*): een tijdlijn met per fase van de units in de trend
+  (bv. WW100100 Prod, WW100100 CIP) een balk van het moment dat de fase *Running* wordt
+  tot ze niet meer *Running* of *Held* is, met begin- en eindtijd en duur. Vasthouden is
+  een oranje streep, een afgebroken of gestopte fase eindigt rood, alarmen van de fase
+  staan als driehoekjes op de balk. Aanwijzen zet begin en eind als stippellijn in de
+  trend; klikken zoomt in op die fase. De fasen komen uit het statuswoord in de historian
+  (`<unit>_<fase>.State`, `<unit>.<fase>_State` of `_PL`).
 - **Object…** kiest een object (bv. WW100100) in een boom met zoeken en voegt tags toe
   van het object en alles eronder: kinderen in het model en objecten met de naam als
   deel (WW100100_CIP, TA100101_WW100100_Xfer). Filter op soort of tekst; het begint met
