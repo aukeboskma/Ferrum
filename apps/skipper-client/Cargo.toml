@@ -36,3 +36,6 @@ unsafe_code = "deny"
 dbg_macro = "warn"
 todo = "warn"
 unwrap_used = "warn"
+
+[build-dependencies]
+winresource = "0.1.34"

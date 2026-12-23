@@ -22,6 +22,7 @@ mod api;
 mod auth;
 mod batch;
 mod batchreport;
+mod brand;
 mod config;
 mod diagnostics;
 mod eng;

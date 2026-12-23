@@ -59,6 +59,7 @@ die() { echo "FOUT: $*" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || die "draai dit met sudo"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ -f "$REPO/Cargo.toml" ]] || die "start het script vanuit de Skipper-repository"
+[[ ! -d /etc/ferrum || -d /etc/skipper ]] || die "hier staat nog Ferrum, de oude naam; draai eerst: sudo deploy/ferrum-naar-skipper.sh"
 USER_NAME="${SUDO_USER:-root}"
 USER_HOME="$(getent passwd "$USER_NAME" | cut -d: -f6)"
 . /etc/os-release

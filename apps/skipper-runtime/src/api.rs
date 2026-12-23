@@ -394,6 +394,7 @@ pub fn router(state: St) -> Router {
         .route("/api/alarms/journal", get(journal))
         .merge(crate::alarms::routes())
         .merge(crate::batchreport::routes())
+        .merge(crate::brand::routes())
         .merge(crate::eng::routes())
         .merge(crate::environments::routes())
         .merge(crate::trend::routes())

@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" alt="" width="96" align="right">
+
 # Skipper
 
 **Skipper is an open SCADA platform for Siemens PLCs, written in Rust and built to run on Linux.**

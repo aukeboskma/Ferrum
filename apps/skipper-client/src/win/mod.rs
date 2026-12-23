@@ -18,8 +18,8 @@ use tao::dpi::LogicalSize;
 use tao::event::{Event, StartCause, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
 use tao::monitor::MonitorHandle;
-use tao::platform::windows::WindowBuilderExtWindows;
-use tao::window::{Fullscreen, Window, WindowBuilder};
+use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
+use tao::window::{Fullscreen, Icon, Window, WindowBuilder};
 use wry::{NewWindowResponse, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
 
 /// How often the servers and the monitors are checked.
@@ -136,6 +136,10 @@ fn run(path: Option<PathBuf>, setup: bool) -> Result<()> {
             .with_context(|| format!("%{var}% is not set"))
     };
     let local = dir("LOCALAPPDATA")?;
+    for new in [&local, &dir("APPDATA")?] {
+        crate::old_name::take_over(new);
+    }
+    win32::autostart_old_name();
     log::start(&local.join("client.log"));
     log::line(format!("Skipper client {}", env!("CARGO_PKG_VERSION")));
     if let Err(e) = wry::webview_version() {
@@ -173,6 +177,11 @@ fn run(path: Option<PathBuf>, setup: bool) -> Result<()> {
             *flow = ControlFlow::ExitWithCode(1);
         }
     })
+}
+
+/// The icon that `build.rs` puts in the program.
+fn icon() -> Option<Icon> {
+    Icon::from_resource(1, None).ok()
 }
 
 /// JSON inside a `<script>`.
@@ -490,6 +499,7 @@ impl App {
     ) -> Result<View> {
         let window = WindowBuilder::new()
             .with_title(format!("Skipper {}", n + 1))
+            .with_window_icon(icon())
             .with_decorations(false)
             .with_position(handle.position())
             .with_inner_size(handle.size())
@@ -633,6 +643,7 @@ impl App {
         }
         let window = WindowBuilder::new()
             .with_title("Skipper")
+            .with_window_icon(icon())
             .with_inner_size(LogicalSize::new(640.0, 760.0))
             // The monitors are full screen: otherwise it opens behind them.
             .with_always_on_top(true)

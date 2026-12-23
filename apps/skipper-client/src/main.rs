@@ -16,6 +16,7 @@
 
 mod config;
 mod monitors;
+mod old_name;
 mod servers;
 #[cfg(windows)]
 mod win;

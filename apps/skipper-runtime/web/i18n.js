@@ -85,6 +85,15 @@
     r.querySelectorAll('[data-i18n-label]').forEach(el => { el.label = t(el.dataset.i18nLabel); });
   }
 
+  // What this browser kept from before the product was called Skipper: move it to the new names.
+  try {
+    for (const k of Object.keys(localStorage).filter(k => k.startsWith('ferrum.'))) {
+      const to = 'skipper.' + k.slice('ferrum.'.length);
+      if (localStorage.getItem(to) === null) localStorage.setItem(to, localStorage.getItem(k));
+      localStorage.removeItem(k);
+    }
+  } catch { /* private mode */ }
+
   // ---- language choice ----
   const storeKey = () => 'skipper.lang.' + (state.user || '-');
   function match(cands) {

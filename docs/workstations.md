@@ -86,6 +86,12 @@ yourself, and sound needs one click first.
 The client writes `%LOCALAPPDATA%\Skipper\client.log`: monitors, chosen server, certificates and
 pages that did not load. The settings are in `%APPDATA%\Skipper\client.json`.
 
+## From the Ferrum client
+
+Skipper used to be called Ferrum. Close the old client, start `skipper-client.exe` once and
+delete `ferrum-client.exe`. The new client takes over the servers, the approved certificates and
+starting with Windows.
+
 ## Building
 
 `cargo build --release -p skipper-client` on Windows, with

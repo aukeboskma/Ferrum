@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>Skipper</title>
 <style>
   :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --accent:#2457c5; }
@@ -36,7 +37,7 @@
 <body>
 <div id="top">
   <header>
-    <h1>Skipper</h1>
+    <h1><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
     <span class="meta" id="where"></span>
     <span class="meta standby" id="role" hidden data-i18n="station.standby">Standby server: operating is not possible</span>
     <span class="spacer"></span>
@@ -67,7 +68,7 @@ const $ = s => document.querySelector(s);
 const q = new URLSearchParams(location.search);
 const NAME = (q.get('station') || 'BROWSER').toUpperCase(), SCREEN = Math.max(1, parseInt(q.get('screen'), 10) || 1);
 // Set by the Windows client: { monitors, version, locked }.
-const native = window.skipperClient;
+const native = window.skipperClient || window.ferrumClient; // an older client has the old name
 const tell = msg => native && window.ipc?.postMessage(JSON.stringify(msg));
 const PATHS = { display: '/hmi', alarms: '/alarms', trend: '/trend', live: '/' };
 const COUNT = { one: 1, columns: 2, rows: 2, large: 3, grid: 4 };

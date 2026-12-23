@@ -3,9 +3,9 @@ name: Windows client
 on:
   push:
     branches: [main]
-    paths: ["apps/skipper-client/**", ".github/workflows/client.yml"]
+    paths: ["apps/skipper-client/**", "assets/icon.ico", ".github/workflows/client.yml"]
   pull_request:
-    paths: ["apps/skipper-client/**", ".github/workflows/client.yml"]
+    paths: ["apps/skipper-client/**", "assets/icon.ico", ".github/workflows/client.yml"]
 
 env:
   CARGO_TERM_COLOR: always

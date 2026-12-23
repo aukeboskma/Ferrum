@@ -152,3 +152,24 @@ pub fn autostart(on: bool, exe: &Path) -> Result<()> {
     }
     Ok(())
 }
+
+/// Starting with Windows was set up under the old name of the product: start this program
+/// instead. Without it both clients would start.
+pub fn autostart_old_name() {
+    const OLD: &str = "FerrumClient";
+    let Ok(key) = windows_registry::CURRENT_USER
+        .options()
+        .read()
+        .write()
+        .open("Software\\Microsoft\\Windows\\CurrentVersion\\Run")
+    else {
+        return;
+    };
+    if key.get_string(OLD).is_err() {
+        return;
+    }
+    let started = std::env::current_exe().is_ok_and(|exe| autostart(true, &exe).is_ok());
+    if started {
+        let _ = key.remove_value(OLD);
+    }
+}
