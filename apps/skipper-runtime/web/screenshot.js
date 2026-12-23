@@ -174,6 +174,15 @@
   const canCopy = () => !!(navigator.clipboard?.write && window.ClipboardItem);
   const copy = png => navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
 
+  // Mailing: for operators and engineers. The window comes from /screenshot-mail.js.
+  let allowed = null, script = null;
+  const canMail = () => allowed ||= fetch('/api/screenshots/mail').then(r => r.ok, () => false);
+  async function mail(s) {
+    script ||= new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: '/screenshot-mail.js', onload: ok, onerror: () => { script = null; no(new Error('no connection')); } })));
+    await script;
+    return window.SkipperShotMail.open(s);
+  }
+
   // ---------------------------------------------------------------- button and panel
   const el = (tag, attrs, ...kids) => { const n = document.createElement(tag); Object.assign(n, attrs); n.append(...kids); return n; };
   let panel = null, busy = false, timer = 0;
@@ -234,6 +243,8 @@
       note.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); note.blur(); } };
       row.append(el('a', { href: '/screenshots?id=' + saved.id, textContent: T('shot.view') }),
         el('button', { type: 'button', textContent: T('shot.delete'), onclick: () => send('/api/screenshots/' + saved.id, 'DELETE').then(close, fail) }));
+      const post = el('button', { type: 'button', textContent: T('shot.mail.button'), hidden: true, onclick: () => mail({ id: saved.id, title: name, note: note.value }).then(close, fail) });
+      row.prepend(post); canMail().then(ok => { post.hidden = !ok; });
       show(top(T('shot.saved')), el('img', { src: url, alt: '' }), note, row);
       panel.url = url; later();
     } catch (e) {
@@ -244,7 +255,7 @@
 
   addEventListener('keydown', ev => { if (ev.key === 'F8') { ev.preventDefault(); if (!ev.repeat) take(); } });
   addEventListener('keyup', ev => { if (ev.key === 'PrintScreen') take(); });
-  window.SkipperShot = { take, copy, canCopy, save, fileName };
+  window.SkipperShot = { take, copy, canCopy, canMail, mail, save, fileName };
 
   const logout = document.getElementById('logout');
   if (logout) {

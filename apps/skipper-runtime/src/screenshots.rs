@@ -4,6 +4,7 @@
 //! |-----------------------------------|--------|--------------------------------------------------|
 //! | `GET /screenshots`                | viewer | Screen: all screenshots                          |
 //! | `GET /screenshot.js`              | -      | The camera button (loaded by `/session.js`)      |
+//! | `GET /screenshot-mail.js`         | -      | The window to mail one (`mail/share.rs`)         |
 //! | `GET /api/screenshots`            | viewer | List, newest first; filters and paging           |
 //! | `POST /api/screenshots`           | viewer | Save a screenshot                                |
 //! | `GET /api/screenshots/{id}/image` | viewer | The picture (PNG)                                |
@@ -69,6 +70,7 @@ pub fn routes() -> Router<St> {
     Router::new()
         .route("/screenshots", get(page))
         .route("/screenshot.js", get(script))
+        .route("/screenshot-mail.js", get(mail_script))
         .route("/api/screenshots", get(list).post(create))
         .route("/api/screenshots/{id}", put(change).delete(remove))
         .route("/api/screenshots/{id}/image", get(image))
@@ -87,17 +89,26 @@ async fn page(State(st): State<St>, headers: HeaderMap) -> Response {
 }
 
 async fn script() -> Response {
+    javascript(include_str!("../web/screenshot.js"))
+}
+
+/// The window to mail one; the server side is in `mail/share.rs`.
+async fn mail_script() -> Response {
+    javascript(include_str!("../web/screenshot-mail.js"))
+}
+
+fn javascript(source: &'static str) -> Response {
     (
         [
             (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
             (header::CACHE_CONTROL, "no-cache"),
         ],
-        include_str!("../web/screenshot.js"),
+        source,
     )
         .into_response()
 }
 
-async fn connect(st: &ApiState) -> Result<Client, Response> {
+pub(crate) async fn connect(st: &ApiState) -> Result<Client, Response> {
     let mut c = skipper_historian::connect(&st.historian_conn)
         .await
         .map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response())?;

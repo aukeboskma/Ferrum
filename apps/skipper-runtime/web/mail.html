@@ -80,6 +80,7 @@
       <div><label for="s-pw" data-i18n="mail.password"></label><input id="s-pw" type="password" autocomplete="new-password"></div>
       <div><label for="s-url" data-i18n="mail.url"></label><input id="s-url" spellcheck="false"></div>
       <div><label for="s-zone" data-i18n="mail.zone"></label><input id="s-zone" list="zones" spellcheck="false"><datalist id="zones"></datalist></div>
+      <div><label for="s-share" data-i18n="mail.share"></label><input id="s-share" data-i18n-title="mail.share_help" placeholder="example.com" spellcheck="false"></div>
       <details class="wide"><summary class="lb" data-i18n="mail.ca"></summary><textarea id="s-ca" class="pem" rows="4" placeholder="-----BEGIN CERTIFICATE-----" spellcheck="false" aria-label="PEM"></textarea></details>
     </div>
     <div class="bar"><input id="t-to" type="email" size="28" data-i18n-ph="mail.test_to" data-i18n-title="mail.test_to"><button class="btn sec" id="test" data-i18n="mail.test"></button><span id="s-msg" class="grow" role="status"></span><button class="btn" id="s-save" data-i18n="common.save"></button></div>
@@ -141,9 +142,10 @@ function showServer() {
   $('#s-enabled').checked = s.enabled; $('#s-host').value = s.host; $('#s-port').value = s.port; $('#s-security').value = s.security; $('#s-user').value = s.user;
   $('#s-from').value = s.from; $('#s-ca').value = s.ca_pem; $('#s-pw').value = ''; $('#s-pw').placeholder = D.has_password ? T('mail.password_keep') : '';
   $('#s-url').value = fresh ? location.origin : s.url;
+  $('#s-share').value = (s.share_domains || []).join(', ');
   $('#s-zone').value = fresh ? Intl.DateTimeFormat().resolvedOptions().timeZone : s.zone;
 }
-const server = () => ({ enabled: $('#s-enabled').checked, host: $('#s-host').value, port: +$('#s-port').value || 0, security: $('#s-security').value, user: $('#s-user').value, from: $('#s-from').value, ca_pem: $('#s-ca').value, url: $('#s-url').value, zone: $('#s-zone').value });
+const server = () => ({ share_domains: $('#s-share').value.split(/[,;\s]+/).filter(Boolean), enabled: $('#s-enabled').checked, host: $('#s-host').value, port: +$('#s-port').value || 0, security: $('#s-security').value, user: $('#s-user').value, from: $('#s-from').value, ca_pem: $('#s-ca').value, url: $('#s-url').value, zone: $('#s-zone').value });
 
 function when(r) {
   const out = [];
