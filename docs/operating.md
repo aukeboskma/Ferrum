@@ -15,7 +15,7 @@ An attribute has an access in its template:
 | read/write | written in every environment |
 | read/write, simulation only (`simulation`) | written in an environment of the kind simulation, refused everywhere else |
 
-The commands that `ferrum step7 --units` makes are all `simulation`. The runtime refuses them
+The commands that `skipper step7 --units` makes are all `simulation`. The runtime refuses them
 in a production or test environment for every user and for scripts, whatever the rights say.
 The buttons are grey there, with the reason next to them.
 

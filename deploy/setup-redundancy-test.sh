@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Redundantie testen met vier virtuele machines: een database, een machine met twee
-# gesimuleerde PLC's, en twee Ferrum-servers die elkaars reserve zijn (actief/stand-by).
+# gesimuleerde PLC's, en twee Skipper-servers die elkaars reserve zijn (actief/stand-by).
 # Stappen en tests: docs/test-redundantie.md. Niet voor productie.
 #
 # Gebruik, vanuit de gekloonde repository, op elke VM één keer:
 #   sudo deploy/setup-redundancy-test.sh db  [--allow <netwerk>]    bijv. 192.168.1.0/24
 #   sudo deploy/setup-redundancy-test.sh plc
-#   sudo deploy/setup-redundancy-test.sh ferrum --db <adres> --plc <adres>
+#   sudo deploy/setup-redundancy-test.sh skipper --db <adres> --plc <adres>
 #
 # Daarna:
 #   sudo deploy/setup-redundancy-test.sh                   bijwerken, met dezelfde keuzes
@@ -21,9 +21,9 @@ say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 die() { echo "FOUT: $*" >&2; exit 1; }
 usage() { sed -n '2,18p' "$0"; exit "$1"; }
 
-SAVED=/etc/ferrum/redundancy-test
-ENV=/etc/ferrum/ferrum.env
-CONF=/etc/ferrum/runtime.toml
+SAVED=/etc/skipper/redundancy-test
+ENV=/etc/skipper/skipper.env
+CONF=/etc/skipper/runtime.toml
 NODE=test
 PORTS=(10103 10104)
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -56,12 +56,12 @@ address='^[A-Za-z0-9.-]+$'
 [[ "$ROLE" == report || -z "$SAVED_ROLE" || "$ROLE" == "$SAVED_ROLE" ]] \
     || die "deze VM is al ingericht als '$SAVED_ROLE'; gebruik voor '$ROLE' een andere VM"
 if [[ -z "$SAVED_ROLE" && "$ROLE" != report ]] && grep -q '^\[config_db\]' "$CONF" 2>/dev/null; then
-    die "op deze machine draait al een Ferrum; gebruik een nieuwe VM"
+    die "op deze machine draait al een Skipper; gebruik een nieuwe VM"
 fi
 
 my_address() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1 || true; }
 save_role() {
-    mkdir -p /etc/ferrum
+    mkdir -p /etc/skipper
     printf 'ROLE=%s\nDB=%s\nPLC=%s\nALLOW=%s\n' "$ROLE" "$DB" "$PLC" "$ALLOW" > "$SAVED"
 }
 
@@ -72,23 +72,23 @@ role_db() {
         ALLOW="$(ip -4 route show dev "${dev:-none}" scope link 2>/dev/null | sed -n 's|^\([0-9.]*/[0-9]*\) .*|\1|p' | head -1 || true)"
         [[ -n "$ALLOW" ]] || die "kan het netwerk niet bepalen; geef het op met --allow 192.168.1.0/24"
     fi
-    # Deze VM draait geen Ferrum, alleen de databases.
+    # Deze VM draait geen Skipper, alleen de databases.
     "$REPO/deploy/install-test-ubuntu.sh" --skip-build ${INSTALL[@]+"${INSTALL[@]}"}
     say "Database openzetten voor $ALLOW"
     local dir hba
     dir="$(dirname "$(sudo -u postgres psql -qAt -c 'SHOW config_file')")"
     hba="$(sudo -u postgres psql -qAt -c 'SHOW hba_file')"
-    echo "listen_addresses = '*'" > "$dir/conf.d/ferrum-test.conf"
-    sed -i '/# ferrum-redundantietest$/d' "$hba"
-    echo "host all ferrum $ALLOW scram-sha-256 # ferrum-redundantietest" >> "$hba"
+    echo "listen_addresses = '*'" > "$dir/conf.d/skipper-test.conf"
+    sed -i '/# skipper-redundantietest$/d' "$hba"
+    echo "host all skipper $ALLOW scram-sha-256 # skipper-redundantietest" >> "$hba"
     systemctl restart postgresql
     save_role
     # shellcheck disable=SC1090
     . "$ENV"
     say "Klaar"
     echo "Adres van de database:  $(my_address)"
-    echo "Databasewachtwoord:     $FERRUM_DB_PASSWORD"
-    echo "Je hebt beide nodig op ferrum-a en ferrum-b."
+    echo "Databasewachtwoord:     $SKIPPER_DB_PASSWORD"
+    echo "Je hebt beide nodig op skipper-a en skipper-b."
 }
 
 role_plc() {
@@ -100,44 +100,44 @@ role_plc() {
         home="$(getent passwd "$user" | cut -d: -f6)"
         cargo="$home/.cargo/bin/cargo"
         [[ -x "$cargo" ]] || cargo="$(sudo -u "$user" bash -lc 'command -v cargo')"
-        sudo -u "$user" bash -c "cd '$REPO' && '$cargo' build --release -p ferrum-runtime --example units_demo_plc"
+        sudo -u "$user" bash -c "cd '$REPO' && '$cargo' build --release -p skipper-runtime --example units_demo_plc"
     fi
-    install -m 755 "$bin" /usr/local/bin/ferrum-demo-plc
-    install -m 640 -g ferrum "$MODEL" /etc/ferrum/test-plc.json
-    install -m 644 "$REPO/deploy/ferrum-test-plc@.service" /etc/systemd/system/
+    install -m 755 "$bin" /usr/local/bin/skipper-demo-plc
+    install -m 640 -g skipper "$MODEL" /etc/skipper/test-plc.json
+    install -m 644 "$REPO/deploy/skipper-test-plc@.service" /etc/systemd/system/
     systemctl daemon-reload
     for port in "${PORTS[@]}"; do
-        systemctl enable -q "ferrum-test-plc@$port"
-        systemctl restart "ferrum-test-plc@$port"
+        systemctl enable -q "skipper-test-plc@$port"
+        systemctl restart "skipper-test-plc@$port"
     done
     sleep 1
     for port in "${PORTS[@]}"; do
-        systemctl is-active -q "ferrum-test-plc@$port" \
-            || die "PLC op poort $port start niet; kijk met: journalctl -u ferrum-test-plc@$port -n 20"
+        systemctl is-active -q "skipper-test-plc@$port" \
+            || die "PLC op poort $port start niet; kijk met: journalctl -u skipper-test-plc@$port -n 20"
     done
     save_role
     say "Klaar"
     echo "Adres van de PLC's:  $(my_address)  (poorten ${PORTS[*]})"
 }
 
-role_ferrum() {
-    [[ -n "$DB" && -n "$PLC" ]] || die "geef de adressen op: ferrum --db <adres> --plc <adres>"
+role_skipper() {
+    [[ -n "$DB" && -n "$PLC" ]] || die "geef de adressen op: skipper --db <adres> --plc <adres>"
     local port login hash names pw pw2
     for port in "${PORTS[@]}"; do
         timeout 3 bash -c "</dev/tcp/$PLC/$port" 2>/dev/null || die "geen gesimuleerde PLC op $PLC poort $port; is de plc-VM klaar?"
     done
     timeout 3 bash -c "</dev/tcp/$DB/5432" 2>/dev/null || die "geen database op $DB; is de db-VM klaar?"
     if [[ ! -f "$ENV" ]]; then
-        read -rsp "Databasewachtwoord (staat op de db-VM, je ziet niets tijdens het typen): " FERRUM_DB_PASSWORD; echo
-        [[ "$FERRUM_DB_PASSWORD" =~ ^[A-Za-z0-9]+$ ]] || die "dat is geen geldig databasewachtwoord"
-        export FERRUM_DB_PASSWORD
+        read -rsp "Databasewachtwoord (staat op de db-VM, je ziet niets tijdens het typen): " SKIPPER_DB_PASSWORD; echo
+        [[ "$SKIPPER_DB_PASSWORD" =~ ^[A-Za-z0-9]+$ ]] || die "dat is geen geldig databasewachtwoord"
+        export SKIPPER_DB_PASSWORD
     fi
     "$REPO/deploy/install-test-ubuntu.sh" --db-host "$DB" ${INSTALL[@]+"${INSTALL[@]}"}
     # Naam van deze server in de audit trail.
     echo "HOSTNAME=$(hostname)" >> "$ENV"
     # shellcheck disable=SC1090
     set -a; . "$ENV"; set +a
-    if ! PGCONNECT_TIMEOUT=5 psql "$FERRUM_CONFIG_DB" -qAt -c 'SELECT 1' >/dev/null; then
+    if ! PGCONNECT_TIMEOUT=5 psql "$SKIPPER_CONFIG_DB" -qAt -c 'SELECT 1' >/dev/null; then
         rm -f "$ENV"
         die "inloggen op de database lukt niet; start opnieuw en controleer het wachtwoord"
     fi
@@ -145,8 +145,8 @@ role_ferrum() {
         say "Eerste gebruiker"
         login="${SUDO_USER:-admin}"
         [[ "$login" =~ ^[A-Za-z0-9._-]+$ ]] || login=admin
-        echo "Kies een wachtwoord voor '$login' in het Ferrum-scherm (minstens 8 tekens)."
-        echo "Neem op ferrum-a en ferrum-b hetzelfde."
+        echo "Kies een wachtwoord voor '$login' in het Skipper-scherm (minstens 8 tekens)."
+        echo "Neem op skipper-a en skipper-b hetzelfde."
         while true; do
             read -rsp "Wachtwoord: " pw || die "geen wachtwoord"; echo
             [[ ${#pw} -ge 8 ]] || { echo "Te kort."; continue; }
@@ -154,22 +154,22 @@ role_ferrum() {
             [[ "$pw" == "$pw2" ]] && break
             echo "Niet gelijk, probeer opnieuw."
         done
-        hash="$(ferrum-runtime --hash-password="$pw")"
+        hash="$(skipper-runtime --hash-password="$pw")"
         names="$(hostname -I | tr ' ' '\n' | grep -E '^[0-9.]+$' | sed 's/.*/"&"/' | paste -sd, || true)"
-        install -m 640 -g ferrum /dev/null "$CONF"
+        install -m 640 -g skipper /dev/null "$CONF"
         cat > "$CONF" <<CONFEOF
 # Gemaakt door setup-redundancy-test.sh. Alle opties: deploy/runtime.example.toml.
 [historian]
-conn = "host=$DB user=ferrum password=\${FERRUM_DB_PASSWORD} dbname=ferrum_history"
+conn = "host=$DB user=skipper password=\${SKIPPER_DB_PASSWORD} dbname=skipper_history"
 
 [storage]
-spool_dir = "/var/lib/ferrum/spool"
+spool_dir = "/var/lib/skipper/spool"
 
 [audit]
-conn = "host=$DB user=ferrum password=\${FERRUM_DB_PASSWORD} dbname=ferrum_audit"
+conn = "host=$DB user=skipper password=\${SKIPPER_DB_PASSWORD} dbname=skipper_audit"
 
 [config_db]
-conn = "host=$DB user=ferrum password=\${FERRUM_DB_PASSWORD} dbname=ferrum_config"
+conn = "host=$DB user=skipper password=\${SKIPPER_DB_PASSWORD} dbname=skipper_config"
 node = "$NODE"
 
 # Beide servers dezelfde group, elk een eigen node_id.
@@ -192,26 +192,26 @@ CONFEOF
     fi
     save_role
     say "Objecten"
-    export FERRUM_USER="${SUDO_USER:-root}"
-    if ferrum export | python3 -c 'import json, sys; sys.exit(0 if json.load(sys.stdin)["instances"] else 1)'; then
+    export SKIPPER_USER="${SUDO_USER:-root}"
+    if skipper export | python3 -c 'import json, sys; sys.exit(0 if json.load(sys.stdin)["instances"] else 1)'; then
         echo "Er staan al objecten in de database; die blijven zoals ze zijn."
     else
         local model
         model="$(mktemp --suffix=.json)"
         sed "s/127\.0\.0\.1:/$PLC:/" "$MODEL" > "$model"
-        ferrum import "$model" --comment "Redundantietest"
-        ferrum deploy --node "$NODE" --comment "Redundantietest"
+        skipper import "$model" --comment "Redundantietest"
+        skipper deploy --node "$NODE" --comment "Redundantietest"
         rm -f "$model"
     fi
-    say "Ferrum starten"
-    systemctl enable -q ferrum-runtime
-    systemctl restart ferrum-runtime
+    say "Skipper starten"
+    systemctl enable -q skipper-runtime
+    systemctl restart skipper-runtime
     for _ in $(seq 30); do
         curl -fsk --noproxy '*' -o /dev/null https://127.0.0.1:8443/login && break
         sleep 1
     done
     curl -fsk --noproxy '*' -o /dev/null https://127.0.0.1:8443/login \
-        || die "het scherm antwoordt niet; kijk met: journalctl -u ferrum-runtime -n 50"
+        || die "het scherm antwoordt niet; kijk met: journalctl -u skipper-runtime -n 50"
     say "Klaar"
     echo "Open in de browser:  https://$(my_address):8443/"
 }
@@ -220,7 +220,7 @@ role_report() {
     [[ "$SAVED_ROLE" == db ]] || die "draai dit op de db-VM"
     q() { sudo -u postgres psql -v ON_ERROR_STOP=1 -v min="$MINUTES" -q -P footer=off "$@"; }
     say "Omschakelingen in de laatste $MINUTES minuten"
-    q -d ferrum_audit <<'SQL'
+    q -d skipper_audit <<'SQL'
 SELECT to_char(ts, 'HH24:MI:SS.MS') AS tijd, station AS server, action AS gebeurtenis
   FROM audit_event
  WHERE action IN ('became_active', 'became_standby', 'service_start', 'service_stop')
@@ -230,7 +230,7 @@ SQL
     say "Per PLC: langste onderbreking en dubbele waarden"
     # Elke tank heeft een teller die elke halve seconde ophoogt. Tijd tussen twee goede
     # waarden = onderbreking; dezelfde stand twee keer = twee servers lazen tegelijk.
-    q -d ferrum_history <<'SQL'
+    q -d skipper_history <<'SQL'
 WITH s AS (
     SELECT t.name, s.ts, s.value_num AS v,
            lag(s.ts) OVER w AS vorige
@@ -258,7 +258,7 @@ SQL
 case "$ROLE" in
     db) role_db ;;
     plc) role_plc ;;
-    ferrum) role_ferrum ;;
+    skipper) role_skipper ;;
     report) role_report ;;
     *) usage 2 ;;
 esac

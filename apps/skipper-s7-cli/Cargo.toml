@@ -1,0 +1,25 @@
+[package]
+name = "skipper-s7-cli"
+description = "Command line tool to test the Skipper S7 driver against a real PLC"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "skipper-s7"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap = { workspace = true, features = ["env"] }
+skipper-core.workspace = true
+skipper-s7.workspace = true
+snap7-client.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

@@ -4,13 +4,13 @@
 # line to /etc/hosts, and the accounts have a well-known password.
 #
 #   sudo apt-get install samba samba-ad-dc openssl
-#   export FERRUM_TEST_AD="$(sudo scripts/test-ad.sh)"
-#   cargo test -p ferrum-runtime directory::
+#   export SKIPPER_TEST_AD="$(sudo scripts/test-ad.sh)"
+#   cargo test -p skipper-runtime directory::
 #
 # PYTHON=/usr/bin/python3.12 when /usr/bin/python3 is not the one of the system.
 # To stop it: sudo pkill -F "$DIR/samba.pid"
 set -euo pipefail
-DIR="${1:-/tmp/ferrum-test-ad}"
+DIR="${1:-/tmp/skipper-test-ad}"
 PW='Geheim-Pw-1'
 [[ ! -e "$DIR" ]] || { echo "$DIR exists already" >&2; exit 1; }
 mkdir -p "$DIR"

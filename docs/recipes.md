@@ -46,9 +46,9 @@ Every step is in the history of the recipe and in the audit trail, with the valu
 
 ## The PLC
 
-Ferrum finds recipes in the PLC by their name: parameters (see [parameters.md](parameters.md))
+Skipper finds recipes in the PLC by their name: parameters (see [parameters.md](parameters.md))
 called `Recipe<number>_<name>` in an object `<unit>_Recipes`, such as
-`WW200500_Recipes.Recipe01_HeatTemp_SP`. `ferrum step7 --parameters` makes them for a program with
+`WW200500_Recipes.Recipe01_HeatTemp_SP`. `skipper step7 --parameters` makes them for a program with
 standard unit blocks, see [plc-units.md](plc-units.md#parameters).
 
 - **From PLC** makes drafts of what is in the PLC now. When a recipe already exists for that number
@@ -78,4 +78,4 @@ says otherwise. Everyone who can log in may look.
 
 The tables `recipe`, `recipe_version`, `recipe_event` and `recipe_setting` are in the configuration
 database and are made at first use. The routes are listed in
-[`recipes.rs`](../apps/ferrum-runtime/src/recipes.rs).
+[`recipes.rs`](../apps/skipper-runtime/src/recipes.rs).

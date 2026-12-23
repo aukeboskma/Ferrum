@@ -5,5 +5,5 @@
 - Rechten `recipe.edit`, `recipe.approve` en `recipe.download`; een operator heeft ze standaard niet.
 
 ### Gewijzigd
-- `ferrum step7 --parameters`: recepten in `<unit>_Recipes` zijn schrijfbaar in een simulatie. Alle
+- `skipper step7 --parameters`: recepten in `<unit>_Recipes` zijn schrijfbaar in een simulatie. Alle
   andere parameters blijven alleen-lezen.

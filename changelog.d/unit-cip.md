@@ -1,6 +1,6 @@
 ### Toegevoegd
 
-- CIP in de faceplate van units: `ferrum step7 --units` maakt van elk CIP-circuit van een lijn of
+- CIP in de faceplate van units: `skipper step7 --units` maakt van elk CIP-circuit van een lijn of
   unit een object `<unit>_CIP` (`TP_CIP`, afgeleid van `TP_Fase`), met programma, wachtrij,
   interlocks en running faults met tekst, en wat het CIP-station doet. Welk circuit bij welke
   unit hoort en alle adressen komen uit het PLC-programma.

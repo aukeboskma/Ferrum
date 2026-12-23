@@ -16,7 +16,7 @@ fitted.
 
 ## Values of a trend
 
-Ferrum stores a value when it changes, so a value holds until the next one. You choose the
+Skipper stores a value when it changes, so a value holds until the next one. You choose the
 rows:
 
 - **Every change:** a row for every moment that one of the tags changed.
@@ -32,7 +32,7 @@ for the lists. Choose a shorter period or a larger step when *About* says that t
 complete.
 
 The same files are at `/api/export/trend.xlsx`, `alarms.xlsx`, `batches.xlsx` and `audit.xlsx`,
-for a script with a user of Ferrum:
+for a script with a user of Skipper:
 
 ```bash
 curl -u report -OJ 'https://scada.example.com:8443/api/export/trend.xlsx?tags=TA100100.Level&from=2026-01-05T06:00:00Z&to=2026-01-05T14:00:00Z&how=average&every=60&tz=Europe/Amsterdam&lang=en'

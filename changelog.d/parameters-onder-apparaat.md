@@ -1,5 +1,5 @@
 ### Toegevoegd
-- `ferrum step7` met `--units` en `--parameters` samen hangt de parameters onder de klep,
+- `skipper step7` met `--units` en `--parameters` samen hangt de parameters onder de klep,
   motor, meting of unit met dezelfde tag. Eerder geïmporteerde parameterobjecten houden hun
   naam en dus hun back-ups.
 

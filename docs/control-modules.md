@@ -1,8 +1,8 @@
 # Control modules from a STEP 7 program
 
-`ferrum step7 --units` also makes the control modules
+`skipper step7 --units` also makes the control modules
 (ISA-88) of the PLC program: valves, motors, analog and digital in- and outputs, PID
-controllers and flow totalisers. The code is in `crates/ferrum-step7/src/control_modules.rs`.
+controllers and flow totalisers. The code is in `crates/skipper-step7/src/control_modules.rs`.
 
 ## Where the status comes from
 
@@ -46,7 +46,7 @@ Valves and motors also get their commands from `Valve_C` and `Motor_C`: `ManMode
 `SimMode`, `AlarmSupressMode`, and `ManMain1`, `ManMain2UppSeat`, `ManLowSeat` or `ManRun`, `ManLow`,
 `ManRev`. They work in a simulation environment only, see [operating.md](operating.md). Everything
 else is read-only. The parameters
-(`Valve_Par_...`) come from `ferrum step7 --parameters`, as objects named `<tag>_Par`; with `--units` in the
+(`Valve_Par_...`) come from `skipper step7 --parameters`, as objects named `<tag>_Par`; with `--units` in the
 same command they go under the control module, see [plc-units.md](plc-units.md#parameters).
 
 ## Alarms
@@ -62,7 +62,7 @@ the cause. Change the priority or text on the template, or per object. See
 A block-style valve symbol on an object of `TP_Klep` turns green when the valve is
 activated and shows the dots for manual, simulation and suppressed alarms. Its faceplate
 `TP Klep` shows position, command, seat lifts, mode and faults, and keeps the tab Config
-for the valve lines. The faceplates are in `apps/ferrum-runtime/web/hmi-faceplates-cm.js`.
+for the valve lines. The faceplates are in `apps/skipper-runtime/web/hmi-faceplates-cm.js`.
 
 The demo PLC example simulates the control modules too: valves switch with a delayed
 end-position feedback, motors start and stop, analog values drift and totalisers count.

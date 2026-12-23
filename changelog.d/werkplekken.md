@@ -1,5 +1,5 @@
 ### Toegevoegd
-- Ferrum-client voor Windows: toont de webschermen schermvullend op elke monitor, start mee met
+- Skipper-client voor Windows: toont de webschermen schermvullend op elke monitor, start mee met
   Windows, speelt alarmgeluid en gaat naar de andere server als de eerste uitvalt. Een
   zelfgemaakt certificaat werkt pas na goedkeuring van de vingerafdruk.
 - Pagina `/stations` (werkplekken): per monitor de indeling (een tot vier vakken), welk

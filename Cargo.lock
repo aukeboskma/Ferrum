@@ -1098,367 +1098,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
-name = "ferrum-agent"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "clap",
- "ferrum-monitor",
- "serde",
- "serde_json",
- "sysinfo",
- "tokio",
- "tokio-postgres",
- "toml 0.8.23",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "ferrum-alarms"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "ferrum-core",
- "serde",
- "tokio",
- "tokio-postgres",
- "tracing",
-]
-
-[[package]]
-name = "ferrum-audit"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tokio-postgres",
- "tracing",
-]
-
-[[package]]
-name = "ferrum-aveva"
-version = "0.1.0"
-dependencies = [
- "ferrum-core",
- "ferrum-model",
- "ferrum-s7",
- "roxmltree",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "ferrum-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "ferrum-audit",
- "ferrum-aveva",
- "ferrum-config",
- "ferrum-dexpi",
- "ferrum-model",
- "ferrum-step7",
- "serde_json",
- "tokio",
- "toml 0.8.23",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "ferrum-client"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tao",
- "webview2-com",
- "windows",
- "windows-registry",
- "wry",
-]
-
-[[package]]
-name = "ferrum-config"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "ferrum-core",
- "ferrum-model",
- "semver",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tokio-postgres",
- "tracing",
-]
-
-[[package]]
-name = "ferrum-core"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "semver",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "ferrum-dexpi"
-version = "0.1.0"
-dependencies = [
- "ferrum-model",
- "regex",
- "roxmltree",
- "serde",
- "thiserror 2.0.21",
- "toml 0.8.23",
-]
-
-[[package]]
-name = "ferrum-dwh"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "chrono-tz",
- "ferrum-alarms",
- "ferrum-core",
- "ferrum-events",
- "ferrum-historian",
- "ferrum-model",
- "ferrum-sim",
- "futures-util",
- "semver",
- "tokio",
- "tokio-postgres",
- "tracing",
-]
-
-[[package]]
-name = "ferrum-dwh-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "chrono-tz",
- "clap",
- "ferrum-config",
- "ferrum-dwh",
- "ferrum-historian",
- "ferrum-model",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "ferrum-events"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "serde",
- "tokio",
- "tokio-postgres",
- "tracing",
-]
-
-[[package]]
-name = "ferrum-historian"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "ferrum-core",
- "ferrum-spool",
- "futures-util",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tokio-postgres",
- "tracing",
-]
-
-[[package]]
-name = "ferrum-model"
-version = "0.1.0"
-dependencies = [
- "ferrum-core",
- "ferrum-s7",
- "semver",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "ferrum-monitor"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "ferrum-spool",
- "serde",
- "serde_json",
- "tokio",
- "tokio-postgres",
- "tracing",
-]
-
-[[package]]
-name = "ferrum-mqtt"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "clap",
- "ferrum-alarms",
- "ferrum-core",
- "ferrum-s7",
- "ferrum-sim",
- "rumqttc",
- "rustls",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "ferrum-runtime"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "argon2",
- "axum",
- "axum-server",
- "base64 0.22.1",
- "bytes",
- "calamine",
- "chrono",
- "chrono-tz",
- "clap",
- "ferrum-alarms",
- "ferrum-audit",
- "ferrum-aveva",
- "ferrum-config",
- "ferrum-core",
- "ferrum-events",
- "ferrum-historian",
- "ferrum-model",
- "ferrum-monitor",
- "ferrum-mqtt",
- "ferrum-s7",
- "ferrum-spool",
- "ferrum-step7",
- "futures-util",
- "krilla",
- "ldap3",
- "lettre",
- "rcgen",
- "rust_xlsxwriter",
- "rustls",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "snap7-server",
- "time",
- "tokio",
- "tokio-postgres",
- "tokio-rustls",
- "tokio-tungstenite",
- "toml 0.8.23",
- "tracing",
- "tracing-subscriber",
- "ttf-parser",
-]
-
-[[package]]
-name = "ferrum-s7"
-version = "0.1.0"
-dependencies = [
- "bytes",
- "chrono",
- "ferrum-core",
- "serde",
- "snap7-client",
- "snap7-server",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "ferrum-s7-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "ferrum-core",
- "ferrum-s7",
- "snap7-client",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "ferrum-sim"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "ferrum-core",
- "ferrum-events",
-]
-
-[[package]]
-name = "ferrum-sim-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "clap",
- "ferrum-events",
- "ferrum-historian",
- "ferrum-sim",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "ferrum-spool"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "ferrum-step7"
-version = "0.1.0"
-dependencies = [
- "ferrum-core",
- "ferrum-model",
- "ferrum-s7",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "field-offset"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3851,6 +3490,368 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
+name = "skipper-agent"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "clap",
+ "serde",
+ "serde_json",
+ "skipper-monitor",
+ "sysinfo",
+ "tokio",
+ "tokio-postgres",
+ "toml 0.8.23",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "skipper-alarms"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "skipper-core",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
+name = "skipper-audit"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
+name = "skipper-aveva"
+version = "0.1.0"
+dependencies = [
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "skipper-core",
+ "skipper-model",
+ "skipper-s7",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "skipper-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde_json",
+ "skipper-audit",
+ "skipper-aveva",
+ "skipper-config",
+ "skipper-dexpi",
+ "skipper-model",
+ "skipper-step7",
+ "tokio",
+ "toml 0.8.23",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "skipper-client"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tao",
+ "webview2-com",
+ "windows",
+ "windows-registry",
+ "winresource",
+ "wry",
+]
+
+[[package]]
+name = "skipper-config"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "semver",
+ "serde",
+ "serde_json",
+ "skipper-core",
+ "skipper-model",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
+name = "skipper-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "semver",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "skipper-dexpi"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "roxmltree",
+ "serde",
+ "skipper-model",
+ "thiserror 2.0.21",
+ "toml 0.8.23",
+]
+
+[[package]]
+name = "skipper-dwh"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "futures-util",
+ "semver",
+ "skipper-alarms",
+ "skipper-core",
+ "skipper-events",
+ "skipper-historian",
+ "skipper-model",
+ "skipper-sim",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
+name = "skipper-dwh-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "chrono-tz",
+ "clap",
+ "skipper-config",
+ "skipper-dwh",
+ "skipper-historian",
+ "skipper-model",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "skipper-events"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
+name = "skipper-historian"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "skipper-core",
+ "skipper-spool",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
+name = "skipper-model"
+version = "0.1.0"
+dependencies = [
+ "semver",
+ "serde",
+ "serde_json",
+ "skipper-core",
+ "skipper-s7",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "skipper-monitor"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "skipper-spool",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+]
+
+[[package]]
+name = "skipper-mqtt"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "clap",
+ "rumqttc",
+ "rustls",
+ "serde",
+ "serde_json",
+ "skipper-alarms",
+ "skipper-core",
+ "skipper-s7",
+ "skipper-sim",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "skipper-runtime"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argon2",
+ "axum",
+ "axum-server",
+ "base64 0.22.1",
+ "bytes",
+ "calamine",
+ "chrono",
+ "chrono-tz",
+ "clap",
+ "futures-util",
+ "krilla",
+ "ldap3",
+ "lettre",
+ "rcgen",
+ "rust_xlsxwriter",
+ "rustls",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "skipper-alarms",
+ "skipper-audit",
+ "skipper-aveva",
+ "skipper-config",
+ "skipper-core",
+ "skipper-events",
+ "skipper-historian",
+ "skipper-model",
+ "skipper-monitor",
+ "skipper-mqtt",
+ "skipper-s7",
+ "skipper-spool",
+ "skipper-step7",
+ "snap7-server",
+ "time",
+ "tokio",
+ "tokio-postgres",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "toml 0.8.23",
+ "tracing",
+ "tracing-subscriber",
+ "ttf-parser",
+]
+
+[[package]]
+name = "skipper-s7"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "chrono",
+ "serde",
+ "skipper-core",
+ "snap7-client",
+ "snap7-server",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "skipper-s7-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "skipper-core",
+ "skipper-s7",
+ "snap7-client",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "skipper-sim"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "skipper-core",
+ "skipper-events",
+]
+
+[[package]]
+name = "skipper-sim-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "clap",
+ "skipper-events",
+ "skipper-historian",
+ "skipper-sim",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "skipper-spool"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "skipper-step7"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "skipper-core",
+ "skipper-model",
+ "skipper-s7",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "skrifa"
 version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5282,6 +5283,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "winresource"
+version = "0.1.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2bc6d36480b829272a5bdabf08e6dca8004761c1da7e35efef800540c66221b"
+dependencies = [
+ "toml 1.2.3+spec-1.1.0",
+ "version_check",
 ]
 
 [[package]]

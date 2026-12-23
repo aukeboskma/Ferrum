@@ -16,14 +16,14 @@ configuratiedatabase kan lezen, kan dus ook bedienen. Houd die afgeschermd.
 
 ## Installeren
 
-Met [ferrum-fleet](beheer-vm.md):
+Met [skipper-fleet](beheer-vm.md):
 
 ```bash
-sudo ferrum-fleet add scherm-1 scherm 192.168.1.67
-sudo ferrum-fleet apply
+sudo skipper-fleet add scherm-1 scherm 192.168.1.67
+sudo skipper-fleet apply
 ```
 
-Zonder ferrum-fleet: gebruik de `runtime.toml` van een PLC-server, haal `[redundancy]` weg en maak
+Zonder skipper-fleet: gebruik de `runtime.toml` van een PLC-server, haal `[redundancy]` weg en maak
 van `[config_db]`:
 
 ```toml

@@ -1,6 +1,6 @@
 # Data warehouse: model, equipment, alarms and shifts
 
-The data warehouse (`ferrum_dwh`, loaded by `ferrum-dwh`) holds hourly and minute
+The data warehouse (`skipper_dwh`, loaded by `skipper-dwh`) holds hourly and minute
 aggregates, batches and steps; see the section *Datawarehouse* in
 [handleiding.md](handleiding.md) for the basics. This page covers what phase 2 adds:
 
@@ -15,25 +15,26 @@ views and columns at the end of existing views, so reports made for `1.0.0` stil
 ## Kind and unit from the model
 
 ```bash
-export FERRUM_CONFIG_DB="host=127.0.0.1 user=ferrum password=... dbname=ferrum_config"
-export FERRUM_DWH_NODE="A"          # node(s) whose deployment is the model: A,B
-ferrum-dwh run
+export SKIPPER_CONFIG_DB="host=127.0.0.1 user=skipper password=... dbname=skipper_config"
+export SKIPPER_DWH_NODE="A"          # optional, node(s) whose deployment is the model: A,B
+skipper-dwh run
 ```
 
-With `--config` (`FERRUM_CONFIG_DB`) the loader reads the deployed model of the nodes in
-`--node` (`FERRUM_DWH_NODE`, comma separated; with several servers the models are merged)
-and applies it again after every new deployment. Without `--config` nothing changes.
+With `--config` (`SKIPPER_CONFIG_DB`) the loader reads the deployed model of the nodes in
+`--node` (`SKIPPER_DWH_NODE`, comma separated; with several servers the models are merged)
+and applies it again after every new deployment. Without `--node` it takes every node with a
+deployment. Without `--config` nothing changes.
 
 | Column of `dim_tag` | From the model |
 |---|---|
 | `kind` | the `role` of the attribute (analog, flow, counter, digital, state, identity); without a role, a BOOL is `digital` and a STRING or CHAR `identity` |
-| `kind_source` | `model`, `manual` (set with `ferrum-dwh kind`) or `default` (by data type) |
+| `kind_source` | `model`, `manual` (set with `skipper-dwh kind`) or `default` (by data type) |
 | `unit_name` | the nearest instance at level *unit* above the tag's object, the object itself included |
 
 A kind set by hand stays, whatever the model says. To hand tags back to the model:
 
 ```bash
-ferrum-dwh kind 'TA1001%' auto
+skipper-dwh kind 'TA1001%' auto
 ```
 
 Step statistics (`fact_step_tag`) use `unit_name`, so the tags of the valves and motors
@@ -84,15 +85,15 @@ operator to compare.
 
 Every loaded hour gets a row in `dim_time`: `date`, `iso_year`, `iso_week`, `month`,
 `weekday` (1 = Monday), `hour_of_day` and `shift`, in the plant's time zone
-(`--timezone`, `FERRUM_DWH_TIMEZONE`, default `Europe/Amsterdam`), so summer and winter
+(`--timezone`, `SKIPPER_DWH_TIMEZONE`, default `Europe/Amsterdam`), so summer and winter
 time are right.
 
 ```bash
-ferrum-dwh shift set early 06:00 14:00 --days 1-5
-ferrum-dwh shift set late 14:00 22:00 --days 1-5
-ferrum-dwh shift set night 22:00 06:00 --days 1-5 --from 2027-01-04
-ferrum-dwh shift list [--all]
-ferrum-dwh shift remove late
+skipper-dwh shift set early 06:00 14:00 --days 1-5
+skipper-dwh shift set late 14:00 22:00 --days 1-5
+skipper-dwh shift set night 22:00 06:00 --days 1-5 --from 2027-01-04
+skipper-dwh shift list [--all]
+skipper-dwh shift remove late
 ```
 
 `--days` are the weekdays on which a shift *starts*: the night from Friday to Saturday is

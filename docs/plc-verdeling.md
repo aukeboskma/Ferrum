@@ -5,7 +5,7 @@ paar uit, dan lezen de andere gewoon door. Alles komt in dezelfde historian.
 
 Een server of paar heet hier een *node*. Beide servers van een paar hebben dezelfde naam bij
 `node` in `[config_db]` en bij `group` in `[redundancy]`, bijvoorbeeld `plc-1`. Met
-`ferrum-fleet` ([beheer-vm.md](beheer-vm.md)) gaat dat vanzelf.
+`skipper-fleet` ([beheer-vm.md](beheer-vm.md)) gaat dat vanzelf.
 
 ## Zo doe je het
 

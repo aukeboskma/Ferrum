@@ -1,4 +1,4 @@
-"""The order in which `ferrum-fleet` touches the servers of a pair, without real VMs.
+"""The order in which `skipper-fleet` touches the servers of a pair, without real VMs.
 Run with: python3 deploy/fleet/test_fleet.py"""
 
 import contextlib
@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True
 
 
 def load(name):
-    loader = importlib.machinery.SourceFileLoader(name, str(Path(__file__).with_name(f"ferrum-{name}")))
+    loader = importlib.machinery.SourceFileLoader(name, str(Path(__file__).with_name(f"skipper-{name}")))
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
     loader.exec_module(module)
     return module
@@ -23,7 +23,7 @@ def load(name):
 fleet, node = load("fleet"), load("node")
 sys.path.insert(0, str(Path(__file__).parent))
 sys.dont_write_bytecode = True
-import ferrum_create  # noqa: E402
+import skipper_create  # noqa: E402
 
 VMS = {"conf-1": "conf", "hist-1": "hist", "plc-1a": "plc", "plc-1b": "plc", "dwh-1": "dwh"}
 
@@ -41,7 +41,7 @@ class Monitoring(unittest.TestCase):
 
     def test_agent_settings_per_role(self):
         a = tomllib.loads(node.agent_toml(self.settings("plc-1a")))
-        self.assertEqual((a["node"], a["role"], a["services"]), ("plc-1a", "plc", ["ferrum-runtime"]))
+        self.assertEqual((a["node"], a["role"], a["services"]), ("plc-1a", "plc", ["skipper-runtime"]))
         self.assertIn("host=conf-1", a["conn"])
         self.assertNotIn("postgres", a)
         h = tomllib.loads(node.agent_toml(self.settings("hist-1")))
@@ -52,7 +52,7 @@ class Monitoring(unittest.TestCase):
         s = self.settings("plc-1a")
         s["user"] = {"name": "u", "hash": "h"}
         t = tomllib.loads(node.runtime_toml(s))
-        self.assertIn("dbname=ferrum_monitor", t["monitor"]["conn"])
+        self.assertIn("dbname=skipper_monitor", t["monitor"]["conn"])
         del s["hosts"]["monitor"]  # settings from before the monitoring
         self.assertIn("host=conf-1", tomllib.loads(node.runtime_toml(s))["monitor"]["conn"])
 
@@ -66,10 +66,10 @@ class Rolling(unittest.TestCase):
 
     def status(self, vm):
         n = vm["address"]
-        return {"role": self.list["vms"][n]["role"], "name": n, "down": ["ferrum-runtime"] if n in self.broken else [], "holder": self.active}
+        return {"role": self.list["vms"][n]["role"], "name": n, "down": ["skipper-runtime"] if n in self.broken else [], "holder": self.active}
 
     def remote(self, address, command, **_):
-        self.assertEqual((address, command), (self.active, "ferrum-node release"))
+        self.assertEqual((address, command), (self.active, "skipper-node release"))
         self.active = "plc-1b" if address == "plc-1a" else "plc-1a"
         self.log.append("switch")
 
@@ -160,13 +160,13 @@ name=other
 class Create(unittest.TestCase):
     def test_names(self):
         for name, role in {"conf-1": "conf", "plc-3b": "plc", "plc-sim": "plc-sim", "scherm-2": "scherm", "web-1": None}.items():
-            self.assertEqual(ferrum_create.role_of(name), role)
-        for _, names in ferrum_create.SETS:
-            self.assertTrue(all(ferrum_create.role_of(n) in fleet.ROLES for n in names))
-        self.assertEqual(set(ferrum_create.SIZES), set(fleet.ROLES))
+            self.assertEqual(skipper_create.role_of(name), role)
+        for _, names in skipper_create.SETS:
+            self.assertTrue(all(skipper_create.role_of(n) in fleet.ROLES for n in names))
+        self.assertEqual(set(skipper_create.SIZES), set(fleet.ROLES))
 
     def settle(self, facts, **where):
-        return ferrum_create.settle(fleet, ferrum_create.parse_facts(facts), where or {"conf-1": "192.0.2.61"})
+        return skipper_create.settle(fleet, skipper_create.parse_facts(facts), where or {"conf-1": "192.0.2.61"})
 
     def test_network_of_the_proxmox_server(self):
         plan = self.settle(FACTS)
@@ -182,15 +182,15 @@ class Create(unittest.TestCase):
             self.settle(FACTS, x="198.51.100.4")
 
     def test_next_address(self):
-        self.assertEqual(ferrum_create.next_address({"vms": {}}, "192.0.2.60"), "192.0.2.61")
+        self.assertEqual(skipper_create.next_address({"vms": {}}, "192.0.2.60"), "192.0.2.61")
         there = {"vms": {"a": {"address": "192.0.2.9"}, "b": {"address": "192.0.2.70"}}}
-        self.assertEqual(ferrum_create.next_address(there, "192.0.2.60"), "192.0.2.71")
+        self.assertEqual(skipper_create.next_address(there, "192.0.2.60"), "192.0.2.71")
 
     def test_warnings(self):
-        facts = ferrum_create.parse_facts(FACTS)
-        vms = {n: [r, *ferrum_create.SIZES[r]] for n, r in (("plc-1b", "plc"), ("hist-1", "hist"))}
+        facts = skipper_create.parse_facts(FACTS)
+        vms = {n: [r, *skipper_create.SIZES[r]] for n, r in (("plc-1b", "plc"), ("hist-1", "hist"))}
         there = {"vms": {"plc-1a": {"role": "plc", "address": "192.0.2.60", "host": "pve"}}}
-        warn = lambda host, storage: ferrum_create.warnings(there, host, vms, facts, storage)  # noqa: E731
+        warn = lambda host, storage: skipper_create.warnings(there, host, vms, facts, storage)  # noqa: E731
         self.assertEqual(warn("other", ("x", 900)), [])
         self.assertIn("plc-1a en plc-1b", warn("pve", ("x", 900))[0])
         self.assertIn("120 GB", warn("other", ("x", 100))[0])

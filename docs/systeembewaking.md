@@ -7,9 +7,9 @@ met de oorzaak in gewone taal. Je hoeft daarvoor niet in logbestanden te zoeken 
 server in te loggen.
 
 ```text
-  plc-1a   plc-1b   hist-1   dwh-1   ...      elke VM: ferrum-agent (elke 10 s)
+  plc-1a   plc-1b   hist-1   dwh-1   ...      elke VM: skipper-agent (elke 10 s)
      │        │        │       │              runtime: gebeurtenissen en gezondheid
-     └────────┴────────┴───────┴──────────►  conf-1: database ferrum_monitor
+     └────────┴────────┴───────┴──────────►  conf-1: database skipper_monitor
                                                  │
                                    pagina Systeem in elke runtime
 ```
@@ -28,7 +28,7 @@ server in te loggen.
   en tekst. Klik op een regel voor de details: de laatste lease-verlengingen voor een
   omschakeling, of de traceback van een script (alleen voor engineers).
 
-## Welke oorzaken Ferrum zelf vaststelt
+## Welke oorzaken Skipper zelf vaststelt
 
 De oorzaak wordt vastgesteld waar de kennis is, niet achteraf uit logtekst geraden.
 
@@ -51,19 +51,19 @@ Het voorbeeld van een omschakeling na een crash:
 
 ## Hoe het werkt
 
-- **`ferrum-agent`** draait op elke VM (systemd-service `ferrum-agent`). Hij leest elke 10
+- **`skipper-agent`** draait op elke VM (systemd-service `skipper-agent`). Hij leest elke 10
   seconden `/proc` en `systemctl show` voor de services van de rol; CPU en geheugen van een
   service tellen de Python-processen van de script host mee. Instellingen staan in
-  `/etc/ferrum/agent.toml`, die `ferrum-node` schrijft. De agent gebruikt minder dan 1 % van
+  `/etc/skipper/agent.toml`, die `skipper-node` schrijft. De agent gebruikt minder dan 1 % van
   een core.
 - **De runtime** meldt zijn gebeurtenissen en elke 5 seconden zijn gezondheid
-  (`[monitor]` in `runtime.toml`, ook door `ferrum-node` geschreven). Zonder `[monitor]`
+  (`[monitor]` in `runtime.toml`, ook door `skipper-node` geschreven). Zonder `[monitor]`
   komen dezelfde meldingen alleen in de journal.
-- **De database `ferrum_monitor`** staat op de configuratieserver, maar is een eigen
+- **De database `skipper_monitor`** staat op de configuratieserver, maar is een eigen
   database: een script in een foutlus mag de database die bepaalt welke server actief is
   niet vertragen. Ruwe metingen blijven 30 dagen, minuutgemiddelden en meldingen een jaar.
 - **Buffer op schijf:** is de database weg, dan wachten de meldingen op schijf
-  (`/var/lib/ferrum/spool/monitor` en `/var/lib/ferrum-agent/spool`, maximaal 200 MB) en
+  (`/var/lib/skipper/spool/monitor` en `/var/lib/skipper-agent/spool`, maximaal 200 MB) en
   komen ze daarna alsnog binnen. De melding *waarom* een server stopte gaat dus niet
   verloren als de configuratieserver de oorzaak was.
 - In de journal komt elke melding ook, een herhaalde melding hooguit eens per minuut.

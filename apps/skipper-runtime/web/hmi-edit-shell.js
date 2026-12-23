@@ -1,0 +1,491 @@
+// Workbench of the display editor, laid out like a classic SCADA graphics editor:
+// a menu bar and toolbars on top, Tools and the element list on the left, the
+// property grid with Toolbox, Objects and Layers tabs on the right, and a status
+// bar at the bottom. Loaded after the editor script in hmi-edit.html; it uses the
+// editor's globals (doc, sel, kind, draw, renderProps, ...) and only moves existing
+// panels, so the editor keeps working without it.
+'use strict';
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (name, attrs, ...kids) => h(name, attrs, ...kids);
+
+  // ------------------------------------------------------------------ style
+  document.head.append(mk('style', {}, `
+  .mbar { display:flex; gap:0; padding:0 8px; background:var(--panel); border-bottom:1px solid var(--line); position:relative; z-index:20; user-select:none; }
+  .mbar > .mi { padding:4px 10px; cursor:default; border-radius:4px; }
+  .mbar > .mi:hover, .mbar > .mi.open { background:color-mix(in srgb, var(--accent) 12%, transparent); }
+  .mdrop { position:absolute; top:100%; min-width:230px; background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.18); padding:4px 0; z-index:40; }
+  .mdrop .it { display:flex; gap:12px; padding:4px 14px 4px 28px; cursor:default; white-space:nowrap; position:relative; }
+  .mdrop .it:hover { background:var(--accent); color:#fff; }
+  .mdrop .it.off { opacity:.45; pointer-events:none; }
+  .mdrop .it .k { margin-left:auto; color:var(--muted); font-size:11px; padding-left:16px; }
+  .mdrop .it:hover .k { color:#fff; }
+  .mdrop .it.chk::before { content:'✓'; position:absolute; left:10px; }
+  .mdrop hr { border:0; border-top:1px solid var(--line); margin:4px 0; }
+  .tbar { display:flex; gap:2px; align-items:center; padding:3px 8px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .tbar .sep { width:1px; height:20px; background:var(--line); margin:0 5px; }
+  .tbar button.ib, .bar button.ib, #tools button.ib { width:28px; height:26px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-color:transparent; background:none; }
+  .tbar button.ib:hover, .bar button.ib:hover, #tools button.ib:hover { border-color:var(--line); background:var(--bg); }
+  .tbar button.ib.on, #tools button.ib.on { background:color-mix(in srgb, var(--accent) 20%, transparent); border-color:var(--accent); color:inherit; }
+  .tbar button.ib svg, .bar button.ib svg, #tools button.ib svg { width:18px; height:18px; }
+  .tbar label { display:inline-flex; gap:3px; align-items:center; color:var(--muted); font-size:12px; margin:0 2px; }
+  .tbar select, .tbar input { height:24px; padding:1px 4px; }
+  .tbar input[type=color] { width:30px; padding:0 1px; }
+  .tbar .zoom { width:62px; }
+  #tools.ws-tools { display:flex; flex-wrap:wrap; gap:1px; padding:4px 6px 6px; }
+  .left.ws { width:260px; }
+  .left.ws .ws-h, .right.ws .ws-h { font-weight:600; font-size:12px; padding:5px 8px; background:var(--bg); border-bottom:1px solid var(--line); border-top:1px solid var(--line); }
+  .left.ws .ws-h:first-child, .right.ws .ws-h:first-child { border-top:0; }
+  .left.ws #p-tree { display:flex; flex-direction:column; flex:1; min-height:0; overflow:auto; }
+  .left.ws #p-tree h3 { margin:6px 8px; }
+  .right.ws { width:330px; display:flex; flex-direction:column; overflow:hidden; }
+  .right.ws .ws-lang { display:flex; gap:4px; padding:5px 8px; }
+  .right.ws .ws-lang select { flex:1; }
+  .right.ws .tabs button { flex:1; }
+  .right.ws .ws-pane { flex:1; overflow:auto; min-height:0; }
+  .right.ws .ws-pane > .pane { overflow:visible; }
+  .props.grid-on { padding:0 0 16px; }
+  .props.grid-on > h4 { margin:0; padding:3px 8px 3px 22px; background:var(--bg); border-top:1px solid var(--line); border-bottom:1px solid var(--line); color:var(--text); text-transform:none; letter-spacing:0; font-size:12px; cursor:pointer; position:relative; }
+  .props.grid-on > h4::before { content:'▾'; position:absolute; left:8px; color:var(--muted); }
+  .props.grid-on > h4.shut::before { content:'▸'; }
+  .props.grid-on > .row { grid-template-columns:42% 1fr; gap:0; margin:0; border-bottom:1px solid var(--line); }
+  .props.grid-on > .row > label { padding:2px 8px 2px 22px; border-right:1px solid var(--line); align-self:stretch; display:flex; align-items:center; color:var(--text); }
+  .props.grid-on > .row > :not(label) { margin:1px 2px; }
+  .props.grid-on > .row input:not([type=checkbox]):not([type=color]), .props.grid-on > .row select { border-color:transparent; background:none; }
+  .props.grid-on > .row input:focus, .props.grid-on > .row select:focus { border-color:var(--accent); background:var(--panel); }
+  .props.grid-on > .help { margin:2px 8px 4px 22px; }
+  .props.grid-on > :not(h4):not(.row):not(.help) { margin-left:8px; margin-right:8px; }
+  .props.grid-on > .ws-hide { display:none !important; }
+  .sbar { display:flex; background:var(--panel); border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .sbar > span { padding:2px 10px; border-right:1px solid var(--line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sbar > .grow { flex:1; }
+  #ws-status .status.ws { position:static; background:none; color:inherit; padding:0; border-radius:0; font-size:12px; }
+  dialog.ws-keys td:first-child { font-family:ui-monospace, monospace; white-space:nowrap; }
+  `));
+
+  // ------------------------------------------------------------------ icons
+  const P = {
+    select: 'M4 2l10 7-5 1 3 6-2 1-3-6-3 4z',
+    line: 'M3 15L15 3', pipe: 'M2 13h7V5h7', polygon: 'M3 14L5 4l9 2 1 8z',
+    rect: 'M3 4h12v10H3z', ellipse: 'M9 4a6 5 0 1 0 .01 0z', text: 'M4 4h10M9 4v11M6 15h6',
+    value: 'M2 6h14v6H2zM5 8v2M8 8v2M11 8v2', bar: 'M7 2h4v14H7zM7 10h4', trend: 'M2 2v14h14M4 12l3-5 3 3 5-6',
+    alarm_line: 'M1 6h16v6H1zM4 9h.01M7 9h7', alarm_list: 'M2 2h14v14H2zM2 6h14M2 9.5h14M2 13h14M5 6v10', alarm_areas: 'M2 2h7v4H2zM9 8h7v3H9zM9 13h7v3H9zM5 6v8.5h4M5 9.5h4', button: 'M2 5h14v8H2zM6 9h6',
+    card: 'M3 2h12v14H3zM3 6h12M6 9h6M6 12h6', image: 'M2 3h14v12H2zM2 12l4-4 4 4 2-2 4 4M12 6.5a1 1 0 1 0 .01 0',
+    al_left: 'M3 2v14M5 5h9M5 11h5', al_hcenter: 'M9 2v14M4 5h10M6 11h6', al_right: 'M15 2v14M4 5h9M8 11h5',
+    al_top: 'M2 3h14M5 5v9M11 5v5', al_vcenter: 'M2 9h14M5 4v10M11 6v6', al_bottom: 'M2 15h14M5 4v9M11 8v5',
+    dist_h: 'M2 3v12M16 3v12M7 6h4v6H7z', dist_v: 'M3 2h12M3 16h12M6 7h6v4H6z',
+    same_w: 'M3 4h12M3 9h12M3 14h12M3 2v4M15 2v4', same_h: 'M4 3v12M9 3v12M14 3v12M2 3h4M2 15h4',
+    front: 'M2 2h8v8H2zM8 8h8v8H8z', back: 'M8 8h8v8H8zM2 2h8v8H2z', forward: 'M9 3l5 5h-3v7H7V8H4z', backward: 'M9 15l5-5h-3V3H7v7H4z',
+    group: 'M2 2h6v6H2zM10 10h6v6h-6zM1 1h16v16H1', ungroup: 'M2 2h6v6H2zM10 10h6v6h-6z',
+    rot_cw: 'M14 9a5 5 0 1 1-2-4M12 1v4h4', rot_ccw: 'M4 9a5 5 0 1 0 2-4M6 1v4H2',
+    flip_h: 'M9 1v16M7 4L2 14h5zM11 4l5 10h-5z', flip_v: 'M1 9h16M4 7L14 2v5zM4 11l10 5v-5z',
+    zoom_in: 'M8 3a5 5 0 1 0 .01 0M12 12l4 4M6 8h4M8 6v4', zoom_out: 'M8 3a5 5 0 1 0 .01 0M12 12l4 4M6 8h4', fit: 'M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4',
+    grid: 'M2 2h14v14H2zM6.7 2v14M11.3 2v14M2 6.7h14M2 11.3h14', snap: 'M5 2v6a4 4 0 0 0 8 0V2M5 5h3M10 5h3',
+    bold: 'M5 3h5a3 3 0 0 1 0 6H5zM5 9h6a3 3 0 0 1 0 6H5z',
+    cut: 'M5 13a2 2 0 1 0 .01 0M13 13a2 2 0 1 0 .01 0M6.5 11.5L14 2M11.5 11.5L4 2', copy: 'M6 6h9v10H6zM3 12V2h9', paste: 'M4 3h10v13H4zM7 1h4v3H7z', del: 'M3 5h12M6 5V2h6v3M5 5l1 11h6l1-11',
+  };
+  function icon(n) {
+    const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 18 18');
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', P[n] || 'M3 3h12v12H3z');
+    Object.entries({ fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }).forEach(([k, v]) => p.setAttribute(k, v));
+    s.append(p); return s;
+  }
+  const ib = (name, titleKey, fn, extra) => { const b = mk('button', Object.assign({ class: 'ib', type: 'button', 'data-i18n-title': titleKey, title: T(titleKey), onclick: fn }, extra || {}), icon(name)); return b; };
+
+  // ------------------------------------------------------------------ editor state
+  let showGrid = localStorage.getItem('skipper.hmi.grid') !== '0';
+  let editLang = '';
+  const selList = () => (doc && kind !== 'faceplate' ? items().filter(e => sel.has(e.id)) : []);
+  const commit = (fn, full) => { if (!doc || kind === 'faceplate') return; checkpoint(); fn(); if (full) { draw(); renderLayers(); } else draw(); renderProps(); updateState(); };
+  const moveBy = (e, dx, dy) => { if (e.type === 'line') e.points = e.points.map(p => [p[0] + dx, p[1] + dy]); else { e.x = (e.x || 0) + dx; e.y = (e.y || 0) + dy; } };
+
+  // ------------------------------------------------------------------ arrange
+  function align(how) {
+    const bbs = selList().map(e => [e, H.bbox(e)]); if (bbs.length < 2) return;
+    const minX = Math.min(...bbs.map(([, b]) => b.x)), maxX = Math.max(...bbs.map(([, b]) => b.x + b.w));
+    const minY = Math.min(...bbs.map(([, b]) => b.y)), maxY = Math.max(...bbs.map(([, b]) => b.y + b.h));
+    commit(() => bbs.forEach(([e, b]) => {
+      const to = { left: [minX, b.y], hcenter: [(minX + maxX) / 2 - b.w / 2, b.y], right: [maxX - b.w, b.y], top: [b.x, minY], vcenter: [b.x, (minY + maxY) / 2 - b.h / 2], bottom: [b.x, maxY - b.h] }[how];
+      moveBy(e, Math.round(to[0] - b.x), Math.round(to[1] - b.y));
+    }));
+  }
+  function distribute(axis) {
+    const bbs = selList().map(e => [e, H.bbox(e)]); if (bbs.length < 3) return toast(T('hmie.ui.need3'), true);
+    const X = axis === 'x', o = bbs.sort((p, q) => X ? p[1].x - q[1].x : p[1].y - q[1].y);
+    const lo = Math.min(...o.map(([, b]) => X ? b.x : b.y)), hi = Math.max(...o.map(([, b]) => X ? b.x + b.w : b.y + b.h));
+    const gap = (hi - lo - o.reduce((a, [, b]) => a + (X ? b.w : b.h), 0)) / (o.length - 1);
+    commit(() => { let at = lo; for (const [e, b] of o) { if (X) moveBy(e, Math.round(at - b.x), 0); else moveBy(e, 0, Math.round(at - b.y)); at += (X ? b.w : b.h) + gap; } });
+  }
+  function sameSize(k) { const l = selList(); if (l.length < 2) return; const ref = l[0]; commit(() => { for (const e of l) if (e !== ref && e.type !== 'line' && e.type !== 'text' && ref[k] !== undefined) e[k] = ref[k]; }); }
+  function order(how) {
+    if (!sel.size) return;
+    commit(() => {
+      const a = items(), picked = a.filter(e => sel.has(e.id)), rest = a.filter(e => !sel.has(e.id));
+      if (how === 'front') a.splice(0, a.length, ...rest, ...picked);
+      else if (how === 'back') a.splice(0, a.length, ...picked, ...rest);
+      else if (how === 'forward') { for (let i = a.length - 2; i >= 0; i--) if (sel.has(a[i].id) && !sel.has(a[i + 1].id)) [a[i], a[i + 1]] = [a[i + 1], a[i]]; }
+      else for (let i = 1; i < a.length; i++) if (sel.has(a[i].id) && !sel.has(a[i - 1].id)) [a[i], a[i - 1]] = [a[i - 1], a[i]];
+    });
+  }
+  // Rotating and flipping: lines turn their points around the centre of the selection,
+  // other elements turn in place (`rot`, `flip`). Texts only move.
+  function turn(how) {
+    const l = selList(); if (!l.length) return;
+    const bbs = l.map(e => H.bbox(e));
+    const cx = (Math.min(...bbs.map(b => b.x)) + Math.max(...bbs.map(b => b.x + b.w))) / 2, cy = (Math.min(...bbs.map(b => b.y)) + Math.max(...bbs.map(b => b.y + b.h))) / 2;
+    const pt = ([x, y]) => {
+      if (how === 'cw') return [Math.round(cx - (y - cy)), Math.round(cy + (x - cx))];
+      if (how === 'ccw') return [Math.round(cx + (y - cy)), Math.round(cy - (x - cx))];
+      if (how === 'h') return [Math.round(2 * cx - x), y];
+      return [x, Math.round(2 * cy - y)];
+    };
+    commit(() => l.forEach((e, i) => {
+      if (e.type === 'line') { e.points = e.points.map(pt); return; }
+      const b = bbs[i], c = pt([b.x + b.w / 2, b.y + b.h / 2]);
+      if (e.type !== 'text') {
+        const r = +(e.rot || 0);
+        if (how === 'cw') e.rot = (r + 90) % 360; else if (how === 'ccw') e.rot = (r + 270) % 360;
+        else if (how === 'h') e.flip = !e.flip || undefined;
+        else { e.flip = !e.flip || undefined; e.rot = (r + 180) % 360; }
+        if (!e.rot) delete e.rot; if (!e.flip) delete e.flip;
+      }
+      moveBy(e, Math.round(c[0] - b.w / 2 - b.x), Math.round(c[1] - b.h / 2 - b.y));
+    }));
+  }
+  function cut() { if (!sel.size) return; copySel(); deleteSel(); }
+  function zoomTo(pct) {
+    if (!vb) return; const r = $('#svg').getBoundingClientRect(); const w = r.width * 100 / pct, hh = r.height * 100 / pct;
+    vb = [vb[0] + vb[2] / 2 - w / 2, vb[1] + vb[3] / 2 - hh / 2, w, hh]; $('#svg').setAttribute('viewBox', vb.join(' ')); drawOverlay();
+  }
+  const zoomPct = () => vb ? Math.round($('#svg').getBoundingClientRect().width / vb[2] * 100) : 100;
+
+  // ------------------------------------------------------------------ format (applies to the selection)
+  // Which property of an element a format control sets.
+  const FMT = {
+    fill: e => ({ rect: 'fill', ellipse: 'fill', button: 'fill', bar: 'fill', value: 'bg', line: e.closed ? 'fill' : null }[e.type]),
+    stroke: e => (['rect', 'ellipse', 'line'].includes(e.type) ? 'stroke' : null),
+    color: e => ({ text: 'color', value: 'color', symbol: 'label.color' }[e.type]),
+    size: e => ({ text: 'size', value: 'size', button: 'size', symbol: 'label.size' }[e.type]),
+    bold: e => ({ text: 'bold', value: 'bold', symbol: 'label.bold' }[e.type]),
+    sw: e => (['rect', 'ellipse', 'line'].includes(e.type) ? 'sw' : null),
+    dash: e => (['rect', 'ellipse', 'line'].includes(e.type) ? 'dash' : null),
+  };
+  function setFormat(what, v) {
+    const l = selList().filter(e => FMT[what](e)); if (!l.length) return;
+    commit(() => l.forEach(e => {
+      const k = FMT[what](e);
+      if (what === 'bold') v = !getK(e, k);
+      setK(e, k, v === '' || v === false ? undefined : v);
+    }));
+  }
+  function syncFormat() {
+    const fb = $('#ws-fmt'); if (!fb) return;
+    const l = selList();
+    const cur = what => { const e = l.find(x => FMT[what](x)); return e ? getK(e, FMT[what](e)) : undefined; };
+    for (const what of ['fill', 'stroke', 'color']) { const c = cur(what); const i = fb.querySelector(`[data-f=${what}]`); i.value = /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#000000'; i.disabled = !l.some(e => FMT[what](e)); }
+    const s = fb.querySelector('[data-f=size]'); s.value = cur('size') ?? ''; s.disabled = !l.some(e => FMT.size(e));
+    const w = fb.querySelector('[data-f=sw]'); w.value = String(cur('sw') ?? ''); w.disabled = !l.some(e => FMT.sw(e));
+    const d = fb.querySelector('[data-f=dash]'); d.value = cur('dash') ? (['6 4', '2 3', '10 4 2 4'].includes(cur('dash')) ? cur('dash') : 'x') : ''; d.disabled = !l.some(e => FMT.dash(e));
+    const b = fb.querySelector('[data-f=bold]'); b.classList.toggle('on', !!cur('bold')); b.disabled = !l.some(e => FMT.bold(e));
+  }
+
+  // ------------------------------------------------------------------ menu bar
+  const isDisp = () => doc && kind === 'display', onCanvas = () => doc && kind !== 'faceplate';
+  const MENUS = () => [
+    ['graphic', [
+      ['new', 'Ctrl+N', () => $('#b-new').click()],
+      ['save', 'Ctrl+S', openSave, () => !!doc],
+      ['release', '', () => $('#b-release').click(), () => !!doc],
+      ['versions', '', () => $('#b-versions').click(), () => !!doc],
+      ['preview', '', () => $('#b-preview').click(), isDisp],
+      null,
+      ['props_doc', '', () => { sel.clear(); drawOverlay(); renderProps(); setTab('props'); }, onCanvas],
+    ]],
+    ['edit', [
+      ['undo', 'Ctrl+Z', doUndo, () => undo.length > 0],
+      ['redo', 'Ctrl+Y', doRedo, () => redo.length > 0],
+      null,
+      ['cut', 'Ctrl+X', cut, () => sel.size > 0],
+      ['copy', 'Ctrl+C', () => { copySel(); toast(T('hmie.copied', { count: sel.size })); }, () => sel.size > 0],
+      ['paste', 'Ctrl+V', () => paste(true), onCanvas],
+      ['duplicate', 'Ctrl+D', () => { copySel(true); paste(); }, () => sel.size > 0],
+      ['delete', 'Del', deleteSel, () => sel.size > 0],
+      null,
+      ['select_all', 'Ctrl+A', () => { sel = new Set(items().filter(editable).map(e => e.id)); drawOverlay(); renderProps(); }, onCanvas],
+      ['find', 'Ctrl+H', openFind, isDisp],
+    ]],
+    ['view', [
+      ['show_grid', '', () => { showGrid = !showGrid; localStorage.setItem('skipper.hmi.grid', showGrid ? '1' : '0'); drawOverlay(); syncBar(); }, onCanvas, () => showGrid],
+      ['snap', '', () => { $('#snap').checked = !$('#snap').checked; syncBar(); }, onCanvas, () => $('#snap').checked],
+      null,
+      ['zoom_in', 'Ctrl++', () => zoomAt(1.25), onCanvas],
+      ['zoom_out', 'Ctrl+-', () => zoomAt(0.8), onCanvas],
+      ['zoom_100', '', () => zoomTo(100), onCanvas],
+      ['fit', 'Ctrl+0', fit, onCanvas],
+      null,
+      ['tab_props', '', () => setTab('props')], ['tab_toolbox', '', () => setTab('toolbox')], ['tab_objects', '', () => setTab('objects')], ['tab_layers', '', () => setTab('layers')],
+    ]],
+    ['arrange', [
+      ['group', 'Ctrl+G', groupSel, () => isDisp() && sel.size > 1],
+      ['ungroup', 'Ctrl+Shift+G', ungroupSel, () => isDisp() && selList().some(e => e.group)],
+      null,
+      ['front', 'Ctrl+Shift+]', () => order('front'), () => sel.size > 0], ['forward', 'Ctrl+]', () => order('forward'), () => sel.size > 0],
+      ['backward', 'Ctrl+[', () => order('backward'), () => sel.size > 0], ['back', 'Ctrl+Shift+[', () => order('back'), () => sel.size > 0],
+      null,
+      ...['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'].map(a => ['al_' + a, '', () => align(a), () => sel.size > 1]),
+      null,
+      ['dist_h', '', () => distribute('x'), () => sel.size > 2], ['dist_v', '', () => distribute('y'), () => sel.size > 2],
+      ['same_w', '', () => sameSize('w'), () => sel.size > 1], ['same_h', '', () => sameSize('h'), () => sel.size > 1],
+      null,
+      ['rot_cw', '', () => turn('cw'), () => sel.size > 0], ['rot_ccw', '', () => turn('ccw'), () => sel.size > 0],
+      ['flip_h', '', () => turn('h'), () => sel.size > 0], ['flip_v', '', () => turn('v'), () => sel.size > 0],
+    ]],
+    ['format', [
+      ['bold', 'Ctrl+B', () => setFormat('bold'), () => selList().some(e => FMT.bold(e))],
+      ['bigger', 'Ctrl+Shift+>', () => fontStep(1), () => selList().some(e => FMT.size(e))],
+      ['smaller', 'Ctrl+Shift+<', () => fontStep(-1), () => selList().some(e => FMT.size(e))],
+      null,
+      ['solid', '', () => setFormat('dash', ''), () => selList().some(e => FMT.dash(e))],
+      ['dashed', '', () => setFormat('dash', '6 4'), () => selList().some(e => FMT.dash(e))],
+      ['dotted', '', () => setFormat('dash', '2 3'), () => selList().some(e => FMT.dash(e))],
+    ]],
+    ['special', [
+      ['layout', '', () => open('/hmi/layout', '_blank')],
+      ['matrix', '', () => $('#b-matrix').click(), isDisp],
+      ['auto_names', '', autoNameAll, isDisp],
+      ['check_refs', '', checkRefs, isDisp],
+    ]],
+    ['help', [
+      ['keys', 'F1', showKeys],
+      ['manual', '', () => open('https://github.com/aukeboskma/Skipper/blob/main/docs/procesbeelden.md', '_blank')],
+    ]],
+  ];
+  function fontStep(d) {
+    const l = selList().filter(e => FMT.size(e)); if (!l.length) return;
+    commit(() => l.forEach(e => { const k = FMT.size(e); const cur = +getK(e, k) || (e.type === 'symbol' ? 12 : 14); setK(e, k, Math.max(6, cur + d * (cur >= 24 ? 4 : 2))); }));
+  }
+  let openMenu = null;
+  function closeMenu() { openMenu?.drop.remove(); openMenu?.mi.classList.remove('open'); openMenu = null; }
+  function showMenu(mi, id) {
+    closeMenu();
+    const def = MENUS().find(m => m[0] === id); const drop = mk('div', { class: 'mdrop' });
+    for (const it of def[1]) {
+      if (!it) { drop.append(mk('hr')); continue; }
+      const [key, keys, run, enabled, checked] = it;
+      const on = !enabled || enabled();
+      drop.append(mk('div', { class: 'it' + (on ? '' : ' off') + (checked?.() ? ' chk' : ''), onclick: () => { closeMenu(); run(); } }, T('hmie.ui.m.' + key), keys ? mk('span', { class: 'k' }, keys) : null));
+    }
+    drop.style.left = mi.offsetLeft + 'px';
+    mi.parentElement.append(drop); mi.classList.add('open'); openMenu = { mi, drop, id };
+  }
+  const mbar = mk('div', { class: 'mbar', id: 'ws-menu' });
+  for (const id of ['graphic', 'edit', 'view', 'arrange', 'format', 'special', 'help']) {
+    const mi = mk('div', { class: 'mi', 'data-i18n': 'hmie.ui.menu.' + id }, id);
+    mi.onclick = ev => { ev.stopPropagation(); if (openMenu?.id === id) closeMenu(); else showMenu(mi, id); };
+    mi.onmouseenter = () => { if (openMenu && openMenu.id !== id) showMenu(mi, id); };
+    mbar.append(mi);
+  }
+  addEventListener('click', ev => { if (openMenu && !openMenu.drop.contains(ev.target)) closeMenu(); });
+  $('.bar').before(mbar);
+
+  // ------------------------------------------------------------------ toolbars
+  const sep = () => mk('span', { class: 'sep' });
+  const editBar = mk('span', { class: 'canvas-only', style: 'display:contents' },
+    ib('cut', 'hmie.ui.m.cut', cut), ib('copy', 'hmie.ui.m.copy', () => { if (sel.size) { copySel(); toast(T('hmie.copied', { count: sel.size })); } }), ib('paste', 'hmie.ui.m.paste', () => paste(true)), ib('del', 'hmie.ui.m.delete', () => sel.size && deleteSel()));
+  $('#b-undo').before(editBar);
+  const fontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48];
+  const fmt = mk('div', { class: 'tbar canvas-only', id: 'ws-fmt' },
+    mk('label', { 'data-i18n-title': 'hmie.ui.m.fontsize', title: T('hmie.ui.m.fontsize') }, 'A', mk('input', { 'data-f': 'size', type: 'number', min: 4, max: 200, list: 'ws-sizes', style: 'width:54px', onchange: ev => setFormat('size', ev.target.value === '' ? '' : +ev.target.value) })),
+    mk('datalist', { id: 'ws-sizes' }, fontSizes.map(s => mk('option', { value: s }))),
+    ib('bold', 'hmie.ui.m.bold', () => setFormat('bold'), { 'data-f': 'bold' }),
+    sep(),
+    mk('label', { 'data-i18n-title': 'hmie.ui.f.color', title: T('hmie.ui.f.color') }, 'T', mk('input', { type: 'color', 'data-f': 'color', onchange: ev => setFormat('color', ev.target.value) })),
+    mk('label', { 'data-i18n-title': 'hmie.ui.f.fill', title: T('hmie.ui.f.fill') }, '▧', mk('input', { type: 'color', 'data-f': 'fill', onchange: ev => setFormat('fill', ev.target.value) })),
+    mk('label', { 'data-i18n-title': 'hmie.ui.f.stroke', title: T('hmie.ui.f.stroke') }, '▭', mk('input', { type: 'color', 'data-f': 'stroke', onchange: ev => setFormat('stroke', ev.target.value) })),
+    sep(),
+    mk('select', { 'data-f': 'sw', 'data-i18n-title': 'hmie.ui.f.sw', title: T('hmie.ui.f.sw'), onchange: ev => setFormat('sw', ev.target.value === '' ? '' : +ev.target.value) }, mk('option', { value: '' }, '—'), [0.5, 1, 1.5, 2, 3, 4, 6, 8, 10].map(v => mk('option', { value: String(v) }, v + ' px'))),
+    mk('select', { 'data-f': 'dash', 'data-i18n-title': 'hmie.ui.f.dash', title: T('hmie.ui.f.dash'), onchange: ev => ev.target.value !== 'x' && setFormat('dash', ev.target.value) },
+      mk('option', { value: '' }, '────'), mk('option', { value: '6 4' }, '─ ─ ─'), mk('option', { value: '2 3' }, '·······'), mk('option', { value: '10 4 2 4' }, '─ · ─ ·'), mk('option', { value: 'x', hidden: true }, '…')));
+  const arr = mk('div', { class: 'tbar canvas-only', id: 'ws-arr' },
+    ...['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'].map(a => ib('al_' + a, 'hmie.ui.m.al_' + a, () => align(a))),
+    sep(), ib('dist_h', 'hmie.ui.m.dist_h', () => distribute('x')), ib('dist_v', 'hmie.ui.m.dist_v', () => distribute('y')), ib('same_w', 'hmie.ui.m.same_w', () => sameSize('w')), ib('same_h', 'hmie.ui.m.same_h', () => sameSize('h')),
+    sep(), ib('front', 'hmie.ui.m.front', () => order('front')), ib('forward', 'hmie.ui.m.forward', () => order('forward')), ib('backward', 'hmie.ui.m.backward', () => order('backward')), ib('back', 'hmie.ui.m.back', () => order('back')),
+    sep(), ib('group', 'hmie.ui.m.group', () => isDisp() && groupSel()), ib('ungroup', 'hmie.ui.m.ungroup', () => isDisp() && ungroupSel()),
+    sep(), ib('rot_cw', 'hmie.ui.m.rot_cw', () => turn('cw')), ib('rot_ccw', 'hmie.ui.m.rot_ccw', () => turn('ccw')), ib('flip_h', 'hmie.ui.m.flip_h', () => turn('h')), ib('flip_v', 'hmie.ui.m.flip_v', () => turn('v')),
+    sep(), ib('zoom_out', 'hmie.ui.m.zoom_out', () => zoomAt(0.8)),
+    mk('select', { class: 'zoom', id: 'ws-zoom', onchange: ev => { if (ev.target.value === 'fit') fit(); else zoomTo(+ev.target.value); } }, [25, 50, 75, 100, 150, 200, 300, 400].map(z => mk('option', { value: z }, z + '%')), mk('option', { value: 'fit', 'data-i18n': 'hmi.fit' }, 'Fit'), mk('option', { value: 'cur', hidden: true })),
+    ib('zoom_in', 'hmie.ui.m.zoom_in', () => zoomAt(1.25)), ib('fit', 'hmie.ui.m.fit', fit),
+    sep(), ib('grid', 'hmie.ui.m.show_grid', () => { showGrid = !showGrid; localStorage.setItem('skipper.hmi.grid', showGrid ? '1' : '0'); drawOverlay(); syncBar(); }, { id: 'ws-grid' }),
+    ib('snap', 'hmie.ui.m.snap', () => { $('#snap').checked = !$('#snap').checked; syncBar(); }, { id: 'ws-snap' }),
+    $('#grid'));
+  $('.bar').after(fmt, arr);
+  // Grid controls now live in the arrange bar; the old checkbox stays as state.
+  $('#snap').closest('label').style.display = 'none'; $('#z-fit').remove();
+  function syncBar() { $('#ws-grid').classList.toggle('on', showGrid); $('#ws-snap').classList.toggle('on', $('#snap').checked); }
+
+  // ------------------------------------------------------------------ panels
+  const left = $('.left'), right = $('.right');
+  left.classList.add('ws'); right.classList.add('ws');
+  $('#ltabs').style.display = 'none';
+  const tools = $('#tools'); tools.classList.add('ws-tools');
+  const matrixBtn = $('#b-matrix').parentElement;
+  const toolbox = $('#p-add');
+  const pTree = $('#p-tree');
+  left.prepend(mk('div', { class: 'ws-h', 'data-i18n': 'hmie.ui.tools' }, 'Tools'), tools, mk('div', { class: 'ws-h', 'data-i18n': 'hmie.tree.tab' }, 'Elements'));
+  pTree.hidden = false; left.append(pTree);
+  // Right: edit language, then tabs.
+  const props = $('#props'); props.classList.add('grid-on');
+  const langSel = mk('select', { id: 'ws-lang', onchange: ev => { editLang = ev.target.value; renderProps(); statusLine(); } });
+  const tabsDef = [['props', 'hmie.ui.tab.props'], ['toolbox', 'hmie.ui.tab.toolbox'], ['objects', 'nav.objects'], ['layers', 'hmi.layers']];
+  const tabs = mk('div', { class: 'tabs', id: 'ws-tabs' }, tabsDef.map(([t, k]) => mk('button', { 'data-t': t, 'data-i18n': k, onclick: () => setTab(t) }, t)));
+  const paneProps = mk('div', { class: 'ws-pane', 'data-p': 'props' }, props);
+  const paneTool = mk('div', { class: 'ws-pane', 'data-p': 'toolbox' }, matrixBtn, toolbox);
+  const paneObj = mk('div', { class: 'ws-pane', 'data-p': 'objects' }, $('#p-objects'));
+  const paneLay = mk('div', { class: 'ws-pane', 'data-p': 'layers' }, $('#p-layers'));
+  right.textContent = '';
+  right.append(mk('div', { class: 'ws-h', 'data-i18n': 'hmie.ui.languages' }, 'Languages'), mk('div', { class: 'ws-lang' }, langSel), tabs, paneProps, paneTool, paneObj, paneLay);
+  // The toolbox keeps the symbol library (heading, search and list) that renderTools() fills.
+  toolbox.querySelector('h3')?.remove(); // "Draw" heading: the tools moved to the left
+  for (const id of ['p-add', 'p-objects', 'p-layers']) $('#' + id).hidden = false;
+  let curTab = localStorage.getItem('skipper.hmi.tab') || 'props';
+  function setTab(t) {
+    if (t === 'toolbox' && kind !== 'display') t = 'props';
+    curTab = t; localStorage.setItem('skipper.hmi.tab', t);
+    tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    right.querySelectorAll('.ws-pane').forEach(p => p.hidden = p.dataset.p !== t);
+    tabs.querySelectorAll('[data-t=toolbox],[data-t=objects],[data-t=layers]').forEach(b => b.hidden = kind !== 'display');
+  }
+  window.wsSetTab = setTab;
+  // The editor asks for its old left tabs; the element list is always visible now.
+  curLeftTab = 'tree';
+  setLeftTab = t => { curLeftTab = 'tree'; if (t === 'objects' || t === 'layers') setTab(t); else setTab(curTab); renderTree(); };
+
+  // Status bar.
+  const canvas = $('#canvas');
+  const sb = mk('div', { class: 'sbar canvas-only', id: 'ws-status' }, mk('span', { class: 'grow', id: 'ws-sel' }), mk('span', { id: 'ws-lang-s' }), mk('span', { id: 'ws-zoom-s' }), mk('span', { id: 'ws-xy', style: 'min-width:110px' }), mk('span', { id: 'ws-geo', style: 'min-width:220px' }));
+  const st = $('#status'); st.classList.add('ws'); sb.querySelector('#ws-xy').append(st);
+  $('#wrap-canvas').after(sb);
+  void canvas;
+  function statusLine() {
+    const l = selList();
+    $('#ws-sel').textContent = l.length ? T('hmie.ui.n_sel', { count: l.length }) + ' ' + l.slice(0, 6).map(e => elementName(e)).join(', ') + (l.length > 6 ? '…' : '') : (doc ? (kind === 'symbol' ? doc.title || name : doc.title || name) || '' : '');
+    $('#ws-lang-s').textContent = editLang || I18n.lang;
+    const z = zoomPct(); $('#ws-zoom-s').textContent = z + '%';
+    const zs = $('#ws-zoom'); if (zs) { if ([...zs.options].some(o => o.value === String(z))) zs.value = String(z); else { zs.options[zs.options.length - 1].textContent = z + '%'; zs.value = 'cur'; } }
+    if (l.length === 1) {
+      const e = l[0], b = H.bbox(e);
+      $('#ws-geo').textContent = e.type === 'line' ? T('hmie.ui.geo_line', { x1: e.points[0][0], y1: e.points[0][1], x2: e.points.at(-1)[0], y2: e.points.at(-1)[1] }) : T('hmie.ui.geo', { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h), angle: e.rot || 0 });
+    } else $('#ws-geo').textContent = '';
+  }
+
+  // ------------------------------------------------------------------ visible grid
+  function drawGrid() {
+    const ov = $('#overlay'); if (!ov) return;
+    $('#svg').querySelector('.ws-grid')?.remove();
+    if (!showGrid || !doc || kind === 'faceplate') return;
+    const g = grid(), px = $('#svg').getBoundingClientRect().width / (vb?.[2] || 1);
+    let step = g; while (step * px < 6) step *= 5;
+    const W = kind === 'symbol' ? doc.w : doc.width, Hh = kind === 'symbol' ? doc.h : doc.height;
+    const defs = document.createElementNS(NS, 'g'); defs.classList.add('ws-grid'); defs.setAttribute('pointer-events', 'none');
+    const pid = 'ws-gp';
+    defs.innerHTML = `<defs><pattern id="${pid}" width="${step}" height="${step}" patternUnits="userSpaceOnUse"><path d="M ${step} 0 L 0 0 0 ${step}" fill="none" stroke="#5a6470" stroke-opacity=".28" stroke-width="${1 / px}"/></pattern></defs><rect x="0" y="0" width="${W}" height="${Hh}" fill="url(#${pid})"/>`;
+    // Just above the background, under the elements.
+    const bg = $('#svg').querySelector('.hmi-bg'); if (bg) bg.after(defs); else ov.prepend(defs);
+  }
+
+  // ------------------------------------------------------------------ automatic names
+  const BASE = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', value: 'Value', bar: 'Bar', alarm_line: 'AlarmLine', alarm_list: 'AlarmList', alarm_areas: 'AlarmAreas', button: 'Button', card: 'Card', image: 'Image' };
+  const baseName = e => e.type === 'line' ? (e.pipe ? 'Pipe' : e.closed ? 'Polygon' : 'Line') : e.type === 'symbol' ? (e.object ? e.object + '_' : '') + 'Symbol' : BASE[e.type] || 'Element';
+  function nextName(e, taken) {
+    const b = baseName(e); let n = 1;
+    for (const x of taken) { const m = x.startsWith(b) && /^\d+$/.test(x.slice(b.length)) ? +x.slice(b.length) : 0; if (m >= n) n = m + 1; }
+    const nm = b + n; taken.add(nm); return nm;
+  }
+  function nameNew(list) {
+    if (kind !== 'display') return;
+    const taken = new Set(doc.elements.filter(e => !list.includes(e)).map(e => e.name).filter(Boolean));
+    for (const e of list) { if (!e.name || taken.has(e.name)) e.name = nextName(e, taken); else taken.add(e.name); }
+  }
+  function autoNameAll() { const l = doc.elements.filter(e => !e.name); if (!l.length) return toast(T('hmie.ui.all_named')); commit(() => nameNew(l)); toast(T('hmie.ui.named', { count: l.length })); }
+  function checkRefs() {
+    const bad = doc.elements.filter(e => (e.object && objects.size && !objects.has(e.object)) || (e.tag && tags.size && !tags.has(e.tag)));
+    if (!bad.length) return toast(T('hmie.ui.refs_ok'));
+    sel = new Set(bad.map(e => e.id)); drawOverlay(); renderProps(); toast(T('hmie.unknown_refs', { count: bad.length, list: bad.slice(0, 5).map(e => e.object || e.tag).join(', ') }), true);
+  }
+
+  // ------------------------------------------------------------------ shortcuts
+  function showKeys() {
+    const rows = [['Ctrl+Z / Ctrl+Y', 'undo'], ['Ctrl+X / C / V', 'cut'], ['Ctrl+D', 'duplicate'], ['Ctrl+A', 'select_all'], ['Ctrl+G / Ctrl+Shift+G', 'group'], ['Ctrl+H', 'find'], ['Ctrl+] / Ctrl+[', 'forward'], ['Ctrl+B', 'bold'], ['Ctrl++ / Ctrl+- / Ctrl+0', 'zoom_in'], ['← ↑ → ↓ (Shift)', 'nudge'], ['Shift', 'shift'], ['Ctrl+klik', 'ctrlclick'], ['Spatie / Alt + slepen', 'pan'], ['Dubbelklik / Enter', 'finish']];
+    const d = mk('dialog', { class: 'ws-keys' }, mk('h3', {}, T('hmie.ui.m.keys')), mk('table', {}, rows.map(([k, t]) => mk('tr', {}, mk('td', {}, k), mk('td', {}, T('hmie.ui.k.' + t))))), mk('div', { style: 'text-align:right;margin-top:10px' }, mk('button', { onclick: () => d.close() }, T('common.close'))));
+    d.onclose = () => d.remove(); document.body.append(d); d.showModal();
+  }
+  addEventListener('keydown', ev => {
+    if (ev.target.closest('input, textarea, select')) return;
+    if (ev.key === 'F1') { ev.preventDefault(); showKeys(); return; }
+    if (!doc || kind === 'faceplate') return;
+    const mod = ev.ctrlKey || ev.metaKey; if (!mod) return;
+    const k = ev.key;
+    const run = fn => { ev.preventDefault(); fn(); };
+    if (k.toLowerCase() === 'x') return run(cut);
+    if (k === ']' || k === '}') return run(() => order(ev.shiftKey ? 'front' : 'forward'));
+    if (k === '[' || k === '{') return run(() => order(ev.shiftKey ? 'back' : 'backward'));
+    if (k.toLowerCase() === 'b') return run(() => setFormat('bold'));
+    if (k === '+' || k === '=') return run(() => zoomAt(1.25));
+    if (k === '-') return run(() => zoomAt(0.8));
+    if (k === '0') return run(fit);
+    if (k.toLowerCase() === 'n') return run(() => $('#b-new').click());
+    if (ev.shiftKey && (k === '>' || k === '.')) return run(() => fontStep(1));
+    if (ev.shiftKey && (k === '<' || k === ',')) return run(() => fontStep(-1));
+  });
+
+  // ------------------------------------------------------------------ hooks into the editor
+  const wrap = (fnName, after) => { const orig = window[fnName]; window[fnName] = function (...a) { const r = orig.apply(this, a); after(r, a); return r; }; };
+  // Tools as icons with the name as tooltip.
+  wrap('renderTools', () => {
+    const list = TOOLS(kind);
+    [...tools.querySelectorAll('button')].forEach((b, i) => {
+      const t = list[i]?.[0]; if (!t) return;
+      const ic = t === 'line' && kind === 'display' ? 'pipe' : t;
+      b.title = list[i][1]; b.classList.add('ib'); b.replaceChildren(icon(ic));
+    });
+  });
+  wrap('drawOverlay', () => { drawGrid(); statusLine(); syncFormat(); });
+  wrap('addElement', r => { if (r && kind === 'display' && !r.name) { nameNew([r]); renderProps(); renderTree(); } });
+  wrap('paste', () => { if (kind === 'display') { nameNew(doc.elements.filter(e => sel.has(e.id))); renderProps(); renderTree(); } });
+  wrap('showKind', () => { setTab(curTab); syncBar(); statusLine(); });
+  // Property grid: the headings fold, and stay folded while you click around.
+  const shut = new Set(JSON.parse(localStorage.getItem('skipper.hmi.shut') || '[]'));
+  wrap('renderProps', () => {
+    let cur = null;
+    for (const n of [...props.children]) {
+      if (n.tagName === 'H4') {
+        cur = n.textContent.replace(/ · .*$/, '').replace(/\d+/g, '#');
+        n.classList.toggle('shut', shut.has(cur));
+        const key = cur; n.onclick = () => { shut.has(key) ? shut.delete(key) : shut.add(key); localStorage.setItem('skipper.hmi.shut', JSON.stringify([...shut])); renderProps(); };
+      } else if (cur && shut.has(cur)) n.classList.add('ws-hide');
+    }
+    statusLine(); syncFormat();
+  });
+  // Edit language: text fields write the translation (<field>_i18n.<lang>), with the base
+  // text as placeholder.
+  const TRANSLATABLE = new Set(['text', 'title', 'onText', 'offText', 'description']);
+  wrap('datalists', () => {});
+  const baseField = window.field;
+  window.field = function (target, spec, onChange, help) {
+    const [key, label, type, extra] = spec;
+    if (editLang && (type === 'text' || type === 'area' || type === undefined) && TRANSLATABLE.has(key.split('.').pop())) {
+      const base = getK(target, key);
+      const rows = baseField(target, [key + '_i18n.' + editLang, `${label} (${editLang})`, type, Object.assign({}, typeof extra === 'object' ? extra : {}, { placeholder: base ?? '' })], onChange, help);
+      if (type === 'area') rows[0].querySelector('textarea').placeholder = base ?? '';
+      return rows;
+    }
+    return baseField(target, spec, onChange, help);
+  };
+  function fillLangs() {
+    langSel.replaceChildren(mk('option', { value: '' }, T('hmie.ui.base_text')), ...I18n.languages.map(l => mk('option', { value: l.code }, `${l.name || l.code} (${l.code})`)));
+    langSel.value = editLang;
+  }
+  // Translations are ready once the editor started; fill the language list then.
+  const t0 = setInterval(() => { if (I18n.languages.length && T('hmie.ui.base_text') !== 'hmie.ui.base_text') { clearInterval(t0); fillLangs(); setTab(curTab); syncBar(); statusLine(); } }, 200);
+  setTab(curTab); syncBar();
+})();

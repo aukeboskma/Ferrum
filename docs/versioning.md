@@ -1,6 +1,6 @@
-# Versiebeheer in Ferrum
+# Versiebeheer in Skipper
 
-Ferrum gebruikt [Semantic Versioning 2.0](https://semver.org/lang/nl/) op twee niveaus.
+Skipper gebruikt [Semantic Versioning 2.0](https://semver.org/lang/nl/) op twee niveaus.
 
 ## 1. De software
 
@@ -20,8 +20,8 @@ Tot die tijd staan de wijzigingen per pull request in `changelog.d/`;
 ## 2. Engineeringobjecten
 
 Elk object (template, instantie, script, scangroep) krijgt een eigen SemVer-versie.
-Bij elke deploy berekent Ferrum de volgende versie uit het soort wijziging
-(`ferrum_core::version::bump`):
+Bij elke deploy berekent Skipper de volgende versie uit het soort wijziging
+(`skipper_core::version::bump`):
 
 | Wijziging                                                     | Stap  |
 |---------------------------------------------------------------|-------|

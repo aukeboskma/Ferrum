@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the one package that goes on every Ferrum VM.
+# Builds the one package that goes on every Skipper VM.
 #   deploy/fleet/build-deb.sh <output.deb>     (as a normal user, from the repository)
 # SKIP_BUILD=1 takes the binaries that are already in target/release.
 set -euo pipefail
@@ -8,8 +8,8 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO"
 CARGO="${CARGO:-cargo}"
 if [[ -z "${SKIP_BUILD:-}" ]]; then
-    "$CARGO" build --locked --release -p ferrum-agent -p ferrum-cli -p ferrum-runtime -p ferrum-s7-cli -p ferrum-dwh-cli
-    "$CARGO" build --locked --release -p ferrum-runtime --example units_demo_plc
+    "$CARGO" build --locked --release -p skipper-agent -p skipper-cli -p skipper-runtime -p skipper-s7-cli -p skipper-dwh-cli
+    "$CARGO" build --locked --release -p skipper-runtime --example units_demo_plc
 fi
 # Higher for every commit, so an update is always newer: 0.1.0+r412.gabcdef0
 BASE="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
@@ -17,38 +17,38 @@ VERSION="${VERSION:-$BASE+r$(git rev-list --count HEAD).g$(git rev-parse --short
 ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
 chmod 755 "$ROOT"
-install -d "$ROOT"/{DEBIAN,usr/bin,usr/lib/systemd/system,usr/share/ferrum}
-for b in ferrum ferrum-agent ferrum-runtime ferrum-s7 ferrum-dwh; do install -m 755 "target/release/$b" "$ROOT/usr/bin/"; done
-install -m 755 target/release/examples/units_demo_plc "$ROOT/usr/bin/ferrum-demo-plc"
-install -m 755 deploy/fleet/ferrum-node deploy/fleet/ferrum-fleet "$ROOT/usr/bin/"
-install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/ferrum/"
-install -m 644 deploy/fleet/prepare-template.sh "$ROOT/usr/share/ferrum/"
-install -m 644 deploy/fleet/ferrum_create.py deploy/proxmox/ferrum-vm.sh "$ROOT/usr/share/ferrum/"
-install -m 644 deploy/examples/redundancy-test.json "$ROOT/usr/share/ferrum/"
-for u in ferrum-agent.service ferrum-runtime.service ferrum-dwh.service ferrum-test-plc@.service; do
-    sed -e 's|/usr/local/bin/|/usr/bin/|' -e 's|/etc/ferrum/test-plc.json|/usr/share/ferrum/redundancy-test.json|' \
-        -e 's|/etc/ferrum/runtime.env|/etc/ferrum/ferrum.env|' "deploy/$u" > "$ROOT/usr/lib/systemd/system/$u"
+install -d "$ROOT"/{DEBIAN,usr/bin,usr/lib/systemd/system,usr/share/skipper}
+for b in skipper skipper-agent skipper-runtime skipper-s7 skipper-dwh; do install -m 755 "target/release/$b" "$ROOT/usr/bin/"; done
+install -m 755 target/release/examples/units_demo_plc "$ROOT/usr/bin/skipper-demo-plc"
+install -m 755 deploy/fleet/skipper-node deploy/fleet/skipper-fleet "$ROOT/usr/bin/"
+install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/skipper/"
+install -m 644 deploy/fleet/prepare-template.sh "$ROOT/usr/share/skipper/"
+install -m 644 deploy/fleet/skipper_create.py deploy/proxmox/skipper-vm.sh "$ROOT/usr/share/skipper/"
+install -m 644 deploy/examples/redundancy-test.json "$ROOT/usr/share/skipper/"
+for u in skipper-agent.service skipper-runtime.service skipper-dwh.service skipper-test-plc@.service; do
+    sed -e 's|/usr/local/bin/|/usr/bin/|' -e 's|/etc/skipper/test-plc.json|/usr/share/skipper/redundancy-test.json|' \
+        -e 's|/etc/skipper/runtime.env|/etc/skipper/skipper.env|' "deploy/$u" > "$ROOT/usr/lib/systemd/system/$u"
     chmod 644 "$ROOT/usr/lib/systemd/system/$u"
 done
-install -m 644 deploy/fleet/ferrum-backup.{service,timer} "$ROOT/usr/lib/systemd/system/"
+install -m 644 deploy/fleet/skipper-backup.{service,timer} "$ROOT/usr/lib/systemd/system/"
 cat > "$ROOT/DEBIAN/control" <<CONTROL
-Package: ferrum
+Package: skipper
 Version: $VERSION
 Architecture: $(dpkg --print-architecture)
-Maintainer: Ferrum <noreply@invalid>
+Maintainer: Skipper <noreply@invalid>
 Depends: python3, libc6, adduser, sudo
 Section: misc
 Priority: optional
-Description: Ferrum SCADA
- The same package for every VM; ferrum-node gives a VM its task.
+Description: Skipper SCADA
+ The same package for every VM; skipper-node gives a VM its task.
 CONTROL
-# Nothing is started or restarted here: ferrum-fleet decides which server goes first.
+# Nothing is started or restarted here: skipper-fleet decides which server goes first.
 cat > "$ROOT/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-    getent passwd ferrum >/dev/null || adduser --quiet --system --group --home /var/lib/ferrum --shell /usr/sbin/nologin ferrum
-    install -d -m 755 /etc/ferrum
+    getent passwd skipper >/dev/null || adduser --quiet --system --group --home /var/lib/skipper --shell /usr/sbin/nologin skipper
+    install -d -m 755 /etc/skipper
     [ ! -d /run/systemd/system ] || systemctl daemon-reload
 fi
 POSTINST

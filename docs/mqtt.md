@@ -1,10 +1,10 @@
 # MQTT: waarden en alarmen voor andere systemen
 
-Ferrum kan proceswaarden en alarmen publiceren naar een MQTT-broker. Elk systeem dat
+Skipper kan proceswaarden en alarmen publiceren naar een MQTT-broker. Elk systeem dat
 MQTT spreekt, zoals het camerasysteem, een dashboard of een MES, leest daar wat het
 nodig heeft, zonder eigen koppeling met de PLC's. Dit heet een *unified namespace*.
 
-In deze eerste versie publiceert Ferrum alleen (lezen voor afnemers). Schrijven naar de
+In deze eerste versie publiceert Skipper alleen (lezen voor afnemers). Schrijven naar de
 PLC via MQTT komt er niet zonder audit en rechten per tag.
 
 ## Instellen in het engineeringscherm
@@ -21,7 +21,7 @@ deadband van de template uit). Het tagoverzicht van een instantie toont het topi
 elke gepubliceerde tag krijgt. De deadband staat los van de historian-deadband: voor een
 camera-overlay is 0,5 °C vaak genoeg, terwijl de historian 0,1 °C bewaart.
 
-In JSON (import of `ferrum export`):
+In JSON (import of `skipper export`):
 
 ```json
 { "name": "Temp", "data_type": "REAL", "unit": "°C", "publish": true, "publish_deadband": 0.5 }
@@ -34,7 +34,7 @@ worden.
 
 ## Broker en runtime
 
-Ferrum heeft een broker nodig; [Mosquitto](https://mosquitto.org/) is klein en stabiel en
+Skipper heeft een broker nodig; [Mosquitto](https://mosquitto.org/) is klein en stabiel en
 staat in Ubuntu (`apt install mosquitto mosquitto-clients`). Voorbeeldbestanden staan in
 [`deploy/examples/mosquitto/`](../deploy/examples/mosquitto/).
 
@@ -43,9 +43,9 @@ In de runtime-configuratie:
 ```toml
 [mqtt]
 host = "mqtt.fabriek.local"
-username = "ferrum"
-password = "${FERRUM_MQTT_PASSWORD}"
-ca_file = "/etc/ferrum/mqtt-ca.crt"
+username = "skipper"
+password = "${SKIPPER_MQTT_PASSWORD}"
+ca_file = "/etc/skipper/mqtt-ca.crt"
 prefix = "zuivelfabriek"
 ```
 
@@ -56,9 +56,9 @@ prefix = "zuivelfabriek"
 | `tls`         | `true`    | Versleuteld verbinden |
 | `ca_file`     | systeem-CA's | CA die het brokercertificaat ondertekent (PEM) |
 | `client_cert`, `client_key` | — | Inloggen met een certificaat in plaats van (of naast) een wachtwoord |
-| `username`, `password` | — | Account van Ferrum op de broker; `${VAR}` komt uit de omgeving |
-| `client_id`   | `ferrum-<node>` | Moet per node verschillen; standaard de node-id |
-| `prefix`      | `ferrum`  | Eerste topicniveau(s), meestal de site |
+| `username`, `password` | — | Account van Skipper op de broker; `${VAR}` komt uit de omgeving |
+| `client_id`   | `skipper-<node>` | Moet per node verschillen; standaard de node-id |
+| `prefix`      | `skipper`  | Eerste topicniveau(s), meestal de site |
 | `qos`         | `0`       | Voor waarden. Alarmen gaan altijd met QoS 1 |
 | `alarms`      | `all`     | `all`, `published` (alleen van gepubliceerde attributen) of `none` |
 | `flush_ms`    | `200`     | Wijzigingen worden zo lang verzameld; per tag gaat alleen de laatste waarde |
@@ -66,7 +66,7 @@ prefix = "zuivelfabriek"
 | `publish_all_tags` | `false` | Alleen voor tags uit `[[plc]]` (snelle start zonder objecten) |
 
 Bij actief/stand-by publiceert alleen de actieve node. Neemt de stand-by het over, dan
-start hij zijn publisher, stuurt hij alle waarden opnieuw en zet hij `_ferrum/active` op
+start hij zijn publisher, stuurt hij alle waarden opnieuw en zet hij `_skipper/active` op
 zijn naam.
 
 ### Certificaten en accounts (Mosquitto)
@@ -74,24 +74,24 @@ zijn naam.
 ```bash
 # Eigen CA en servercertificaat (eenmalig; of gebruik de CA van de IT-afdeling)
 cd /etc/mosquitto/certs
-openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=Ferrum MQTT CA" -keyout ca.key -out ca.crt
+openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=Skipper MQTT CA" -keyout ca.key -out ca.crt
 openssl req -newkey rsa:3072 -nodes -subj "/CN=mqtt.fabriek.local" -keyout server.key -out server.csr
 printf "subjectAltName=DNS:mqtt.fabriek.local" > san.ext
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 825 -extfile san.ext -out server.crt
 chown mosquitto: server.key && chmod 600 server.key ca.key
 
 # Eén account per afnemer
-mosquitto_passwd -c /etc/mosquitto/passwd ferrum
+mosquitto_passwd -c /etc/mosquitto/passwd skipper
 mosquitto_passwd /etc/mosquitto/passwd camera
 mosquitto_passwd /etc/mosquitto/passwd dashboard
 
-cp ferrum.conf /etc/mosquitto/conf.d/ && cp ferrum.acl /etc/mosquitto/
+cp skipper.conf /etc/mosquitto/conf.d/ && cp skipper.acl /etc/mosquitto/
 systemctl restart mosquitto
 ```
 
-De ACL geeft alleen het account `ferrum` schrijfrechten; afnemers kunnen alleen lezen.
+De ACL geeft alleen het account `skipper` schrijfrechten; afnemers kunnen alleen lezen.
 Wat een afnemer toch probeert te publiceren, gooit de broker weg (dit wordt getest in
-`crates/ferrum-mqtt/tests/broker.rs`). Kopieer `ca.crt` naar de runtime-servers en naar
+`crates/skipper-mqtt/tests/broker.rs`). Kopieer `ca.crt` naar de runtime-servers en naar
 elk systeem dat moet lezen.
 
 Meekijken:
@@ -111,12 +111,12 @@ zuivelfabriek/Ontvangst/Tank1/P101/Draait              waarde (retained)
 zuivelfabriek/Ontvangst/Tank1/Temp/alarm/HI            toestand van één alarm (retained)
 zuivelfabriek/_alarms/summary                          aantallen en de 20 urgentste alarmen (retained)
 zuivelfabriek/_alarms/events                           elke alarmovergang (niet retained)
-zuivelfabriek/_ferrum/node/scada-a                     node active/offline (retained, last will)
-zuivelfabriek/_ferrum/active                           welke node publiceert (retained)
+zuivelfabriek/_skipper/node/scada-a                     node active/offline (retained, last will)
+zuivelfabriek/_skipper/active                           welke node publiceert (retained)
 ```
 
 *Retained* betekent dat de broker de laatste waarde bewaart: een camera die later
-verbindt, krijgt meteen de actuele waarde. Ferrum hoeft onveranderde waarden dus niet
+verbindt, krijgt meteen de actuele waarde. Skipper hoeft onveranderde waarden dus niet
 steeds opnieuw te sturen.
 
 Een afnemer kan met wildcards kiezen: `zuivelfabriek/Ontvangst/#` (alles van de
@@ -177,7 +177,7 @@ De publisher draait in de runtime als één taak naast de drivers:
   geheugen), en de drivers en de historian merken er niets van;
 * na een reconnect gaat alles één keer opnieuw, zodat de broker weer klopt.
 
-Gemeten met `cargo run --release -p ferrum-mqtt --example bench` op de testmachine
+Gemeten met `cargo run --release -p skipper-mqtt --example bench` op de testmachine
 (4 cores): de gesimuleerde zuivelfabriek plus 25.000 analoge tags die elk één keer per
 seconde veranderen (24.350 wijzigingen/s, zoals de afgesproken omvang), Mosquitto op
 dezelfde machine met één lezer.
@@ -192,7 +192,7 @@ dezelfde machine met één lezer.
 Conclusie: zelfs alles publiceren past ruim op één server; met een zinnige selectie of
 deadband is de belasting verwaarloosbaar. QoS 0 is voor waarden de beste keuze: ze zijn
 retained en de volgende wijziging corrigeert een gemist bericht. Elke extra lezer kost
-vooral de broker iets, niet Ferrum. Wordt de broker ooit de bottleneck, dan kan hij op
+vooral de broker iets, niet Skipper. Wordt de broker ooit de bottleneck, dan kan hij op
 een eigen server.
 
 ## Status
@@ -205,6 +205,6 @@ bovenin, en de runtime logt hem bij elke statusregel.
 
 * Batchcontext per unit (workid, batchid, staptekst, fase) als eigen topic, voor een
   camera-overlay "Batch 1234, Verwarmen, 72,1 °C".
-* Camera-events terug in Ferrum (persoon in zone, open luik) als tag of alarm.
+* Camera-events terug in Skipper (persoon in zone, open luik) als tag of alarm.
 * Sparkplug B voor afnemers die dat verwachten.
 * Schrijven via MQTT, alleen met rechten per tag en audit.
