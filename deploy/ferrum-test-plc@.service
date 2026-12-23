@@ -1,0 +1,18 @@
+# systemd unit voor de gesimuleerde PLC's van deploy/setup-redundancy-test.sh.
+# Eén service per PLC; de naam achter de @ is de poort. Bereikbaar in het netwerk.
+[Unit]
+Description=Ferrum gesimuleerde PLC op poort %i
+
+[Service]
+Type=simple
+User=ferrum
+ExecStart=/usr/local/bin/ferrum-demo-plc /etc/ferrum/test-plc.json 0.0.0.0:%i
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
