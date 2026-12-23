@@ -387,6 +387,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         // Tanks.
         for t in &tanks {
+            // Counts every half second, so a gap or a double reader shows up in the historian.
+            p.set(t, "Counter", clock * 2.0);
             let fill = p.get(t, "Fill_State") == f64::from(RUNNING);
             let empt = p.get(t, "Empt_State") == f64::from(RUNNING);
             let mut level = p.get(t, "Level") + flow.get(t.as_str()).copied().unwrap_or(0.0);

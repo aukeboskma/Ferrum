@@ -24,6 +24,9 @@
 #   --demo                na de installatie de simulator en het datawarehouse vullen
 #   --no-timescale        alleen gewone PostgreSQL (Ferrum werkt dan ook, zonder compressie)
 #   --skip-build          niet (opnieuw) bouwen
+#   --db-host <adres>     de databases staan op een andere machine; geen PostgreSQL hier.
+#                         Het wachtwoord komt uit FERRUM_DB_PASSWORD of /etc/ferrum/ferrum.env
+#   --no-db               helemaal geen database (machine met alleen gesimuleerde PLC's)
 
 set -euo pipefail
 
@@ -33,6 +36,8 @@ WITH_CLAUDE=0
 DEMO=0
 TIMESCALE=1
 BUILD=1
+DB=local
+DB_HOST=127.0.0.1
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --plc-nic) PLC_NIC="$2"; shift 2 ;;
@@ -41,7 +46,9 @@ while [[ $# -gt 0 ]]; do
         --demo) DEMO=1; shift ;;
         --no-timescale) TIMESCALE=0; shift ;;
         --skip-build) BUILD=0; shift ;;
-        -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
+        --db-host) DB=remote; DB_HOST="$2"; shift 2 ;;
+        --no-db) DB=none; shift ;;
+        -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
         *) echo "Onbekende optie: $1" >&2; exit 2 ;;
     esac
 done
@@ -62,12 +69,15 @@ esac
 if [[ -n "$PLC_NIC" && -z "$PLC_IP" ]] || [[ -z "$PLC_NIC" && -n "$PLC_IP" ]]; then
     die "--plc-nic en --plc-ip horen bij elkaar"
 fi
+[[ $DEMO -eq 0 || $DB == local ]] || die "--demo werkt alleen met de databases op deze machine"
 
 say "1. Pakketten"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q build-essential pkg-config git curl ca-certificates gnupg lsb-release \
-    postgresql postgresql-client python3
+    postgresql-client python3
+if [[ $DB == local ]]; then
+apt-get install -y -q postgresql
 # Het pakket `postgresql` haalt de versie van deze Ubuntu binnen (24.04: 16, 26.04: 18).
 PG="$(dpkg-query -W -f='${Depends}' postgresql | grep -oE 'postgresql-[0-9]+' | head -1 | cut -d- -f2)"
 [[ -n "$PG" ]] || die "kan de PostgreSQL-versie niet bepalen"
@@ -95,6 +105,7 @@ if [[ $TIMESCALE -eq 1 ]]; then
 fi
 systemctl enable -q postgresql
 systemctl restart postgresql
+fi
 
 say "2. Databases"
 id ferrum &>/dev/null || useradd --system --home /var/lib/ferrum --create-home --shell /usr/sbin/nologin ferrum
@@ -103,9 +114,12 @@ ENV=/etc/ferrum/ferrum.env
 if [[ -f "$ENV" ]]; then
     # shellcheck disable=SC1090
     . "$ENV"
+elif [[ $DB == remote ]]; then
+    [[ -n "${FERRUM_DB_PASSWORD:-}" ]] || die "zet het databasewachtwoord in FERRUM_DB_PASSWORD"
 else
     FERRUM_DB_PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)"
 fi
+if [[ $DB == local ]]; then
 q() { sudo -u postgres psql -v ON_ERROR_STOP=1 -qAt "$@"; }
 if [[ "$(q -c "SELECT 1 FROM pg_roles WHERE rolname = 'ferrum'")" != "1" ]]; then
     q -c "CREATE ROLE ferrum LOGIN PASSWORD '$FERRUM_DB_PASSWORD'"
@@ -120,7 +134,9 @@ for db in ferrum_history ferrum_audit ferrum_config ferrum_dwh ferrum_test; do
         q -d "$db" -c "CREATE EXTENSION IF NOT EXISTS timescaledb" >/dev/null
     fi
 done
-conn() { echo "host=127.0.0.1 user=ferrum password=$FERRUM_DB_PASSWORD dbname=$1"; }
+fi
+if [[ $DB != none ]]; then
+conn() { echo "host=$DB_HOST user=ferrum password=$FERRUM_DB_PASSWORD dbname=$1"; }
 cat > "$ENV" <<ENVEOF
 # Gemaakt door install-test-ubuntu.sh. Bevat het databasewachtwoord: niet delen.
 FERRUM_DB_PASSWORD=$FERRUM_DB_PASSWORD
@@ -132,6 +148,7 @@ FERRUM_TEST_PG="$(conn ferrum_test)"
 ENVEOF
 chown root:ferrum "$ENV"
 chmod 640 "$ENV"
+fi
 # De aanroepende gebruiker mag het bestand lezen (voor testen en voor Claude via Remote Control).
 if [[ "$USER_NAME" != "root" ]]; then
     usermod -aG ferrum "$USER_NAME"
