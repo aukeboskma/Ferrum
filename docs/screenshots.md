@@ -1,0 +1,38 @@
+# Screenshots
+
+Every user can make a screenshot of what is on the screen, and send it on.
+
+![All screenshots](images/screenshots.png)
+
+## Making one
+
+Use the camera button at the top right of any screen, or the key **F8**. **Print Screen** works
+too, unless Windows keeps that key for its own snipping tool. With an open dialog the button
+cannot be clicked; use F8.
+
+- The picture shows the whole page as you see it, with open faceplates. On a
+  [workstation](workstations.md) it is the whole monitor with all its panes.
+- A strip below the picture tells the environment, the display, the user and the time, so the
+  receiver knows what it is about.
+- A panel in the corner offers *Copy* (paste it in a mail or chat), *Download* (PNG), a note,
+  and *Delete*. It disappears by itself; the screenshot is saved already.
+
+*Copy* needs HTTPS (or `localhost`); browsers do not allow it otherwise.
+
+## Looking back
+
+*Screenshots* (`/screenshots`) in the menu shows them all, newest first, on every workstation.
+Search in title, note and user, or show only your own. In a screenshot you can also copy a link
+for a colleague who has access to Ferrum, and open the screen it was made of.
+
+Everybody who can log in sees all screenshots. Only the maker or an engineer changes the note
+or deletes one; deleting is in the audit trail.
+
+## Storage
+
+Screenshots are in the history database (table `screenshot`), about 0.2 to 1 MB each. Nothing is
+deleted automatically. At 4 GB in total Ferrum refuses new ones until old ones are deleted.
+When the history database is away, the panel says so; *Copy* and *Download* still work.
+
+The browser draws the page again to make the picture, because a web page may not photograph the
+screen without asking each time. Other windows on the PC are therefore never in it.

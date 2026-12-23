@@ -33,6 +33,8 @@
     });
     who.after(b);
   }
+  // Camera button and keys (/screenshot.js), next to the button above.
+  document.head.append(Object.assign(document.createElement('script'), { src: '/screenshot.js' }));
 
   // Same-origin API calls that answer 401 mean the session is over.
   const orig = window.fetch.bind(window);

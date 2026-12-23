@@ -360,6 +360,8 @@ mod tests {
             ),
             ("parameters.html", include_str!("../web/parameters.html")),
             ("rights.html", include_str!("../web/rights.html")),
+            ("screenshot.js", include_str!("../web/screenshot.js")),
+            ("screenshots.html", include_str!("../web/screenshots.html")),
             ("session.js", include_str!("../web/session.js")),
             ("station.html", include_str!("../web/station.html")),
             ("station-pane.js", include_str!("../web/station-pane.js")),

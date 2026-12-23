@@ -41,6 +41,7 @@ mod operate;
 mod parameter_sets;
 mod parameters;
 mod rights;
+mod screenshots;
 mod scripts;
 mod session;
 mod simplc;
