@@ -357,6 +357,12 @@ audit trail.
   krijgen een medium (product, CIP, water, stoom, regelsignaal) met vaste kleur.
 - **Navigatie en popups.** Tabbladen per gebied met alarmstip, terug/vooruit/startscherm,
   en elk beeld als popupvenster te openen vanaf een knop of symbool.
+- **Testwaarden.** Met *Testen* in de editor zie je het beeld werken met live waarden of
+  eigen testwaarden (een klep op storing, een tank op 80 %), zonder PLC en zonder te schrijven.
+- **Hulplijnen en concept.** Bij slepen lijnt de editor uit op andere elementen (Ctrl = vrij);
+  niet-opgeslagen werk blijft als concept in de browser en is na een crash te herstellen.
+- **Scripts in beelden.** Een knop kan een kort script uitvoeren (schrijven, als/dan, popup,
+  bericht), en een beeld een script bij openen en sluiten; schrijven gaat via rechten en audit trail.
 - **Formules.** Een waarde, balk, animatie of voorwaarde kan een formule gebruiken, zoals
   `Niveau / Max * 100`, `Draait en niet Storing` of `bit(Status, 3)`.
 - **Tanks, lijnen en xfers.** Objectkaarten tonen een tank of lijn als blok met

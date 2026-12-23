@@ -275,6 +275,7 @@
 <script src="/alarm-visuals.js"></script>
 <script src="/trend-embed.js"></script>
 <script src="/hmi/expr.js"></script>
+<script src="/hmi/script.js"></script>
 <script src="/hmi/render.js"></script>
 <script src="/hmi/symbols.js"></script>
 <script src="/hmi/symbols-pm.js"></script>
@@ -432,7 +433,7 @@ function draw() {
   const svg = $('#svg');
   if (!doc) { svg.textContent = ''; return; }
   const cd = canvasDoc();
-  view = H.renderDisplay(svg, cd, ctxEditor);
+  view = H.renderDisplay(svg, cd, window.hmiTestCtx?.() || ctxEditor); // test values: hmi-edit-test.js
   // Grid and overlay on top.
   const NS = H.NS;
   const ov = document.createElementNS(NS, 'g'); ov.id = 'overlay'; svg.appendChild(ov);
@@ -997,6 +998,7 @@ function field(target, [key, label, type, extra], onChange, help) {
   }
   else if (type === 'conds') { input = h('input', { value: condText(cur), placeholder: extra || T('hmie.eg_cond') }); input.onchange = () => { try { commit(input.value.trim() ? parseConds(input.value) : undefined); input.style.borderColor = ''; } catch (e) { input.style.borderColor = 'var(--bad)'; toast(e.message, true); } }; }
   else if (type === 'value') { input = h('input', { value: cur === undefined ? '' : String(cur) }); input.onchange = () => commit(input.value === '' ? undefined : parseVal(input.value)); }
+  else if (type === 'script') input = scriptInput(cur, commit); // hmi-edit-script.js
   else if (type === 'area') { input = h('textarea', { rows: 2 }, cur ?? ''); input.onchange = () => commit(input.value); }
   else { input = h('input', { value: cur ?? '', placeholder: extra?.placeholder || '', list: extra?.list }); input.onchange = () => commit(input.value.trim() === '' ? undefined : input.value); }
   const row = h('div', { class: 'row' }, h('label', {}, label), input);
@@ -1249,7 +1251,7 @@ function renderProps() {
 
 // Click action: on a button always, on other elements optional (then it wins over the faceplate).
 function actionFields(e, add, optional) {
-  const opts = [['display', T('hmie.act.display')], ['popup', T('hmie.act.popup')], ['back', T('hmie.act.back')], ['forward', T('hmie.act.forward')], ['home', T('hmie.act.home')], ['close', T('hmie.act.close')], ['faceplate', T('hmie.act.faceplate')], ['write', T('hmie.act.write')], ['toggle', T('hmie.act.toggle')], ['url', T('hmie.act.url')], ['area', T('hmie.act.area')]];
+  const opts = [['display', T('hmie.act.display')], ['popup', T('hmie.act.popup')], ['back', T('hmie.act.back')], ['forward', T('hmie.act.forward')], ['home', T('hmie.act.home')], ['close', T('hmie.act.close')], ['faceplate', T('hmie.act.faceplate')], ['write', T('hmie.act.write')], ['toggle', T('hmie.act.toggle')], ['script', T('hmie.act.script')], ['url', T('hmie.act.url')], ['area', T('hmie.act.area')]];
   add(['action.type', T('hmie.action'), 'select', optional ? [['', T('hmie.act.none')]].concat(opts) : opts], optional ? T('hmie.act.help') : undefined);
   const t = e.action?.type || (optional ? '' : 'display');
   if (t === 'display') add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]);
@@ -1258,6 +1260,7 @@ function actionFields(e, add, optional) {
   if (t === 'area') { add(['action.target', T('hmie.display'), 'text', { list: 'dl-disp' }]); add(['action.area', T('hmie.act.fixed_area'), 'select', [['', T('layout.side.bottom')], ['top', T('layout.side.top')], ['left', T('layout.side.left')], ['right', T('layout.side.right')]]], T('hmie.act.area_help')); }
   if (t === 'faceplate') { add(['action.object', T('eng.col.object'), 'text', { list: 'dl-obj' }]); }
   if (t === 'write' || t === 'toggle') { add(['action.tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); if (t === 'write') add(['action.value', T('hmie.t.value'), 'value']); add(['action.confirm', T('hmie.confirm'), 'check', { defaultOn: true }]); }
+  if (t === 'script') { add(['action.script', T('hmie.script.label'), 'script']); add(['action.confirm', T('hmie.confirm'), 'check', { defaultOn: true }], T('hmie.script.confirm_help')); }
   if (optional && e.action && !e.action.type) delete e.action;
 }
 
@@ -1773,6 +1776,9 @@ async function start() {
 I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
 <script src="/hmi/edit-shell.js"></script>
+<script src="/hmi/edit-test.js"></script>
+<script src="/hmi/edit-assist.js"></script>
+<script src="/hmi/edit-script.js"></script>
 <script src="/hmi/template.js"></script>
 <script src="/ide/frame.js"></script>
 </body>
