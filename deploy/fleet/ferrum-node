@@ -75,8 +75,13 @@ def apt(*args):
     env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_SUSPEND": "1"}
     # Another apt (Ubuntu's own updates) may hold the lock for a while. Output goes to
     # stderr, so that stdout stays free for the answer.
-    run("apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confold",
-        *args, env=env, stdout=sys.stderr)
+    command = ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confold", *args]
+    # The timeout does not cover the lock of `update`.
+    for _ in range(11 if args[0] == "update" else 0):
+        if subprocess.run(command, env=env, stdout=sys.stderr).returncode == 0:
+            return
+        time.sleep(10)
+    run(*command, env=env, stdout=sys.stderr)
 
 
 def write(path, text, mode=0o640):

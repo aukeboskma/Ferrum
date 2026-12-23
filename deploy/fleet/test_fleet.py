@@ -21,6 +21,9 @@ def load(name):
 
 
 fleet, node = load("fleet"), load("node")
+sys.path.insert(0, str(Path(__file__).parent))
+sys.dont_write_bytecode = True
+import ferrum_create  # noqa: E402
 
 VMS = {"conf-1": "conf", "hist-1": "hist", "plc-1a": "plc", "plc-1b": "plc", "dwh-1": "dwh"}
 
@@ -113,6 +116,55 @@ class Rolling(unittest.TestCase):
             del self.list["vms"][n]
         with self.assertRaises(fleet.Failed):
             fleet.check_list(self.list)
+
+
+FACTS = """memory=15000
+cores=4
+bridge=vmbr0 192.0.2.5/24
+gateway=192.0.2.1
+dns=192.0.2.1
+storage=local-lvm 900
+name=other
+"""
+
+
+class Create(unittest.TestCase):
+    def test_names(self):
+        for name, role in {"conf-1": "conf", "plc-3b": "plc", "plc-sim": "plc-sim", "scherm-2": "scherm", "web-1": None}.items():
+            self.assertEqual(ferrum_create.role_of(name), role)
+        for _, names in ferrum_create.SETS:
+            self.assertTrue(all(ferrum_create.role_of(n) in fleet.ROLES for n in names))
+        self.assertEqual(set(ferrum_create.SIZES), set(fleet.ROLES))
+
+    def settle(self, facts, **where):
+        return ferrum_create.settle(fleet, ferrum_create.parse_facts(facts), where or {"conf-1": "192.0.2.61"})
+
+    def test_network_of_the_proxmox_server(self):
+        plan = self.settle(FACTS)
+        self.assertEqual((plan["storage"], plan["bridge"], plan["prefix"]), (("local-lvm", 900), "vmbr0", "24"))
+        self.assertEqual((plan["gateway"], plan["dns"]), ("192.0.2.1", "192.0.2.1"))
+
+    def test_leaves_what_is_there_alone(self):
+        with self.assertRaises(fleet.Failed):
+            self.settle(FACTS + "inuse=192.0.2.61\n")
+        with self.assertRaises(fleet.Failed):
+            self.settle(FACTS + "name=conf-1\n")
+        with self.assertRaises(fleet.Failed):
+            self.settle(FACTS, x="198.51.100.4")
+
+    def test_next_address(self):
+        self.assertEqual(ferrum_create.next_address({"vms": {}}, "192.0.2.60"), "192.0.2.61")
+        there = {"vms": {"a": {"address": "192.0.2.9"}, "b": {"address": "192.0.2.70"}}}
+        self.assertEqual(ferrum_create.next_address(there, "192.0.2.60"), "192.0.2.71")
+
+    def test_warnings(self):
+        facts = ferrum_create.parse_facts(FACTS)
+        vms = {n: [r, *ferrum_create.SIZES[r]] for n, r in (("plc-1b", "plc"), ("hist-1", "hist"))}
+        there = {"vms": {"plc-1a": {"role": "plc", "address": "192.0.2.60", "host": "pve"}}}
+        warn = lambda host, storage: ferrum_create.warnings(there, host, vms, facts, storage)  # noqa: E731
+        self.assertEqual(warn("other", ("x", 900)), [])
+        self.assertIn("plc-1a en plc-1b", warn("pve", ("x", 900))[0])
+        self.assertIn("120 GB", warn("other", ("x", 100))[0])
 
 
 if __name__ == "__main__":
