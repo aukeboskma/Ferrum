@@ -174,7 +174,11 @@
       const sub = h('small', '', '', name); r.title = x.object; r.onclick = () => pick(x);
       return { x, r, ic, sub };
     };
-    const send = (x, value, text, confirm) => ctx.write(tagOf(x.object, x.cmd), value, { text: `${x.text}: ${text}`, confirm });
+    // `still`: checked again after the dialog, because the state can change while it is open.
+    const send = (x, value, text, confirm, still) => ctx.write(tagOf(x.object, x.cmd), value, { text: `${x.text}: ${text}`, confirm, still });
+    // Acquired, selected or in the queue: the toggle gives the transfer back.
+    const taken = x => ['Acquired', 'Geselecteerd', 'Gevraagd'].some(a => yes(val(x.object, a)));
+    const sendPhase = (x, m) => send(x, m.value, L(m, 'text'), !!m.confirm, () => allowed(x, m, Number(val(x.object, 'State'))));
 
     if (routes) {
       const bar = h('div', 'ub-bar', undefined, box);
@@ -187,8 +191,8 @@
       if (!list.length) h('div', 'fp-note', T('hmi.unit.none'), ul);
       for (const it of list) {
         const x = Object.assign({ cmd: 'Commando', kind: 'xfer' }, it), row = item(ul, x);
-        row.lock = button(row.r, 'unlock', T('hmi.unit.request'), () => send(x, TOGGLE, row.lock.title, true));
-        row.stop = button(row.r, 'stop', T('hmi.unit.stop'), () => send(x, STOP, T('hmi.unit.stop'), true));
+        row.lock = button(row.r, 'unlock', T('hmi.unit.request'), () => { const was = taken(x); send(x, TOGGLE, row.lock.title, true, () => taken(x) === was && !row.lock.disabled); });
+        row.stop = button(row.r, 'stop', T('hmi.unit.stop'), () => send(x, STOP, T('hmi.unit.stop'), true, () => !row.stop.disabled));
         button(row.r, 'eye', T('hmi.unit.show_conditions'), () => pick(x));
         rows.push(row);
       }
@@ -201,7 +205,7 @@
       if (!phases.length) h('div', 'fp-note', T('hmi.unit.no_phases'), ul);
       for (const it of phases) {
         const x = Object.assign({ cmd: 'C', kind: 'phase' }, it), row = item(ul, x);
-        const go = cm => () => { const m = cm(row.state); if (m) send(x, m.value, L(m, 'text'), !!m.confirm); };
+        const go = cm => () => { const m = cm(row.state); if (m) sendPhase(x, m); };
         row.btns = [[() => row.play, 'play'], [() => command(262144), 'pause'], [() => command(STOP), 'stop']].map(([cm, icon]) => [button(row.r, icon, '', go(cm)), cm]);
         rows.push(row);
       }
@@ -216,7 +220,9 @@
     const lab = h('label', '', undefined, hd), cb = h('input', '', undefined, lab); cb.type = 'checkbox'; lab.append(' ' + T('hmi.unit.all'));
     cb.onchange = () => { all = cb.checked; drawn = ''; update(); };
     const facts = h('div', 'ub-facts', '', cond), cmds = h('div', 'fp-phase-cmds', undefined, cond), lists = h('div', 'ub-lists', undefined, cond);
-    const cmdBtns = H.TP_COMMANDS.map(m => { const b = h('button', 'fp-btn' + (m.danger ? ' danger' : ''), L(m, 'text'), cmds); b.onclick = () => send(sel, m.value, L(m, 'text'), !!m.confirm); return [b, m]; });
+    const cmdBtns = H.TP_COMMANDS.map(m => { const b = h('button', 'fp-btn' + (m.danger ? ' danger' : ''), L(m, 'text'), cmds); b.onclick = () => sendPhase(sel, m); return [b, m]; });
+    // Why no command works here (no right, or not a simulation), instead of only grey buttons.
+    const whyLine = h('div', 'fp-note', '', cond); cmds.after(whyLine);
 
     const val = (o, a) => ctx.value(tagOf(o, a))?.v;
     const allowed = (x, m, state) => !!m && (m.allowedIn || []).includes(state) && !(m.interlocked && val(x.object, 'IL') !== false) && can(ctx, tagOf(x.object, x.cmd), m.value);
@@ -238,7 +244,7 @@
         row.btns.forEach(([b, cm], i) => { const m = cm(); b.disabled = !allowed(x, m, s); b.title = L(m, 'text'); b.setAttribute('aria-label', b.title); if (!i) setIcon(b, needsReset ? 'reset' : 'play'); });
         return;
       }
-      const run = yes(v('Actief')), held = yes(v('Held')), acq = yes(v('Acquired')), blocked = v('Interlock') !== false, prio = v('Volgorde');
+      const run = yes(v('Actief')), held = yes(v('Held')), acq = taken(x), blocked = v('Interlock') !== false, prio = v('Volgorde');
       const on = next ? yes(v('Gevraagd')) : yes(v('Geselecteerd')) || run || held;
       r.classList.toggle('on', on); r.classList.toggle('run', run && !next); r.classList.toggle('fault', yes(v('Storing')));
       setText(ic, yes(v('Storing')) ? '⚠' : !next && held ? '❚❚' : !next && run ? '▶' : on ? (prio ? String(prio) : '●') : blocked && !acq ? '⛔' : '');
@@ -255,6 +261,8 @@
       const o = sel.object, v = a => val(o, a), phase = sel.kind === 'phase';
       setText(ttl, T('hmi.unit.conditions', { name: sel.text }));
       cmds.hidden = !phase;
+      const tag = tagOf(o, sel.cmd), values = phase ? H.TP_COMMANDS.map(m => m.value) : [TOGGLE, STOP];
+      setText(whyLine, ctx.why && !values.some(n => can(ctx, tag, n)) ? ctx.why(tag, values[0]) || '' : ''); whyLine.hidden = !whyLine.textContent;
       if (phase) for (const [b, m] of cmdBtns) b.disabled = !allowed(sel, m, Number(v('State')));
       const why = reasonText(v('Reason'), ctx), time = v('RemTime'), amount = v('RemAmount');
       setText(facts, [
