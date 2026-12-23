@@ -76,6 +76,14 @@ const MIGRATIONS: &[(i32, &str)] = &[
     );
     "#,
     ),
+    (
+        4,
+        r#"
+    -- The node that evaluates the alarm, when several nodes share this database.
+    ALTER TABLE alarm_current ADD COLUMN node text;
+    ALTER TABLE alarm_shelf ADD COLUMN node text;
+    "#,
+    ),
 ];
 
 pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
@@ -107,8 +115,12 @@ pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
 }
 
 /// Store transitions (in order) in the journal and update `alarm_current` and
-/// `alarm_shelf`, in one transaction.
-pub async fn write(client: &mut Client, items: &[Transition]) -> Result<(), tokio_postgres::Error> {
+/// `alarm_shelf`, in one transaction. `node` is the node that evaluates these alarms.
+pub async fn write(
+    client: &mut Client,
+    items: &[Transition],
+    node: &str,
+) -> Result<(), tokio_postgres::Error> {
     if items.is_empty() {
         return Ok(());
     }
@@ -135,11 +147,11 @@ pub async fn write(client: &mut Client, items: &[Transition]) -> Result<(), toki
         match t.event {
             Event::Raised => {
                 tx.execute(
-                    "INSERT INTO alarm_current (tag, alarm, phase, priority, message, value, raised_at, changed_at)
-                     VALUES ($1, $2, 'active_unacked', $3, $4, $5, $6, $6)
+                    "INSERT INTO alarm_current (tag, alarm, phase, priority, message, value, raised_at, changed_at, node)
+                     VALUES ($1, $2, 'active_unacked', $3, $4, $5, $6, $6, $7)
                      ON CONFLICT (tag, alarm) DO UPDATE
-                        SET phase = 'active_unacked', priority = $3, message = $4, value = $5, changed_at = $6",
-                    &[&tag, &t.alarm, &prio, &t.message, &t.value, &t.ts],
+                        SET phase = 'active_unacked', priority = $3, message = $4, value = $5, changed_at = $6, node = $7",
+                    &[&tag, &t.alarm, &prio, &t.message, &t.value, &t.ts, &node],
                 )
                 .await?;
             }
@@ -147,9 +159,9 @@ pub async fn write(client: &mut Client, items: &[Transition]) -> Result<(), toki
                 tx.execute(
                     "UPDATE alarm_current
                         SET phase = CASE WHEN phase = 'active_unacked' THEN 'returned_unacked' ELSE phase END,
-                            value = $3, changed_at = $4
+                            value = $3, changed_at = $4, node = $5
                       WHERE tag = $1 AND alarm = $2",
-                    &[&tag, &t.alarm, &t.value, &t.ts],
+                    &[&tag, &t.alarm, &t.value, &t.ts, &node],
                 )
                 .await?;
             }
@@ -157,9 +169,9 @@ pub async fn write(client: &mut Client, items: &[Transition]) -> Result<(), toki
                 tx.execute(
                     "UPDATE alarm_current
                         SET phase = CASE WHEN phase = 'active_unacked' THEN 'active_acked' ELSE phase END,
-                            acked_by = $3, changed_at = $4
+                            acked_by = $3, changed_at = $4, node = $5
                       WHERE tag = $1 AND alarm = $2",
-                    &[&tag, &t.alarm, &t.user, &t.ts],
+                    &[&tag, &t.alarm, &t.user, &t.ts, &node],
                 )
                 .await?;
             }
@@ -175,11 +187,11 @@ pub async fn write(client: &mut Client, items: &[Transition]) -> Result<(), toki
                 let reason = t.reason.as_deref().unwrap_or_default();
                 let until = t.until.unwrap_or(t.ts);
                 tx.execute(
-                    "INSERT INTO alarm_shelf (tag, alarm, priority, message, user_name, reason, since, until)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                    "INSERT INTO alarm_shelf (tag, alarm, priority, message, user_name, reason, since, until, node)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                      ON CONFLICT (tag, alarm) DO UPDATE
-                        SET priority = $3, message = $4, user_name = $5, reason = $6, since = $7, until = $8",
-                    &[&tag, &t.alarm, &prio, &t.message, &user, &reason, &t.ts, &until],
+                        SET priority = $3, message = $4, user_name = $5, reason = $6, since = $7, until = $8, node = $9",
+                    &[&tag, &t.alarm, &prio, &t.message, &user, &reason, &t.ts, &until, &node],
                 )
                 .await?;
             }
@@ -197,10 +209,13 @@ pub async fn write(client: &mut Client, items: &[Transition]) -> Result<(), toki
 
 /// The alarm list as stored by [`write`]: what a node needs to continue where the previous one stopped.
 /// Translated messages are not stored; they come back with the next transition.
-pub async fn open_alarms(client: &Client) -> Result<Vec<AlarmState>, tokio_postgres::Error> {
+/// With each alarm the node that wrote it (`None`: from before there were several).
+pub async fn open_alarms(
+    client: &Client,
+) -> Result<Vec<(AlarmState, Option<String>)>, tokio_postgres::Error> {
     let rows = client
         .query(
-            "SELECT tag, alarm, phase, priority, message, value, raised_at, changed_at, acked_by
+            "SELECT tag, alarm, phase, priority, message, value, raised_at, changed_at, acked_by, node
                FROM alarm_current",
             &[],
         )
@@ -214,7 +229,7 @@ pub async fn open_alarms(client: &Client) -> Result<Vec<AlarmState>, tokio_postg
                 "returned_unacked" => Phase::ReturnedUnacked,
                 _ => return None,
             };
-            Some(AlarmState {
+            let state = AlarmState {
                 tag: Arc::from(r.get::<_, &str>(0)),
                 alarm: r.get(1),
                 phase,
@@ -226,31 +241,37 @@ pub async fn open_alarms(client: &Client) -> Result<Vec<AlarmState>, tokio_postg
                 changed_at: r.get(7),
                 acked_by: r.get(8),
                 shelved_until: None,
-            })
+            };
+            Some((state, r.get(9)))
         })
         .collect())
 }
 
 /// The shelved alarms as stored by [`write`], for [`crate::AlarmEngine::restore_shelves`].
 /// Those whose time is over are included; the engine ends them, so the journal shows it.
-pub async fn shelves(client: &Client) -> Result<Vec<Shelf>, tokio_postgres::Error> {
+pub async fn shelves(
+    client: &Client,
+) -> Result<Vec<(Shelf, Option<String>)>, tokio_postgres::Error> {
     let rows = client
         .query(
-            "SELECT tag, alarm, priority, message, user_name, reason, since, until FROM alarm_shelf",
+            "SELECT tag, alarm, priority, message, user_name, reason, since, until, node FROM alarm_shelf",
             &[],
         )
         .await?;
     Ok(rows
         .iter()
-        .map(|r| Shelf {
-            tag: Arc::from(r.get::<_, &str>(0)),
-            alarm: r.get(1),
-            priority: u8::try_from(r.get::<_, i16>(2)).unwrap_or(u8::MAX),
-            message: r.get(3),
-            by: r.get(4),
-            reason: r.get(5),
-            since: r.get(6),
-            until: r.get(7),
+        .map(|r| {
+            let shelf = Shelf {
+                tag: Arc::from(r.get::<_, &str>(0)),
+                alarm: r.get(1),
+                priority: u8::try_from(r.get::<_, i16>(2)).unwrap_or(u8::MAX),
+                message: r.get(3),
+                by: r.get(4),
+                reason: r.get(5),
+                since: r.get(6),
+                until: r.get(7),
+            };
+            (shelf, r.get(8))
         })
         .collect())
 }

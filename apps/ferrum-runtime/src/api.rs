@@ -42,7 +42,7 @@ use tokio::sync::broadcast;
 use tracing::warn;
 
 /// Metadata of a tag as the API shows it.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TagInfo {
     pub name: String,
     pub device: String,
@@ -357,6 +357,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::trend::routes())
         .merge(crate::i18n::routes())
         .merge(crate::io::routes())
+        .merge(crate::nodes::routes())
         .merge(crate::hmi::routes())
         .merge(crate::hmi_layout::routes())
         .merge(crate::hmi_manage::routes())

@@ -22,9 +22,11 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 | `plc-sim` | Gesimuleerde PLC's, alleen om te testen | `plc-sim` |
 | `db` | `conf` en `hist` op één VM, voor een kleine test | `db-1` |
 
-**Wat nog niet kan:** er is nog maar één paar PLC-servers mogelijk. Een tweede paar zou nu
-dezelfde PLC's lezen en alles dubbel loggen, dus `ferrum-fleet` weigert dat. Ook kan er nog geen
-kopie van de databases zijn. Valt `conf-1` uit, dan stoppen beide PLC-servers met lezen.
+Er kunnen meer paren PLC-servers zijn, zoals `plc-2a` met `plc-2b`. Welk paar welke PLC leest,
+kies je in Ferrum: zie [plc-verdeling.md](plc-verdeling.md).
+
+**Wat nog niet kan:** er kan nog geen kopie van de databases zijn. Valt `conf-1` uit, dan
+stoppen alle PLC-servers met lezen.
 
 ## 1. De beheer-VM maken
 
