@@ -1062,6 +1062,12 @@
     "empty_always": "empty = always",
     "empty_display": "empty display with standard layers",
     "empty_else": "empty = otherwise",
+    "expr": {
+      "label": "Formula",
+      "eg": "e.g. Niveau / Max * 100",
+      "help": "Optional; wins over tag and attribute. Attributes of the object or full tags, + - * / , comparisons, and/or/not, min max abs round clamp if bit.",
+      "error": "Formula: {msg}"
+    },
     "faceplate": "Faceplate",
     "faceplate_name": "Faceplate {name}",
     "faceplates": "Faceplates",

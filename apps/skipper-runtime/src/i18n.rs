@@ -368,6 +368,7 @@ mod tests {
             ("hmi-layout.js", include_str!("../web/hmi-layout.js")),
             ("hmi-pipes.js", include_str!("../web/hmi-pipes.js")),
             ("hmi-unit.js", include_str!("../web/hmi-unit.js")),
+            ("hmi-expr.js", include_str!("../web/hmi-expr.js")),
             ("hmi-render.js", include_str!("../web/hmi-render.js")),
             ("hmi-symbols.js", include_str!("../web/hmi-symbols.js")),
             (

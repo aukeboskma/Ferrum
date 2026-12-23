@@ -88,6 +88,28 @@ hierboven. Animaties werken alleen in het operatorbeeld en in *Voorbeeld*.
 In de editor staan ze onder *Animaties* in het eigenschappenpaneel; kleurregels typ je
 als `Draait == true: #5cb85c`, één per regel.
 
+### Formules
+
+Waar een voorwaarde of een waarde staat, mag ook een formule:
+
+- **Voorwaarde** (zichtbaarheid, kleurregels, knipperen, klikbaar-als, toestanden van een
+  symbool, `enabledWhen` in een faceplate): `{ "expr": "Draait and not Storing" }`. In de
+  editor typ je gewoon `Draait en niet Storing`; alles wat meer is dan `A == 1 && B != 2`
+  wordt een formule.
+- **Waarde** van een waarde-element of balk, en de bron van een animatie (vullen,
+  verschuiven, draaien, kleurverloop, tooltip): `expr`, bv. `Niveau / Max * 100`. Een
+  formule gaat voor `tag` en `attr`.
+
+Namen zijn attributen van het object van het element (of van de groep), of volledige tags
+met een punt erin; een naam met andere tekens zet je tussen accolades:
+`{TA100100.Temp} > 4`. Mogelijk: `+ - * / %`, `== != < <= > >=` (ook `=` en `<>`),
+`and/or/not` (ook `en/of/niet` en `&& || !`), teksten tussen aanhalingstekens, `true/false`
+en de functies `min`, `max`, `avg`, `abs`, `round(x, decimalen)`, `floor`, `ceil`,
+`clamp(x, laag, hoog)`, `if(voorwaarde, a, b)` en `bit(woord, n)` (bit n van een
+statuswoord). Ontbreekt een waarde, dan is de uitkomst leeg: een voorwaarde is dan
+onwaar en een waarde toont –. De editor controleert de formule tijdens het typen.
+Formules rekenen in de browser en schrijven niets.
+
 ### Klikacties
 
 Elk element (niet alleen een knop) kan een `action` hebben: `display` (`target`),
