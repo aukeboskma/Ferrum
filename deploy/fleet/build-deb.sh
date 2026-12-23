@@ -23,6 +23,7 @@ install -m 755 target/release/examples/units_demo_plc "$ROOT/usr/bin/ferrum-demo
 install -m 755 deploy/fleet/ferrum-node deploy/fleet/ferrum-fleet "$ROOT/usr/bin/"
 install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/ferrum/"
 install -m 644 deploy/fleet/prepare-template.sh "$ROOT/usr/share/ferrum/"
+install -m 644 deploy/fleet/ferrum_create.py deploy/proxmox/ferrum-vm.sh "$ROOT/usr/share/ferrum/"
 install -m 644 deploy/examples/redundancy-test.json "$ROOT/usr/share/ferrum/"
 for u in ferrum-runtime.service ferrum-dwh.service ferrum-test-plc@.service; do
     sed -e 's|/usr/local/bin/|/usr/bin/|' -e 's|/etc/ferrum/test-plc.json|/usr/share/ferrum/redundancy-test.json|' \

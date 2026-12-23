@@ -2,6 +2,7 @@
 """Beheer van alle Ferrum-VM's vanaf één plek. Draait op de beheer-VM, met sudo.
 
   ferrum-fleet list                          alle VM's: rol, versie, gezond, wie is actief
+  ferrum-fleet create [Proxmox-adres]        VM's met Ubuntu maken op een Proxmox-server
   ferrum-fleet template <adres> --user <naam>   een kale Ubuntu-VM klaarmaken als sjabloon
   ferrum-fleet add <naam> <rol> <adres>      een VM toevoegen (nog niet inrichten)
   ferrum-fleet remove <naam>                 een VM uit de lijst halen (de VM blijft bestaan)
@@ -22,6 +23,7 @@ import argparse
 import datetime
 import fcntl
 import getpass
+import importlib.util
 import ipaddress
 import json
 import os
@@ -305,7 +307,7 @@ def cmd_template(args):
     say(f"{address} klaarmaken als sjabloon")
     print(f"Je typt twee keer het wachtwoord van {args.user} op die VM: om in te loggen en voor sudo.")
     # A template is started again and again with new keys: do not remember this one.
-    command = f"sudo -p 'Wachtwoord voor sudo: ' bash -c {shlex.quote(script)} prepare {shlex.quote(key)}" + ' "${SSH_CLIENT%% *}"'
+    command = f"sudo -p 'Wachtwoord voor sudo: ' bash -c {shlex.quote(script)} prepare {shlex.quote(key)}" + ' "${SSH_CLIENT%% *}" template'
     r = subprocess.run(
         ["ssh", "-t", "-o", "UserKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=no",
          "-o", "LogLevel=ERROR", f"{args.user}@{address}", command]
@@ -315,28 +317,50 @@ def cmd_template(args):
     print("De VM gaat nu uit. Kies in Proxmox: rechtsklik op de VM > Convert to template.")
 
 
-def cmd_add(args):
-    fleet = load()
-    address = valid_address(args.address)
-    if not re.fullmatch(r"[a-z][a-z0-9-]{0,30}[a-z0-9]", args.name):
+def check_new(fleet, name, role, address):
+    """A VM that can be added to the list."""
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,30}[a-z0-9]", name):
         raise Failed("gebruik in een naam alleen kleine letters, cijfers en streepjes")
-    if args.role == "plc" and args.name[-1] not in "ab":
+    if role == "plc" and name[-1] not in "ab":
         raise Failed("de naam van een PLC-server eindigt op a of b, zoals plc-1a en plc-1b")
-    if args.name in fleet["vms"]:
-        raise Failed(f"{args.name} staat al in de lijst; haal hem er eerst uit met: ferrum-fleet remove {args.name}")
+    if name in fleet["vms"]:
+        raise Failed(f"{name} staat al in de lijst; haal hem er eerst uit met: ferrum-fleet remove {name}")
     for n, vm in fleet["vms"].items():
         if vm["address"] == address:
             raise Failed(f"{address} is al van {n}")
-    fleet["vms"][args.name] = {"role": args.role, "address": address}
-    # A new VM at an address that was used before has another key.
+
+
+def forget_key(address):
+    """A new VM at an address that was used before has another key."""
     if (ETC / "known_hosts").exists():
         subprocess.run(["ssh-keygen", "-q", "-R", address, "-f", str(ETC / "known_hosts")], capture_output=True)
+
+
+def creator():
+    """ferrum_create.py: makes VMs on a Proxmox server."""
+    path = "/usr/share/ferrum/ferrum_create.py"
+    spec = importlib.util.spec_from_file_location("ferrum_create", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def cmd_create(args):
+    creator().create(sys.modules[__name__], load(), args)
+
+
+def cmd_add(args):
+    fleet = load()
+    address = valid_address(args.address)
+    check_new(fleet, args.name, args.role, address)
+    fleet["vms"][args.name] = {"role": args.role, "address": address}
+    forget_key(address)
     end = time.monotonic() + 30  # it may still be starting
     while remote(address, "true", quiet=True, check=False).returncode:
         if time.monotonic() < end:
             time.sleep(2)
             continue
-        raise Failed(f"kan niet inloggen op {address}; draait de VM, en is hij gekopieerd van het sjabloon?")
+        raise Failed(f"kan niet inloggen op {address}; draait de VM, en is hij gemaakt met create of gekopieerd van het sjabloon?")
     st = status(fleet["vms"][args.name])
     if st.get("role") and st.get("name") != args.name:
         raise Failed(f"op {address} draait al {st['name']}; geef elke VM een eigen adres")
@@ -355,6 +379,8 @@ def cmd_remove(args):
 def cmd_apply(args):
     fleet = load()
     check_list(fleet)
+    if any(vm.get("fresh") for vm in fleet["vms"].values()):
+        creator().finish(sys.modules[__name__], fleet)
     names = order(fleet, args.names)
     # The databases admit VMs by address, so a new VM also changes them.
     names = order(fleet, set(names) | set(by_role(fleet, *DATABASE_ROLES)))
@@ -538,10 +564,13 @@ def main():
     sub = p.add_subparsers(dest="command", metavar="")
     add = lambda name, f: (sub.add_parser(name), f)  # noqa: E731
     commands = {}
-    for name, f in [("init", cmd_init), ("list", cmd_list), ("template", cmd_template), ("add", cmd_add),
+    for name, f in [("init", cmd_init), ("list", cmd_list), ("create", cmd_create), ("template", cmd_template), ("add", cmd_add),
                     ("remove", cmd_remove), ("apply", cmd_apply), ("update", cmd_update), ("os-update", cmd_os_update),
                     ("switch", cmd_switch), ("backup", cmd_backup), ("restore", cmd_restore), ("password", cmd_password)]:  # fmt: skip
         commands[name] = add(name, f)
+    commands["create"][0].add_argument("host", nargs="?")
+    commands["create"][0].add_argument("names", nargs="*")
+    commands["create"][0].add_argument("--first")
     commands["template"][0].add_argument("address")
     commands["template"][0].add_argument("--user", required=True)
     commands["add"][0].add_argument("name")
