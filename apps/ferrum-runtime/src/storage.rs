@@ -12,7 +12,7 @@ use ferrum_spool::{Spool, SpoolConfig};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tracing::{info, warn};
+use tracing::{error, info, warn};
 
 /// Events forwarded from the spool per database transaction.
 const DRAIN_BATCH: usize = 500;
@@ -30,6 +30,33 @@ pub fn open_spool(dir: Option<&Path>, name: &str, max_mb: u64) -> Option<Arc<Mut
             None
         }
     }
+}
+
+/// The audit trail of this server, also when its database is down now.
+pub async fn open_audit(
+    cfg: &crate::config::Config,
+    spool_dir: Option<&Path>,
+) -> anyhow::Result<(Option<Arc<AuditLog>>, Arc<Audit>)> {
+    let audit_log = match &cfg.audit {
+        Some(a) => {
+            let conn = crate::config::expand_env(&a.conn)?;
+            match AuditLog::connect(&conn).await {
+                Ok(l) => Some(Arc::new(l)),
+                Err(e) => {
+                    // Keep going: the log reconnects by itself, and events wait in the spool.
+                    error!(error = %e, "audit database unavailable at start; will keep retrying");
+                    Some(Arc::new(AuditLog::lazy(&conn)))
+                }
+            }
+        }
+        None => None,
+    };
+    let audit = Audit::new(
+        audit_log.clone(),
+        open_spool(spool_dir, "audit", cfg.storage.audit_spool_max_mb),
+        std::env::var("HOSTNAME").unwrap_or_else(|_| "ferrum".into()),
+    );
+    Ok((audit_log, audit))
 }
 
 fn spool_waiting(spool: &Option<Arc<Mutex<Spool>>>) -> bool {

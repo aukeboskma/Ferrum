@@ -6,13 +6,21 @@ import importlib.machinery
 import importlib.util
 import io
 import sys
+import tomllib
 import unittest
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-loader = importlib.machinery.SourceFileLoader("fleet", str(Path(__file__).with_name("ferrum-fleet")))
-fleet = importlib.util.module_from_spec(importlib.util.spec_from_loader("fleet", loader))
-loader.exec_module(fleet)
+
+
+def load(name):
+    loader = importlib.machinery.SourceFileLoader(name, str(Path(__file__).with_name(f"ferrum-{name}")))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    loader.exec_module(module)
+    return module
+
+
+fleet, node = load("fleet"), load("node")
 
 VMS = {"conf-1": "conf", "hist-1": "hist", "plc-1a": "plc", "plc-1b": "plc", "dwh-1": "dwh"}
 
@@ -85,6 +93,26 @@ class Rolling(unittest.TestCase):
             self.log,
             ["conf-1", "hist-1", "plc-1b", "switch plc-1", "plc-1a", "plc-2a", "switch plc-2", "plc-2b", "dwh-1"],
         )
+
+    def test_screen_server(self):
+        self.list |= {"db_password": "x", "user": {"name": "auke", "hash": "y"}}
+        self.list["vms"]["scherm-1"] = {"role": "scherm", "address": "192.0.2.9"}
+        self.assertEqual(fleet.order(self.list)[-2:], ["scherm-1", "dwh-1"])
+        for db in ("conf-1", "hist-1"):
+            self.assertIn("192.0.2.9", fleet.node_settings(self.list, db)["allow"])
+        fleet.check_list(self.list)
+
+        config = tomllib.loads(node.runtime_toml(fleet.node_settings(self.list, "scherm-1")))
+        self.assertEqual((config["config_db"]["node"], config["config_db"]["screen"]), ("scherm-1", True))
+        self.assertNotIn("redundancy", config)
+        config = tomllib.loads(node.runtime_toml(fleet.node_settings(self.list, "plc-1b")))
+        self.assertEqual((config["config_db"]["node"], config["redundancy"]["node_id"]), ("plc-1", "plc-1b"))
+        self.assertNotIn("screen", config["config_db"])
+
+        for n in ("plc-1a", "plc-1b"):
+            del self.list["vms"][n]
+        with self.assertRaises(fleet.Failed):
+            fleet.check_list(self.list)
 
 
 if __name__ == "__main__":

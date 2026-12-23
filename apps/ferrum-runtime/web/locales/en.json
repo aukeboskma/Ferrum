@@ -1796,6 +1796,10 @@
     },
     "now_default": "{name} is the standard layout now"
   },
+  "links": {
+    "down": "No connection to {nodes}: values and alarms of its PLCs are the last known ones and cannot be operated.",
+    "self": "No connection to this server: this screen is not up to date."
+  },
   "live": {
     "col": {
       "quality": "Quality",

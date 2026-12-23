@@ -48,6 +48,7 @@ DATABASES = {
 }
 SERVICES = {
     "plc": ["ferrum-runtime"],
+    "scherm": ["ferrum-runtime"],
     "dwh": ["postgresql", "ferrum-dwh"],
     "plc-sim": [f"ferrum-test-plc@{p}" for p in SIM_PORTS],
 }
@@ -193,6 +194,10 @@ def env_text(s, names):
 def runtime_toml(s):
     q = json.dumps  # a JSON string is a valid TOML basic string
     db = lambda n: q(f"host={s['hosts'][n]} user=ferrum password=${{FERRUM_DB_PASSWORD}} dbname=ferrum_{n}")  # noqa: E731
+    if s["role"] == "scherm":
+        does = f"node = {q(s['name'])}\nscreen = true"
+    else:
+        does = f"node = {q(s['pair'])}\n\n[redundancy]\ngroup = {q(s['pair'])}\nnode_id = {q(s['name'])}\nttl_ms = 3000"
     return f"""# {MARK}: change it on the management VM.
 [historian]
 conn = {db("history")}
@@ -205,12 +210,7 @@ conn = {db("audit")}
 
 [config_db]
 conn = {db("config")}
-node = {q(s["pair"])}
-
-[redundancy]
-group = {q(s["pair"])}
-node_id = {q(s["name"])}
-ttl_ms = 3000
+{does}
 
 [api]
 bind = "0.0.0.0:8443"
@@ -249,7 +249,7 @@ def apply_demo(s):
         run("ferrum", "deploy", "--node", s["pair"], "--comment", "Demo", env=env, quiet=True)
 
 
-def apply_plc(s):
+def apply_runtime(s):
     apt("install", "postgresql-client")
     changed = write(ENV, env_text(s, PLC_CONNECTIONS))
     changed |= write(RUNTIME, runtime_toml(s))
@@ -294,7 +294,7 @@ def apply():
     if write(timer, f"# {MARK}\n[Timer]\nOnCalendar=\nOnCalendar={day} {hour}\nRandomizedDelaySec=30m\n", 0o644):
         run("systemctl", "daemon-reload")
         run("systemctl", "try-restart", "apt-daily-upgrade.timer")
-    {"plc": apply_plc, "dwh": apply_dwh, "plc-sim": apply_sim}.get(s["role"], apply_database)(s)
+    {"plc": apply_runtime, "scherm": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim}.get(s["role"], apply_database)(s)
     write(SETTINGS, json.dumps(s, indent=2) + "\n", 0o600)
 
 
@@ -329,7 +329,7 @@ def check(s, wait=40, steady=5):
     while True:
         now = [pid(x) for x in services(s["role"]) if x != "postgresql"]
         ok = all(output("systemctl", "is-active", x) == "active" for x in services(s["role"]))
-        ok = ok and (s["role"] != "plc" or screen_answers())
+        ok = ok and (s["role"] not in ("plc", "scherm") or screen_answers())
         if not ok:
             since = None
         elif since is None or now != pids:

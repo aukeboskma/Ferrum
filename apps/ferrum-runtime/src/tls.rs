@@ -33,6 +33,16 @@ use tracing::{error, info, warn};
 /// Validity of a self-signed certificate.
 const SELF_SIGNED_DAYS: i64 = 3650;
 
+const SELF_SIGNED: &str = "self-signed.crt";
+
+impl ApiConfig {
+    /// Where the certificate is that clients get to see; `None` without HTTPS.
+    pub fn certificate(&self) -> Option<PathBuf> {
+        let own = || self.tls_dir.join(SELF_SIGNED);
+        self.tls.then(|| self.tls_cert.clone().unwrap_or_else(own))
+    }
+}
+
 /// Start the API server: HTTPS when configured, otherwise plain HTTP.
 pub async fn serve(a: &ApiConfig, app: Router) -> Result<()> {
     let app = app.layer(axum::middleware::from_fn({
@@ -170,7 +180,7 @@ fn strip_port(host: &str) -> &str {
 
 /// The self-signed certificate in `dir`, made on first use.
 fn self_signed(dir: &Path, addr: SocketAddr, extra: &[String]) -> Result<(PathBuf, PathBuf)> {
-    let cert = dir.join("self-signed.crt");
+    let cert = dir.join(SELF_SIGNED);
     let key = dir.join("self-signed.key");
     if cert.exists() && key.exists() {
         return Ok((cert, key));
@@ -261,7 +271,7 @@ fn log_fingerprint(cert: &Path) {
     }
 }
 
-fn first_pem_block(pem: &str) -> Option<Vec<u8>> {
+pub fn first_pem_block(pem: &str) -> Option<Vec<u8>> {
     use base64::Engine;
     let start = pem.find("-----BEGIN CERTIFICATE-----")? + "-----BEGIN CERTIFICATE-----".len();
     let end = pem[start..].find("-----END CERTIFICATE-----")? + start;

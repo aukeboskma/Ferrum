@@ -94,16 +94,7 @@ async fn status(State(st): State<St>, h: HeaderMap) -> Response {
         return r;
     }
     let m = &st.live.diagnostics;
-    let drivers: Vec<_> = st
-        .live
-        .drivers
-        .read()
-        .map(|ds| {
-            ds.iter()
-                .map(|(name, d)| json!({"name":name,"status":d.status().borrow().clone()}))
-                .collect()
-        })
-        .unwrap_or_default();
+    let drivers = st.live.driver_status();
     let historian = m.historian.get().map(|r| r.borrow().clone());
     let mqtt = st
         .live

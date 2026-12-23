@@ -5,6 +5,7 @@
 //!   takes effect with the next deployment, which goes to all nodes together;
 //! * `deployment_placement`: the assignment as it was deployed. Deployments without a row
 //!   (from before this table, or to a node that is not in the list) give a node everything;
+//! * `runtime_server`: the servers of the nodes, so that a screen server finds them;
 //! * `runtime_device`: which node reads a PLC right now. A node takes a PLC only when no
 //!   other node has it, so a PLC that moves is never read twice.
 
@@ -16,9 +17,10 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 use tokio_postgres::Transaction;
 
-const MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    r#"
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
+        1,
+        r#"
     CREATE TABLE runtime_node (
         name       text PRIMARY KEY,
         is_default boolean NOT NULL DEFAULT false
@@ -38,7 +40,22 @@ const MIGRATIONS: &[(i32, &str)] = &[(
         until  timestamptz NOT NULL
     );
     "#,
-)];
+    ),
+    (
+        2,
+        r#"
+    CREATE TABLE runtime_server (
+        node  text NOT NULL REFERENCES runtime_node ON DELETE CASCADE,
+        name  text NOT NULL,
+        url   text NOT NULL,
+        cert  text,
+        token text NOT NULL,
+        seen  timestamptz NOT NULL,
+        PRIMARY KEY (node, name)
+    );
+    "#,
+    ),
+];
 
 pub(crate) async fn migrate(tx: &Transaction<'_>) -> Result<(), tokio_postgres::Error> {
     let current: i32 = tx
@@ -67,6 +84,19 @@ pub struct Node {
     pub active: Option<String>,
     pub deployment: Option<i64>,
     pub deployed_at: Option<DateTime<Utc>>,
+}
+
+/// How a screen server reaches a server of a node.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Server {
+    pub node: String,
+    pub name: String,
+    /// `https://192.0.2.10:8443`. Without a host the address that the database sees.
+    pub url: String,
+    /// The certificate (PEM) it must show with HTTPS.
+    pub cert: Option<String>,
+    /// Secret of this server. Whoever may read this database may connect.
+    pub token: String,
 }
 
 /// Which node reads a PLC, for how much longer unless it renews.
@@ -262,6 +292,48 @@ impl ConfigStore {
             .await?;
         tx.commit().await?;
         Ok(rows.iter().map(claim).collect())
+    }
+
+    /// The address of this server as the database sees it; `None` over a local socket.
+    pub async fn own_address(&self) -> Result<Option<std::net::IpAddr>, ConfigError> {
+        let c = self.client.lock().await;
+        Ok(c.query_one("SELECT inet_client_addr()", &[]).await?.get(0))
+    }
+
+    /// A server says that it is there and how to reach it.
+    pub async fn register_server(&self, s: &Server) -> Result<(), ConfigError> {
+        let c = self.client.lock().await;
+        c.execute(
+            "INSERT INTO runtime_server (node, name, url, cert, token, seen)
+             SELECT $1, $2, $3, $4, $5, now() WHERE EXISTS (SELECT 1 FROM runtime_node WHERE name = $1)
+             ON CONFLICT (node, name) DO UPDATE
+                SET url = EXCLUDED.url, cert = EXCLUDED.cert, token = EXCLUDED.token, seen = now()",
+            &[&s.node, &s.name, &s.url, &s.cert, &s.token],
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// The servers of all nodes that were there in the last day.
+    pub async fn servers(&self) -> Result<Vec<Server>, ConfigError> {
+        let c = self.client.lock().await;
+        let rows = c
+            .query(
+                "SELECT node, name, url, cert, token FROM runtime_server
+                  WHERE seen > now() - interval '1 day' ORDER BY node, name",
+                &[],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| Server {
+                node: r.get(0),
+                name: r.get(1),
+                url: r.get(2),
+                cert: r.get(3),
+                token: r.get(4),
+            })
+            .collect())
     }
 
     /// Which node reads which PLC now.
