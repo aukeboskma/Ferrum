@@ -51,6 +51,7 @@ DATABASES = {
 }
 SERVICES = {
     "plc": ["skipper-runtime"],
+    "script": ["skipper-runtime"],
     "scherm": ["skipper-runtime"],
     "dwh": ["postgresql", "skipper-dwh"],
     "plc-sim": [f"skipper-test-plc@{p}" for p in SIM_PORTS],
@@ -233,7 +234,8 @@ def runtime_toml(s):
     if s["role"] == "scherm":
         does = f"node = {q(s['name'])}\nscreen = true"
     else:
-        does = f"node = {q(s['pair'])}\n\n[redundancy]\ngroup = {q(s['pair'])}\nnode_id = {q(s['name'])}\nttl_ms = 3000"
+        only = "scripts = true\n" if s["role"] == "script" else ""
+        does = f"node = {q(s['pair'])}\n{only}\n[redundancy]\ngroup = {q(s['pair'])}\nnode_id = {q(s['name'])}\nttl_ms = 3000"
         if votes := s.get("votes"):
             does += f"\nvotes = {q([a + ':2379' for a in votes['members'].values()])}"
     return f"""# {MARK}: change it on the management VM.
@@ -369,7 +371,7 @@ def apply():
     if write(timer, f"# {MARK}\n[Timer]\nOnCalendar=\nOnCalendar={day} {hour}\nRandomizedDelaySec=30m\n", 0o644):
         run("systemctl", "daemon-reload")
         run("systemctl", "try-restart", "apt-daily-upgrade.timer")
-    {"plc": apply_runtime, "scherm": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim, "stem": check}.get(s["role"], apply_database)(s)
+    {"plc": apply_runtime, "script": apply_runtime, "scherm": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim, "stem": check}.get(s["role"], apply_database)(s)
     apply_agent(s)
     write(SETTINGS, json.dumps(s, indent=2) + "\n", 0o600)
 
@@ -405,7 +407,7 @@ def check(s, wait=40, steady=5):
     while True:
         now = [pid(x) for x in services(s) if x != "postgresql"]
         ok = all(output("systemctl", "is-active", x) == "active" for x in services(s))
-        ok = ok and (s["role"] not in ("plc", "scherm") or screen_answers())
+        ok = ok and (s["role"] not in ("plc", "script", "scherm") or screen_answers())
         if not ok:
             since = None
         elif since is None or now != pids:
@@ -437,7 +439,7 @@ def status():
         s = settings()
         out.update(name=s["name"], role=s["role"])
         out["down"] = [x for x in services(s) if output("systemctl", "is-active", x) != "active"]
-        if s["role"] == "plc":
+        if s["role"] in ("plc", "script"):
             out["holder"] = lease_holder(s)
         if s.get("cluster"):
             out.update(pair().status(s))

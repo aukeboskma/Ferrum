@@ -24,6 +24,7 @@ SIZES = {
     "plc-sim": (1, 1024, 15),
     "plc": (2, 1536, 20),
     "scherm": (2, 1536, 20),
+    "script": (2, 1536, 20),
     "dwh": (2, 2048, 40),
 }
 # Two servers of a pair never on the same Proxmox server.
@@ -155,7 +156,7 @@ def warnings(fleet, host, vms, facts, storage):
         out.append(f"de schijven kunnen samen {disk} GB worden, en {storage[0]} heeft {storage[1]} GB vrij")
     here = set(vms) | {n for n, vm in fleet["vms"].items() if vm.get("host") == host}
     for n in sorted(here):
-        if role_of(n) in ("plc", "conf", "hist", "db") and n.endswith("a") and n[:-1] + "b" in here:
+        if role_of(n) in ("plc", "script", "conf", "hist", "db") and n.endswith("a") and n[:-1] + "b" in here:
             out.append(f"{n} en {n[:-1]}b staan dan op dezelfde Proxmox-server en vallen samen uit")
         if role_of(n) == "stem" and (votes := [x for x in sorted(here) if role_of(x) in ("conf", "db")]):
             out.append(f"{n} en {votes[0]} staan dan op dezelfde Proxmox-server; valt die uit, dan stopt het lezen van de PLC's")

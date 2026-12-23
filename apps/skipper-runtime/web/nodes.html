@@ -66,6 +66,12 @@
       <span id="msg" role="status"></span>
     </div>
   </section>
+  <section id="scripts" hidden>
+    <h2 data-i18n="nodes.scripts">Scripts</h2>
+    <div class="scroll" id="script-nodes"></div>
+    <div class="bar"><label><span data-i18n="nodes.scripts_run">Scripts run on</span> <select id="script-node"></select></label></div>
+    <p class="pad muted" data-i18n="nodes.scripts_help"></p>
+  </section>
   <section id="cross" hidden>
     <h2 data-i18n="nodes.cross"></h2>
     <p class="pad muted" data-i18n="nodes.cross_help"></p>
@@ -111,6 +117,12 @@ function render() {
       <td><select data-plc="${esc(d.name)}" aria-label="${esc(d.name)}"${many ? '' : ' disabled'}>${D.nodes.map(n => `<option${n.name === at ? ' selected' : ''}>${esc(n.name)}</option>`).join('')}</select></td>
       <td>${d.read_by ? esc(d.read_by) : `<span class="muted">${esc(T('nodes.nobody'))}</span>`}${waits ? ` <span class="warn">${esc(T('nodes.moving', { plc: d.name, from: d.read_by, to: d.node }))}</span>` : ''}</td></tr>`;
   }));
+  $('#scripts').hidden = !D.script_nodes.length;
+  $('#script-nodes').innerHTML = table(['name', 'active', ''], D.script_nodes.map(n => `<tr><td>${esc(n.name)}</td>
+    <td>${n.active ? esc(n.active) : `<span class="muted">${esc(T('nodes.none_active'))}</span>`}</td>
+    <td>${n.chosen ? '' : `<button class="btn sec" data-remove="${esc(n.name)}">${esc(T('nodes.remove'))}</button>`}</td></tr>`));
+  $('#script-node').innerHTML = `<option value="">${esc(T('nodes.scripts_own'))}</option>` +
+    D.script_nodes.map(n => `<option${n.name === D.scripts ? ' selected' : ''}>${esc(n.name)}</option>`).join('');
   $('#save').disabled = $('#undo').disabled = !moved.size;
   $('#deploy').hidden = !D.pending || moved.size > 0;
   $('#deploy').textContent = T('nodes.deploy', { nodes: names() });
@@ -141,7 +153,11 @@ $('#deploy').onclick = () => act(async () => {
   try { await api('/api/eng/deploy', 'POST', { comment: T('nodes.title') }); await load(); say('ok', T('nodes.deployed')); }
   finally { $('#deploy').disabled = false; }
 });
-$('#nodes').onclick = e => {
+$('#script-node').onchange = e => act(async () => {
+  e.target.blur();
+  try { await api('/api/nodes/scripts', 'PUT', { node: e.target.value || null }); } finally { await load(); }
+});
+$('#nodes').onclick = $('#script-nodes').onclick = e => {
   const name = e.target.dataset.remove; if (!name || !confirm(T('nodes.remove_confirm', { name }))) return;
   act(async () => { await api('/api/nodes/' + encodeURIComponent(name), 'DELETE'); await load(); });
 };

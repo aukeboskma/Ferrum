@@ -27,8 +27,11 @@
       if (r.ok) {
         const nodes = await r.json();
         again = nodes !== null;   // this server reads the PLCs itself
-        const down = (nodes || []).filter(n => !n.ok).map(n => n.node);
-        show(down.length ? T('links.down', { nodes: down.join(', ') }) : '');
+        const names = f => (nodes || []).filter(f).map(n => n.node).join(', ');
+        const down = names(n => !n.ok && !n.scripts), scripts = names(n => !n.ok && n.scripts);
+        const waits = (nodes || []).flatMap(n => n.waits_for).join(', ');
+        show([down && T('links.down', { nodes: down }), scripts && T('links.scripts', { nodes: scripts }),
+          waits && T('links.scripts_wait', { nodes: waits })].filter(Boolean).join(' '));
       } else again = r.status !== 401;
     } catch {
       show(T('links.self'));

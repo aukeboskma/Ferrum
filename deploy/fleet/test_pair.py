@@ -61,6 +61,13 @@ class Pairs(unittest.TestCase):
         self.assertIn("target_session_attrs=read-write", node.conn(self.settings("plc-1a"), "history"))
         self.assertEqual(node.services(self.settings("plc-1a")), ["skipper-runtime"])
 
+    def test_script_server(self):
+        self.list["vms"] |= {n: {"role": "script", "address": n} for n in ("script-1a", "script-1b")}
+        fleet.check_list(self.list)
+        config = tomllib.loads(node.runtime_toml(self.settings("script-1a")))
+        self.assertEqual(len(config["redundancy"]["votes"]), 3)
+        self.assertIn("script-1b", self.settings("stem-1")["votes"]["clients"])
+
     def test_votes(self):
         for name, services in [
             ("stem-1", ["skipper-votes"]),

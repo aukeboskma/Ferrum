@@ -18,6 +18,7 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 | `conf` | Configuratie, audit trail en de keuze welke server actief is | `conf-1` |
 | `hist` | Historian: meetwaarden, alarmjournaal en batches | `hist-1` |
 | `plc` | PLC's lezen, alarmen, scripts en het bedienscherm | `plc-1a` en `plc-1b` |
+| `script` | De scripts, los van het lezen van PLC's ([uitleg](scriptserver.md)); niet verplicht | `script-1a` en `script-1b` |
 | `scherm` | Waarden en alarmen van alle PLC-servers samen op één scherm | `scherm-1` |
 | `dwh` | Datawarehouse, met een eigen database | `dwh-1` |
 | `plc-sim` | Gesimuleerde PLC's, alleen om te testen | `plc-sim` |
@@ -95,7 +96,7 @@ sudo skipper-fleet create 192.168.1.10 plc-3a dwh-1 --first 192.168.1.70
 |---|---|---|---|
 | `conf` | 2 | 2048 MB | 20 GB |
 | `hist`, `db` | 2 | 3072 MB | 100 GB |
-| `plc`, `scherm` | 2 | 1536 MB | 20 GB |
+| `plc`, `script`, `scherm` | 2 | 1536 MB | 20 GB |
 | `dwh` | 2 | 2048 MB | 40 GB |
 | `plc-sim`, `stem` | 1 | 1024 MB | 15 GB |
 

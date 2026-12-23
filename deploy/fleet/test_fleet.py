@@ -146,6 +146,34 @@ class Rolling(unittest.TestCase):
         with self.assertRaises(fleet.Failed):
             fleet.check_list(self.list)
 
+    def test_script_servers(self):
+        self.list |= {"db_password": "x", "user": {"name": "auke", "hash": "y"}}
+        self.list["vms"] |= {n: {"role": "script", "address": n} for n in ("script-1a", "script-1b")}
+        self.assertIn("script-1b", fleet.node_settings(self.list, "hist-1")["allow"])
+        fleet.check_list(self.list)
+        config = tomllib.loads(node.runtime_toml(fleet.node_settings(self.list, "script-1b")))
+        self.assertEqual((config["config_db"]["node"], config["config_db"]["scripts"]), ("script-1", True))
+        self.assertEqual((config["redundancy"]["group"], config["redundancy"]["node_id"]), ("script-1", "script-1b"))
+        config = tomllib.loads(node.runtime_toml(fleet.node_settings(self.list, "plc-1b")))
+        self.assertNotIn("scripts", config["config_db"])
+
+        # Standby first here too, after the PLC servers.
+        self.actives = {"plc-1": "plc-1a", "script-1": "script-1a"}
+        own = self.status
+        fleet.status = lambda vm: own(vm) | {"holder": self.actives.get(vm["address"][:-1])}
+
+        def release(address, command, **_):
+            self.actives[address[:-1]] = address[:-1] + "b"
+            self.log.append(f"switch {address[:-1]}")
+
+        fleet.remote = release
+        self.roll()
+        self.assertEqual(self.log[2:-1], ["plc-1b", "switch plc-1", "plc-1a", "script-1b", "switch script-1", "script-1a"])
+
+        self.list["vms"]["script-2a"] = {"role": "script", "address": "192.0.2.8"}
+        with self.assertRaises(fleet.Failed):
+            fleet.check_list(self.list)
+
 
 FACTS = """memory=15000
 cores=4

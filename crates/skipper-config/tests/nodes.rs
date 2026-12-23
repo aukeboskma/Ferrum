@@ -43,6 +43,56 @@ fn to(device: &str, node: &str) -> std::collections::BTreeMap<String, String> {
 }
 
 #[tokio::test]
+async fn the_choice_of_a_script_server_goes_with_the_deployment() {
+    let Some(s) = store("scripts").await else {
+        return;
+    };
+    s.register_node("plc-1").await.expect("register");
+    assert!(!s.register_script_node("plc-1").await.expect("clash"));
+    assert!(s.register_script_node("script-1").await.expect("register"));
+    // It is no node: it gets no PLCs and no deployment of its own.
+    assert_eq!(s.nodes().await.expect("nodes").len(), 1);
+    let changes = Changes {
+        devices: vec![plc("PLC1")],
+        ..Default::default()
+    };
+    s.save(&changes, "eng", None).await.expect("save");
+    let deployed = async || {
+        s.deploy("plc-1", "eng", None, false).await.expect("deploy");
+        let p = s.deployed_placement("plc-1").await.expect("placement");
+        p.expect("placement").scripts
+    };
+    assert_eq!(deployed().await, None);
+    let no = s
+        .choose_script_node(Some("script-9"))
+        .await
+        .expect("choose");
+    assert!(matches!(no, Err(Refused::UnknownNode { .. })));
+    let yes = s.choose_script_node(Some("script-1")).await;
+    assert_eq!(yes.expect("choose"), Ok(()));
+    assert_eq!(deployed().await.as_deref(), Some("script-1"));
+    let no = s.remove_node("script-1").await.expect("remove");
+    assert!(matches!(no, Err(Refused::RunsScripts { .. })));
+
+    // Its servers are in a list of their own.
+    let server = Server {
+        node: "script-1".into(),
+        name: "script-1a".into(),
+        url: "https://192.0.2.7:8443".into(),
+        cert: None,
+        token: "secret".into(),
+    };
+    s.register_server(&server).await.expect("server");
+    assert!(s.servers().await.expect("servers").is_empty());
+    assert_eq!(s.script_servers().await.expect("servers").len(), 1);
+
+    assert_eq!(s.choose_script_node(None).await.expect("choose"), Ok(()));
+    assert_eq!(deployed().await, None);
+    assert_eq!(s.remove_node("script-1").await.expect("remove"), Ok(()));
+    assert!(s.script_servers().await.expect("servers").is_empty());
+}
+
+#[tokio::test]
 async fn one_deployment_for_all_nodes() {
     let Some(s) = store("deploy").await else {
         return;

@@ -599,8 +599,8 @@ Een script start op een interval of als een attribuut van de eigen instantie ver
   elke scriptfout met de tekst van de foute regel, wat de run startte en de templateversie;
   bij een time-out ook de regel waarop het script bleef hangen
   ([systeembewaking.md](systeembewaking.md)). Een fout die terugkomt wordt per uur geteld.
-- Alleen de actieve node draait scripts; bij overname start de stand-by ze. `state` begint
-  dan leeg.
+- Alleen de actieve node draait scripts; bij overname start de stand-by ze, met de `state`
+  die ze hadden. Ze kunnen ook op een eigen server: zie [scriptserver.md](scriptserver.md).
 - `GET /api/scripts` toont per script de trigger, het aantal runs en fouten, de laatste
   looptijd en de laatste fout.
 - Een nieuw, gewijzigd of verwijderd script verhoogt de versie van de template (minor,

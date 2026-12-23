@@ -81,6 +81,8 @@ pub struct LeaseWatch {
     me: String,
     ttl: Duration,
     recent: VecDeque<(DateTime<Utc>, u64, Option<String>)>,
+    /// This server runs the scripts and reads no PLCs.
+    scripts: bool,
 }
 
 impl LeaseWatch {
@@ -90,6 +92,14 @@ impl LeaseWatch {
             me: me.to_string(),
             ttl,
             recent: VecDeque::new(),
+            scripts: false,
+        }
+    }
+
+    pub fn for_scripts(self) -> LeaseWatch {
+        LeaseWatch {
+            scripts: true,
+            ..self
         }
     }
 
@@ -189,9 +199,14 @@ impl LeaseWatch {
     /// This node stopped its drivers because it could not renew its lease in time.
     pub fn fenced(&self, error: &str, since_renewal: Duration) {
         let c = cause::classify(error);
+        let (kind, what) = if self.scripts {
+            ("scripts_fencing", "running scripts")
+        } else {
+            ("fencing", "reading PLCs")
+        };
         emit(
-            Event::new("runtime", "fencing", Severity::Critical, format!(
-                "{} stopped reading PLCs for {}: no lease renewal for {} ms; {error} ({})",
+            Event::new("runtime", kind, Severity::Critical, format!(
+                "{} stopped {what} for {}: no lease renewal for {} ms; {error} ({})",
                 self.me,
                 self.group,
                 since_renewal.as_millis(),
@@ -268,6 +283,38 @@ pub fn deploy_failed(error: &str) {
 }
 
 // --- scripts -------------------------------------------------------------------------
+
+/// A script server without values of any node leaves the scripts to its partner.
+pub fn scripts_without_values(node: &str, group: &str, after: Duration) {
+    let s = after.as_secs();
+    emit(
+        Event::new(
+            "runtime",
+            "scripts_no_values",
+            Severity::Error,
+            format!("{node} stops the scripts of {group}: no values of any PLC server for {s} s"),
+        )
+        .cause("no_values")
+        .params(json!({ "node": node, "group": group, "after_s": s }))
+        .object(group),
+    );
+}
+
+/// The scripts of the deployment do not start: these nodes still run them.
+pub fn scripts_wait(group: &str, nodes: &[String]) {
+    let nodes = nodes.join(", ");
+    emit(
+        Event::new(
+            "runtime",
+            "scripts_wait",
+            Severity::Error,
+            format!("scripts do not start on {group}: {nodes} still runs scripts itself"),
+        )
+        .cause("old_deployment")
+        .params(json!({ "group": group, "nodes": nodes }))
+        .object(group),
+    );
+}
 
 /// Template and version of the instance a script belongs to (`<instance>.<script>`).
 fn script_object(live: &Live, script: &str) -> (Option<String>, Jv) {

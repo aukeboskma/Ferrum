@@ -107,6 +107,7 @@ def _load(scripts):
             "math": math,
             "time": time,
         }
+        _remember(s, env)
         _scripts[s["id"]] = (code, env)
     _send({"op": "loaded", "count": len(_scripts), "errors": errors})
 
@@ -130,7 +131,7 @@ def _run(script_id, timeout_ms=None):
         # thread is to stderr: the runtime reads the script's line from it.
         faulthandler.dump_traceback_later(timeout_ms * 0.8 / 1000, exit=False)
     try:
-        exec(code, env)
+        _exec(script_id, code, env)
         _send({"op": "done", "id": script_id, "ms": (time.perf_counter() - t0) * 1000})
     except Exception as e:  # noqa: BLE001 - every script error goes back to the runtime
         line = None
@@ -160,6 +161,8 @@ def main():
             _load(msg["scripts"])
         elif op == "run":
             _run(msg["id"], msg.get("timeout_ms"))
+        elif op == "forget":
+            _forget(msg["id"])
         elif op == "ping":
             _send({"op": "pong"})
 

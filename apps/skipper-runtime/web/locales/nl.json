@@ -1927,6 +1927,8 @@
   },
   "links": {
     "down": "Geen verbinding met {nodes}: waarden en alarmen van die PLC's zijn de laatst bekende en bedienen kan niet.",
+    "scripts": "De scripts draaien niet: geen actieve scriptserver ({nodes}).",
+    "scripts_wait": "De scripts wachten: {nodes} draait ze zelf nog. Heeft die server de laatste deploy en versie?",
     "self": "Geen verbinding met deze server: dit scherm is niet actueel."
   },
   "live": {
@@ -2122,6 +2124,10 @@
     "deploy_confirm": "Alles wat is opgeslagen deployen naar {nodes}? Een PLC die verhuist heeft een paar seconden geen waarden.",
     "deployed": "Gedeployd. De servers volgen binnen een paar seconden.",
     "moving": "{plc} wordt nog gelezen door {from}; {to} neemt over zodra die stopt.",
+    "scripts": "Scripts",
+    "scripts_run": "Scripts draaien op",
+    "scripts_own": "de PLC-servers zelf",
+    "scripts_help": "Een scriptserver heeft de waarden van alle PLC's en kan het lezen niet ophouden. Een andere keuze werkt na de volgende deploy; de scripts staan dan ongeveer tien seconden stil en gaan met hun geheugen verder.",
     "cross": "Heeft waarden van een andere server nodig",
     "cross_help": "Deze scripts en batches draaien op één server, maar gebruiken een tag die een andere server leest. Daarvan krijgen ze geen waarde. Zet die PLC's bij elkaar.",
     "cross_script": "script {name}",
@@ -2131,6 +2137,7 @@
       "unknown_node": "{node} bestaat niet.",
       "default_node": "{node} kan niet weg: die leest elke PLC die niet is toegewezen.",
       "has_devices": "{node} heeft nog PLC's. Verplaats die eerst en deploy.",
+      "runs_scripts": "{node} draait de scripts. Kies eerst een andere plek en deploy.",
       "active": "{node} draait nog. Zet hem eerst uit."
     }
   },
@@ -2466,6 +2473,15 @@
     "untitled": "Scherm",
     "view": "Bekijken"
   },
+  "script_memory": {
+    "show": "Geheugen",
+    "title": "Geheugen van {script}",
+    "none": "Dit script onthoudt niets.",
+    "changed": "Laatst gewijzigd: {time}",
+    "empty": "Leegmaken",
+    "empty_confirm": "Het geheugen van {script} leegmaken? Tellers beginnen opnieuw. Dit kan niet ongedaan worden gemaakt.",
+    "close": "Sluiten"
+  },
   "session": {
     "title": "Log in om verder te gaan",
     "user": "Gebruikersnaam",
@@ -2612,7 +2628,7 @@
       "disk": "Schijf {mount} is {pct} % vol ({free_gb} GB vrij)",
       "fencing": "{node} is gestopt met het lezen van de PLC's van {group}: {ms} ms zonder verlenging van de lease",
       "handover": "{node} stopt en geeft {group} direct over",
-      "lease_slow": "Verlengen van de lease van {group} duurde {ms} ms (bij {fence_ms} ms zonder verlenging stopt de server met lezen)",
+      "lease_slow": "Verlengen van de lease van {group} duurde {ms} ms (bij {fence_ms} ms zonder verlenging stopt de server met zijn werk)",
       "memory": "Geheugen {pct} % in gebruik",
       "plc_back": "PLC {plc} weer verbonden na {down_s} s",
       "plc_lost": "Verbinding met PLC {plc} verbroken",
@@ -2621,6 +2637,9 @@
       "script_host": "De scripthost is gestopt en start opnieuw: {reason}",
       "script_message": "Script {script}: {msg}",
       "script_timeout": "Script {script} hing langer dan {timeout_ms} ms en staat uit tot de volgende deploy",
+      "scripts_fencing": "{node} is gestopt met de scripts van {group}: {ms} ms zonder verlenging van de lease",
+      "scripts_no_values": "{node} is gestopt met de scripts van {group}: {after_s} s geen waarden van een PLC-server",
+      "scripts_wait": "De scripts starten niet op {group}: {nodes} draait ze zelf nog",
       "script_write": "Script {script} kon {tag} niet schrijven: {error}",
       "service_down": "{unit} draait niet",
       "service_restart": "{unit} is herstart",
@@ -2650,7 +2669,9 @@
       "memory_full": "weinig geheugen over; swap in gebruik: {swap_used_mb} MB.",
       "missing": "deze service is niet geïnstalleerd op deze server.",
       "network": "het adres is niet bereikbaar of niet te vinden; controleer het netwerk.",
+      "no_values": "deze server bereikt geen enkele PLC-server; controleer het netwerk en de PLC-servers.",
       "ntp": "de klok is niet gesynchroniseerd; tijden in historian en audit trail kunnen afwijken.",
+      "old_deployment": "die server heeft de laatste deploy of versie nog niet.",
       "oom-kill": "geheugen op: de kernel heeft het programma gestopt.",
       "own_lease": "hij had zijn eigen lease nog.",
       "refused": "de andere kant weigert de verbinding: die draait niet, of luistert op een andere poort.",
@@ -2658,7 +2679,7 @@
       "script": "een melding van het script zelf.",
       "shutdown": "een nette stop (update, herstart of met de hand).",
       "signal": "het programma is gestopt door een signaal (crash of kill).",
-      "slow_database": "de configuratiedatabase antwoordt traag; houdt dit aan, dan stopt de server met het lezen van zijn PLC's.",
+      "slow_database": "de configuratiedatabase antwoordt traag; houdt dit aan, dan stopt de server met zijn werk.",
       "spool": "de database is al lang weg; boven 100 % gaat de oudste data verloren.",
       "spool_full": "de buffer op schijf was vol; de oudste data is weg.",
       "start-limit-hit": "te vaak herstart; systemd heeft het opgegeven.",

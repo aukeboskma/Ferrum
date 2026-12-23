@@ -120,6 +120,7 @@
 <script src="/session.js"></script>
 <script src="/export.js"></script>
 <script src="/operate.js"></script>
+<script src="/script-memory.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -296,8 +297,8 @@ async function loadFpScripts() {
   const el = $('#fp-scripts'); if (!el || !currentObj) return;
   let all = {}; try { all = await api('/api/scripts'); } catch { }
   const own = Object.entries(all).filter(([id]) => objOf(id) === currentObj);
-  el.innerHTML = own.length ? `<h4>${T('objects.scripts')}</h4><table><thead><tr><th>${T('objects.col.script')}</th><th>${T('objects.col.trigger')}</th><th>${T('objects.col.runs')}</th><th>${T('objects.col.errors')}</th><th>${T('objects.col.last_error')}</th></tr></thead><tbody>` +
-    own.map(([id, s]) => `<tr><td>${esc(id.slice(currentObj.length + 1))}</td><td class="muted">${esc(s.trigger)}</td><td>${I18n.num(s.runs)}</td><td class="${s.errors ? 'q-bad' : ''}">${I18n.num(s.errors)}</td><td class="q-bad" style="white-space:normal">${esc(s.last_error)}</td></tr>`).join('') + '</tbody></table>' : '';
+  el.innerHTML = own.length ? `<h4>${T('objects.scripts')}</h4><table><thead><tr><th>${T('objects.col.script')}</th><th>${T('objects.col.trigger')}</th><th>${T('objects.col.runs')}</th><th>${T('objects.col.errors')}</th><th>${T('objects.col.last_error')}</th><th></th></tr></thead><tbody>` +
+    own.map(([id, s]) => `<tr><td>${esc(id.slice(currentObj.length + 1))}</td><td class="muted">${esc(s.trigger)}</td><td>${I18n.num(s.runs)}</td><td class="${s.errors ? 'q-bad' : ''}">${I18n.num(s.errors)}</td><td class="q-bad" style="white-space:normal">${esc(s.last_error)}</td><td>${SkipperScriptMemory.button(id)}</td></tr>`).join('') + '</tbody></table>' : '';
 }
 function showView(v) {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.view === v));
@@ -311,7 +312,7 @@ async function start() {
     const [list] = await Promise.all([api('/api/tags'), SkipperOperate.init()]); tags.clear(); list.forEach(t => tags.set(t.name, t));
     const devs = info.devices.map(d => `<span class="dot" style="background:${d.status.state.state === 'connected' ? 'var(--good)' : 'var(--bad)'}"></span>${esc(d.name)}`).join(' ');
     $('#meta').innerHTML = esc(T('live.meta', { node: info.node, role: info.role && info.role !== 'single' ? ` (${T(info.role === 'active' ? 'node.active' : 'node.standby')})` : '', version: info.version, deployment: String(info.deployment ?? '–'), tags: info.tags })) + ` · ${devs}${info.mqtt ? ` · <span class="dot" style="background:${info.mqtt.connected ? 'var(--good)' : 'var(--bad)'}" title="${esc(info.mqtt.last_error || info.mqtt.broker)}"></span>${esc(T('live.mqtt', { topics: info.mqtt.topics, published: info.mqtt.published }))}` : ''}`;
-    $('#who').textContent = info.user; $('#tab-audit').hidden = !info.can_audit; $('#tab-eng').hidden = !info.can_engineer;
+    $('#who').textContent = info.user; $('#tab-audit').hidden = !info.can_audit; $('#tab-eng').hidden = !info.can_engineer; SkipperScriptMemory.may = info.can_engineer;
     render(); connect(); loadObjects();
   } catch (e) { $('#meta').textContent = T('common.error', { msg: e.message }); setTimeout(start, 5000); }
 }

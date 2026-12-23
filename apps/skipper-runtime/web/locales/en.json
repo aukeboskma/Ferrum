@@ -1930,6 +1930,8 @@
   },
   "links": {
     "down": "No connection to {nodes}: values and alarms of its PLCs are the last known ones and cannot be operated.",
+    "scripts": "The scripts do not run: no active script server ({nodes}).",
+    "scripts_wait": "The scripts wait: {nodes} still runs them itself. Does that server have the latest deployment and version?",
     "self": "No connection to this server: this screen is not up to date."
   },
   "live": {
@@ -2125,6 +2127,10 @@
     "deploy_confirm": "Deploy everything that is saved to {nodes}? A PLC that moves has no values for a few seconds.",
     "deployed": "Deployed. The servers follow within a few seconds.",
     "moving": "{plc} is still read by {from}; {to} takes over as soon as that stops.",
+    "scripts": "Scripts",
+    "scripts_run": "Scripts run on",
+    "scripts_own": "the PLC servers themselves",
+    "scripts_help": "A script server has the values of all PLCs and cannot hold up the reading. Another choice works after the next deployment; the scripts then stand still for about ten seconds and go on with their memory.",
     "cross": "Needs values of another server",
     "cross_help": "These scripts and batches run on one server, but use a tag that another server reads. They get no value for it. Put the PLCs together.",
     "cross_script": "script {name}",
@@ -2134,6 +2140,7 @@
       "unknown_node": "{node} does not exist.",
       "default_node": "{node} cannot be removed: it reads every PLC that is not assigned.",
       "has_devices": "{node} still has PLCs. Move them first and deploy.",
+      "runs_scripts": "{node} runs the scripts. Choose another place first and deploy.",
       "active": "{node} is still running. Switch it off first."
     }
   },
@@ -2469,6 +2476,15 @@
     "untitled": "Screen",
     "view": "View"
   },
+  "script_memory": {
+    "show": "Memory",
+    "title": "Memory of {script}",
+    "none": "This script remembers nothing.",
+    "changed": "Last changed: {time}",
+    "empty": "Empty",
+    "empty_confirm": "Empty the memory of {script}? Counters start again. This cannot be undone.",
+    "close": "Close"
+  },
   "session": {
     "title": "Log in to continue",
     "user": "User name",
@@ -2615,7 +2631,7 @@
       "disk": "Disk {mount} is {pct} % full ({free_gb} GB free)",
       "fencing": "{node} stopped reading the PLCs of {group}: {ms} ms without lease renewal",
       "handover": "{node} stops and hands {group} over at once",
-      "lease_slow": "Renewing the lease of {group} took {ms} ms (at {fence_ms} ms without renewal the server stops reading)",
+      "lease_slow": "Renewing the lease of {group} took {ms} ms (at {fence_ms} ms without renewal the server stops its work)",
       "memory": "Memory {pct} % in use",
       "plc_back": "PLC {plc} connected again after {down_s} s",
       "plc_lost": "Connection to PLC {plc} lost",
@@ -2624,6 +2640,9 @@
       "script_host": "The script host stopped and restarts: {reason}",
       "script_message": "Script {script}: {msg}",
       "script_timeout": "Script {script} hung for more than {timeout_ms} ms and is disabled until the next deployment",
+      "scripts_fencing": "{node} stopped the scripts of {group}: {ms} ms without lease renewal",
+      "scripts_no_values": "{node} stopped the scripts of {group}: no values of any PLC server for {after_s} s",
+      "scripts_wait": "The scripts do not start on {group}: {nodes} still runs them itself",
       "script_write": "Script {script} could not write {tag}: {error}",
       "service_down": "{unit} does not run",
       "service_restart": "{unit} was restarted",
@@ -2653,7 +2672,9 @@
       "memory_full": "little memory left; swap in use: {swap_used_mb} MB.",
       "missing": "this service is not installed on this server.",
       "network": "the address cannot be reached or resolved; check the network.",
+      "no_values": "this server reaches no PLC server; check the network and the PLC servers.",
       "ntp": "the clock is not synchronised; times in the historian and the audit trail may be off.",
+      "old_deployment": "that server does not have the latest deployment or version.",
       "oom-kill": "out of memory: the kernel stopped the program.",
       "own_lease": "it still had its own lease.",
       "refused": "the other side refuses the connection: it does not run, or listens on another port.",
@@ -2661,7 +2682,7 @@
       "script": "a message from the script itself.",
       "shutdown": "a clean stop (update, restart or stop by hand).",
       "signal": "the program was stopped by a signal (crash or kill).",
-      "slow_database": "the configuration database answers slowly; if this goes on, the server stops reading its PLCs.",
+      "slow_database": "the configuration database answers slowly; if this goes on, the server stops its work.",
       "spool": "the database has been away for a long time; beyond 100 % the oldest data is lost.",
       "spool_full": "the buffer on disk was full; the oldest data is gone.",
       "start-limit-hit": "restarted too often; systemd gave up.",
