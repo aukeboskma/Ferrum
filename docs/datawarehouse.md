@@ -16,13 +16,14 @@ views and columns at the end of existing views, so reports made for `1.0.0` stil
 
 ```bash
 export SKIPPER_CONFIG_DB="host=127.0.0.1 user=skipper password=... dbname=skipper_config"
-export SKIPPER_DWH_NODE="A"          # node(s) whose deployment is the model: A,B
+export SKIPPER_DWH_NODE="A"          # optional, node(s) whose deployment is the model: A,B
 skipper-dwh run
 ```
 
 With `--config` (`SKIPPER_CONFIG_DB`) the loader reads the deployed model of the nodes in
 `--node` (`SKIPPER_DWH_NODE`, comma separated; with several servers the models are merged)
-and applies it again after every new deployment. Without `--config` nothing changes.
+and applies it again after every new deployment. Without `--node` it takes every node with a
+deployment. Without `--config` nothing changes.
 
 | Column of `dim_tag` | From the model |
 |---|---|

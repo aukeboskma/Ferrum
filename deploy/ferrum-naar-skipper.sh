@@ -174,11 +174,11 @@ for f in "$BIN"/ferrum{,-runtime,-s7,-dwh,-sim,-demo-plc}; do [[ ! -f "$f" ]] ||
 systemctl daemon-reload
 while read -r name enabled active; do
     [[ $enabled != enabled ]] || systemctl enable -q "skipper-$name"
-    [[ $active != active ]] || systemctl restart "skipper-$name"
+    [[ $active != activ* ]] || systemctl restart "skipper-$name"
 done < "$BACKUP/services"
 sleep 5
 while read -r name _ active; do
-    [[ $active != active ]] || systemctl is-active -q "skipper-$name" \
+    [[ $active != activ* ]] || systemctl is-active -q "skipper-$name" \
         || die "skipper-$name start niet; kijk met: journalctl -u skipper-$name -n 50 --no-pager"
 done < "$BACKUP/services"
 touch "$BACKUP/klaar"

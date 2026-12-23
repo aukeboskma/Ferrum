@@ -13,6 +13,7 @@ use tracing::info;
 
 pub struct ModelSource {
     store: ConfigStore,
+    /// Empty: every node in the configuration database that has a deployment.
     nodes: Vec<String>,
     /// Deployment id per node at the last apply.
     seen: Option<Vec<Option<i64>>>,
@@ -29,7 +30,6 @@ impl ModelSource {
             .filter(|n| !n.is_empty())
             .map(String::from)
             .collect();
-        anyhow::ensure!(!nodes.is_empty(), "no node: use --node or SKIPPER_DWH_NODE");
         Ok(ModelSource {
             store,
             nodes,
@@ -40,7 +40,21 @@ impl ModelSource {
     /// Apply the model when a node has a new deployment since the last call.
     pub async fn refresh(&mut self, loader: &mut Loader) -> Result<()> {
         let mut ids = Vec::new();
-        for n in &self.nodes {
+        let nodes = if self.nodes.is_empty() {
+            let all = self.store.nodes().await?;
+            let all: Vec<String> = all
+                .into_iter()
+                .filter(|n| n.deployment.is_some())
+                .map(|n| n.name)
+                .collect();
+            if all.is_empty() {
+                return Ok(());
+            }
+            all
+        } else {
+            self.nodes.clone()
+        };
+        for n in &nodes {
             ids.push(self.store.latest_deployment(n).await?);
         }
         if self.seen.as_ref() == Some(&ids) {
@@ -52,7 +66,7 @@ impl ModelSource {
             devices: vec![],
         };
         let (mut t, mut i) = (HashSet::new(), HashSet::new());
-        for n in &self.nodes {
+        for n in &nodes {
             let m = self.store.deployed(n).await?;
             for x in m.templates {
                 if t.insert(x.name.clone()) {

@@ -10,3 +10,8 @@
 ### Toegevoegd
 - Logo in de kop van de schermen, op de inlogpagina, in het tabblad van de browser en in de
   Windows-client. De bestanden staan in `assets/`.
+
+### Opgelost
+- `skipper-dwh` startte niet op een machine met `SKIPPER_CONFIG_DB` maar zonder
+  `SKIPPER_DWH_NODE`, zoals na `install-test-ubuntu.sh`. Zonder node telt nu elke node mee die
+  een deployment heeft.

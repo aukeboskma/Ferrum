@@ -43,7 +43,7 @@ struct Args {
     /// Configuration database: take kinds, units and equipment from the deployed model.
     #[arg(long, env = "SKIPPER_CONFIG_DB", global = true, default_value = "")]
     config: String,
-    /// Runtime node(s) whose deployment is the model, comma separated.
+    /// Runtime node(s) whose deployment is the model, comma separated. Default: all of them.
     #[arg(long, env = "SKIPPER_DWH_NODE", global = true, default_value = "")]
     node: String,
     /// The plant's time zone, for dates, weeks and shifts.
