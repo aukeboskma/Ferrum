@@ -92,6 +92,9 @@ modules instead of loose tag lists.
 - **Trend tool** with step-line rendering, steps shown as background, batch and phase
   bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
   pixel column keeps short peaks visible over long periods.
+- **Batch report** per batch: steps with times, holds, alarms, operator actions, notes and
+  trends, on screen and as a PDF/A file for the archive
+  ([docs/batch-report.md](docs/batch-report.md)).
 - **Process displays** with layers, faceplates and a library of over 100 SVG symbols, in block or ISA-101 style
   ([docs/symbolen.md](docs/symbolen.md), Dutch): an editor for displays,
   symbols and faceplates (per template, with ISA-88 phase commands), each versioned with
@@ -185,4 +188,4 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Requires Rust 1.85 or newer. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Requires Rust 1.92 or newer. Changes are listed in [CHANGELOG.md](CHANGELOG.md).

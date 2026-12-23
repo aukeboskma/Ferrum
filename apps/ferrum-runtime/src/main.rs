@@ -21,6 +21,7 @@ mod alarms;
 mod api;
 mod auth;
 mod batch;
+mod batchreport;
 mod config;
 mod eng;
 mod environments;

@@ -176,24 +176,24 @@ pub fn guess_kind(name: &str, data_type: Option<&DataType>) -> &'static str {
     "analog"
 }
 
-#[derive(Serialize)]
-struct TrendTag {
-    name: String,
-    unit: Option<String>,
-    description: Option<String>,
+#[derive(Serialize, Clone, Default)]
+pub(crate) struct TrendTag {
+    pub(crate) name: String,
+    pub(crate) unit: Option<String>,
+    pub(crate) description: Option<String>,
     #[serde(skip_serializing_if = "ferrum_core::i18n::Translations::is_empty")]
-    description_i18n: ferrum_core::i18n::Translations,
-    kind: &'static str,
+    pub(crate) description_i18n: ferrum_core::i18n::Translations,
+    pub(crate) kind: &'static str,
     /// `model` when the kind comes from the template, `guess` otherwise.
-    kind_source: &'static str,
+    pub(crate) kind_source: &'static str,
     /// Currently deployed on this node (live values available).
-    live: bool,
+    pub(crate) live: bool,
     /// Analog alarm limits, drawn as dashed lines on the pen.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    limits: Vec<Limit>,
+    pub(crate) limits: Vec<Limit>,
 }
 
-#[derive(Serialize, Debug, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct Limit {
     pub name: String,
     pub value: f64,
@@ -227,6 +227,11 @@ async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
+    Json(catalog(&st).await.into_values().collect::<Vec<_>>()).into_response()
+}
+
+/// Every historised tag by name: from the history database and from the model.
+pub(crate) async fn catalog(st: &ApiState) -> BTreeMap<String, TrendTag> {
     let live = st.live.tags.read().map(|t| t.clone()).unwrap_or_default();
     let mut out: BTreeMap<String, TrendTag> = BTreeMap::new();
     match ferrum_historian::connect(&st.historian_conn).await {
@@ -275,7 +280,7 @@ async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
             },
         );
     }
-    Json(out.into_values().collect::<Vec<_>>()).into_response()
+    out
 }
 
 #[derive(Deserialize)]
@@ -635,7 +640,7 @@ async fn alarms(State(st): State<St>, headers: HeaderMap, Query(q): Query<AlarmQ
     }
 }
 
-async fn config_client(st: &ApiState) -> Result<tokio_postgres::Client, Response> {
+pub(crate) async fn config_client(st: &ApiState) -> Result<tokio_postgres::Client, Response> {
     let Some(conn) = &st.config_conn else {
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
@@ -654,7 +659,7 @@ async fn config_client(st: &ApiState) -> Result<tokio_postgres::Client, Response
 
 /// Languages to try for step texts: the requested one, its parent language, then the
 /// runtime's base language (always last: it fixes the phase keys).
-fn lang_order(st: &ApiState, requested: Option<&str>) -> Vec<String> {
+pub(crate) fn lang_order(st: &ApiState, requested: Option<&str>) -> Vec<String> {
     let base = st.i18n.base_language().to_string();
     let mut out: Vec<String> = requested
         .and_then(ferrum_core::i18n::normalize_lang)

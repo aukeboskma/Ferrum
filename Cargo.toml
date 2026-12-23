@@ -5,7 +5,7 @@ members = ["crates/*", "apps/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.92"
 license = "UNLICENSED"
 repository = "https://github.com/aukeboskma/Ferrum"
 authors = ["Ferrum contributors"]
@@ -56,6 +56,8 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 dbg_macro = "warn"
+# `x % 3 == 0` reads just as well.
+manual_is_multiple_of = "allow"
 todo = "warn"
 unwrap_used = "warn"
 

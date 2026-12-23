@@ -7,6 +7,9 @@
 //   });
 //   t.update({ span_s: 8 * 3600 }); t.destroy();
 //
+// `from` and `to` (ms) instead of `span_s` show a fixed period, such as a batch; `bands`
+// ([{ start, end, label, key, color }]) then replaces `step` as background.
+//
 // Same rules as the trend tool (/trend): a logged value holds until the next one
 // (deadband), every pen starts with the value before the window, digital pens get a
 // lane, alarm limits are dashed lines and the step pen colours the background with its
@@ -88,7 +91,7 @@
         chip.append(name, val); head.appendChild(chip);
       });
       const grow = document.createElement('span'); grow.style.flex = '1'; head.appendChild(grow);
-      for (const sp of SPANS) {
+      if (!o.to) for (const sp of SPANS) {
         const b = document.createElement('button'); b.type = 'button';
         b.textContent = sp % 86400 === 0 ? tr('trend.embed.days', { count: sp / 86400 }, `${sp / 86400} d`) : tr('trend.embed.hours', { count: sp / 3600 }, `${sp / 3600} h`);
         b.style.cssText = `font:inherit;font-size:11px;padding:1px 6px;border-radius:5px;cursor:pointer;border:1px solid var(--line,#d3d8de);background:${sp === o.span_s ? 'var(--accent,#2457c5)' : 'transparent'};color:${sp === o.span_s ? '#fff' : 'inherit'}`;
@@ -97,7 +100,7 @@
       }
       const a = document.createElement('a');
       const pens = tags().map(tag => ({ tag })); if (stepTag()) pens.push({ tag: stepTag(), kind: 'state', display: 'background' });
-      a.href = '/trend#' + encodeURIComponent(JSON.stringify({ pens, span: o.span_s * 1000 }));
+      a.href = '/trend#' + encodeURIComponent(JSON.stringify(o.to ? { pens, span: o.to - o.from, to: o.to } : { pens, span: o.span_s * 1000 }));
       a.target = '_blank'; a.rel = 'noopener'; a.textContent = tr('trend.embed.open', undefined, 'Open in Trend') + ' ↗';
       a.style.cssText = 'font-size:11px;color:var(--accent,#2457c5);text-decoration:none;margin-left:4px';
       head.appendChild(a);
@@ -141,6 +144,12 @@
           if (x1 - x0 > g.measureText(label).width + 6) { g.fillStyle = css('--muted', '#66707a'); g.textAlign = 'left'; g.fillText(label, x0 + 3, plotTop + 8); }
           else if (x1 - x0 > g.measureText(String(v)).width + 4) { g.fillStyle = css('--muted', '#66707a'); g.textAlign = 'left'; g.fillText(String(v), x0 + 2, plotTop + 8); }
         }
+      }
+      for (const b of o.bands || []) {
+        const x0 = Math.max(left, X(b.start)), x1 = Math.min(right, X(b.end ?? end)); if (x1 <= x0) continue;
+        g.fillStyle = b.color || hashColor(b.key ?? b.label); g.globalAlpha = .2; g.fillRect(x0, plotTop, x1 - x0, plotH); g.globalAlpha = 1;
+        const label = [b.label, b.short].find(l => l && x1 - x0 > g.measureText(l).width + 6);
+        if (label) { g.fillStyle = css('--muted', '#66707a'); g.textAlign = 'left'; g.fillText(label, x0 + 3, plotTop + 8); }
       }
       // time grid
       const step = TSTEPS.find(s => (right - left) / ((to - from) / s) >= 70) ?? TSTEPS[TSTEPS.length - 1];
@@ -222,7 +231,7 @@
     cv.addEventListener('pointerleave', () => { hover = null; tip.hidden = true; draw(); });
 
     async function load() {
-      const my = ++seq; to = Date.now(); from = to - o.span_s * 1000;
+      const my = ++seq; to = o.to || Date.now(); from = o.to ? o.from : to - o.span_s * 1000;
       [cat, ctx] = await Promise.all([loadCatalog(), loadContext()]);
       const list = [...new Set([...tags(), stepTag()].filter(Boolean))];
       if (list.length) {
@@ -238,7 +247,7 @@
 
     function schedule() {
       clearInterval(timer);
-      if (o.live) timer = setInterval(() => { if (!root.isConnected) { clearInterval(timer); return; } if (root.offsetParent !== null) load(); }, o.span_s <= 86400 ? 10000 : 60000);
+      if (o.live && !o.to) timer = setInterval(() => { if (!root.isConnected) { clearInterval(timer); return; } if (root.offsetParent !== null) load(); }, o.span_s <= 86400 ? 10000 : 60000);
     }
     const ro = window.ResizeObserver ? new ResizeObserver(() => draw()) : null;
     if (ro) ro.observe(root);
