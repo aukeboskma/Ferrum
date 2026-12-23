@@ -168,6 +168,8 @@ const ELEMENT_TYPES: &[&str] = &[
     "alarm_areas",
     "alarm_line",
     "alarm_list",
+    "system_engines",
+    "system_nodes",
 ];
 /// Element types allowed inside a symbol.
 const SYMBOL_SHAPES: &[&str] = &["rect", "ellipse", "line", "text"];

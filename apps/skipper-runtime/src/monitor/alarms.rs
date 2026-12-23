@@ -301,6 +301,8 @@ pub fn spawn(st: Arc<ApiState>) {
                         eval.round(&st, c, &me, cursor).await?;
                     }
                 }
+                let active = st.live.role.read().is_ok_and(|r| *r == "active");
+                super::engine::poll(c, &me, active).await?;
                 let list = sys::list(c).await?;
                 install(&st, list.iter().filter_map(state).collect());
                 Ok(())

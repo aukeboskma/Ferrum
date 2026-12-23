@@ -25,6 +25,8 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 pub mod alarms;
+mod dashboard;
+pub mod engine;
 mod limits;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -90,6 +92,7 @@ pub struct LeaseWatch {
 
 impl LeaseWatch {
     pub fn new(group: &str, me: &str, ttl: Duration) -> LeaseWatch {
+        engine::set_group(group, false);
         LeaseWatch {
             group: group.to_string(),
             me: me.to_string(),
@@ -100,6 +103,7 @@ impl LeaseWatch {
     }
 
     pub fn for_scripts(self) -> LeaseWatch {
+        engine::set_group(&self.group, true);
         LeaseWatch {
             scripts: true,
             ..self
@@ -658,6 +662,30 @@ fn health(live: &Live, node: &str) -> ComponentReport {
         })
         .unwrap_or_default();
     let up = drivers.iter().filter(|d| d.1).count();
+    // Per PLC its scan groups: asked and real interval, how long a cycle takes.
+    let plcs: Vec<Jv> = live
+        .drivers
+        .read()
+        .map(|d| {
+            d.iter()
+                .map(|(n, d)| {
+                    let s = d.status().borrow().clone();
+                    json!({
+                        "name": n,
+                        "connected": matches!(s.state, LinkState::Connected { .. }),
+                        "overruns": s.overruns,
+                        "item_errors": s.item_errors,
+                        "scan_groups": s.scan_groups,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let kind = match live.screen.get() {
+        Some(s) if s.runs_scripts.get().is_some() => "scripts",
+        Some(_) => "screen",
+        None => "plc",
+    };
     let hist = live.diagnostics.historian.get().map(|r| r.borrow().clone());
     let scripts = live.scripts.read().map(|s| s.clone()).unwrap_or_default();
     let disabled = scripts
@@ -711,7 +739,9 @@ fn health(live: &Live, node: &str) -> ComponentReport {
             "node": node,
             "role": role,
             "deployment": live.deployment.read().ok().and_then(|d| *d),
-            "plcs": drivers.iter().map(|(n, c)| json!({ "name": n, "connected": c })).collect::<Vec<_>>(),
+            "plcs": plcs,
+            "group": engine::group().unwrap_or_else(|| node.to_string()),
+            "kind": kind,
             "historian": hist,
             "scripts": scripts,
             "monitor": sink,
@@ -732,6 +762,7 @@ pub fn watch(live: Arc<Live>, node: String, spool_max: u64) {
             w.historian(&live, spool_max);
             if n % 5 == 0 {
                 report(health(&live, &node));
+                engine::report_layout(&node);
             }
             n += 1;
         }
@@ -749,6 +780,7 @@ pub fn routes() -> Router<St> {
         .route("/api/system/events", get(events))
         .route("/api/system/trend", get(trend))
         .merge(limits::routes())
+        .merge(dashboard::routes())
 }
 
 async fn page(State(st): State<St>, h: HeaderMap) -> Response {

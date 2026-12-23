@@ -2864,6 +2864,79 @@
     "unavailable": "The monitoring database cannot be read: {why}",
     "updated": "updated {time}"
   },
+  "sysv": {
+    "title": "Dashboard",
+    "vms": "Servers",
+    "engines": "Engines",
+    "engines_help": "An engine is a server pair that reads PLCs, or the pair that runs the scripts. Open a PLC to see its scan groups and the objects in them. A forced switch-over stops the active server cleanly; the standby takes over and the stopped server comes back as the new standby.",
+    "loading": "Loading…",
+    "unavailable": "Not available: {why}",
+    "no_nodes": "No server has reported yet.",
+    "no_engines": "No engine has reported yet.",
+    "cpu": "CPU",
+    "mem": "Memory",
+    "disk": "Disk",
+    "services": "{up} of {expected} services running",
+    "engine": "engine: {role}",
+    "silent": "No report for {age}",
+    "down": "{n} service(s) stopped",
+    "kind": {
+      "plc": "PLC engine",
+      "scripts": "Script engine",
+      "screen": "Screen server"
+    },
+    "role": {
+      "active": "active",
+      "standby": "standby",
+      "single": "single",
+      "gone": "not reporting"
+    },
+    "no_active": "No active server!",
+    "no_standby": "No standby: a switch-over is not possible now",
+    "last": "Last switch-over {when}: {what}",
+    "switch": "Switch over to {to}",
+    "switch_sure": "Click again to switch over to {to}",
+    "switch_tip": "{from} stops cleanly and {to} takes over. Reading pauses for a few seconds.",
+    "cmd": {
+      "waiting": "Switch-over asked by {by}, waiting for the active server",
+      "taken": "Switch-over asked by {by}: {node} is handing over",
+      "handing_over": "Switch-over asked by {by}: {node} handed over",
+      "no_active": "Switch-over refused: no active server",
+      "no_standby": "Switch-over refused: no standby ready",
+      "not_a_pair": "Switch-over refused: not a pair",
+      "expired": "Switch-over not carried out in time"
+    },
+    "refused": {
+      "no_active": "Refused: there is no active server",
+      "no_standby": "Refused: there is no standby ready to take over",
+      "not_a_pair": "Refused: this engine is not a pair",
+      "busy": "A switch-over is already asked for",
+      "no_monitor": "Refused: monitoring database not set up",
+      "other": "Refused"
+    },
+    "not_read": "not read",
+    "plc_line": "{groups} scan groups, {objects} objects",
+    "overruns": "{n} overruns",
+    "no_groups": "No scan groups.",
+    "scripts": "Scripts: {n}, {errors} with errors",
+    "col": {
+      "group": "Scan group",
+      "interval": "Interval",
+      "actual": "Actual",
+      "cycle": "Cycle time",
+      "good": "Last good",
+      "tags": "Tags",
+      "objects": "Objects"
+    },
+    "el": {
+      "system_nodes": "Servers",
+      "system_engines": "Engines",
+      "node": "Server",
+      "node_help": "Empty: all servers.",
+      "group": "Engine",
+      "group_help": "Empty: all engines. The name of the pair, e.g. pair1."
+    }
+  },
   "trend": {
     "add_analog_first": "Add an analog pen first",
     "after_start": "+{dur} after start",

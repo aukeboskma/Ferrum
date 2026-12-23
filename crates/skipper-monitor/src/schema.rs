@@ -118,6 +118,23 @@ const MIGRATIONS: &[(i32, &str)] = &[
     COMMENT ON TABLE mon_alarm IS 'System alarms in the alarm list; one runtime evaluates them (mon_lease)';
     "#,
     ),
+    (
+        3,
+        r#"
+    -- A forced switch-over asked for on the dashboard; the active server of the pair takes it.
+    CREATE TABLE mon_command (
+        id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        grp          text NOT NULL,
+        action       text NOT NULL CHECK (action IN ('switch')),
+        requested_by text NOT NULL,
+        requested_at timestamptz NOT NULL DEFAULT now(),
+        taken_by     text,
+        taken_at     timestamptz,
+        result       text
+    );
+    CREATE INDEX mon_command_open ON mon_command (grp) WHERE taken_at IS NULL;
+    "#,
+    ),
 ];
 
 /// Create or upgrade the schema. Safe to call at every start and from several
