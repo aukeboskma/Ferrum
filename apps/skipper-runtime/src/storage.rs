@@ -7,7 +7,7 @@
 //! active (redundancy takeover or restart).
 
 use crate::api;
-use skipper_audit::{AuditEvent, AuditLog};
+use skipper_audit::{AuditEvent, AuditLog, Category};
 use skipper_spool::{Spool, SpoolConfig};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -83,6 +83,8 @@ pub struct Audit {
     log: Option<Arc<AuditLog>>,
     spool: Option<Arc<Mutex<Spool>>>,
     pub station: String,
+    /// Events of Skipper itself and of scripts, for [`crate::mail`].
+    pub events: tokio::sync::broadcast::Sender<AuditEvent>,
 }
 
 impl Audit {
@@ -95,6 +97,7 @@ impl Audit {
             log,
             spool,
             station,
+            events: tokio::sync::broadcast::channel(256).0,
         });
         if audit.log.is_some() && audit.spool.is_some() {
             let a = audit.clone();
@@ -115,11 +118,17 @@ impl Audit {
 
     /// Many events in one transaction (bulk saves).
     pub async fn record_many(&self, events: Vec<AuditEvent>) {
-        let Some(log) = &self.log else { return };
         let events: Vec<AuditEvent> = events
             .into_iter()
             .map(|e| e.station(self.station.clone()))
             .collect();
+        for e in &events {
+            if matches!(e.category, Category::System | Category::Script) {
+                // Nobody listening is fine.
+                let _ = self.events.send(e.clone());
+            }
+        }
+        let Some(log) = &self.log else { return };
         if events.is_empty() {
             return;
         }

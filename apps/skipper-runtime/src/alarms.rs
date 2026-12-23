@@ -413,25 +413,25 @@ async fn unshelve(
 }
 
 #[derive(Deserialize)]
-struct HistoryQ {
-    from: Option<DateTime<Utc>>,
-    to: Option<DateTime<Utc>>,
+pub struct HistoryQ {
+    pub from: Option<DateTime<Utc>>,
+    pub to: Option<DateTime<Utc>>,
     /// Text in the tag, alarm, message (any language), user or reason.
-    q: Option<String>,
+    pub q: Option<String>,
     /// This object and everything below it.
-    object: Option<String>,
+    pub object: Option<String>,
     /// First four digits of the tag number, see [`section_regex`].
-    section: Option<String>,
+    pub section: Option<String>,
     /// Priorities, comma-separated, e.g. `100,500`.
-    priority: Option<String>,
+    pub priority: Option<String>,
     /// Numbers of priority classes, comma-separated, e.g. `1,2` ([`classes`]).
-    class: Option<String>,
+    pub class: Option<String>,
     /// Comma-separated, e.g. `raised,acked`.
-    event: Option<String>,
+    pub event: Option<String>,
     /// Next page: time and id of the last entry so far.
-    before: Option<DateTime<Utc>>,
-    before_id: Option<i64>,
-    limit: Option<i64>,
+    pub before: Option<DateTime<Utc>>,
+    pub before_id: Option<i64>,
+    pub limit: Option<i64>,
 }
 
 /// Tags like `PV100101`: 2 to 4 letters and 6 digits, of which 4 are the section.
@@ -492,6 +492,24 @@ fn filter(st: &ApiState, q: HistoryQ) -> Result<Filter, &'static str> {
     Ok(f)
 }
 
+/// The history for an export: at most `limit` rows, as the API gives them. `per_event`: one
+/// row per event instead of per alarm.
+pub async fn export(
+    st: &ApiState,
+    q: HistoryQ,
+    per_event: bool,
+    limit: i64,
+) -> Result<Vec<serde_json::Value>, Response> {
+    let mut f = filter(st, q).map_err(|e| (StatusCode::BAD_REQUEST, e).into_response())?;
+    f.limit = limit;
+    let c = journal(st).await?;
+    if per_event {
+        described(st, skipper_alarms::journal::history(&c, &f).await)
+    } else {
+        described(st, skipper_alarms::occurrence::list(&c, &f).await)
+    }
+}
+
 async fn journal(st: &ApiState) -> Result<tokio_postgres::Client, Response> {
     crate::storage::connect_journal(&st.historian_conn)
         .await
@@ -502,17 +520,14 @@ async fn journal(st: &ApiState) -> Result<tokio_postgres::Client, Response> {
 }
 
 /// Rows of the journal with their object and the translations of the message.
-fn answer<T: serde::Serialize>(
+fn described<T: serde::Serialize>(
     st: &ApiState,
     rows: Result<Vec<T>, tokio_postgres::Error>,
-) -> Response {
-    let rows = match rows {
-        Ok(r) => r,
-        Err(e) => {
-            warn!(error = %e, "alarm history query failed");
-            return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
-        }
-    };
+) -> Result<Vec<serde_json::Value>, Response> {
+    let rows = rows.map_err(|e| {
+        warn!(error = %e, "alarm history query failed");
+        (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
+    })?;
     let places = st.live.alarm_feed.places();
     let tags = st.live.tags.read().ok();
     let out: Vec<serde_json::Value> = rows
@@ -534,7 +549,17 @@ fn answer<T: serde::Serialize>(
             v
         })
         .collect();
-    Json(out).into_response()
+    Ok(out)
+}
+
+fn answer<T: serde::Serialize>(
+    st: &ApiState,
+    rows: Result<Vec<T>, tokio_postgres::Error>,
+) -> Response {
+    match described(st, rows) {
+        Ok(out) => Json(out).into_response(),
+        Err(r) => r,
+    }
 }
 
 async fn history(State(st): State<St>, headers: HeaderMap, Query(q): Query<HistoryQ>) -> Response {

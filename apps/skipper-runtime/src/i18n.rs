@@ -154,6 +154,31 @@ impl Catalogs {
     }
 }
 
+/// The texts of one language, for what the runtime writes itself (mails, Excel files).
+pub struct Texts {
+    catalogue: Value,
+    pub lang: String,
+}
+
+impl Texts {
+    pub fn new(all: &Catalogs, lang: &str) -> Texts {
+        let found = all.resolve(lang).or_else(|| all.resolve("en"));
+        let (lang, catalogue) = found.unwrap_or_default();
+        Texts { catalogue, lang }
+    }
+
+    /// Text `key`, with `{name}` replaced for every pair in `fill`.
+    pub fn get(&self, key: &str, fill: &[(&str, &str)]) -> String {
+        let path = format!("/{}", key.replace('.', "/"));
+        let t = self.catalogue.pointer(&path).and_then(Value::as_str);
+        let mut t = t.unwrap_or(key).to_string();
+        for (k, v) in fill {
+            t = t.replace(&format!("{{{k}}}"), v);
+        }
+        t
+    }
+}
+
 /// Deep merge: objects merge key by key, anything else replaces.
 fn merge(base: &mut Value, over: Value) {
     match (base, over) {
@@ -327,6 +352,8 @@ mod tests {
             ("trend-objects.js", include_str!("../web/trend-objects.js")),
             ("hmi.html", include_str!("../web/hmi.html")),
             ("hmi-nav.js", include_str!("../web/hmi-nav.js")),
+            ("directory.html", include_str!("../web/directory.html")),
+            ("export.js", include_str!("../web/export.js")),
             ("hmi-cip.js", include_str!("../web/hmi-cip.js")),
             ("hmi-edit.html", include_str!("../web/hmi-edit.html")),
             (
@@ -354,6 +381,7 @@ mod tests {
             ("ide-frame.js", include_str!("../web/ide-frame.js")),
             ("ide-visuals.js", include_str!("../web/ide-visuals.js")),
             ("login.html", include_str!("../web/login.html")),
+            ("mail.html", include_str!("../web/mail.html")),
             ("operate.js", include_str!("../web/operate.js")),
             ("eng-operate.js", include_str!("../web/eng-operate.js")),
             (
@@ -361,6 +389,7 @@ mod tests {
                 include_str!("../web/parameter-sets.html"),
             ),
             ("parameters.html", include_str!("../web/parameters.html")),
+            ("recipes.html", include_str!("../web/recipes.html")),
             ("rights.html", include_str!("../web/rights.html")),
             ("screenshot.js", include_str!("../web/screenshot.js")),
             ("screenshots.html", include_str!("../web/screenshots.html")),
@@ -369,6 +398,7 @@ mod tests {
             ("station.html", include_str!("../web/station.html")),
             ("station-pane.js", include_str!("../web/station-pane.js")),
             ("stations.html", include_str!("../web/stations.html")),
+            ("system.html", include_str!("../web/system.html")),
             ("users.html", include_str!("../web/users.html")),
             ("i18n.js", JS),
         ];

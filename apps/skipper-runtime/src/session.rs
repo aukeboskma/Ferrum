@@ -459,7 +459,8 @@ fn station(headers: &HeaderMap) -> Option<String> {
 }
 
 async fn login(State(st): State<St>, headers: HeaderMap, Json(req): Json<LoginReq>) -> Response {
-    let user = req.user.trim().to_string();
+    let typed = req.user.trim().to_string();
+    let user = crate::directory::count_as(&st, &typed);
     let client = station(&headers);
     if let Some(wait) = st.sessions.locked(&user) {
         st.audit
@@ -475,18 +476,30 @@ async fn login(State(st): State<St>, headers: HeaderMap, Json(req): Json<LoginRe
         )
             .into_response();
     }
-    let Some(role) = st.auth.verify(&user, &req.password) else {
-        st.sessions.failed(&user);
-        st.audit
-            .record(
-                AuditEvent::new(Category::Security, "login", user.clone())
-                    .details(json!({ "client": client }))
-                    .failed("wrong user name or password"),
-            )
-            .await;
-        return (StatusCode::UNAUTHORIZED, Json(json!({ "error": "wrong" }))).into_response();
+    let checked = crate::directory::verify(&st, &typed, &req.password).await;
+    let (name, role) = match checked {
+        Ok(x) => x,
+        Err(why) => {
+            use crate::directory::Fail;
+            if why == Fail::Wrong {
+                st.sessions.failed(&user);
+            }
+            st.audit
+                .record(
+                    AuditEvent::new(Category::Security, "login", user.clone())
+                        .details(json!({ "client": client }))
+                        .failed(&why),
+                )
+                .await;
+            let status = match why {
+                Fail::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+                _ => StatusCode::UNAUTHORIZED,
+            };
+            return (status, Json(json!({ "error": why.code() }))).into_response();
+        }
     };
     st.sessions.succeeded(&user);
+    let user = name;
     let token = st.sessions.create(&user, station(&headers)).await;
     st.audit
         .record(

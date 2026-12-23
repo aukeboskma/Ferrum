@@ -73,7 +73,7 @@
   <h1 style="white-space:nowrap"><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
   <span class="meta" id="meta" data-i18n="live.connecting">connecting…</span>
   <span class="spacer"></span>
-  <nav><button class="on" data-view="live" data-i18n="nav.live">Live</button><button data-view="objects" id="tab-objects" hidden data-i18n="nav.objects">Objects</button><button data-view="audit" id="tab-audit" hidden data-i18n="nav.audit">Audit</button><a href="/hmi" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.displays">Process displays</a><a href="/alarms" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.alarms">Alarms</a><a href="/batches" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.batches">Batches</a><a href="/trend" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.trend">Trend</a><a href="/screenshots" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="tab-eng" hidden style="padding:6px 10px; color:var(--accent); text-decoration:none" data-i18n="nav.engineering">Engineering</a></nav>
+  <nav><button class="on" data-view="live" data-i18n="nav.live">Live</button><button data-view="objects" id="tab-objects" hidden data-i18n="nav.objects">Objects</button><button data-view="audit" id="tab-audit" hidden data-i18n="nav.audit">Audit</button><a href="/hmi" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.displays">Process displays</a><a href="/alarms" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.alarms">Alarms</a><a href="/batches" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.batches">Batches</a><a href="/recipes" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.recipes">Recipes</a><a href="/trend" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.trend">Trend</a><a href="/screenshots" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="tab-eng" hidden style="padding:6px 10px; color:var(--accent); text-decoration:none" data-i18n="nav.engineering">Engineering</a></nav>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
 <main id="view-live">
@@ -100,7 +100,7 @@
   <section id="faceplate"><div class="pad muted" data-i18n="objects.pick">Pick an object in the tree.</div></section>
 </main>
 <main id="view-audit" hidden style="grid-template-columns:1fr">
-  <section><h2><span data-i18n="audit.title">Audit trail</span> <span class="muted" data-i18n="audit.last">(last 200)</span><button class="btn sec" id="audit-reload" style="margin-left:auto" data-i18n="common.refresh">Refresh</button></h2>
+  <section><h2><span data-i18n="audit.title">Audit trail</span> <span class="muted" data-i18n="audit.last">(last 200)</span><button class="btn sec" id="audit-reload" style="margin-left:auto" data-i18n="common.refresh">Refresh</button><button class="btn sec" id="audit-xlsx" data-i18n="export.excel">Excel</button></h2>
     <div class="scroll"><table><thead><tr><th data-i18n="audit.col.time">Time</th><th data-i18n="audit.col.user">User</th><th data-i18n="audit.col.category">Category</th><th data-i18n="audit.col.action">Action</th><th data-i18n="audit.col.object">Object</th><th data-i18n="audit.col.change">Old → new</th><th data-i18n="audit.col.outcome">Outcome</th><th data-i18n="audit.col.comment">Comment</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
   </section>
 </main>
@@ -118,6 +118,7 @@
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
 <script src="/session.js"></script>
+<script src="/export.js"></script>
 <script src="/operate.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -193,7 +194,8 @@ async function loadAudit() {
   const rows = await api('/api/audit?limit=200'); const b = $('#audit-rows'); b.textContent = '';
   for (const e of rows) {
     const tr = document.createElement('tr');
-    const ch = (e.old_value ?? e.new_value) !== undefined && (e.old_value !== null || e.new_value !== null) ? `${fmt(e.old_value)} → ${fmt(e.new_value)}${e.details?.command ? ` (${e.details.command})` : ''}` : '';
+    const val = v => v && typeof v === 'object' ? JSON.stringify(v).slice(0, 60) + '…' : fmt(v);
+    const ch = (e.old_value ?? e.new_value) !== undefined && (e.old_value !== null || e.new_value !== null) ? `${val(e.old_value)} → ${val(e.new_value)}${e.details?.command ? ` (${e.details.command})` : ''}` : '';
     tr.innerHTML = `<td>${I18n.dateTime(e.ts)}</td><td>${esc(e.user)}</td><td>${esc(e.category)}</td><td>${esc(e.action)}</td><td>${esc(e.object)}</td><td>${esc(ch)}</td><td class="${e.outcome === 'success' ? 'q-good' : 'q-bad'}">${esc(e.outcome)}</td><td class="muted">${esc(e.comment)}</td>`;
     b.appendChild(tr);
   }
@@ -314,6 +316,7 @@ async function start() {
   } catch (e) { $('#meta').textContent = T('common.error', { msg: e.message }); setTimeout(start, 5000); }
 }
 $('#filter').oninput = render; $('#range').onchange = trend; $('#audit-reload').onclick = loadAudit;
+$('#audit-xlsx').onclick = () => SkipperExport.period('audit');
 $('#tree-filter').oninput = renderTree;
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
 setInterval(() => { if (selected) trend(); }, 30000);

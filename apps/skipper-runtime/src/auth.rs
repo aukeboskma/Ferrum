@@ -69,6 +69,8 @@ pub struct Authenticator {
     users: Vec<User>,
     /// From the configuration database (enabled users only).
     db_users: RwLock<Vec<User>>,
+    /// Windows accounts that logged in, see [`crate::directory`].
+    pub directory: crate::directory::Directory,
     /// Verified `Authorization` header values, so Argon2 runs once per user and session.
     cache: Mutex<HashMap<String, (String, Role, Instant)>>,
 }
@@ -80,6 +82,7 @@ impl Authenticator {
         Self {
             users,
             db_users: RwLock::new(Vec::new()),
+            directory: Default::default(),
             cache: Mutex::new(HashMap::new()),
         }
     }
@@ -130,7 +133,17 @@ impl Authenticator {
                 }
             }
         }
+        for (n, m) in self.directory.members() {
+            if !out.iter().any(|(o, _)| *o == n) {
+                out.push((n, m.role));
+            }
+        }
         out
+    }
+
+    /// Whether this is a user of Skipper itself, not a Windows account.
+    pub fn is_own(&self, name: &str) -> bool {
+        self.find(name).is_some()
     }
 
     /// Look a user up: TOML accounts first, then the database.
@@ -147,10 +160,14 @@ impl Authenticator {
     /// Current role of a user (who must still exist and be enabled). Sessions
     /// carry only the name, so a changed role or a disabled account counts at once.
     pub fn role_of(&self, name: &str) -> Option<Role> {
-        self.find(name).map(|u| u.role)
+        match self.find(name) {
+            Some(u) => Some(u.role),
+            None => self.directory.role_of(name),
+        }
     }
 
-    /// Check a password without touching the login cache (password change, re-authentication).
+    /// Check the password of a user of Skipper itself. For a login or a confirmation use
+    /// [`crate::directory::verify`], which knows the Windows accounts too.
     pub fn verify(&self, name: &str, password: &str) -> Option<Role> {
         let user = self.find(name)?;
         let parsed = PasswordHash::new(&user.password_hash).ok()?;

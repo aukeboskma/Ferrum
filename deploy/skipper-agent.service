@@ -1,0 +1,22 @@
+# systemd unit for skipper-agent: machine figures and services of this VM for the central
+# system monitoring. skipper-node writes /etc/skipper/agent.toml and enables it on every VM.
+[Unit]
+Description=Skipper agent (system monitoring of this VM)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=skipper
+ExecStart=/usr/local/bin/skipper-agent --config /etc/skipper/agent.toml
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# The spool for events while the monitoring database is away.
+StateDirectory=skipper-agent
+
+[Install]
+WantedBy=multi-user.target

@@ -6,6 +6,8 @@
 //! skipper-dwh status                    # watermarks and row counts
 //! skipper-dwh kind 'FT%.FT.PV' flow     # set the kind of matching tags
 //! skipper-sim --list-tags | skipper-dwh kinds -   # kinds from a "name<TAB>kind" list
+//! skipper-dwh --config '…' --node A,B run       # kinds, units and equipment from the model
+//! skipper-dwh shift set night 22:00 06:00 --days 1-5
 //! ```
 
 use anyhow::{bail, Context, Result};
@@ -13,6 +15,9 @@ use chrono::Utc;
 use clap::{Parser, Subcommand};
 use skipper_dwh::{set_kind, LoadConfig, Loader, KINDS};
 use std::io::BufRead;
+
+mod model;
+mod shifts;
 use std::time::Duration;
 use tracing::{info, warn};
 
@@ -35,6 +40,20 @@ struct Args {
     /// At most this many hours per run.
     #[arg(long, default_value_t = 24, global = true)]
     max_hours: usize,
+    /// Configuration database: take kinds, units and equipment from the deployed model.
+    #[arg(long, env = "SKIPPER_CONFIG_DB", global = true, default_value = "")]
+    config: String,
+    /// Runtime node(s) whose deployment is the model, comma separated.
+    #[arg(long, env = "SKIPPER_DWH_NODE", global = true, default_value = "")]
+    node: String,
+    /// The plant's time zone, for dates, weeks and shifts.
+    #[arg(
+        long,
+        env = "SKIPPER_DWH_TIMEZONE",
+        global = true,
+        default_value = "Europe/Amsterdam"
+    )]
+    timezone: String,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -51,7 +70,8 @@ enum Cmd {
     Once,
     /// Watermarks and row counts.
     Status,
-    /// Set the kind (analog, flow, counter, digital, state, identity) of tags matching a LIKE pattern.
+    /// Set the kind (analog, flow, counter, digital, state, identity; `auto` = from the
+    /// model again) of tags matching a LIKE pattern.
     Kind {
         pattern: String,
         kind: String,
@@ -64,6 +84,11 @@ enum Cmd {
     },
     /// Set kinds from a file (or `-` for stdin) with lines `name<TAB>kind`.
     Kinds { file: String },
+    /// Shifts (in local time).
+    Shift {
+        #[command(subcommand)]
+        cmd: shifts::ShiftCmd,
+    },
 }
 
 #[tokio::main]
@@ -78,8 +103,12 @@ async fn main() -> Result<()> {
     if args.dwh.is_empty() {
         bail!("no data warehouse database: use --dwh or SKIPPER_DWH_DB");
     }
-    let cfg = loader_cfg(&args);
+    let cfg = loader_cfg(&args)?;
     match args.cmd {
+        Cmd::Shift { ref cmd } => {
+            let mut dwh = dwh(&args.dwh).await?;
+            shifts::run(&mut dwh, cmd, cfg.timezone).await?;
+        }
         Cmd::Kind {
             pattern,
             kind,
@@ -142,6 +171,9 @@ async fn main() -> Result<()> {
                 "dim_batch",
                 "fact_step",
                 "fact_step_tag",
+                "dim_equipment",
+                "fact_alarm",
+                "dim_time",
             ] {
                 let n: i64 = dwh
                     .query_one(&format!("SELECT count(*) FROM {table}"), &[])
@@ -160,6 +192,9 @@ async fn main() -> Result<()> {
                 bail!("another skipper-dwh is loading; try again later");
             }
             let mut loader = loader(&args, cfg).await?;
+            if let Some(mut m) = model_source(&args).await? {
+                m.refresh(&mut loader).await?;
+            }
             loop {
                 let rep = loader.run_once(Utc::now()).await?;
                 println!("{rep:?}");
@@ -185,14 +220,21 @@ async fn main() -> Result<()> {
             }
             info!("active");
             let mut loader = loader(&args, cfg).await?;
+            let mut models = model_source(&args).await?;
             loop {
+                if let Some(m) = models.as_mut() {
+                    if let Err(e) = m.refresh(&mut loader).await {
+                        warn!(error = %e, "could not apply the deployed model");
+                    }
+                }
                 match loader.run_once(Utc::now()).await {
                     Ok(rep) if rep.hours_behind > 0 && rep.hours > 0 => continue,
                     Ok(_) => {}
                     Err(e) => {
                         warn!(error = %e, "run failed; reconnecting");
                         tokio::time::sleep(Duration::from_secs(interval)).await;
-                        loader = self::loader(&args, loader_cfg(&args)).await?;
+                        loader = self::loader(&args, loader_cfg(&args)?).await?;
+                        models = model_source(&args).await?;
                         continue;
                     }
                 }
@@ -206,17 +248,33 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-fn loader_cfg(args: &Args) -> LoadConfig {
-    LoadConfig {
+fn loader_cfg(args: &Args) -> Result<LoadConfig> {
+    Ok(LoadConfig {
         lag: chrono::Duration::seconds(args.lag_s),
         max_hold: chrono::Duration::seconds(args.max_hold_s),
         max_hours_per_run: args.max_hours,
+        timezone: args
+            .timezone
+            .parse()
+            .map_err(|e| anyhow::anyhow!("time zone `{}`: {e}", args.timezone))?,
+    })
+}
+
+async fn model_source(args: &Args) -> Result<Option<model::ModelSource>> {
+    if args.config.is_empty() {
+        return Ok(None);
     }
+    Ok(Some(
+        model::ModelSource::connect(&args.config, &args.node).await?,
+    ))
 }
 
 fn check_kind(kind: &str) -> Result<()> {
-    if !KINDS.contains(&kind) {
-        bail!("unknown kind `{kind}`; use one of {}", KINDS.join(", "));
+    if !KINDS.contains(&kind) && kind != "auto" {
+        bail!(
+            "unknown kind `{kind}`; use one of {} or auto",
+            KINDS.join(", ")
+        );
     }
     Ok(())
 }

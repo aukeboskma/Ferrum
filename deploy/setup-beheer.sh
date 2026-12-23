@@ -16,7 +16,12 @@ USER_HOME="$(getent passwd "$USER_NAME" | cut -d: -f6)"
 
 say "1. Pakketten"
 export DEBIAN_FRONTEND=noninteractive
-apt-get -q -y -o DPkg::Lock::Timeout=300 update
+# A new Ubuntu may be fetching its own updates, and the timeout does not cover that lock.
+for ((try = 1; ; try++)); do
+    apt-get -q -y -o DPkg::Lock::Timeout=300 update && break
+    ((try < 12)) || die "apt-get update lukt niet; heeft deze VM internet?"
+    sleep 10
+done
 apt-get -q -y -o DPkg::Lock::Timeout=300 install build-essential pkg-config git curl ca-certificates python3 openssh-client
 
 say "2. Skipper bouwen (de eerste keer duurt dit een tijd)"
@@ -51,5 +56,6 @@ say "Klaar"
 if [[ "$(skipper-fleet list 2>/dev/null)" == *'(oud)'* ]]; then
     echo "Zet het nieuwe pakket op alle VM's met:  sudo skipper-fleet update"
 else
-    echo "Verder met de VM's: zie docs/beheer-vm.md. Alle opdrachten: skipper-fleet --help"
+    echo "Maak de andere VM's met: sudo skipper-fleet create   (zie docs/beheer-vm.md)."
+    echo "Alle opdrachten: skipper-fleet --help"
 fi

@@ -9,12 +9,13 @@ use tokio_postgres::Client;
 use tracing::info;
 
 /// Version of the `rpt` views (SemVer). Raise it when a view changes.
-pub const RPT_VERSION: &str = "1.0.0";
+pub const RPT_VERSION: &str = "1.1.0";
 
 /// Ordered migrations. Never edit one that has shipped; add a new one.
-const MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    r#"
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
+        1,
+        r#"
     CREATE TABLE load_state (
         source     text PRIMARY KEY,
         watermark  timestamptz,
@@ -115,7 +116,97 @@ const MIGRATIONS: &[(i32, &str)] = &[(
     );
     COMMENT ON TABLE fact_step_tag IS 'Time-weighted aggregates of the unit''s fact tags over one step of a batch';
     "#,
-)];
+    ),
+    (2, MIGRATION_2),
+];
+
+/// Phase 2: model context, equipment, alarms, time and shifts.
+const MIGRATION_2: &str = r#"
+    ALTER TABLE dim_tag
+        ADD COLUMN kind_source text NOT NULL DEFAULT 'default'
+            CHECK (kind_source IN ('model', 'manual', 'default')),
+        ADD COLUMN unit_name text;
+    -- Kinds that differ from the default for the data type were set by hand in phase 1.
+    UPDATE dim_tag SET kind_source = 'manual'
+     WHERE kind <> CASE WHEN data_type = 'BOOL' THEN 'digital'
+                        WHEN data_type IN ('STRING', 'CHAR') THEN 'identity' ELSE 'analog' END;
+    CREATE INDEX dim_tag_unit ON dim_tag (unit_name);
+    CREATE INDEX dim_tag_name ON dim_tag (tag_name);
+    COMMENT ON COLUMN dim_tag.kind_source IS
+        'model: role of the attribute in the deployed model; manual: set with skipper-dwh kind; default: by data type';
+    COMMENT ON COLUMN dim_tag.unit_name IS 'Nearest ISA-88 unit above the tag''s object in the model';
+
+    CREATE TABLE model_tag (
+        tag_name  text PRIMARY KEY,
+        kind      text,
+        unit_name text
+    );
+    COMMENT ON TABLE model_tag IS 'Kind and unit of each tag of the deployed model (replaced on every deployment)';
+
+    CREATE TABLE dim_equipment (
+        equipment_key bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        name          text NOT NULL,
+        template      text NOT NULL,
+        level         text NOT NULL,
+        parent        text,
+        area          text,
+        process_cell  text,
+        unit          text,
+        version       text NOT NULL,
+        valid_from    timestamptz NOT NULL,
+        valid_to      timestamptz
+    );
+    CREATE UNIQUE INDEX dim_equipment_current ON dim_equipment (name) WHERE valid_to IS NULL;
+    COMMENT ON TABLE dim_equipment IS
+        'ISA-95 equipment hierarchy, one row per instance version (slowly changing dimension type 2)';
+
+    CREATE TABLE fact_alarm (
+        occurrence_id bigint PRIMARY KEY,
+        tag_key       integer REFERENCES dim_tag,
+        tag           text NOT NULL,
+        alarm         text NOT NULL,
+        priority      smallint NOT NULL,
+        message       text NOT NULL,
+        unit_name     text,
+        raised_at     timestamptz NOT NULL,
+        cleared_at    timestamptz,
+        acked_at      timestamptz,
+        acked_by      text,
+        ended_at      timestamptz,
+        active_s      real,
+        unacked_s     real,
+        shared_ack    boolean NOT NULL DEFAULT false,
+        shelved       boolean NOT NULL DEFAULT false,
+        chattering    boolean NOT NULL DEFAULT false,
+        batch_key     bigint REFERENCES dim_batch
+    );
+    CREATE INDEX fact_alarm_raised ON fact_alarm (raised_at);
+    CREATE INDEX fact_alarm_open ON fact_alarm (occurrence_id) WHERE ended_at IS NULL;
+    COMMENT ON TABLE fact_alarm IS 'One row per alarm occurrence (alarm_occurrence in the history database); priority 1 = most urgent .. 999';
+
+    CREATE TABLE shift_def (
+        name       text NOT NULL,
+        start_time time NOT NULL,
+        end_time   time NOT NULL,
+        weekdays   smallint[] NOT NULL,
+        valid_from timestamptz NOT NULL,
+        valid_to   timestamptz
+    );
+    CREATE UNIQUE INDEX shift_def_current ON shift_def (name) WHERE valid_to IS NULL;
+    COMMENT ON TABLE shift_def IS 'Shifts in local time; weekdays (1 = Monday) on which the shift starts';
+
+    CREATE TABLE dim_time (
+        hour        timestamptz PRIMARY KEY,
+        date        date NOT NULL,
+        iso_year    integer NOT NULL,
+        iso_week    integer NOT NULL,
+        month       integer NOT NULL,
+        weekday     integer NOT NULL,
+        hour_of_day integer NOT NULL,
+        shift       text
+    );
+    COMMENT ON TABLE dim_time IS 'One row per loaded hour; date, week and hour in the plant''s time zone';
+"#;
 
 /// Report views, replaced on every start (they hold no data).
 const VIEWS: &str = r#"
@@ -127,8 +218,11 @@ const VIEWS: &str = r#"
            CASE WHEN t.kind = 'flow' THEN f.tw_sum / 3600 END AS volume,
            CASE WHEN t.kind = 'counter' THEN f.increase END AS increase,
            CASE WHEN t.kind = 'digital' THEN f.tw_sum / 3600 END AS on_hours,
-           CASE WHEN t.kind = 'digital' THEN f.transitions END AS switchings
-      FROM fact_tag_1h f JOIN dim_tag t USING (tag_key);
+           CASE WHEN t.kind = 'digital' THEN f.transitions END AS switchings,
+           t.unit_name, e.area, e.process_cell, d.date, d.iso_week, d.shift
+      FROM fact_tag_1h f JOIN dim_tag t USING (tag_key)
+      LEFT JOIN dim_equipment e ON e.name = t.object_name AND e.valid_to IS NULL
+      LEFT JOIN dim_time d ON d.hour = f.bucket;
 
     CREATE OR REPLACE VIEW rpt.tag_minute AS
     SELECT t.tag_name, t.object_name, t.attribute, t.eng_unit, t.kind, f.bucket AS minute,
@@ -180,6 +274,54 @@ const VIEWS: &str = r#"
            bool_or(status = 'running') AS running, sum(holds) AS holds
       FROM dim_batch WHERE work_id IS NOT NULL
      GROUP BY work_id;
+
+    CREATE OR REPLACE VIEW rpt.equipment AS
+    SELECT name, template, level, parent, area, process_cell, unit, version, valid_from
+      FROM dim_equipment WHERE valid_to IS NULL;
+
+    CREATE OR REPLACE VIEW rpt.alarm AS
+    SELECT a.occurrence_id, a.tag, a.alarm, a.priority, a.message, a.unit_name AS unit,
+           e.area, e.process_cell, a.raised_at, a.cleared_at, a.acked_at, a.acked_by, a.ended_at,
+           a.active_s, a.unacked_s, a.shared_ack, a.shelved, a.chattering,
+           b.batch_id, b.work_id, b.product, d.date, d.iso_week, d.shift
+      FROM fact_alarm a
+      LEFT JOIN dim_batch b USING (batch_key)
+      LEFT JOIN dim_equipment e ON e.name = a.unit_name AND e.valid_to IS NULL
+      LEFT JOIN dim_time d ON d.hour = date_trunc('hour', a.raised_at, 'UTC');
+
+    -- ISA-18.2 per hour and unit: alarms in, the busiest fixed 10-minute window, alarms
+    -- still in the list at the end of the hour, chattering ones and the time to acknowledge.
+    CREATE OR REPLACE VIEW rpt.alarm_kpi_hour AS
+    WITH units AS (SELECT DISTINCT coalesce(unit_name, '') AS unit FROM fact_alarm),
+    raised AS (
+        SELECT date_trunc('hour', raised_at, 'UTC') AS hour, coalesce(unit_name, '') AS unit,
+               count(*) AS n, count(*) FILTER (WHERE chattering) AS chattering,
+               avg(unacked_s) AS avg_unacked_s
+          FROM fact_alarm GROUP BY 1, 2),
+    windows AS (
+        SELECT date_trunc('hour', w, 'UTC') AS hour, unit, max(n) AS peak
+          FROM (SELECT to_timestamp(floor(extract(epoch FROM raised_at) / 600) * 600) AS w,
+                       coalesce(unit_name, '') AS unit, count(*) AS n
+                  FROM fact_alarm GROUP BY 1, 2) x
+         GROUP BY 1, 2)
+    SELECT t.hour, nullif(u.unit, '') AS unit, coalesce(r.n, 0) AS raised,
+           coalesce(w.peak, 0) AS peak_10min,
+           (SELECT count(*) FROM fact_alarm a
+             WHERE coalesce(a.unit_name, '') = u.unit AND a.raised_at < t.hour + interval '1 hour'
+               AND (a.ended_at IS NULL OR a.ended_at >= t.hour + interval '1 hour')) AS standing,
+           coalesce(r.chattering, 0) AS chattering, r.avg_unacked_s,
+           t.date, t.iso_week, t.shift
+      FROM dim_time t CROSS JOIN units u
+      LEFT JOIN raised r ON r.hour = t.hour AND r.unit = u.unit
+      LEFT JOIN windows w ON w.hour = t.hour AND w.unit = u.unit;
+
+    -- A batch counts in the shift in which it started.
+    CREATE OR REPLACE VIEW rpt.batch_shift AS
+    SELECT b.product, d.date, d.iso_week, d.shift, count(*) AS batches,
+           count(*) FILTER (WHERE b.status = 'done') AS done,
+           sum(extract(epoch FROM b.end_ts - b.start_ts)) / 3600 AS hours
+      FROM dim_batch b JOIN dim_time d ON d.hour = date_trunc('hour', b.start_ts, 'UTC')
+     GROUP BY b.product, d.date, d.iso_week, d.shift;
 "#;
 
 /// Create or upgrade the schema and (re)create the report views.

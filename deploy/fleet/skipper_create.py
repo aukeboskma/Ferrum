@@ -1,0 +1,249 @@
+"""`skipper-fleet create`: makes VMs with Ubuntu on a Proxmox server and adds them to the list.
+
+The work on the Proxmox server is in deploy/proxmox/skipper-vm.sh, which this sends over SSH.
+Nothing stays behind there but the VMs and the Ubuntu image, and the password of Proxmox is
+only asked, never stored.
+"""
+
+import ipaddress
+import shlex
+import socket
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+SCRIPT = Path("/usr/share/skipper/skipper-vm.sh")
+PREPARE = Path("/usr/share/skipper/prepare-template.sh")
+# Cores, memory (MB) and disk (GB): enough for a test. More memory or disk goes in Proxmox.
+SIZES = {
+    "db": (2, 3072, 100),
+    "conf": (2, 2048, 20),
+    "hist": (2, 3072, 100),
+    "plc-sim": (1, 1024, 15),
+    "plc": (2, 1536, 20),
+    "scherm": (2, 1536, 20),
+    "dwh": (2, 2048, 40),
+}
+# Two servers of a pair never on the same Proxmox server.
+SETS = [
+    ("Testopstelling, eerste Proxmox-server", ["conf-1", "hist-1", "plc-1a", "plc-2a", "scherm-1"]),
+    ("Testopstelling, tweede Proxmox-server", ["plc-sim", "plc-1b", "plc-2b"]),
+]
+
+
+def role_of(name):
+    """conf-1 is conf, plc-1a is plc, plc-sim is plc-sim."""
+    for role in sorted(SIZES, key=len, reverse=True):
+        if name == role or name.startswith(role + "-"):
+            return role
+    return None
+
+
+def parse_facts(text):
+    facts = {"storage": [], "bridge": [], "name": set(), "inuse": set(), "gateway": "", "dns": ""}
+    for line in text.splitlines():
+        key, _, value = line.partition("=")
+        if key == "storage":
+            name, free = value.rsplit(" ", 1)
+            facts["storage"].append((name, int(free)))
+        elif key == "bridge":
+            name, _, address = value.partition(" ")
+            facts["bridge"].append((name, address))
+        elif key in ("name", "inuse"):
+            facts[key].add(value)
+        elif key in ("memory", "cores"):
+            facts[key] = int(value)
+        else:
+            facts[key] = value
+    return facts
+
+
+def ask(text, default=""):
+    return input(f"{text} [{default}]: " if default else f"{text}: ").strip() or default
+
+
+def choose(text, options):
+    """Index of the choice."""
+    if len(options) == 1:
+        return 0
+    print(text)
+    for i, o in enumerate(options, 1):
+        print(f"  {i}) {o}")
+    while True:
+        v = ask("Nummer", "1")
+        if v.isdigit() and 1 <= int(v) <= len(options):
+            return int(v) - 1
+
+
+def addresses_from(first, count):
+    start = ipaddress.IPv4Address(first)
+    return [str(start + i) for i in range(count)]
+
+
+def pick(fl, fleet, args):
+    """Names with their sizes, from the command line or from a menu."""
+    if args.names:
+        names = args.names
+    else:
+        i = choose("Wat wil je maken?", [f"{t}: {', '.join(n)}" for t, n in SETS] + ["Zelf kiezen"])
+        if i < len(SETS):
+            names = [n for n in SETS[i][1] if n not in fleet["vms"]]
+            if not names:
+                raise fl.Failed("die VM's staan allemaal al in de lijst")
+        else:
+            print("Het begin van een naam bepaalt de functie: " + ", ".join(SIZES))
+            names = ask("Namen, met spaties ertussen, bijvoorbeeld plc-3a scherm-2").split()
+    vms = {}
+    for n in names:
+        role = role_of(n)
+        if role is None:
+            raise fl.Failed(f"{n}: begin de naam met de functie: {', '.join(SIZES)}")
+        vms[n] = [role, *SIZES[role]]
+    if not vms:
+        raise fl.Failed("geen namen gegeven")
+    return vms
+
+
+class Proxmox:
+    """One SSH connection to root on a Proxmox server; the password is asked once."""
+
+    def __init__(self, fl, address, directory):
+        self.fl, self.address = fl, address
+        self.options = [
+            *fl.ssh_options(), "-o", "ControlMaster=auto", "-o", f"ControlPath={directory}/c", "-o", "ControlPersist=yes",
+            f"root@{address}",
+        ]  # fmt: skip
+        self.script = SCRIPT.read_text()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        subprocess.run(["ssh", "-O", "exit", *self.options], capture_output=True)
+
+    def run(self, *args, data=""):
+        command = " ".join(shlex.quote(a) for a in ("bash", "-c", self.script, "skipper-vm", *args))
+        r = subprocess.run(["ssh", *self.options, command], input=data, text=True, stdout=subprocess.PIPE)
+        if r.returncode == 255:
+            raise self.fl.Failed(f"kan niet inloggen op {self.address} als root; klopt het adres van Proxmox?")
+        if r.returncode:
+            raise self.fl.Failed(f"mislukt op Proxmox-server {self.address}; zie de melding hierboven")
+        return r.stdout
+
+
+def own_address(host):
+    """The address of this VM on the way to the Proxmox server; sends nothing."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect((host, 22))
+        return s.getsockname()[0]
+
+
+def next_address(fleet, own):
+    """After the highest one in the list, counting this VM."""
+    return str(max(ipaddress.IPv4Address(a) for a in [own, *(vm["address"] for vm in fleet["vms"].values())]) + 1)
+
+
+def warnings(fleet, host, vms, facts, storage):
+    out = []
+    memory = sum(v[2] for v in vms.values())
+    if memory > facts["memory"]:
+        out.append(f"samen {memory} MB geheugen, en er is nu {facts['memory']} MB vrij")
+    disk = sum(v[3] for v in vms.values())
+    if disk > storage[1]:
+        out.append(f"de schijven kunnen samen {disk} GB worden, en {storage[0]} heeft {storage[1]} GB vrij")
+    here = set(vms) | {n for n, vm in fleet["vms"].items() if vm.get("host") == host}
+    for n in sorted(here):
+        if role_of(n) == "plc" and n.endswith("a") and n[:-1] + "b" in here:
+            out.append(f"{n} en {n[:-1]}b staan dan op dezelfde Proxmox-server en vallen samen uit")
+    return out
+
+
+def create(fl, fleet, args):
+    host = fl.valid_address(args.host or ask("Adres van de Proxmox-server"))
+    vms = pick(fl, fleet, args)
+    first = fl.valid_address(args.first or ask(
+        f"Eerste vrije adres voor de VM's (er zijn er {len(vms)} op een rij nodig)", next_address(fleet, own_address(host))))  # fmt: skip
+    where = dict(zip(vms, addresses_from(first, len(vms))))
+    for n, (role, *_) in vms.items():
+        fl.check_new(fleet, n, role, where[n])
+    # The path of the control socket has to be short.
+    with tempfile.TemporaryDirectory(prefix="fvm", dir="/run") as d, Proxmox(fl, host, d) as pve:
+        print(f"Inloggen op Proxmox-server {host} als root:", flush=True)
+        facts = parse_facts(pve.run("facts", *where.values()))
+        plan = settle(fl, facts, where)
+        show(fleet, host, vms, facts, where, plan)
+        if ask("Typ ja om deze VM's te maken").lower() != "ja":
+            raise fl.Failed("niets gedaan")
+        key = Path(f"{fl.KEY}.pub").read_text()
+        for n, (role, cores, memory, disk) in vms.items():
+            fl.say(n)
+            pve.run("make", n, str(cores), str(memory), str(disk), f"{where[n]}/{plan['prefix']}", plan["gateway"],
+                    plan["dns"], plan["storage"][0], plan["bridge"], fl.USER, data=key)  # fmt: skip
+            # In the list at once: when something goes wrong later, the VM is there.
+            fleet["vms"][n] = {"role": role, "address": where[n], "host": host, "fresh": True}
+            fl.save(fleet)
+            fl.forget_key(where[n])
+    finish(fl, fleet)
+    fl.say("Klaar")
+    print("Nog VM's op een andere Proxmox-server? Geef dan opnieuw: sudo skipper-fleet create")
+    print("Staat alles er? Richt ze dan in met: sudo skipper-fleet apply")
+
+
+def settle(fl, facts, where):
+    """Storage and network on this Proxmox server."""
+    if facts["inuse"]:
+        raise fl.Failed(f"al in gebruik: {', '.join(sorted(facts['inuse']))}; kies een ander eerste adres")
+    if clash := facts["name"] & set(where):
+        raise fl.Failed(f"op Proxmox bestaat al een VM met deze naam: {', '.join(sorted(clash))}")
+    if not facts["storage"] or not facts["bridge"]:
+        raise fl.Failed("Proxmox heeft geen opslag voor VM-schijven of geen netwerkbrug (vmbr0)")
+    storages = facts["storage"]
+    storage = storages[choose("Op welke opslag?", [f"{s} ({free} GB vrij)" for s, free in storages])]
+    bridge, own = facts["bridge"][choose("Op welk netwerk?", [" ".join(b).strip() for b in facts["bridge"]])]
+    prefix = own.partition("/")[2] or "24"
+    gateway = facts["gateway"]
+    network = ipaddress.IPv4Network(f"{own or gateway + '/24'}", strict=False) if own or gateway else None
+    if not gateway or network is None or ipaddress.IPv4Address(gateway) not in network:
+        gateway = fl.valid_address(ask("Adres van je router"))
+    outside = [a for a in where.values() if network and ipaddress.IPv4Address(a) not in network]
+    if outside:
+        raise fl.Failed(f"{', '.join(outside)} hoort niet bij het netwerk van {bridge} ({network})")
+    return {"storage": storage, "bridge": bridge, "prefix": prefix, "gateway": gateway, "dns": facts["dns"] or gateway}
+
+
+def show(fleet, host, vms, facts, where, plan):
+    print(f"\nNieuw op Proxmox-server {host}, opslag {plan['storage'][0]}, netwerk {plan['bridge']},"
+          f" router {plan['gateway']}, DNS {plan['dns']}:\n")  # fmt: skip
+    for n, (_, cores, memory, disk) in vms.items():
+        print(f"  {n:10} {where[n]:15} {cores} cores  {memory:5} MB  {disk:4} GB")
+    print("\nBestaande VM's blijven zoals ze zijn.")
+    for w in warnings(fleet, host, vms, facts, plan["storage"]):
+        print(f"LET OP: {w}")
+
+
+def finish(fl, fleet):
+    """What still has to be done on new VMs. Also after an interruption, by `apply`."""
+    fl.say("Ubuntu start en werkt zichzelf bij (een paar minuten)")
+    key = Path(f"{fl.KEY}.pub").read_text().strip()
+    for n, vm in fleet["vms"].items():
+        if vm.get("fresh"):
+            prepare(fl, n, vm["address"], key)
+            del vm["fresh"]
+            fl.save(fleet)
+            print(f"{n} is klaar", flush=True)
+
+
+def prepare(fl, name, address, key):
+    """Wait until Ubuntu is there, then close it for everything but this VM."""
+    end = time.monotonic() + 900
+    while fl.remote(address, "true", quiet=True, check=False).returncode:
+        if time.monotonic() > end:
+            raise fl.Failed(f"{name} antwoordt niet op {address}; kijk in Proxmox bij Console wat er staat")
+        time.sleep(3)
+    fl.remote(address, "cloud-init status --wait", quiet=True, check=False)
+    command = f"bash -s -- {shlex.quote(key)}" + ' "${SSH_CLIENT%% *}" vm'
+    r = fl.remote(address, command, data=PREPARE.read_bytes(), quiet=True, check=False)
+    if r.returncode:
+        print((r.stdout + r.stderr).decode(errors="replace")[-3000:])
+        raise fl.Failed(f"{name} is nog niet klaar; los de melding hierboven op en geef: sudo skipper-fleet apply")

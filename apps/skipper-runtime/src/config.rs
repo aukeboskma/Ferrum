@@ -36,6 +36,8 @@ pub struct Config {
     pub environments: crate::environments::EnvironmentsConfig,
     /// Publish values and alarms to an MQTT broker (unified namespace).
     pub mqtt: Option<skipper_mqtt::MqttConfig>,
+    /// Central system monitoring: events with their cause and health to `skipper_monitor`.
+    pub monitor: Option<crate::monitor::MonitorConfig>,
     /// Local storage of this node (store-and-forward).
     #[serde(default)]
     pub storage: StorageConfig,

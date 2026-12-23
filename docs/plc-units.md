@@ -106,7 +106,8 @@ skipper step7 --symbols PLC1.ASC --parameters parameters.json --device PLC1 \
 
 `PV300621` in `Valve_Par_300-302` becomes object `PV300621_Par` of template
 `TP_Valve_Par`, `TA100100_Par` keeps its name. Counters are left out and all attributes
-are read-only. Add `--area` for a parent object that exists in Skipper, and `--address` to
+are read-only, except those of the recipes: a [recipe](recipes.md) can be put there in a
+simulation environment. Add `--area` for a parent object that exists in Skipper, and `--address` to
 write the PLC as well.
 
 Give `--units` in the same command to put the parameters under their device in the tree:

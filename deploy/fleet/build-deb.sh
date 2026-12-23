@@ -8,7 +8,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO"
 CARGO="${CARGO:-cargo}"
 if [[ -z "${SKIP_BUILD:-}" ]]; then
-    "$CARGO" build --locked --release -p skipper-cli -p skipper-runtime -p skipper-s7-cli -p skipper-dwh-cli
+    "$CARGO" build --locked --release -p skipper-agent -p skipper-cli -p skipper-runtime -p skipper-s7-cli -p skipper-dwh-cli
     "$CARGO" build --locked --release -p skipper-runtime --example units_demo_plc
 fi
 # Higher for every commit, so an update is always newer: 0.1.0+r412.gabcdef0
@@ -18,13 +18,14 @@ ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
 chmod 755 "$ROOT"
 install -d "$ROOT"/{DEBIAN,usr/bin,usr/lib/systemd/system,usr/share/skipper}
-for b in skipper skipper-runtime skipper-s7 skipper-dwh; do install -m 755 "target/release/$b" "$ROOT/usr/bin/"; done
+for b in skipper skipper-agent skipper-runtime skipper-s7 skipper-dwh; do install -m 755 "target/release/$b" "$ROOT/usr/bin/"; done
 install -m 755 target/release/examples/units_demo_plc "$ROOT/usr/bin/skipper-demo-plc"
 install -m 755 deploy/fleet/skipper-node deploy/fleet/skipper-fleet "$ROOT/usr/bin/"
 install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/prepare-template.sh "$ROOT/usr/share/skipper/"
+install -m 644 deploy/fleet/skipper_create.py deploy/proxmox/skipper-vm.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/examples/redundancy-test.json "$ROOT/usr/share/skipper/"
-for u in skipper-runtime.service skipper-dwh.service skipper-test-plc@.service; do
+for u in skipper-agent.service skipper-runtime.service skipper-dwh.service skipper-test-plc@.service; do
     sed -e 's|/usr/local/bin/|/usr/bin/|' -e 's|/etc/skipper/test-plc.json|/usr/share/skipper/redundancy-test.json|' \
         -e 's|/etc/skipper/runtime.env|/etc/skipper/skipper.env|' "deploy/$u" > "$ROOT/usr/lib/systemd/system/$u"
     chmod 644 "$ROOT/usr/lib/systemd/system/$u"

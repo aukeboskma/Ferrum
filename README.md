@@ -44,7 +44,9 @@ modules instead of loose tag lists.
 - **Audit trail** in a separate database: append-only and protected with a hash chain.
   Old and new value, user and comment for every operator action.
 - **Data warehouse** with time-weighted hourly and minute values, batches, steps and a
-  KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC.
+  KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC. Kinds and
+  units come from the deployed model; ISA-95 equipment with history, alarm KPIs after
+  ISA-18.2 and shifts ([docs](docs/datawarehouse.md)).
 - **Plant simulator** (a dairy plant with a pasteuriser and fermentation tanks) to fill a
   historian with realistic data for testing and demos.
 
@@ -79,6 +81,8 @@ modules instead of loose tag lists.
   acknowledgement and an alarm journal. A banner on every operator screen, an alarm page with
   filters, counts per area and history, and shelving with a reason and an end time. See
   [docs/alarms.md](docs/alarms.md).
+- **E-mail about alarms:** rules on a screen say who gets which alarms, by priority, object and
+  hours, and after a switchover nothing is mailed twice ([docs](docs/mail.md)).
 - **Environments:** fully separate installations on one server (production, test, simulation), each with its own process and databases; a simulation never reaches a PLC ([docs](docs/omgevingen.md)).
 - **Heavy load in a simulation:** one switch makes every value of every simulated PLC change with each scan, and shows what the server, the database and each core do ([docs](docs/performance.md)).
 - **Operating with rights:** commands with a right per function, a confirmation, password or second person for critical ones, and simulation-only commands that the runtime refuses for a real PLC ([docs](docs/operating.md)).
@@ -91,8 +95,14 @@ modules instead of loose tag lists.
   ([docs](docs/parameters.md)).
 - **Change sets for parameters:** up to 50 settings in one go, with a preview, limits per
   parameter, and every write read back ([docs](docs/parameter-sets.md)).
+- **Recipe management** (ISA-88): master recipes per unit with parameters, limits and a
+  procedure. Versions are approved by a second person and then fixed, taken over from the PLC
+  and compared with it all the time ([docs](docs/recipes.md)).
 - **Diagnostics page:** scan times per PLC, queues of the historian, MQTT and browser
   traffic ([docs](docs/diagnostics.md)).
+- **System monitoring:** CPU per core, memory, disks and services of every VM on one page,
+  and every switch-over, period of buffering, lost PLC connection and script error with its
+  cause in plain words, such as the line a script hung on ([docs](docs/systeembewaking.md)).
 - **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
   and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
   strips and pens shifted back in time to compare with yesterday or last week. The same
@@ -103,6 +113,7 @@ modules instead of loose tag lists.
 - **Batch report** per batch: steps with times, holds, alarms, operator actions, notes and
   trends, on screen and as a PDF/A file for the archive
   ([docs/batch-report.md](docs/batch-report.md)).
+- **Export to Excel** of trends, alarms, batches and the audit trail ([docs](docs/excel.md)).
 - **Process displays** with layers, faceplates and a library of over 100 SVG symbols, in block or ISA-101 style
   ([docs/symbolen.md](docs/symbolen.md), Dutch): an editor for displays,
   symbols and faceplates (per template, with ISA-88 phase commands), each versioned with
@@ -126,6 +137,8 @@ modules instead of loose tag lists.
   screen. Sessions survive a failover and a restart, wrong passwords lock the account for a
   few minutes, and every login and logout goes to the audit trail. Scripts keep using HTTP
   Basic auth.
+- **Windows accounts:** log in with the Windows name and password; groups in Active Directory
+  decide the role ([docs](docs/windows-accounts.md)).
 - **User management in the browser:** accounts and roles in the configuration database,
   every change in the audit trail, emergency accounts in the configuration file for when the
   database is down.

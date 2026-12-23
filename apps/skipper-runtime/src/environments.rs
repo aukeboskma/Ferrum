@@ -320,6 +320,11 @@ impl Environments {
         self.own.id.as_deref()
     }
 
+    /// Name of this environment as the screens show it.
+    pub fn name(&self) -> String {
+        self.name_kind().0
+    }
+
     fn name_kind(&self) -> (String, Option<EnvKind>) {
         let m = self.main.read().map(|m| m.clone()).unwrap_or_default();
         (

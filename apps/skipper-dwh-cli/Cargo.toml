@@ -14,9 +14,12 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 chrono.workspace = true
+chrono-tz = "0.10"
 clap = { workspace = true, features = ["env"] }
+skipper-config.workspace = true
 skipper-dwh.workspace = true
 skipper-historian.workspace = true
+skipper-model.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

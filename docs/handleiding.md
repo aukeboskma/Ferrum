@@ -23,8 +23,10 @@ bevat de code.
 | `crates/skipper-config` | Configuratiedatabase: elke wijziging een nieuwe versie, deployments, "wat draait waar" |
 | `crates/skipper-events` | Batch-events (ISA-88) in de historian-database, afgeleid uit workid, batchid, product en stap per unit |
 | `crates/skipper-dwh`    | Datawarehouse: tijdgewogen uur- en minuutwaarden, batches, stappen en KPI-basis in een apart sterschema |
+| `crates/skipper-monitor` | Systeembewaking: gebeurtenissen met hun oorzaak, gezondheid per proces en machinecijfers in een aparte database `skipper_monitor` |
 | `crates/skipper-mqtt`   | MQTT-publisher: waarden en alarmen in een unified namespace met ISA-95-topics, TLS, alleen bij wijziging |
 | `crates/skipper-sim`    | Gesimuleerde zuivelinstallatie (pasteur, twee fermentatietanks) met batches, stappen en deadband |
+| `apps/skipper-agent`    | Agent op elke VM: CPU per core, geheugen, schijven, netwerk en de services van de rol ([systeembewaking.md](systeembewaking.md)) |
 | `apps/skipper-cli`      | Engineering-CLI `skipper`: importeren, series aanmaken, valideren, deployen, historie |
 | `apps/skipper-s7-cli`   | Commandoregeltool `skipper-s7` om de driver tegen een PLC te testen      |
 | `apps/skipper-runtime`  | Runtime-node: PLC's → historian, bedien-API (REST/WebSocket) en HTML5-bedienscherm, audit |
@@ -187,6 +189,11 @@ nieuw wachtwoord werkt direct.
 De gebruikers in `[[api.user]]` blijven bestaan als **noodaccounts**: ze werken ook als
 de configuratiedatabase niet bereikbaar is. De pagina toont ze, maar je wijzigt ze
 alleen in `runtime.toml`. Houd er minstens één engineer-noodaccount in.
+
+### Inloggen met Windows-accounts
+
+Op `/directory` koppel je groepen in Active Directory aan een rol. Gebruikers loggen dan in
+met hun Windows-naam en -wachtwoord. Zie [windows-accounts.md](windows-accounts.md) (Engels).
 
 ### Inloggen en uitloggen
 
@@ -580,15 +587,18 @@ Een script start op een interval of als een attribuut van de eigen instantie ver
 
 - `me.Attr` leest, `me.Attr = waarde` schrijft een attribuut van de eigen instantie;
   `tag("X.Y")` en `write("X.Y", waarde)` werken op elke tag. `state` is een dict dat
-  tussen runs bewaard blijft, `log(...)` schrijft naar het runtime-log. `math` en `time`
-  zijn al geïmporteerd.
+  tussen runs bewaard blijft, `log(...)` schrijft naar het runtime-log. `warn(...)` en
+  `error(...)` geven een melding op de pagina *Systeem* met de naam van het script. `math`
+  en `time` zijn al geïmporteerd.
 - De scripts draaien in een apart Python-proces (de *script host*) dat de runtime beheert.
   Een script dat crasht of vastloopt kan de runtime dus niet meenemen. Overschrijdt een
   run zijn `timeout_ms` (standaard 1000), dan wordt het proces herstart en dat script
   uitgezet tot de volgende deploy. De andere scripts lopen door.
 - Schrijven gaat via dezelfde weg als het bedienscherm. Mislukte writes, scriptfouten
-  en herstarts komen in de audit trail (categorie `script`). Een fout die bij elke run
-  terugkomt wordt één keer gelogd, niet elke seconde.
+  en herstarts komen in de audit trail (categorie `script`). Op de pagina *Systeem* staat
+  elke scriptfout met de tekst van de foute regel, wat de run startte en de templateversie;
+  bij een time-out ook de regel waarop het script bleef hangen
+  ([systeembewaking.md](systeembewaking.md)). Een fout die terugkomt wordt per uur geteld.
 - Alleen de actieve node draait scripts; bij overname start de stand-by ze. `state` begint
   dan leeg.
 - `GET /api/scripts` toont per script de trigger, het aantal runs en fouten, de laatste
@@ -697,7 +707,10 @@ afgeleid uit de contexttags die de PLC per unit bijhoudt: workid (werkorder, ISA
 batchid (ISA-88), product en stapnummer. Het datawarehouse maakt daar `dim_batch` en
 `fact_step` van, en berekent per afgeronde stap de tijdgewogen waarden van de
 feit-tags van die unit (`fact_step_tag`). Tags horen bij een unit via hun naam
-(`FT01.TT.PV` hoort bij unit `FT01`).
+(`FT01.TT.PV` hoort bij unit `FT01`), of via het model als dat gekoppeld is.
+
+Soort en unit uit het model, de ISA-95-apparatuur, alarmcijfers en ploegen staan in
+[datawarehouse.md](datawarehouse.md).
 
 **Rapporten.** De views in schema `rpt` zijn het vaste contract voor Power BI, Excel en
 de schermen (versie in `COMMENT ON SCHEMA rpt`): `rpt.tag_hour`, `rpt.tag_minute`,
