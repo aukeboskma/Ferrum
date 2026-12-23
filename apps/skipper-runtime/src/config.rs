@@ -142,6 +142,10 @@ pub struct Redundancy {
     /// Lease time: the standby takes over this long after the active node stops renewing.
     #[serde(default = "default_ttl")]
     pub ttl_ms: u64,
+    /// `address:port` of the three votes (etcd) that decide who is active. Without them the
+    /// configuration database decides, and nobody reads while that is away.
+    #[serde(default)]
+    pub votes: Vec<String>,
 }
 
 fn default_ttl() -> u64 {

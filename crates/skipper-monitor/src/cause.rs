@@ -8,7 +8,9 @@
 pub fn classify(error: &str) -> &'static str {
     let e = error.to_ascii_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| e.contains(w));
-    if has(&[
+    if has(&["the votes do not answer"]) {
+        "votes"
+    } else if has(&[
         "password authentication failed",
         "no pg_hba.conf entry",
         "role \"",
@@ -62,6 +64,7 @@ pub fn classify(error: &str) -> &'static str {
 /// What to check first, in English, for the message in the journal.
 pub fn advice(cause: &str) -> &'static str {
     match cause {
+        "votes" => "at least two of the three votes must run and be reachable from here",
         "login" => "check the database password and pg_hba.conf",
         "disk_full" => "free disk space on the database server",
         "db_restart" => "the database is restarting or read-only; wait or check its server",
@@ -106,6 +109,10 @@ mod tests {
         assert_eq!(
             classify("connect failed: error connecting to server"),
             "unreachable"
+        );
+        assert_eq!(
+            classify("the votes do not answer: 192.0.2.1:2379: Connection refused"),
+            "votes"
         );
         assert_eq!(classify("something else"), "unknown");
     }

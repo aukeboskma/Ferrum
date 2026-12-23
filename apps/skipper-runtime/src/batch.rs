@@ -13,7 +13,7 @@ use skipper_events::tracker::{UnitContext, UnitTracker};
 use skipper_events::BatchEvent;
 use skipper_model::runtime::BatchUnit;
 use skipper_s7::TagUpdate;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -23,6 +23,8 @@ use tracing::{info, warn};
 pub const SOURCE: &str = "plc-tag";
 /// Events kept in memory while the database is unreachable.
 const MAX_PENDING: usize = 20_000;
+/// How long to wait for the database at the start before going on without the open batches.
+const RESUME_WAIT: Duration = Duration::from_secs(120);
 
 struct Unit {
     tracker: UnitTracker,
@@ -148,28 +150,38 @@ pub fn spawn(units: Vec<BatchUnit>, conn: String, mut rx: mpsc::Receiver<Arc<Vec
     }
     tokio::spawn(async move {
         let mut tracker = Tracker::new(&units);
+        let watched: HashSet<Arc<str>> = tracker.index.keys().cloned().collect();
         let mut db: Option<tokio_postgres::Client> = None;
         let mut pending: VecDeque<BatchEvent> = VecDeque::new();
-        // Resume open batches before the first update.
-        match connect(&conn).await {
-            Ok(c) => {
-                match skipper_events::store::open_batches(&c, &tracker.unit_names(), SOURCE).await {
-                    Ok(open) => {
-                        info!(
-                            units = units.len(),
-                            open = open.len(),
-                            "batch tracking started"
-                        );
-                        tracker.resume(&open);
-                    }
-                    Err(e) => warn!(error = %e, "could not read open batches"),
+        // Resume open batches before the first update. At a switch-over the database may be
+        // switching too: keep the updates until it is back.
+        let mut waiting: VecDeque<Arc<Vec<TagUpdate>>> = VecDeque::new();
+        let limit = tokio::time::Instant::now() + RESUME_WAIT;
+        let mut again = tokio::time::interval(Duration::from_secs(2));
+        again.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut ended = false;
+        while db.is_none() && !ended && tokio::time::Instant::now() < limit {
+            again.tick().await;
+            let attempt = resume(&conn, &mut tracker);
+            tokio::pin!(attempt);
+            db = loop {
+                tokio::select! {
+                    r = &mut attempt => break r,
+                    m = rx.recv(), if !ended => match m {
+                        Some(b) if b.iter().any(|u| watched.contains(&u.tag)) => waiting.push_back(b),
+                        Some(_) => {}
+                        None => ended = true,
+                    },
                 }
-                db = Some(c);
-            }
-            Err(e) => {
-                warn!(error = %e, "batch events: history database unavailable; open batches not resumed")
-            }
+            };
         }
+        if db.is_none() {
+            warn!("batch events: open batches not resumed");
+        }
+        for batch in waiting {
+            pending.extend(tracker.apply(&batch));
+        }
+        flush(&conn, &mut db, &mut pending).await;
         let mut retry = tokio::time::interval(Duration::from_secs(5));
         loop {
             tokio::select! {
@@ -194,8 +206,30 @@ pub fn spawn(units: Vec<BatchUnit>, conn: String, mut rx: mpsc::Receiver<Arc<Vec
     });
 }
 
+/// Read the open batches back; `None` when the database cannot be reached.
+async fn resume(conn: &str, tracker: &mut Tracker) -> Option<tokio_postgres::Client> {
+    let c = match connect(conn).await {
+        Ok(c) => c,
+        Err(e) => {
+            warn!(error = %e, "batch events: history database unavailable");
+            return None;
+        }
+    };
+    match skipper_events::store::open_batches(&c, &tracker.unit_names(), SOURCE).await {
+        Ok(open) => {
+            info!(open = open.len(), "batch tracking started");
+            tracker.resume(&open);
+            Some(c)
+        }
+        Err(e) => {
+            warn!(error = %e, "could not read open batches");
+            None
+        }
+    }
+}
+
 async fn connect(conn: &str) -> Result<tokio_postgres::Client, tokio_postgres::Error> {
-    let (mut c, connection) = tokio_postgres::connect(conn, tokio_postgres::NoTls).await?;
+    let (mut c, connection) = skipper_pg::connect(conn).await?;
     tokio::spawn(async move {
         if let Err(e) = connection.await {
             warn!(error = %e, "batch event connection closed");

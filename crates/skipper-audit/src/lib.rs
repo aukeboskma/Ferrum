@@ -254,8 +254,7 @@ impl AuditLog {
         let mut g = self.client.lock().await;
         if g.as_ref().is_none_or(|c| c.is_closed()) {
             *g = None;
-            let (mut client, connection) =
-                tokio_postgres::connect(&self.conn, tokio_postgres::NoTls).await?;
+            let (mut client, connection) = skipper_pg::connect(&self.conn).await?;
             tokio::spawn(async move {
                 if let Err(e) = connection.await {
                     tracing::warn!(error = %e, "audit database connection closed");

@@ -17,6 +17,7 @@ SCRIPT = Path("/usr/share/skipper/skipper-vm.sh")
 PREPARE = Path("/usr/share/skipper/prepare-template.sh")
 # Cores, memory (MB) and disk (GB): enough for a test. More memory or disk goes in Proxmox.
 SIZES = {
+    "stem": (1, 1024, 15),
     "db": (2, 3072, 100),
     "conf": (2, 2048, 20),
     "hist": (2, 3072, 100),
@@ -155,8 +156,10 @@ def warnings(fleet, host, vms, facts, storage):
         out.append(f"de schijven kunnen samen {disk} GB worden, en {storage[0]} heeft {storage[1]} GB vrij")
     here = set(vms) | {n for n, vm in fleet["vms"].items() if vm.get("host") == host}
     for n in sorted(here):
-        if role_of(n) in ("plc", "script") and n.endswith("a") and n[:-1] + "b" in here:
+        if role_of(n) in ("plc", "script", "conf", "hist", "db") and n.endswith("a") and n[:-1] + "b" in here:
             out.append(f"{n} en {n[:-1]}b staan dan op dezelfde Proxmox-server en vallen samen uit")
+        if role_of(n) == "stem" and (votes := [x for x in sorted(here) if role_of(x) in ("conf", "db")]):
+            out.append(f"{n} en {votes[0]} staan dan op dezelfde Proxmox-server; valt die uit, dan stopt het lezen van de PLC's")
     return out
 
 

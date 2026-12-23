@@ -36,6 +36,7 @@ De oorzaak wordt vastgesteld waar de kennis is, niet achteraf uit logtekst gerad
 |---|---|
 | Omschakeling naar de reserve | de andere server verlengde zijn lease niet meer (en hoe lang geleden), of hij stopte netjes, of het is de eerste start |
 | Fencing (server stopt zelf met lezen) | geen antwoord van de configuratiedatabase binnen de tijd: verbinding geweigerd, time-out, verbroken, inloggen geweigerd, database start opnieuw |
+| Fencing met drie stemmen, zie [databases-dubbel.md](databases-dubbel.md) | minder dan twee van de drie stemmen bereikbaar |
 | Lease-verlenging traag | voorbode van fencing: de configuratiedatabase antwoordt traag |
 | Historian buffert | waarom de historian-database niet bereikbaar is; daarna duur en aantal gebufferde samples, en wanneer alles is nagestuurd. Waarschuwing bij 50 % en 80 % volle buffer |
 | PLC-verbinding weg of terug | geweigerd, time-out, netwerk; bij terugkomst hoe lang hij weg was |

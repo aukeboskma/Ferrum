@@ -33,6 +33,7 @@ scripts = true
 [redundancy]             # weglaten bij één scriptserver
 group = "script-1"
 node_id = "script-1a"    # op de andere script-1b
+# votes = [...]          # dezelfde als bij de PLC-servers, als die er zijn
 ```
 
 De scriptserver zoekt de PLC-servers zelf op, net als een [schermserver](schermserver.md), en moet
@@ -81,7 +82,8 @@ Gemeten met twee paren PLC-servers en één paar scriptservers op één machine,
 | Actieve scriptserver abrupt uit | Ongeveer 3,6 s | Hoogstens één run dubbel |
 | Actieve scriptserver loopt vast en komt terug | 3,2 tot 4,1 s | Hoogstens één run dubbel; de oude schrijft niets meer |
 | Actieve PLC-server van een paar | 2,8 s, alleen de scripts die op zijn tags wachten | Volledig, geen valse starts |
-| Configuratiedatabase 8 s weg | 7 tot 8 s, net als het lezen van PLC's | Volledig |
+| Configuratiedatabase weg, met [drie stemmen](databases-dubbel.md) | Niet | Volledig |
+| Configuratiedatabase 8 s weg, zonder stemmen | 7 tot 8 s, net als het lezen van PLC's | Volledig |
 | Historian weg | Niet | Wordt opgeslagen zodra hij terug is |
 | Historian weg én daarna de scriptserver | Ongeveer 4 s | Terug naar het moment dat de historian uitviel |
 
@@ -94,7 +96,8 @@ wanneer de PLC-servers de scripts draaien. Zie [systeembewaking.md](systeembewak
 
 ## Nooit dubbel
 
-- Binnen het paar beslist hetzelfde slot als bij de PLC-servers. Een scriptserver die zijn slot
+- Binnen het paar beslist hetzelfde als bij de PLC-servers: de configuratiedatabase, of de
+  [drie stemmen](databases-dubbel.md) als die er zijn. Een scriptserver die zijn slot
   kwijt is, kan meteen niets meer schrijven.
 - Een PLC-server die zijn scripts zelf nog draait, weigert opdrachten van scripts van een
   scriptserver.
@@ -103,4 +106,3 @@ wanneer de PLC-servers de scripts draaien. Zie [systeembewaking.md](systeembewak
 ## Wat nog niet kan
 
 - Meer dan één paar scriptservers.
-- Scripts laten doorlopen als de configuratiedatabase weg is.

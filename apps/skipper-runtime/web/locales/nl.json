@@ -2689,6 +2689,7 @@
       "too_many_connections": "de database heeft geen vrije verbindingen meer.",
       "unreachable": "de databaseserver is niet bereikbaar: die draait niet, of het netwerk ligt eruit.",
       "unknown": "niet herkend; zie de details.",
+      "votes": "er draaien er te weinig: van de drie stemmen moeten er twee bereikbaar zijn.",
       "watchdog": "het programma reageerde niet meer (watchdog).",
       "write": "het schrijven is geweigerd."
     },

@@ -3526,6 +3526,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "skipper-pg",
  "thiserror 2.0.21",
  "tokio",
  "tokio-postgres",
@@ -3590,6 +3591,7 @@ dependencies = [
  "serde_json",
  "skipper-core",
  "skipper-model",
+ "skipper-pg",
  "thiserror 2.0.21",
  "tokio",
  "tokio-postgres",
@@ -3675,6 +3677,7 @@ dependencies = [
  "serde",
  "serde_json",
  "skipper-core",
+ "skipper-pg",
  "skipper-spool",
  "thiserror 2.0.21",
  "tokio",
@@ -3701,6 +3704,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "skipper-pg",
  "skipper-spool",
  "tokio",
  "tokio-postgres",
@@ -3725,6 +3729,15 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "skipper-pg"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "tokio",
+ "tokio-postgres",
 ]
 
 [[package]]
@@ -3762,6 +3775,7 @@ dependencies = [
  "skipper-model",
  "skipper-monitor",
  "skipper-mqtt",
+ "skipper-pg",
  "skipper-s7",
  "skipper-spool",
  "skipper-step7",

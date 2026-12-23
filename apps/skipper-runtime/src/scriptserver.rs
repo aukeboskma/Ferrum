@@ -7,7 +7,8 @@
 //!
 //! Two servers must never run the same script:
 //!
-//! * within a pair the lease in the configuration database decides, as for PLC servers. A
+//! * within a pair the lease decides, in the configuration database or with three votes
+//!   ([`crate::votes`]), as for PLC servers. A
 //!   server that could not renew it in time refuses the writes of its own scripts at once
 //!   ([`ScriptServer::holds`]), also when the scripts themselves still have to stop;
 //! * after a deployment that moves the scripts it waits until no node reports scripts of its
@@ -19,6 +20,7 @@ use crate::config::{expand_env, Config};
 use crate::link::screen::Screen;
 use crate::monitor::{self, LeaseWatch};
 use crate::scripts::{self, ScriptEvent, ScriptHost};
+use crate::votes::{Keeper, Look, Pair};
 use crate::Audit;
 use anyhow::{Context, Result};
 use skipper_audit::{AuditEvent, Category};
@@ -122,7 +124,9 @@ pub async fn start(
     let lease = match &cfg.redundancy {
         Some(r) => Some(Lease {
             // Its own connection: reading a deployment must not hold up the lease.
-            store: ConfigStore::connect(&expand_env(&db.conn)?).await?,
+            store: Arc::new(ConfigStore::connect(&expand_env(&db.conn)?).await?),
+            votes: r.votes.clone(),
+            keeper: None,
             group: r.group.clone(),
             ttl: Duration::from_millis(r.ttl_ms.max(500)),
             server: own.clone(),
@@ -150,22 +154,70 @@ pub async fn start(
 }
 
 struct Lease {
-    store: ConfigStore,
+    store: Arc<ConfigStore>,
+    /// Three votes that decide instead of the configuration database, when there are any.
+    votes: Vec<String>,
+    /// Asks the votes, as long as this server wants to be active.
+    keeper: Option<Arc<Keeper>>,
     group: String,
     ttl: Duration,
     server: Arc<ScriptServer>,
 }
 
 impl Lease {
+    /// How often to look; a lease that is not renewed ends this much earlier.
+    fn every(&self) -> Duration {
+        // The keeper renews by itself: this is only a look at the result.
+        self.ttl / if self.votes.is_empty() { 5 } else { 20 }
+    }
+
+    async fn ask(&mut self) -> Look {
+        if !self.votes.is_empty() {
+            let keeper = self.keeper.get_or_insert_with(|| {
+                let pair = Pair {
+                    group: self.group.clone(),
+                    me: self.server.name.clone(),
+                    ttl: self.ttl,
+                };
+                Keeper::spawn(self.votes.clone(), pair, self.store.clone())
+            });
+            return keeper.renewed();
+        }
+        // Counting from before the request keeps this on the safe side.
+        let since = Instant::now();
+        let renew = self
+            .store
+            .lease_detail(&self.group, &self.server.name, self.ttl);
+        let outcome = match tokio::time::timeout(self.ttl / 5, renew).await {
+            Ok(r) => r.map_err(|e| e.to_string()),
+            Err(_) => Err("configuration database does not answer".into()),
+        };
+        Look {
+            since,
+            outcome,
+            took: Some(since.elapsed()),
+        }
+    }
+
+    /// Let the other server take over at once.
+    async fn give_up(&mut self, held: bool) {
+        self.server.hold(None);
+        if let Some(k) = self.keeper.take() {
+            k.release().await;
+        } else if held {
+            let release = self.store.release(&self.group, &self.server.name);
+            let _ = tokio::time::timeout(self.ttl, release).await;
+        }
+    }
+
     /// Renew while `wanted`; tells in `held` whether this is the active server. Ends when
     /// nobody listens any more.
-    async fn keep(self, mut wanted: watch::Receiver<bool>, held: watch::Sender<bool>) {
+    async fn keep(mut self, mut wanted: watch::Receiver<bool>, held: watch::Sender<bool>) {
         let me = self.server.name.clone();
-        let mut tick = tokio::time::interval(self.ttl / 5);
+        let mut tick = tokio::time::interval(self.every());
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut until = Instant::now();
         let mut renewed = Instant::now();
-        let mut last_error;
         let mut watch = LeaseWatch::new(&self.group, &me, self.ttl).for_scripts();
         loop {
             tokio::select! {
@@ -173,49 +225,43 @@ impl Lease {
                 r = wanted.changed() => if r.is_err() { break },
             }
             if !*wanted.borrow_and_update() {
-                if held.send_replace(false) {
-                    self.server.hold(None);
-                    let _ =
-                        tokio::time::timeout(self.ttl, self.store.release(&self.group, &me)).await;
-                }
+                let had = held.send_replace(false);
+                self.give_up(had).await;
                 continue;
             }
-            // Counting from before the request keeps this on the safe side.
-            let sent = Instant::now();
-            let renew = self.store.lease_detail(&self.group, &me, self.ttl);
-            match tokio::time::timeout(self.ttl / 5, renew).await {
-                Ok(Ok(d)) if d.held => {
-                    until = sent + self.ttl * 4 / 5;
-                    renewed = sent;
+            let look = self.ask().await;
+            if let Some(took) = look.took {
+                watch.record(took, look.outcome.as_ref().err().map(String::as_str));
+            }
+            let error = match look.outcome {
+                Ok(d) if d.held => {
+                    until = look.since + self.ttl * 4 / 5;
+                    renewed = look.since;
                     self.server.hold(Some(until));
-                    watch.record(sent.elapsed(), None);
                     if !held.send_replace(true) {
                         watch.became_active(&d);
                     }
                     continue;
                 }
-                Ok(Ok(d)) => {
+                Ok(d) => {
                     self.server.hold(None);
-                    watch.record(sent.elapsed(), None);
                     if held.send_replace(false) {
                         watch.became_standby(d.holder.as_deref());
                     }
                     continue;
                 }
-                Ok(Err(e)) => last_error = e.to_string(),
-                Err(_) => last_error = "configuration database does not answer".into(),
-            }
-            watch.record(sent.elapsed(), Some(&last_error));
-            if Instant::now() + self.ttl / 5 >= until && held.send_replace(false) {
+                Err(e) => e,
+            };
+            if Instant::now() + self.every() >= until && held.send_replace(false) {
                 self.server.hold(None);
-                watch.fenced(&last_error, renewed.elapsed());
+                watch.fenced(&error, renewed.elapsed());
             }
         }
-        if held.send_replace(false) {
-            self.server.hold(None);
+        let had = held.send_replace(false);
+        if had {
             watch.handed_over();
-            let _ = tokio::time::timeout(self.ttl, self.store.release(&self.group, &me)).await;
         }
+        self.give_up(had).await;
     }
 }
 
