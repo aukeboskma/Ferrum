@@ -1046,6 +1046,13 @@
     "display": "Process display",
     "down": "Down",
     "draft": "draft",
+    "draft_auto": {
+      "found": "Unsaved draft of {name} from {when}.",
+      "older": "It was based on v{version}.",
+      "restore": "Restore",
+      "discard": "Discard",
+      "restored": "Draft restored; save it to keep it."
+    },
     "draw": "Draw",
     "duplicate": "Duplicate",
     "eg_cond": "e.g. Mode == 1",

@@ -26,6 +26,7 @@
 //! | `GET /hmi`                | viewer   | Process display viewer                        |
 //! | `GET /hmi/nav.js`         | viewer   | Viewer navigation: area tabs, history, popups |
 //! | `GET /hmi/edit`           | engineer | Display, symbol and faceplate editor          |
+//! | `GET /hmi/edit-assist.js` | engineer | Editor guides while dragging, automatic draft |
 //! | `GET /hmi/edit-shell.js`  | engineer | Editor workbench: menus, toolbars, panels     |
 //! | `GET /hmi/edit-test.js`   | engineer | Editor test values (draw without a PLC)       |
 //! | `GET /hmi/expr.js`        | viewer   | Formulas in displays (conditions, values)     |
@@ -526,6 +527,7 @@ pub fn routes() -> Router<St> {
     Router::new()
         .route("/hmi", get(viewer))
         .route("/hmi/nav.js", get(nav_js))
+        .route("/hmi/edit-assist.js", get(editor_assist_js))
         .route("/hmi/edit-shell.js", get(editor_shell_js))
         .route("/hmi/edit-test.js", get(editor_test_js))
         .route("/hmi/edit", get(editor))
@@ -592,6 +594,17 @@ async fn editor(State(st): State<St>, headers: HeaderMap) -> Response {
         return r;
     }
     Html(include_str!("../web/hmi-edit.html")).into_response()
+}
+
+async fn editor_assist_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Engineer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-edit-assist.js"),
+    )
+        .into_response()
 }
 
 async fn editor_test_js(State(st): State<St>, headers: HeaderMap) -> Response {

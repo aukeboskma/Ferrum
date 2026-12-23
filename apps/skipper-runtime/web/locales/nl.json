@@ -1043,6 +1043,13 @@
     "display": "Procesbeeld",
     "down": "Omlaag",
     "draft": "concept",
+    "draft_auto": {
+      "found": "Niet-opgeslagen concept van {name} van {when}.",
+      "older": "Het was gebaseerd op v{version}.",
+      "restore": "Herstellen",
+      "discard": "Weggooien",
+      "restored": "Concept hersteld; sla het op om het te bewaren."
+    },
     "draw": "Tekenen",
     "duplicate": "Dupliceren",
     "eg_cond": "bv. Mode == 1",

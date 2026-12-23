@@ -186,6 +186,17 @@ doet bij een klep op storing of een tank op 80 %; leeg = de live waarde. Zonder 
 waarden gebruiken* tellen alleen je eigen waarden, zodat je zonder PLC test. Er gaat
 niets naar de PLC en de testwaarden worden niet opgeslagen.
 
+### Hulplijnen en concept
+
+Bij het slepen springt de selectie naar de linker-, midden- of rechterkant (en boven,
+midden, onder) van andere elementen en van het beeld; een rode stippellijn laat zien waar
+hij op uitlijnt. Houd **Ctrl** ingedrukt om vrij te slepen.
+
+Wat je nog niet hebt opgeslagen, bewaart de editor elke paar seconden als concept in de
+browser. Sluit je het tabblad of loopt de browser vast, dan zie je bij het openen van het
+beeld een gele balk met *Herstellen* of *Weggooien*. Opslaan ruimt het concept op. Het
+concept staat alleen in die browser op die pc.
+
 ### Xfers en de tank/lijn-matrix
 
 Een xfer is de koppeling tussen een tank en een lijn. De ingebouwde symbolen
