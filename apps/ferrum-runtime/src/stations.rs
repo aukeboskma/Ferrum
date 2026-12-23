@@ -126,6 +126,9 @@ struct Pane {
     /// Tabs to other displays.
     #[serde(default = "yes")]
     tabs: bool,
+    /// Screen layout (`/hmi/layout`) with the menu; absent: the standard one, empty: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    menu: Option<String>,
     /// Displays chosen here open in this pane: monitor and pane, both from 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     opens: Option<(usize, usize)>,
@@ -166,6 +169,9 @@ impl Setup {
             for (j, p) in s.panes.iter().enumerate() {
                 if p.display.len() > 200 {
                     return Err(format!("monitor {n}: display name too long"));
+                }
+                if p.menu.as_ref().is_some_and(|m| m.len() > 200) {
+                    return Err(format!("monitor {n}: layout name too long"));
                 }
                 let Some((m, k)) = p.opens else { continue };
                 let exists = self
@@ -493,6 +499,7 @@ async fn report(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -524,6 +531,22 @@ mod tests {
         )
         .is_err());
         assert!(setup(json!({ "screens": [{ "panes": [{ "show": "evil" }] }] })).is_err());
+    }
+
+    /// The standard layout, none and a chosen one stay apart.
+    #[test]
+    fn a_pane_keeps_its_screen_layout() {
+        for pane in [
+            json!({ "show": "display", "tabs": true }),
+            json!({ "show": "display", "tabs": true, "menu": "" }),
+            json!({ "show": "display", "tabs": true, "menu": "Control room" }),
+        ] {
+            let p: Pane = serde_json::from_value(pane.clone()).unwrap();
+            assert_eq!(serde_json::to_value(p).unwrap(), pane);
+        }
+        let long = "x".repeat(201);
+        let screens = json!([{ "panes": [{ "show": "display", "menu": long }] }]);
+        assert!(setup(json!({ "screens": screens })).is_err());
     }
 
     #[test]

@@ -102,7 +102,7 @@ function build() {
     const p = screen.panes[i] || { show: 'display', tabs: true };
     const f = document.createElement('iframe');
     f.dataset.ferrumPane = i + 1;
-    f.dataset.pane = JSON.stringify({ station: NAME, screen: SCREEN, pane: i + 1, tabs: p.tabs !== false, opens: p.opens || null });
+    f.dataset.pane = JSON.stringify({ station: NAME, screen: SCREEN, pane: i + 1, tabs: p.tabs !== false, menu: p.menu, opens: p.opens || null });
     f.title = T('station.show.' + p.show);
     f.src = PATHS[p.show] + (p.show === 'display' && p.display ? '?d=' + encodeURIComponent(p.display) : p.show === 'trend' && p.set ? '?set=' + p.set : '');
     const d = document.createElement('div'); d.className = 'pane'; d.append(f); box.append(d);

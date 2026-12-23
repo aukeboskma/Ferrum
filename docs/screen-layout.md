@@ -30,6 +30,10 @@ Open *Screen layout* (`/hmi/layout`, engineers) from the engineering screen, or 
 | Shows | the display in the area |
 | Process area | another display in the area while a display of that process area is open |
 
+On a workstation every pane can have another layout, or none: *Workstations*, field *Header and
+footer* (only released layouts are listed). If that layout is removed later, the pane shows the
+standard one.
+
 The areas keep their share of the screen at every resolution. The page shows the size left for
 the process displays, and a new display in the editor gets that size. An existing display of
 1920 × 1080 still fits, but smaller and with empty strips beside it.

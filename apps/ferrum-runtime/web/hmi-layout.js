@@ -39,12 +39,16 @@ window.FerrumLayout = (() => {
   // menu is not offered as a process display.
   async function load(docs) {
     const q = new URLSearchParams(location.search), want = q.get('layout');
-    // A pane of a workstation that keeps its display has no menu either.
-    const pane = window.frameElement?.dataset.pane;
-    if (pane && JSON.parse(pane).tabs === false) return docs;
+    // A pane of a workstation has its own choice: `menu` is a layout, empty for none. A pane
+    // that keeps its display has no menu either.
+    const pane = JSON.parse(window.frameElement?.dataset.pane || '{}');
+    if (!want && (pane.tabs === false || pane.menu === '')) return docs;
     const draft = !!want && info.can_engineer;
     try {
-      layout = want ? await load1('layout', want, draft) : await standard(docs);
+      layout = want ? await load1('layout', want, draft) : null;
+      // A chosen layout that is gone: the standard one.
+      if (!layout && pane.menu) layout = await load1('layout', pane.menu).catch(() => null);
+      layout ||= await standard(docs);
       if (!layout) return docs;
       const names = new Set(layout.areas.flatMap(a => [a.display, ...(a.by_area || []).map(r => r.display)]).filter(Boolean));
       // Also the submenus that a button of a menu puts in an area.

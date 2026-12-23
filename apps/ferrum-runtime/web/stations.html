@@ -87,7 +87,7 @@
 const $ = s => document.querySelector(s);
 const COUNT = { one: 1, columns: 2, rows: 2, large: 3, grid: 4 };
 const SHOW = ['display', 'alarms', 'trend', 'live'];
-let list = [], displays = [], trends = [], cur = null, draft = null, saved = '', sel = 0;
+let list = [], displays = [], layouts = [], trends = [], cur = null, draft = null, saved = '', sel = 0;
 
 async function api(path, opts) {
   const r = await fetch(path, opts), text = await r.text();
@@ -109,7 +109,7 @@ function fill() {
   // Every pane that the layout has, and no more; no links to panes that are gone.
   for (const s of draft.screens) { s.panes.length = Math.min(s.panes.length, COUNT[s.layout]); while (s.panes.length < COUNT[s.layout]) s.panes.push({ show: 'display', tabs: true }); }
   draft.screens.forEach((s, i) => s.panes.forEach((p, j) => {
-    if (p.show !== 'display') { delete p.opens; delete p.display; }
+    if (p.show !== 'display') { delete p.opens; delete p.display; delete p.menu; }
     if (p.show !== 'trend') delete p.set;
     if (p.opens && !targets(i, j).some(([v]) => v === p.opens.join('.'))) delete p.opens;
   }));
@@ -170,7 +170,8 @@ function renderMonitor() {
     ...(p.show !== 'display' ? [] : [
       field(T('station.display'), pick([['', T('station.start_display')], ...displays, ...(p.display && !displays.some(d => d[0] === p.display) ? [[p.display, p.display]] : [])], p.display || '', v => { if (v) p.display = v; else delete p.display; })),
       field(T('station.opens'), pick([['', T('station.opens_here')], ...targets(sel, j)], p.opens ? p.opens.join('.') : '', v => { if (v) p.opens = v.split('.').map(Number); else delete p.opens; })),
-      check(T('station.tabs'), p.tabs !== false, v => { p.tabs = v; })]))));
+      check(T('station.tabs'), p.tabs !== false, v => { p.tabs = v; if (!v) delete p.menu; }),
+      ...(p.tabs === false || !layouts.length && p.menu === undefined ? [] : [field(T('station.menu_layout'), pick([['*', T('station.menu_standard')], ['', T('station.menu_none')], ...[...new Set([...layouts, ...(p.menu ? [p.menu] : [])])].map(l => [l, l])], p.menu ?? '*', v => { if (v === '*') delete p.menu; else p.menu = v; }))])]))));
   box.replaceChildren(...rows);
 }
 
@@ -225,6 +226,7 @@ async function load(name) {
     $('#who').textContent = (await api('/api/info')).user;
     const l = await api('/api/hmi/list').catch(() => ({ docs: [] }));
     displays = l.docs.filter(d => d.kind === 'display' && d.released && !d.templates?.length).map(d => [d.name, I18n.text(d, 'title') || d.name]);
+    layouts = l.docs.filter(d => d.kind === 'layout' && d.released).map(d => d.name);
     // Only shared ones: whoever logs in must be able to open it.
     trends = (await api('/api/trend/sets').catch(() => [])).filter(t => t.shared && !t.definition?.group).map(t => [t.id, [t.folder, t.name].filter(Boolean).join(' / ')]);
     await load();
