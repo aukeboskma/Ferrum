@@ -14,9 +14,12 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 chrono.workspace = true
+chrono-tz = "0.10"
 clap = { workspace = true, features = ["env"] }
+ferrum-config.workspace = true
 ferrum-dwh.workspace = true
 ferrum-historian.workspace = true
+ferrum-model.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
