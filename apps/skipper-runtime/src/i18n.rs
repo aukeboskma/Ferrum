@@ -345,6 +345,7 @@ mod tests {
                 "environments.html",
                 include_str!("../web/environments.html"),
             ),
+            ("dashboard.html", include_str!("../web/dashboard.html")),
             ("diagnostics.html", include_str!("../web/diagnostics.html")),
             ("environment.js", include_str!("../web/environment.js")),
             ("trend.html", include_str!("../web/trend.html")),
@@ -411,6 +412,10 @@ mod tests {
             ("station-pane.js", include_str!("../web/station-pane.js")),
             ("stations.html", include_str!("../web/stations.html")),
             ("system.html", include_str!("../web/system.html")),
+            (
+                "system-visuals.js",
+                include_str!("../web/system-visuals.js"),
+            ),
             ("users.html", include_str!("../web/users.html")),
             ("i18n.js", JS),
         ];

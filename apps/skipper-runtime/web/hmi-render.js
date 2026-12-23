@@ -860,6 +860,7 @@ window.SkipperHMI = (() => {
       }
       case 'card': drawCard(e, outer, ctx); break;
       case 'alarm_areas': case 'alarm_line': case 'alarm_list': window.SkipperAlarmVisuals?.svgElement(e, g, ctx); break;
+      case 'system_nodes': case 'system_engines': window.SkipperSystemVisuals?.svgElement(e, g, ctx); break;
       case 'trend': window.SkipperTrend?.svgElement(e, g, ctx); if (!ctx.editor) outer.classList.add('hmi-click'); break;
       case 'bar': {
         const w = e.w || 16, h = e.h || 100, min = e.min ?? 0, max = e.max ?? 100;
@@ -954,7 +955,7 @@ window.SkipperHMI = (() => {
       map.set(id, n);
     }
     function place(e) {
-      if (!e || nodes.has(e.id) && window.SkipperAlarmVisuals?.keeps(e, ctx)) return;
+      if (!e || nodes.has(e.id) && (window.SkipperAlarmVisuals?.keeps(e, ctx) || window.SkipperSystemVisuals?.keeps(e, ctx))) return;
       const g = layerG.get(e.layer); if (!g) return;
       if (draw && nodes.has(e.id) && off(e.layer) && (!e.label?.layer || off(e.label.layer))) { stale.add(e.id); return; }
       put(nodes, g, e.id, drawElement(e, ctx));

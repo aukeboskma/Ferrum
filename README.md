@@ -106,6 +106,10 @@ modules instead of loose tag lists.
   and every switch-over, period of buffering, lost PLC connection and script error with its
   cause in plain words, such as the line a script hung on. Limits per VM are set on the page;
   system alarms go to the alarm list and by mail ([docs](docs/systeembewaking.md)).
+- **Dashboard of servers and engines:** every VM as a tile, and per engine (server pair) which
+  server is active, its PLCs, scan groups with real interval and cycle time, and the objects
+  in them. An engineer can force a switch-over to the standby. The same views are elements
+  for process displays ([docs](docs/dashboard.md)).
 - **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
   and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
   strips and pens shifted back in time to compare with yesterday or last week. The same

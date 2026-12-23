@@ -325,6 +325,7 @@ async fn main() -> Result<()> {
             }
         }
     };
+    monitor::engine::layout(&plan.drivers);
     let tag_count: usize = plan
         .drivers
         .iter()
@@ -655,6 +656,7 @@ async fn main() -> Result<()> {
                             info!(from = ?plan.deployment, to = ?p.deployment, "new deployment, nothing changes on this node");
                             p.withheld = std::mem::take(&mut plan.withheld);
                             plan = p;
+                            monitor::engine::layout(&plan.drivers);
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             if let Ok(mut o) = live.objects.write() {
                                 *o = plan.objects.clone();
@@ -671,6 +673,7 @@ async fn main() -> Result<()> {
                                 d.shutdown().await;
                             }
                             let before = std::mem::replace(&mut plan, p).withheld;
+                            monitor::engine::layout(&plan.drivers);
                             nodes::hand_over(&live, plan.share.as_ref());
                             if active {
                                 // Also lets go of the PLCs that moved to another node.
@@ -952,6 +955,7 @@ async fn shutdown_signal() {
                     _ = tokio::signal::ctrl_c() => {}
                     _ = term.recv() => {}
                     () = environments::manager_gone() => {}
+                    () = monitor::engine::hand_over_requested() => {}
                 }
             }
             Err(_) => {

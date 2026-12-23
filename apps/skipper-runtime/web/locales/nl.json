@@ -2898,6 +2898,79 @@
     "unavailable": "De bewakingsdatabase is niet uit te lezen: {why}",
     "updated": "bijgewerkt {time}"
   },
+  "sysv": {
+    "title": "Dashboard",
+    "vms": "Servers",
+    "engines": "Engines",
+    "engines_help": "Een engine is een serverpaar dat PLC's leest, of het paar dat de scripts draait. Open een PLC om de scangroepen en de objecten erin te zien. Een gedwongen omschakeling stopt de actieve server netjes; de reserve neemt over en de gestopte server komt terug als nieuwe reserve.",
+    "loading": "Laden…",
+    "unavailable": "Niet beschikbaar: {why}",
+    "no_nodes": "Er heeft nog geen server gemeld.",
+    "no_engines": "Er heeft nog geen engine gemeld.",
+    "cpu": "CPU",
+    "mem": "Geheugen",
+    "disk": "Schijf",
+    "services": "{up} van {expected} services draaien",
+    "engine": "engine: {role}",
+    "silent": "Geen melding sinds {age}",
+    "down": "{n} service(s) gestopt",
+    "kind": {
+      "plc": "PLC-engine",
+      "scripts": "Script-engine",
+      "screen": "Schermserver"
+    },
+    "role": {
+      "active": "actief",
+      "standby": "reserve",
+      "single": "enkel",
+      "gone": "meldt niet"
+    },
+    "no_active": "Geen actieve server!",
+    "no_standby": "Geen reserve: omschakelen kan nu niet",
+    "last": "Laatste omschakeling {when}: {what}",
+    "switch": "Omschakelen naar {to}",
+    "switch_sure": "Klik nogmaals om om te schakelen naar {to}",
+    "switch_tip": "{from} stopt netjes en {to} neemt over. Het lezen pauzeert een paar seconden.",
+    "cmd": {
+      "waiting": "Omschakeling gevraagd door {by}, wacht op de actieve server",
+      "taken": "Omschakeling gevraagd door {by}: {node} draagt over",
+      "handing_over": "Omschakeling gevraagd door {by}: {node} heeft overgedragen",
+      "no_active": "Omschakeling geweigerd: geen actieve server",
+      "no_standby": "Omschakeling geweigerd: geen reserve klaar",
+      "not_a_pair": "Omschakeling geweigerd: geen paar",
+      "expired": "Omschakeling niet op tijd uitgevoerd"
+    },
+    "refused": {
+      "no_active": "Geweigerd: er is geen actieve server",
+      "no_standby": "Geweigerd: er is geen reserve klaar om over te nemen",
+      "not_a_pair": "Geweigerd: deze engine is geen paar",
+      "busy": "Er is al om een omschakeling gevraagd",
+      "no_monitor": "Geweigerd: bewakingsdatabase niet ingesteld",
+      "other": "Geweigerd"
+    },
+    "not_read": "niet gelezen",
+    "plc_line": "{groups} scangroepen, {objects} objecten",
+    "overruns": "{n} keer te laat",
+    "no_groups": "Geen scangroepen.",
+    "scripts": "Scripts: {n}, {errors} met fouten",
+    "col": {
+      "group": "Scangroep",
+      "interval": "Interval",
+      "actual": "Werkelijk",
+      "cycle": "Cyclustijd",
+      "good": "Laatst goed",
+      "tags": "Tags",
+      "objects": "Objecten"
+    },
+    "el": {
+      "system_nodes": "Servers",
+      "system_engines": "Engines",
+      "node": "Server",
+      "node_help": "Leeg: alle servers.",
+      "group": "Engine",
+      "group_help": "Leeg: alle engines. De naam van het paar, bijv. pair1."
+    }
+  },
   "trend": {
     "add_analog_first": "Voeg eerst een analoge pen toe",
     "after_start": "+{dur} na start",
