@@ -107,7 +107,9 @@ impl<'a> AlarmScope<'a> {
             return true;
         }
         match self.share {
-            None => written_by.is_none_or(|n| n == self.node),
+            // From before the nodes were stored. A node without a deployment has nothing yet, so
+            // those are of another one.
+            None => written_by.map_or(!self.own.is_empty(), |n| n == self.node),
             Some(s) => {
                 !s.elsewhere.contains(tag) && written_by.map_or(s.default, |n| n == self.node)
             }
@@ -306,5 +308,8 @@ mod tests {
         assert!(!s.takes("Old.Level", None));
         share.default = true;
         assert!(scope(Some(&share), &[], &[]).takes("Old.Level", None));
+        // The only node cleans up; a new one that has no deployment yet does not.
+        assert!(scope(None, &["TA2.Level"], &[]).takes("Old.Level", None));
+        assert!(!scope(None, &[], &[]).takes("TA1.Level", None));
     }
 }

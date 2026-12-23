@@ -18,3 +18,7 @@
   van het meest urgente. De hele regel heeft de kleur van de prioriteit.
 - De boom op de alarmpagina toont de area's uit het objectmodel, met het gekozen gebied als titel.
 - In het Nederlands heet het *accepteren* in plaats van *bevestigen* van alarmen.
+
+### Opgelost
+- Een nieuwe server zonder deployment maakt de alarmlijst van de andere servers niet meer leeg
+  bij de eerste start na het bijwerken.
