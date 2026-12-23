@@ -79,6 +79,7 @@ modules instead of loose tag lists.
   [docs/alarms.md](docs/alarms.md).
 - **Environments:** fully separate installations on one server (production, test, simulation), each with its own process and databases; a simulation never reaches a PLC ([docs](docs/omgevingen.md)).
 - **Operating with rights:** commands with a right per function, a confirmation, password or second person for critical ones, and simulation-only commands that the runtime refuses for a real PLC ([docs](docs/operating.md)).
+- **Screen layout:** a fixed header, footer or side strip of your own size for a menu and submenu that you draw in the display editor. Only the middle changes when an operator navigates ([docs](docs/screen-layout.md)).
 - **Workstations with several monitors:** a small Windows client shows the web screens full screen on every monitor, at any resolution. An engineer sets up in the browser what each monitor shows and where a chosen display opens ([docs](docs/workstations.md)).
 - **Development environment** (`/ide`): templates and visuals in your own folders, objects by model, deployment and derivation, and every editor in a tab ([docs](docs/ontwikkelomgeving.md)).
 - **Daily parameter backup:** settings read from the PLC every day, with a table of what

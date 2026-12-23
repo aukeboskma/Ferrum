@@ -76,6 +76,7 @@
     return { prio, unacked };
   }
   const PRIO = { 1: '#d4202a', 2: '#e8780c', 3: '#e6c700', 4: '#2f6fb5' };
+  window.FerrumNav = { meta, alarmOf, PRIO };
   const marked = []; // [button, displays]
   function mark(btn, names) {
     marked.push([btn, names]); remark(btn, names);
@@ -124,10 +125,11 @@
       bar.append(row2);
     }
     pickedArea = null;
+    FerrumLayout.marks();
   }
   const origSetAlarms = window.setAlarms;
   // Only the marks: rebuilding the tabs on every alarm would swallow clicks.
-  window.setAlarms = function (...args) { origSetAlarms.apply(this, args); for (const m of marked) remark(...m); };
+  window.setAlarms = function (...args) { origSetAlarms.apply(this, args); for (const m of marked) remark(...m); FerrumLayout.marks(); };
 
   // ---------------------------------------------------------------- popups
   async function openPopup(a, ev) {
@@ -172,6 +174,7 @@
   const origRun = window.runAction;
   window.runAction = function (e, ev) {
     const a = e.action || {};
+    if (FerrumLayout.run(a)) return;
     if (a.type === 'popup' && a.target) return openPopup(a, ev);
     if (a.type === 'back') return back();
     if (a.type === 'forward') return forward();

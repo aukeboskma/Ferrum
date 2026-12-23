@@ -145,6 +145,7 @@
 <script src="/hmi/faceplates-cm.js"></script>
 <script src="/hmi/unit.js"></script>
 <script src="/hmi/valve.js"></script>
+<script src="/hmi/layout.js"></script>
 <script>
 'use strict';
 const H = window.FerrumHMI;
@@ -178,6 +179,8 @@ async function api(path, opts) {
   if (!r.ok) { let t = await r.text(); try { const j = JSON.parse(t); t = (j.errors || [t]).join('; '); } catch { } throw new Error(t || r.status); }
   return r.status === 204 ? null : r.json();
 }
+// Another screen of Ferrum: in the middle of the screen layout, if there is one.
+function go(url) { if (!FerrumLayout.show(url)) location.href = url; }
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); }
 
 const ctx = {
@@ -218,7 +221,7 @@ async function open(name, version) {
     if (version) $('#banner').textContent = T('hmi.preview_banner', { version: r.version, released: r.released ?? T('hmi.none') });
     document.title = 'Ferrum · ' + (H.L(doc, 'title') || name);
     layerOn.clear();
-    renderLayers(); draw(); fit(); renderList();
+    renderLayers(); draw(); fit(); renderList(); FerrumLayout.shown();
   } catch (e) { toast(T('hmi.load_failed', { msg: e.message })); }
 }
 function renderLayers() {
@@ -279,7 +282,7 @@ function runAction(e, ev) {
   else if (a.type === 'faceplate' && a.object) openFaceplate(a.object, a.faceplate, ev);
   else if (a.type === 'write' && a.tag) write(a.tag, a.value, { text: H.L(e, 'text') || T('hmi.button'), confirm: a.confirm !== false });
   else if (a.type === 'toggle' && a.tag) { const v = values.get(a.tag)?.v; write(a.tag, !(v === true || v === 1), { text: (H.L(e, 'text') || a.tag) + ': ' + T('hmi.toggle'), confirm: a.confirm !== false }); }
-  else if (a.type === 'url' && /^\/[a-z]/.test(a.target || '')) location.href = a.target;
+  else if (a.type === 'url' && /^\/[a-z]/.test(a.target || '')) go(a.target);
 }
 
 // ---- context menu from the faceplate's menu configuration ----
@@ -302,7 +305,7 @@ function showMenu(e, x, y) {
   }
   m.appendChild(document.createElement('hr'));
   const tr = [...tags.keys()].filter(t => t.startsWith(e.object + '.'));
-  item(T('hmi.object_trend'), () => { location.href = '/trend?tag=' + encodeURIComponent(tr.slice(0, 8).join(',')); }, !tr.length);
+  item(T('hmi.object_trend'), () => { go('/trend?tag=' + encodeURIComponent(tr.slice(0, 8).join(','))); }, !tr.length);
   document.body.appendChild(m);
   const r = m.getBoundingClientRect(); if (r.bottom > innerHeight) m.style.top = (y - r.height) + 'px'; if (r.right > innerWidth) m.style.left = (x - r.width) + 'px';
 }
@@ -328,7 +331,7 @@ function openFaceplate(obj, explicit, ev) {
     canWrite: !!info.can_write && info.role !== 'standby',
     write: (tag, value, o) => write(tag, value, Object.assign({ obj, fp: fpName }, o)),
     click: (e, ev) => e.type === 'button' || e.action?.type ? runAction(e, ev) : e.object && openFaceplate(e.object, e.faceplate, ev),
-    trend: list => { location.href = '/trend?tag=' + encodeURIComponent(list.join(',')); },
+    trend: list => { go('/trend?tag=' + encodeURIComponent(list.join(','))); },
   }));
   // Keep a wide faceplate (tabs, route lists) inside the canvas.
   const nr = node.getBoundingClientRect();
@@ -375,16 +378,16 @@ function setAlarms(list, objs) {
   alarms = list; alarmsByObj = new Map();
   for (const a of list) { const o = a.tag.slice(0, a.tag.lastIndexOf('.')); if (!alarmsByObj.has(o)) alarmsByObj.set(o, []); alarmsByObj.get(o).push(a); }
   const changed = objs || new Set([...before, ...alarmsByObj.keys()]);
-  view?.redrawObjects(changed);
+  view?.redrawObjects(changed); FerrumLayout.redraw();
   openFps.forEach(f => f.view.update());
 }
 function connect() {
   const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws?alarms=false');
   let pending = new Set(), timer = null;
-  const flush = () => { timer = null; const t = pending; pending = new Set(); view?.redraw(t); openFps.forEach(f => f.view.update()); };
+  const flush = () => { timer = null; const t = pending; pending = new Set(); view?.redraw(t); FerrumLayout.redraw(t); openFps.forEach(f => f.view.update()); };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
-    if (m.snapshot) { values.clear(); m.snapshot.forEach(s => values.set(s.tag, s)); view?.redrawAll(); openFps.forEach(f => f.view.update()); }
+    if (m.snapshot) { values.clear(); m.snapshot.forEach(s => values.set(s.tag, s)); view?.redrawAll(); FerrumLayout.redraw(); openFps.forEach(f => f.view.update()); }
     if (m.updates) { m.updates.forEach(s => { values.set(s.tag, s); pending.add(s.tag); }); if (!timer) timer = setTimeout(flush, 100); }
   };
   ws.onclose = () => { $('#meta').textContent = T('live.reconnecting'); setTimeout(() => { connect(); }, 2000); };
@@ -402,6 +405,7 @@ async function start() {
     tl.forEach(t => tags.set(t.name, t)); ol.forEach(o => objects.set(o.name, o));
     docs = lst.docs.filter(d => d.kind !== 'display' || !d.templates?.length); lib = lb;
     await Promise.all([loadStepTexts(), FerrumOperate.init()]);
+    docs = await FerrumLayout.load(docs);
     renderList();
     const want = q.get('d') || docs.find(d => d.kind === 'display' && d.released)?.name;
     if (want) await open(want, preview || undefined);

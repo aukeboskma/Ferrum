@@ -48,7 +48,7 @@
   // ------------------------------------------------------------------ data
   async function load() {
     const [m, h, f] = await Promise.all([api('/api/eng/model'), api('/api/hmi/list'), api('/api/ide/folders')]);
-    D.node = m.node; D.model = m.model; D.deployed = m.deployed; D.docs = h.docs; D.folders = f;
+    D.node = m.node; D.model = m.model; D.deployed = m.deployed; D.docs = h.docs.filter(d => VISUALS.includes(d.kind)); D.folders = f;
     for (const k of ENG) by[k] = new Map(D.model[k].map(o => [o.name, o]));
     index(); draw(); describe();
   }

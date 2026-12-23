@@ -249,6 +249,7 @@
       ['dotted', '', () => setFormat('dash', '2 3'), () => selList().some(e => FMT.dash(e))],
     ]],
     ['special', [
+      ['layout', '', () => open('/hmi/layout', '_blank')],
       ['matrix', '', () => $('#b-matrix').click(), isDisp],
       ['auto_names', '', autoNameAll, isDisp],
       ['check_refs', '', checkRefs, isDisp],
