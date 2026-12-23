@@ -589,8 +589,8 @@ Een script start op een interval of als een attribuut van de eigen instantie ver
 - Schrijven gaat via dezelfde weg als het bedienscherm. Mislukte writes, scriptfouten
   en herstarts komen in de audit trail (categorie `script`). Een fout die bij elke run
   terugkomt wordt één keer gelogd, niet elke seconde.
-- Alleen de actieve node draait scripts; bij overname start de stand-by ze. `state` begint
-  dan leeg.
+- Alleen de actieve node draait scripts; bij overname start de stand-by ze, met de `state`
+  die ze hadden. Ze kunnen ook op een eigen server: zie [scriptserver.md](scriptserver.md).
 - `GET /api/scripts` toont per script de trigger, het aantal runs en fouten, de laatste
   looptijd en de laatste fout.
 - Een nieuw, gewijzigd of verwijderd script verhoogt de versie van de template (minor,

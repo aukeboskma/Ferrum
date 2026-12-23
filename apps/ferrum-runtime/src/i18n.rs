@@ -364,6 +364,7 @@ mod tests {
             ("rights.html", include_str!("../web/rights.html")),
             ("screenshot.js", include_str!("../web/screenshot.js")),
             ("screenshots.html", include_str!("../web/screenshots.html")),
+            ("script-memory.js", include_str!("../web/script-memory.js")),
             ("session.js", include_str!("../web/session.js")),
             ("simulation.html", include_str!("../web/simulation.html")),
             ("station.html", include_str!("../web/station.html")),

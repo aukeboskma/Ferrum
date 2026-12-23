@@ -5,6 +5,7 @@
 //! | `GET /nodes`             | engineer | Screen: which PLC belongs to which node           |
 //! | `GET /api/nodes`         | engineer | Nodes, PLCs, and what goes over from node to node |
 //! | `PUT /api/nodes/devices` | engineer | Assign PLCs; works after the next deploy; audited |
+//! | `PUT /api/nodes/scripts` | engineer | Choose who runs the scripts; the same           |
 //! | `DELETE /api/nodes/{name}` | engineer | Take an unused node off the list; audited       |
 
 use crate::api::{Live, TagInfo};
@@ -22,6 +23,7 @@ use ferrum_model::placement::{crossings, Placement};
 use ferrum_model::runtime::BatchUnit;
 use ferrum_model::{ResolvedScript, ResolvedTag, Resolver};
 use ferrum_s7::DriverConfig;
+use serde::Deserialize;
 use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
@@ -52,7 +54,7 @@ impl Share {
         let homes = p.homes(model, tags);
         let here = |object: &str| homes.get(object).is_none_or(|n| *n == node);
         drivers.retain(|d| p.owner(&d.name) == node);
-        scripts.retain(|s| here(&s.instance));
+        scripts.retain(|s| p.scripts.is_none() && here(&s.instance));
         batch.retain(|b| here(&b.0));
         let (own, other): (Vec<_>, Vec<_>) = std::mem::take(tags)
             .into_iter()
@@ -154,6 +156,7 @@ pub fn routes() -> Router<St> {
         .route("/nodes", get(page))
         .route("/api/nodes", get(list))
         .route("/api/nodes/devices", put(assign))
+        .route("/api/nodes/scripts", put(choose_scripts))
         .route("/api/nodes/{name}", delete(remove))
 }
 
@@ -178,6 +181,7 @@ async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
 async fn overview(store: &ConfigStore, node: &str) -> Result<serde_json::Value, ConfigError> {
     let model = store.configured().await?;
     let nodes = store.nodes().await?;
+    let script_nodes = store.script_nodes().await?;
     let placement = store.placement().await?.unwrap_or_else(|| Placement {
         default_node: node.to_string(),
         ..Default::default()
@@ -216,7 +220,9 @@ async fn overview(store: &ConfigStore, node: &str) -> Result<serde_json::Value, 
         "node": node,
         "nodes": nodes,
         "devices": devices,
-        "pending": pending && nodes.len() > 1,
+        "pending": pending && (nodes.len() > 1 || !script_nodes.is_empty()),
+        "script_nodes": script_nodes,
+        "scripts": placement.scripts,
         "crossings": crossings(&model, &placement).map_err(invalid)?,
     }))
 }
@@ -250,6 +256,40 @@ async fn assign(
                 })
                 .collect();
             st.audit.record_many(events).await;
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Ok(Err(r)) => refused(r),
+        Err(e) => fail(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct Scripts {
+    /// `None`: every node runs its own.
+    node: Option<String>,
+}
+
+async fn choose_scripts(
+    State(st): State<St>,
+    headers: HeaderMap,
+    Json(to): Json<Scripts>,
+) -> Response {
+    let (user, store) = match engineer(&st, &headers) {
+        Ok(x) => x,
+        Err(r) => return r,
+    };
+    let before = match store.placement().await {
+        Ok(p) => p.unwrap_or_default().scripts,
+        Err(e) => return fail(e),
+    };
+    match store.choose_script_node(to.node.as_deref()).await {
+        Ok(Ok(())) => {
+            if before != to.node {
+                let e = AuditEvent::new(Category::Engineering, "assign_scripts", &user)
+                    .object("scripts")
+                    .change(Some(json!(before)), Some(json!(to.node)));
+                st.audit.record(e).await;
+            }
             StatusCode::NO_CONTENT.into_response()
         }
         Ok(Err(r)) => refused(r),

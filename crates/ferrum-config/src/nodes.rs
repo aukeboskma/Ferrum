@@ -6,6 +6,8 @@
 //! * `deployment_placement`: the assignment as it was deployed. Deployments without a row
 //!   (from before this table, or to a node that is not in the list) give a node everything;
 //! * `runtime_server`: the servers of the nodes, so that a screen server finds them;
+//! * `script_node`, `script_server`: the same for script servers, which read no PLCs. `chosen`
+//!   runs the scripts of all nodes, also from the next deployment on;
 //! * `runtime_device`: which node reads a PLC right now. A node takes a PLC only when no
 //!   other node has it, so a PLC that moves is never read twice.
 
@@ -55,6 +57,25 @@ const MIGRATIONS: &[(i32, &str)] = &[
     );
     "#,
     ),
+    (
+        3,
+        r#"
+    CREATE TABLE script_node (
+        name   text PRIMARY KEY,
+        chosen boolean NOT NULL DEFAULT false
+    );
+    CREATE UNIQUE INDEX script_node_chosen ON script_node (chosen) WHERE chosen;
+    CREATE TABLE script_server (
+        node  text NOT NULL REFERENCES script_node ON DELETE CASCADE,
+        name  text NOT NULL,
+        url   text NOT NULL,
+        cert  text,
+        token text NOT NULL,
+        seen  timestamptz NOT NULL,
+        PRIMARY KEY (node, name)
+    );
+    "#,
+    ),
 ];
 
 pub(crate) async fn migrate(tx: &Transaction<'_>) -> Result<(), tokio_postgres::Error> {
@@ -86,6 +107,15 @@ pub struct Node {
     pub deployed_at: Option<DateTime<Utc>>,
 }
 
+/// A script server, or a redundant pair of them.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ScriptNode {
+    pub name: String,
+    /// It runs the scripts after the next deployment.
+    pub chosen: bool,
+    pub active: Option<String>,
+}
+
 /// How a screen server reaches a server of a node.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Server {
@@ -114,6 +144,7 @@ pub enum Refused {
     DefaultNode { node: String },
     HasDevices { node: String },
     Active { node: String },
+    RunsScripts { node: String },
 }
 
 impl ConfigStore {
@@ -178,6 +209,10 @@ impl ConfigStore {
         Ok(Some(Placement {
             default_node: default.get(0),
             devices: rows.iter().map(|r| (r.get(0), r.get(1))).collect(),
+            scripts: c
+                .query_opt("SELECT name FROM script_node WHERE chosen", &[])
+                .await?
+                .map(|r| r.get(0)),
         }))
     }
 
@@ -233,6 +268,25 @@ impl ConfigStore {
         let mut c = self.client.lock().await;
         let tx = c.transaction().await?;
         let node = name.to_string();
+        if let Some(r) = tx
+            .query_opt(
+                "SELECT chosen, EXISTS (SELECT 1 FROM runtime_lease WHERE grp = $1 AND expires_at >= now())
+                   FROM script_node WHERE name = $1",
+                &[&name],
+            )
+            .await?
+        {
+            if r.get(0) {
+                return Ok(Err(Refused::RunsScripts { node }));
+            }
+            if r.get(1) {
+                return Ok(Err(Refused::Active { node }));
+            }
+            tx.execute("DELETE FROM script_node WHERE name = $1", &[&name])
+                .await?;
+            tx.commit().await?;
+            return Ok(Ok(()));
+        }
         let Some(r) = tx
             .query_opt(
                 "SELECT is_default,
@@ -303,24 +357,106 @@ impl ConfigStore {
     /// A server says that it is there and how to reach it.
     pub async fn register_server(&self, s: &Server) -> Result<(), ConfigError> {
         let c = self.client.lock().await;
+        for (servers, nodes) in [
+            ("runtime_server", "runtime_node"),
+            ("script_server", "script_node"),
+        ] {
+            c.execute(
+                &format!(
+                    "INSERT INTO {servers} (node, name, url, cert, token, seen)
+                     SELECT $1, $2, $3, $4, $5, now() WHERE EXISTS (SELECT 1 FROM {nodes} WHERE name = $1)
+                     ON CONFLICT (node, name) DO UPDATE
+                        SET url = EXCLUDED.url, cert = EXCLUDED.cert, token = EXCLUDED.token, seen = now()"
+                ),
+                &[&s.node, &s.name, &s.url, &s.cert, &s.token],
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
+    /// A script server that starts adds itself to the list. It runs nothing until it is chosen.
+    /// `false`: the name belongs to a node that reads PLCs.
+    pub async fn register_script_node(&self, name: &str) -> Result<bool, ConfigError> {
+        let c = self.client.lock().await;
+        if c.query_opt("SELECT 1 FROM runtime_node WHERE name = $1", &[&name])
+            .await?
+            .is_some()
+        {
+            return Ok(false);
+        }
         c.execute(
-            "INSERT INTO runtime_server (node, name, url, cert, token, seen)
-             SELECT $1, $2, $3, $4, $5, now() WHERE EXISTS (SELECT 1 FROM runtime_node WHERE name = $1)
-             ON CONFLICT (node, name) DO UPDATE
-                SET url = EXCLUDED.url, cert = EXCLUDED.cert, token = EXCLUDED.token, seen = now()",
-            &[&s.node, &s.name, &s.url, &s.cert, &s.token],
+            "INSERT INTO script_node (name) VALUES ($1) ON CONFLICT DO NOTHING",
+            &[&name],
         )
         .await?;
-        Ok(())
+        Ok(true)
+    }
+
+    pub async fn script_nodes(&self) -> Result<Vec<ScriptNode>, ConfigError> {
+        let c = self.client.lock().await;
+        let rows = c
+            .query(
+                "SELECT n.name, n.chosen, l.holder FROM script_node n
+                   LEFT JOIN runtime_lease l ON l.grp = n.name AND l.expires_at >= now()
+                  ORDER BY n.name",
+                &[],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| ScriptNode {
+                name: r.get(0),
+                chosen: r.get(1),
+                active: r.get(2),
+            })
+            .collect())
+    }
+
+    /// Who runs the scripts from the next deployment on; `None`: every node its own.
+    pub async fn choose_script_node(
+        &self,
+        name: Option<&str>,
+    ) -> Result<Result<(), Refused>, ConfigError> {
+        let mut c = self.client.lock().await;
+        let tx = c.transaction().await?;
+        tx.execute("UPDATE script_node SET chosen = false WHERE chosen", &[])
+            .await?;
+        if let Some(n) = name {
+            let found = tx
+                .execute(
+                    "UPDATE script_node SET chosen = true WHERE name = $1",
+                    &[&n],
+                )
+                .await?;
+            if found == 0 {
+                return Ok(Err(Refused::UnknownNode {
+                    node: n.to_string(),
+                }));
+            }
+        }
+        tx.commit().await?;
+        Ok(Ok(()))
     }
 
     /// The servers of all nodes that were there in the last day.
     pub async fn servers(&self) -> Result<Vec<Server>, ConfigError> {
+        self.servers_of("runtime_server").await
+    }
+
+    /// The same for the script servers.
+    pub async fn script_servers(&self) -> Result<Vec<Server>, ConfigError> {
+        self.servers_of("script_server").await
+    }
+
+    async fn servers_of(&self, table: &str) -> Result<Vec<Server>, ConfigError> {
         let c = self.client.lock().await;
         let rows = c
             .query(
-                "SELECT node, name, url, cert, token FROM runtime_server
-                  WHERE seen > now() - interval '1 day' ORDER BY node, name",
+                &format!(
+                    "SELECT node, name, url, cert, token FROM {table}
+                      WHERE seen > now() - interval '1 day' ORDER BY node, name"
+                ),
                 &[],
             )
             .await?;

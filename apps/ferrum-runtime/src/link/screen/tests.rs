@@ -106,6 +106,7 @@ fn screen_server() -> (Arc<Live>, Arc<Screen>) {
         Placement {
             default_node: "plc-1".into(),
             devices: [("PLC2".to_string(), "plc-2".to_string())].into(),
+            ..Default::default()
         },
     );
     set(&live.objects, Vec::<ObjectInfo>::new());

@@ -83,6 +83,7 @@ def _load(scripts):
             "math": math,
             "time": time,
         }
+        _remember(s, env)
         _scripts[s["id"]] = (code, env)
     _send({"op": "loaded", "count": len(_scripts), "errors": errors})
 
@@ -97,7 +98,7 @@ def _run(script_id):
     _current = script_id
     t0 = time.perf_counter()
     try:
-        exec(code, env)
+        _exec(script_id, code, env)
         _send({"op": "done", "id": script_id, "ms": (time.perf_counter() - t0) * 1000})
     except Exception as e:  # noqa: BLE001 - every script error goes back to the runtime
         line = None
@@ -120,6 +121,8 @@ def main():
             _load(msg["scripts"])
         elif op == "run":
             _run(msg["id"])
+        elif op == "forget":
+            _forget(msg["id"])
         elif op == "ping":
             _send({"op": "pong"})
 

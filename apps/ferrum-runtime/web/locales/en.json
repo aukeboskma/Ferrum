@@ -1841,6 +1841,8 @@
   },
   "links": {
     "down": "No connection to {nodes}: values and alarms of its PLCs are the last known ones and cannot be operated.",
+    "scripts": "The scripts do not run: no active script server ({nodes}).",
+    "scripts_wait": "The scripts wait: {nodes} still runs them itself. Does that server have the latest deployment and version?",
     "self": "No connection to this server: this screen is not up to date."
   },
   "live": {
@@ -1939,6 +1941,10 @@
     "deploy_confirm": "Deploy everything that is saved to {nodes}? A PLC that moves has no values for a few seconds.",
     "deployed": "Deployed. The servers follow within a few seconds.",
     "moving": "{plc} is still read by {from}; {to} takes over as soon as that stops.",
+    "scripts": "Scripts",
+    "scripts_run": "Scripts run on",
+    "scripts_own": "the PLC servers themselves",
+    "scripts_help": "A script server has the values of all PLCs and cannot hold up the reading. Another choice works after the next deployment; the scripts then stand still for about ten seconds and go on with their memory.",
     "cross": "Needs values of another server",
     "cross_help": "These scripts and batches run on one server, but use a tag that another server reads. They get no value for it. Put the PLCs together.",
     "cross_script": "script {name}",
@@ -1948,6 +1954,7 @@
       "unknown_node": "{node} does not exist.",
       "default_node": "{node} cannot be removed: it reads every PLC that is not assigned.",
       "has_devices": "{node} still has PLCs. Move them first and deploy.",
+      "runs_scripts": "{node} runs the scripts. Choose another place first and deploy.",
       "active": "{node} is still running. Switch it off first."
     }
   },
@@ -2153,6 +2160,15 @@
     "take": "Screenshot of this screen (F8 or Print Screen)",
     "untitled": "Screen",
     "view": "View"
+  },
+  "script_memory": {
+    "show": "Memory",
+    "title": "Memory of {script}",
+    "none": "This script remembers nothing.",
+    "changed": "Last changed: {time}",
+    "empty": "Empty",
+    "empty_confirm": "Empty the memory of {script}? Counters start again. This cannot be undone.",
+    "close": "Close"
   },
   "session": {
     "title": "Log in to continue",

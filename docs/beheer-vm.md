@@ -18,6 +18,7 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 | `conf` | Configuratie, audit trail en de keuze welke server actief is | `conf-1` |
 | `hist` | Historian: meetwaarden, alarmjournaal en batches | `hist-1` |
 | `plc` | PLC's lezen, alarmen, scripts en het bedienscherm | `plc-1a` en `plc-1b` |
+| `script` | De scripts, los van het lezen van PLC's ([uitleg](scriptserver.md)); niet verplicht | `script-1a` en `script-1b` |
 | `scherm` | Waarden en alarmen van alle PLC-servers samen op één scherm | `scherm-1` |
 | `dwh` | Datawarehouse, met een eigen database | `dwh-1` |
 | `plc-sim` | Gesimuleerde PLC's, alleen om te testen | `plc-sim` |

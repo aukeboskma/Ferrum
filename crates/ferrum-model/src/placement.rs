@@ -2,7 +2,8 @@
 //!
 //! A node is a server or a redundant pair of servers. Every PLC belongs to one node; the
 //! *default* node has every PLC that is not assigned. Tags follow their PLC. An object
-//! lives on the node that has most of its tags; its scripts and its batch run there.
+//! lives on the node that has most of its tags; its batch runs there, and its scripts too
+//! unless there is a script server.
 
 use crate::deploy::Model;
 use crate::resolve::{ModelError, ResolvedTag, Resolver};
@@ -16,6 +17,10 @@ pub struct Placement {
     /// PLC -> node, only for PLCs that are not on the default node.
     #[serde(default)]
     pub devices: BTreeMap<String, String>,
+    /// Script server (or pair) that runs the scripts of all objects, with the values of all
+    /// nodes. `None`: every node runs the scripts of its own objects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scripts: Option<String>,
 }
 
 impl Placement {
@@ -129,7 +134,12 @@ pub fn crossings(model: &Model, placement: &Placement) -> Result<Vec<Crossing>, 
             });
         }
     };
-    for s in r.all_scripts()? {
+    // A script server has the values of all nodes.
+    let scripts = match &placement.scripts {
+        Some(_) => Vec::new(),
+        None => r.all_scripts()?,
+    };
+    for s in scripts {
         let name = s.id.strip_prefix(&format!("{}.", s.instance));
         for tag in s
             .on_change
@@ -196,6 +206,7 @@ mod tests {
         Placement {
             default_node: "plc-1".into(),
             devices: [("PLC2".to_string(), "plc-2".to_string())].into(),
+            scripts: None,
         }
     }
 
@@ -222,6 +233,11 @@ mod tests {
         assert_eq!(c[0].script.as_deref(), Some("Sum"));
         assert_eq!(c[0].tag, "TA100200.Level");
         assert_eq!(c[0].tag_node, "plc-2");
+        let apart = Placement {
+            scripts: Some("script-1".into()),
+            ..placement()
+        };
+        assert!(crossings(&model(), &apart).expect("crossings").is_empty());
         let alone = Placement {
             default_node: "plc-1".into(),
             ..Default::default()

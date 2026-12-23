@@ -55,6 +55,8 @@ modules instead of loose tag lists.
 - **Bulk creation** of objects from CSV, JSON or numbered series.
 - **Browser-based engineering screen** for objects, templates, PLCs and deployments.
 - **Python scripts** on templates (interval or on change), run in a supervised script host.
+  They keep their memory at a switch-over, and can run on a server pair of their own with the
+  values of all PLCs ([docs](docs/scriptserver.md)).
 - **Imports:** DEXPI 2.0 P&IDs (equipment, instruments and valves as proposed objects),
   STEP 7 Classic symbol tables and AWL sources (DB member addresses calculated;
   tanks, lines and transfers from standard unit blocks as ready-made objects), and

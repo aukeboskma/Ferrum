@@ -15,7 +15,7 @@
 
 Rollen: conf (configuratie en audit trail), hist (historian), db (die twee samen, voor een
 kleine test), plc (PLC's lezen; naam eindigt op a of b), scherm (alle PLC-servers samen op
-één scherm), dwh (datawarehouse) en plc-sim (gesimuleerde PLC's voor een test).
+één scherm), script (de scripts, los van het lezen; naam eindigt op a of b), dwh (datawarehouse) en plc-sim (gesimuleerde PLC's voor een test).
 """
 
 import argparse
@@ -44,7 +44,9 @@ BACKUPS = DATA / "backups"
 KEEP_BACKUPS = 30
 USER = "ferrum-fleet"
 # Databases first: the others need them.
-ROLES = ["db", "conf", "hist", "plc-sim", "plc", "scherm", "dwh"]
+ROLES = ["db", "conf", "hist", "plc-sim", "plc", "script", "scherm", "dwh"]
+# Two servers, of which one is active.
+PAIRS = ("plc", "script")
 DATABASE_ROLES = ("db", "conf", "hist")
 
 
@@ -92,6 +94,10 @@ def check_list(fleet):
             raise Failed(f"er kan maar één {role} zijn (een kopie van de database kan nog niet)")
     if by_role(fleet, "scherm") and not by_role(fleet, "plc"):
         raise Failed("een schermserver toont wat de PLC-servers lezen; voeg eerst een VM toe met de rol plc")
+    if by_role(fleet, "script") and not by_role(fleet, "plc"):
+        raise Failed("een scriptserver gebruikt wat de PLC-servers lezen; voeg eerst een VM toe met de rol plc")
+    if len({pair_of(n) for n in by_role(fleet, "script")}) > 1:
+        raise Failed("er kan maar één paar scriptservers zijn")
     if by_role(fleet, "plc", "dwh") and not by_role(fleet, "db", "hist"):
         raise Failed("er is nog geen historian; voeg een VM toe met de rol hist")
     if by_role(fleet, "plc") and not by_role(fleet, "db", "conf"):
@@ -107,7 +113,7 @@ def host_of(fleet, *roles):
 def node_settings(fleet, name):
     vm = fleet["vms"][name]
     addresses = lambda *r: [fleet["vms"][n]["address"] for n in by_role(fleet, *r)]  # noqa: E731
-    runtimes = addresses("plc", "scherm")
+    runtimes = addresses("plc", "script", "scherm")
     allow = {"conf": runtimes, "hist": runtimes + addresses("dwh"), "db": runtimes + addresses("dwh")}
     s = {
         "name": name,
@@ -123,7 +129,9 @@ def node_settings(fleet, name):
     }
     if vm["role"] == "plc":
         s.update(pair=pair_of(name), demo_plc=host_of(fleet, "plc-sim"))
-    if vm["role"] in ("plc", "scherm"):
+    if vm["role"] == "script":
+        s["pair"] = pair_of(name)
+    if vm["role"] in ("plc", "script", "scherm"):
         s["user"] = fleet["user"]
         s["extra"] = EXTRA.read_text() if EXTRA.exists() else ""
     return s
@@ -207,7 +215,7 @@ def order(fleet, names=None):
 
 def switch(fleet, pair):
     """Make the standby active, after checking that it can take over."""
-    names = [n for n in by_role(fleet, "plc") if pair_of(n) == pair]
+    names = [n for n in by_role(fleet, *PAIRS) if pair_of(n) == pair]
     if len(names) != 2:
         raise Failed(f"{pair} is geen paar van twee servers")
     sts = {n: status(fleet["vms"][n]) for n in names}
@@ -232,12 +240,12 @@ def rolling(fleet, names, work, interrupts=lambda name: True):
         if name in done:
             continue
         vm = fleet["vms"][name]
-        if vm["role"] != "plc":
+        if vm["role"] not in PAIRS:
             work(name)
             done.add(name)
             continue
-        pair = [n for n in names if fleet["vms"][n]["role"] == "plc" and pair_of(n) == pair_of(name)]
-        whole = [n for n in by_role(fleet, "plc") if pair_of(n) == pair_of(name)]
+        pair = [n for n in names if fleet["vms"][n]["role"] in PAIRS and pair_of(n) == pair_of(name)]
+        whole = [n for n in by_role(fleet, *PAIRS) if pair_of(n) == pair_of(name)]
         sts = {n: status(fleet["vms"][n]) for n in whole}
         for n, st in sts.items():
             if problem(st):
@@ -320,8 +328,10 @@ def cmd_add(args):
     address = valid_address(args.address)
     if not re.fullmatch(r"[a-z][a-z0-9-]{0,30}[a-z0-9]", args.name):
         raise Failed("gebruik in een naam alleen kleine letters, cijfers en streepjes")
-    if args.role == "plc" and args.name[-1] not in "ab":
-        raise Failed("de naam van een PLC-server eindigt op a of b, zoals plc-1a en plc-1b")
+    if args.role in PAIRS and args.name[-1] not in "ab":
+        raise Failed(f"de naam van een server met de rol {args.role} eindigt op a of b, zoals {args.role}-1a en {args.role}-1b")
+    if args.role in PAIRS and any(pair_of(n) == pair_of(args.name) and fleet["vms"][n]["role"] != args.role for n in by_role(fleet, *PAIRS)):
+        raise Failed(f"{pair_of(args.name)} is al een paar met een andere rol")
     if args.name in fleet["vms"]:
         raise Failed(f"{args.name} staat al in de lijst; haal hem er eerst uit met: ferrum-fleet remove {args.name}")
     for n, vm in fleet["vms"].items():
@@ -403,7 +413,7 @@ def cmd_list(args):
         text = problem(st)
         bad |= text is not None
         if text is None:
-            text = "ok" if vm["role"] != "plc" else ("actief" if st["holder"] == n else "stand-by")
+            text = "ok" if vm["role"] not in PAIRS else ("actief" if st["holder"] == n else "stand-by")
         if st.get("reboot"):
             text += ", herstart nodig"
         v = st.get("version", "")
@@ -512,7 +522,7 @@ def cmd_restore(args):
     if not path.is_file():
         raise Failed(f"{path} bestaat niet; de back-ups staan in {BACKUPS}")
     address = fleet["vms"][by_role(fleet, "db", "conf")[0]]["address"]
-    servers = order(fleet, by_role(fleet, "plc", "scherm"))
+    servers = order(fleet, by_role(fleet, "plc", "script", "scherm"))
     dbs = "ferrum_config" + (" ferrum_audit" if args.audit else "")
     print(f"Dit zet {dbs.replace(' ', ' en ')} terug naar {path.name}.")
     print("Tijdens het terugzetten leest geen enkele server de PLC's, ongeveer een halve minuut.")

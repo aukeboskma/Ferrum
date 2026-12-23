@@ -20,7 +20,18 @@ use tracing::{info, warn};
 
 use crate::api::{plain, Live};
 
-const HOST_PY: &str = include_str!("scripthost.py");
+pub mod api;
+pub mod memory;
+mod trigger;
+
+const HOST_PY: &str = concat!(
+    include_str!("scripts/memory.py"),
+    include_str!("scripthost.py")
+);
+
+/// How long a run gets to finish when the scripts must stop. Short: the server may be losing
+/// its lease, and then has to be done before another one takes over.
+const LAST_RUN: Duration = Duration::from_millis(250);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ScriptEvent {
@@ -65,6 +76,8 @@ pub struct ScriptStatus {
 }
 
 pub struct ScriptHost {
+    live: Arc<Live>,
+    ids: Vec<String>,
     stop: watch::Sender<bool>,
     task: tokio::task::JoinHandle<()>,
 }
@@ -77,13 +90,20 @@ impl ScriptHost {
         events: mpsc::Sender<ScriptEvent>,
     ) -> ScriptHost {
         let (stop, stop_rx) = watch::channel(false);
-        let task = tokio::spawn(supervise(python, scripts, live, events, stop_rx));
-        ScriptHost { stop, task }
+        let ids = scripts.iter().map(|s| s.id.clone()).collect();
+        let task = tokio::spawn(supervise(python, scripts, live.clone(), events, stop_rx));
+        ScriptHost {
+            live,
+            ids,
+            stop,
+            task,
+        }
     }
 
     pub async fn shutdown(self) {
         let _ = self.stop.send(true);
         let _ = self.task.await;
+        self.live.script_memory.release(&self.ids).await;
     }
 }
 
@@ -94,6 +114,11 @@ async fn supervise(
     events: mpsc::Sender<ScriptEvent>,
     mut stop: watch::Receiver<bool>,
 ) {
+    let ids: Vec<String> = scripts.iter().map(|s| s.id.clone()).collect();
+    tokio::select! {
+        () = live.script_memory.take(&ids) => {}
+        _ = stop.changed() => return,
+    }
     let mut backoff = Duration::from_millis(500);
     let mut disabled: HashSet<String> = HashSet::new();
     loop {
@@ -235,7 +260,7 @@ async fn session_inner(
     }
     let defs: Vec<Json> = scripts
         .iter()
-        .map(|s| json!({ "id": s.id, "instance": s.instance, "code": s.code }))
+        .map(|s| json!({ "id": s.id, "instance": s.instance, "code": s.code, "state": live.script_memory.get(&s.id).state }))
         .collect();
     send(&mut stdin, &json!({ "op": "load", "scripts": defs })).await?;
     let loaded = read(Duration::from_secs(30)).await?;
@@ -281,8 +306,11 @@ async fn session_inner(
             on_change.entry(t.as_str()).or_default().push(&s.id);
         }
     }
-    let mut queue: VecDeque<&str> = VecDeque::new();
-    let mut queued: HashSet<&str> = HashSet::new();
+    let mut seen = trigger::Seen::new(live, scripts);
+    let mut forgotten = live.script_memory.forgotten();
+    // A trigger that changed while no server ran the script.
+    let mut queue: VecDeque<&str> = seen.missed(live, &on_change);
+    let mut queued: HashSet<&str> = queue.iter().copied().collect();
     let mut running: Option<(&str, Instant)> = None;
     let far = || Instant::now() + Duration::from_secs(3600);
 
@@ -297,7 +325,28 @@ async fn session_inner(
         let next_timer = timers.iter().map(|t| t.2).min().unwrap_or_else(far);
         let deadline = running.map_or_else(far, |r| r.1);
         tokio::select! {
-            _ = stop.changed() => return Ok(()),
+            _ = stop.changed() => {
+                // A run that is almost ready may finish, so that its memory goes along.
+                if let Some((id, _)) = running {
+                    let _ = tokio::time::timeout(LAST_RUN, async {
+                        while let Ok(m) = read(LAST_RUN).await {
+                            if m["op"] == "ran" {
+                                seen.ran(live, id, &m, false);
+                                break;
+                            }
+                            if m["op"] == "write" {
+                                let _ = events.send(ScriptEvent::Write {
+                                    script: id.to_string(),
+                                    tag: m["tag"].as_str().unwrap_or_default().to_string(),
+                                    value: m["value"].clone(),
+                                }).await;
+                            }
+                        }
+                    }).await;
+                }
+                return Ok(());
+            }
+            Ok(id) = forgotten.recv() => send(&mut stdin, &json!({ "op": "forget", "id": id })).await?,
             _ = sleep_until(deadline), if running.is_some() => {
                 let id = running.map(|r| r.0).unwrap_or_default();
                 return Err(Ended::Timeout(id.to_string()));
@@ -318,7 +367,7 @@ async fn session_inner(
                 Ok(batch) => {
                     let msg = values_msg(batch.iter().map(|u| (u.tag.as_ref(), u.sample.value.as_ref().map(plain))));
                     send(&mut stdin, &msg).await?;
-                    for u in batch.iter() {
+                    for u in batch.iter().filter(|u| seen.is_new(u)) {
                         for id in on_change.get(u.tag.as_ref()).into_iter().flatten() {
                             if queued.insert(id) {
                                 queue.push_back(id);
@@ -329,6 +378,11 @@ async fn session_inner(
                 Err(broadcast::error::RecvError::Lagged(n)) => {
                     warn!(missed = n, "script host lagged behind tag changes; resending snapshot");
                     send(&mut stdin, &snapshot(live)).await?;
+                    for id in seen.missed(live, &on_change) {
+                        if queued.insert(id) {
+                            queue.push_back(id);
+                        }
+                    }
                 }
                 Err(broadcast::error::RecvError::Closed) => return Ok(()),
             },
@@ -346,6 +400,11 @@ async fn session_inner(
                         running = None;
                         ScriptEvent::Error { script: s("id"), msg: s("msg"), line: msg["line"].as_u64() }
                     }
+                    Some("ran") => {
+                        let id = s("id");
+                        seen.ran(live, &id, &msg, queued.contains(id.as_str()));
+                        continue;
+                    }
                     _ => continue,
                 };
                 let _ = events.send(ev).await;
@@ -360,6 +419,20 @@ pub fn value_text(v: &Json) -> String {
         Json::String(s) => s.clone(),
         other => other.to_string(),
     }
+}
+
+/// The status of scripts that are about to start.
+pub fn not_run_yet(scripts: &[ResolvedScript]) -> std::collections::BTreeMap<String, ScriptStatus> {
+    let trigger = |s: &ResolvedScript| match (&s.interval_ms, &s.on_change) {
+        (Some(ms), _) => format!("every {ms} ms"),
+        (_, Some(t)) => format!("on change of {t}"),
+        _ => String::new(),
+    };
+    let status = |s| ScriptStatus {
+        trigger: trigger(s),
+        ..Default::default()
+    };
+    scripts.iter().map(|s| (s.id.clone(), status(s))).collect()
 }
 
 /// Log the host starting at info level once.

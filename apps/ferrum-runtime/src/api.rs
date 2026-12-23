@@ -110,6 +110,8 @@ pub struct Live {
     /// Changes of the alarm list for the screens.
     pub alarm_feed: crate::alarms::feed::Feed,
     pub scripts: RwLock<std::collections::BTreeMap<String, crate::scripts::ScriptStatus>>,
+    /// What the scripts of this server remember.
+    pub script_memory: Arc<crate::scripts::memory::Store>,
     /// Deployed objects (instances) for the object view.
     pub objects: RwLock<Vec<ObjectInfo>>,
     /// Set on a screen server: values, alarms and commands go by the servers of the nodes.
@@ -199,6 +201,7 @@ impl Live {
             deployment: RwLock::new(None),
             role: RwLock::new("single"),
             scripts: RwLock::new(Default::default()),
+            script_memory: Default::default(),
             objects: RwLock::new(Vec::new()),
             mqtt: RwLock::new(None),
             param_writes: Default::default(),
@@ -402,6 +405,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::link::routes())
         .merge(crate::link::screen::routes())
         .merge(crate::nodes::routes())
+        .merge(crate::scripts::api::routes())
         .merge(crate::hmi::routes())
         .merge(crate::hmi_layout::routes())
         .merge(crate::hmi_manage::routes())

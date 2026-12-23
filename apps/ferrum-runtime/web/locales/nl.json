@@ -1838,6 +1838,8 @@
   },
   "links": {
     "down": "Geen verbinding met {nodes}: waarden en alarmen van die PLC's zijn de laatst bekende en bedienen kan niet.",
+    "scripts": "De scripts draaien niet: geen actieve scriptserver ({nodes}).",
+    "scripts_wait": "De scripts wachten: {nodes} draait ze zelf nog. Heeft die server de laatste deploy en versie?",
     "self": "Geen verbinding met deze server: dit scherm is niet actueel."
   },
   "live": {
@@ -1936,6 +1938,10 @@
     "deploy_confirm": "Alles wat is opgeslagen deployen naar {nodes}? Een PLC die verhuist heeft een paar seconden geen waarden.",
     "deployed": "Gedeployd. De servers volgen binnen een paar seconden.",
     "moving": "{plc} wordt nog gelezen door {from}; {to} neemt over zodra die stopt.",
+    "scripts": "Scripts",
+    "scripts_run": "Scripts draaien op",
+    "scripts_own": "de PLC-servers zelf",
+    "scripts_help": "Een scriptserver heeft de waarden van alle PLC's en kan het lezen niet ophouden. Een andere keuze werkt na de volgende deploy; de scripts staan dan ongeveer tien seconden stil en gaan met hun geheugen verder.",
     "cross": "Heeft waarden van een andere server nodig",
     "cross_help": "Deze scripts en batches draaien op één server, maar gebruiken een tag die een andere server leest. Daarvan krijgen ze geen waarde. Zet die PLC's bij elkaar.",
     "cross_script": "script {name}",
@@ -1945,6 +1951,7 @@
       "unknown_node": "{node} bestaat niet.",
       "default_node": "{node} kan niet weg: die leest elke PLC die niet is toegewezen.",
       "has_devices": "{node} heeft nog PLC's. Verplaats die eerst en deploy.",
+      "runs_scripts": "{node} draait de scripts. Kies eerst een andere plek en deploy.",
       "active": "{node} draait nog. Zet hem eerst uit."
     }
   },
@@ -2150,6 +2157,15 @@
     "take": "Screenshot van dit scherm (F8 of Print Screen)",
     "untitled": "Scherm",
     "view": "Bekijken"
+  },
+  "script_memory": {
+    "show": "Geheugen",
+    "title": "Geheugen van {script}",
+    "none": "Dit script onthoudt niets.",
+    "changed": "Laatst gewijzigd: {time}",
+    "empty": "Leegmaken",
+    "empty_confirm": "Het geheugen van {script} leegmaken? Tellers beginnen opnieuw. Dit kan niet ongedaan worden gemaakt.",
+    "close": "Sluiten"
   },
   "session": {
     "title": "Log in om verder te gaan",

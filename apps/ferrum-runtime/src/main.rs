@@ -45,6 +45,7 @@ mod parameters;
 mod rights;
 mod screenshots;
 mod scripts;
+mod scriptserver;
 mod session;
 mod simload;
 mod simplc;
@@ -246,7 +247,11 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     let cfg = config::Config::load(&cli.config)?;
-    if cfg.config_db.as_ref().is_some_and(|c| c.screen) {
+    if cfg
+        .config_db
+        .as_ref()
+        .is_some_and(|c| c.screen || c.scripts)
+    {
         return link::screen::run(&cfg, cli.check).await;
     }
     let base = cli.config.parent().map(PathBuf::from).unwrap_or_default();
@@ -382,6 +387,8 @@ async fn main() -> Result<()> {
     let node_id = redundancy
         .as_ref()
         .map_or_else(|| audit.station.clone(), |r| r.1.clone());
+    live.script_memory
+        .persist(&historian_conn, redundancy.is_some());
     let mqtt = mqtt::Mqtt::new(cfg.mqtt.clone(), node_id, live.clone())?;
     let mut active = redundancy.is_none();
     let mut last_renew = tokio::time::Instant::now();
@@ -903,24 +910,7 @@ fn start_scripts(
         *o = plan.objects.clone();
     }
     if let Ok(mut st) = live.scripts.write() {
-        *st = plan
-            .scripts
-            .iter()
-            .map(|s| {
-                let trigger = match (&s.interval_ms, &s.on_change) {
-                    (Some(ms), _) => format!("every {ms} ms"),
-                    (_, Some(t)) => format!("on change of {t}"),
-                    _ => String::new(),
-                };
-                (
-                    s.id.clone(),
-                    scripts::ScriptStatus {
-                        trigger,
-                        ..Default::default()
-                    },
-                )
-            })
-            .collect();
+        *st = scripts::not_run_yet(&plan.scripts);
     }
     if !active || !cfg.enabled || plan.scripts.is_empty() {
         return None;

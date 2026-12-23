@@ -21,6 +21,7 @@ use crate::api::{require, ApiState, Live, TagInfo, WriteError};
 use crate::auth::Role;
 use crate::config::{expand_env, Config};
 use crate::link::{AlarmItem, Command, Done, NodeState, Refusal, Wire};
+use crate::scriptserver::{self, ScriptServer};
 use crate::{plan_from_db, storage};
 use anyhow::{bail, Context, Result};
 use axum::extract::State;
@@ -38,7 +39,7 @@ use ferrum_s7::TagUpdate;
 use serde::Serialize;
 use serde_json::json;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tracing::{error, info, warn};
@@ -74,6 +75,10 @@ pub struct Screen {
     values: Mutex<HashMap<Arc<str>, Arc<ServerId>>>,
     /// Which node has an alarm.
     alarms: Mutex<HashMap<Key, String>>,
+    /// Names of the script servers.
+    script_nodes: RwLock<HashSet<String>>,
+    /// Set when this server is a script server itself.
+    pub runs_scripts: OnceLock<Arc<ScriptServer>>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -81,6 +86,10 @@ struct NodeLink {
     node: String,
     /// There is an active server and it sends.
     ok: bool,
+    /// A script server: it has no values or alarms.
+    scripts: bool,
+    /// Nodes that still run scripts themselves; until they stop, the script server waits.
+    waits_for: Vec<String>,
     servers: Vec<ServerLink>,
 }
 
@@ -125,6 +134,12 @@ impl Screen {
         text: &str,
         by: &str,
     ) -> Result<Option<Value>, WriteError> {
+        // Another script server may be active by now.
+        let script = by.starts_with("script:");
+        if script && self.runs_scripts.get().is_some_and(|s| !s.holds()) {
+            let e = "this script server is not the active one any more";
+            return Err(WriteError::Remote(Refusal::unavailable(e)));
+        }
         let node = self
             .placement
             .read()
@@ -137,7 +152,7 @@ impl Screen {
         };
         match self.call(&node, command).await {
             Ok(Done::Written { old }) => Ok(old.and_then(|w| w.open().1.value)),
-            Ok(Done::Alarms(_)) => Err(WriteError::Device("unexpected answer".into())),
+            Ok(_) => Err(WriteError::Device("unexpected answer".into())),
             Err(r) => Err(WriteError::Remote(r)),
         }
     }
@@ -165,11 +180,51 @@ impl Screen {
         for r in futures_util::future::join_all(calls).await {
             match r {
                 Ok(Done::Alarms(t)) => done.extend(t),
-                Ok(Done::Written { .. }) => {}
+                Ok(_) => {}
                 Err(r) => error = Some(r),
             }
         }
         (done, error)
+    }
+
+    /// Empty the memory of a script on the server that runs it.
+    pub async fn forget_script(&self, script: &str) -> Result<(), Refusal> {
+        let runs =
+            |k: &Known| k.connected && k.state.active && k.state.scripts.contains_key(script);
+        let node = self.servers.read().ok().and_then(|s| {
+            let mut found = s.iter().filter(|(_, k)| runs(k)).map(|((n, _), _)| n);
+            found.next().cloned()
+        });
+        let node = node.ok_or_else(|| Refusal::unavailable("no server runs this script now"))?;
+        let script = script.to_string();
+        self.call(&node, Command::ForgetScript { script })
+            .await
+            .map(|_| ())
+    }
+
+    /// Values come in from at least one node.
+    pub fn has_active_node(&self) -> bool {
+        self.servers
+            .read()
+            .is_ok_and(|s| s.values().any(|k| k.connected && k.state.active))
+    }
+
+    /// Nodes that run scripts themselves.
+    pub fn nodes_with_scripts(&self) -> Vec<String> {
+        let mut out: Vec<String> = match self.servers.read() {
+            Ok(s) => s
+                .iter()
+                .filter(|(_, k)| k.connected && k.state.active && !k.state.scripts.is_empty())
+                .map(|((n, _), _)| n.clone())
+                .collect(),
+            Err(_) => Vec::new(),
+        };
+        out.dedup();
+        out
+    }
+
+    pub fn placement(&self) -> Placement {
+        self.placement.read().map(|p| p.clone()).unwrap_or_default()
     }
 
     /// Every PLC with the status its node gives, as [`Live::driver_status`] does for own ones.
@@ -209,7 +264,15 @@ impl Screen {
         let Ok(servers) = self.servers.read() else {
             return out;
         };
+        let runs_scripts = self.placement().scripts;
+        let script_nodes = self.script_nodes.read().map(|s| s.clone());
+        let script_nodes = script_nodes.unwrap_or_default();
         for ((node, name), k) in servers.iter() {
+            let scripts = script_nodes.contains(node);
+            // One that is not in use yet may be off.
+            if scripts && runs_scripts.as_ref() != Some(node) {
+                continue;
+            }
             let active = k.connected && k.state.active;
             let server = ServerLink {
                 name: name.clone(),
@@ -220,11 +283,14 @@ impl Screen {
             match out.last_mut().filter(|l| &l.node == node) {
                 Some(l) => {
                     l.ok |= active;
+                    l.waits_for.extend(k.state.waits_for.iter().cloned());
                     l.servers.push(server);
                 }
                 None => out.push(NodeLink {
                     node: node.clone(),
                     ok: active,
+                    scripts,
+                    waits_for: k.state.waits_for.clone(),
                     servers: vec![server],
                 }),
             }
@@ -233,12 +299,20 @@ impl Screen {
         if let Ok(p) = self.placement.read() {
             let owners: HashSet<&str> = std::iter::once(p.default_node.as_str())
                 .chain(p.devices.values().map(String::as_str))
+                // On the script server itself the page would only say that it is itself.
+                .chain(
+                    p.scripts
+                        .as_deref()
+                        .filter(|_| self.runs_scripts.get().is_none()),
+                )
                 .collect();
             for node in owners {
                 if !node.is_empty() && !out.iter().any(|l| l.node == node) {
                     out.push(NodeLink {
                         node: node.to_string(),
                         ok: false,
+                        scripts: runs_scripts.as_deref() == Some(node),
+                        waits_for: Vec::new(),
                         servers: Vec::new(),
                     });
                 }
@@ -296,7 +370,8 @@ impl Screen {
                 k.state = state.clone();
             }
         }
-        if state.active {
+        // On a script server those are its own.
+        if state.active && self.runs_scripts.get().is_none() {
             if let Ok(mut s) = live.scripts.write() {
                 s.extend(state.scripts);
             }
@@ -411,13 +486,17 @@ impl Screen {
 /// Run as a screen server until the service stops.
 pub async fn run(cfg: &Config, check: bool) -> Result<()> {
     let db = cfg.config_db.as_ref().context("[config_db] is missing")?;
-    if cfg.redundancy.is_some() || !cfg.plcs.is_empty() {
+    if (cfg.redundancy.is_some() && !db.scripts) || !cfg.plcs.is_empty() {
         bail!("a screen server reads no PLCs: [redundancy] and [[plc]] do not go with [config_db] screen = true");
+    }
+    if db.screen && db.scripts {
+        bail!("[config_db]: choose screen or scripts, one server cannot be both");
     }
     let api = cfg.api.as_ref().context("a screen server needs [api]")?;
     let store = Arc::new(ConfigStore::connect(&expand_env(&db.conn)?).await?);
     if check {
-        println!("configuration OK: screen server");
+        let what = if db.scripts { "script" } else { "screen" };
+        println!("configuration OK: {what} server");
         return Ok(());
     }
     let environments = crate::environments::Environments::new(cfg);
@@ -443,6 +522,18 @@ pub async fn run(cfg: &Config, check: bool) -> Result<()> {
     let live = Live::new(simulation);
     let screen = Arc::new(Screen::default());
     let _ = live.screen.set(screen.clone());
+    let server = db.scripts.then(|| scriptserver::server_name(cfg, &audit));
+    if let Some(name) = &server {
+        if !store.register_script_node(&db.node).await? {
+            bail!(
+                "node `{}` reads PLCs: give the script server another name",
+                db.node
+            );
+        }
+        crate::set_role(&live, cfg.redundancy.is_some(), false);
+        let s = ScriptServer::new(name.clone());
+        let _ = screen.runs_scripts.set(Arc::new(s));
+    }
     let mut deployment = load(&store, &node, &live, &screen).await?;
     crate::alarms::feed::spawn(live.clone());
     let system = |action: &str| {
@@ -457,12 +548,16 @@ pub async fn run(cfg: &Config, check: bool) -> Result<()> {
         live: live.clone(),
         audit: audit.clone(),
         audit_log,
-        historian_conn,
+        historian_conn: historian_conn.clone(),
         environments: environments.clone(),
         deploy_node: node.clone(),
-        server: None,
+        server: server.clone(),
     })
     .await?;
+    let runner = match server {
+        Some(_) => Some(scriptserver::start(cfg, &live, &screen, &audit, &store, &node).await?),
+        None => None,
+    };
 
     let mut connections = connection::Connections::default();
     let mut tick = tokio::time::interval(REFRESH);
@@ -474,7 +569,15 @@ pub async fn run(cfg: &Config, check: bool) -> Result<()> {
             _ = tick.tick() => {}
         }
         let refresh = async {
-            connections.follow(store.servers().await?, &live, &screen);
+            let mut servers = store.servers().await?;
+            if runner.is_none() {
+                let scripts = store.script_servers().await?;
+                if let Ok(mut s) = screen.script_nodes.write() {
+                    *s = scripts.iter().map(|s| s.node.clone()).collect();
+                }
+                servers.extend(scripts);
+            }
+            connections.follow(servers, &live, &screen);
             if store.latest_deployment(&node).await? != deployment {
                 deployment = load(&store, &node, &live, &screen).await?;
                 info!(?deployment, "new deployment");
@@ -494,6 +597,9 @@ pub async fn run(cfg: &Config, check: bool) -> Result<()> {
         tidy(&live);
     }
     info!("stopping");
+    if let Some(r) = runner {
+        r.stop().await;
+    }
     environments.stop_all().await;
     audit.record(system("service_stop")).await;
     Ok(())
@@ -523,7 +629,7 @@ async fn load(
     if let Ok(mut p) = screen.plcs.write() {
         *p = plan.drivers.iter().map(|d| d.name.clone()).collect();
     }
-    if let Ok(mut s) = live.scripts.write() {
+    if let (Ok(mut s), None) = (live.scripts.write(), screen.runs_scripts.get()) {
         s.clear();
     }
     live.install(plan.tags, &[], plan.deployment);

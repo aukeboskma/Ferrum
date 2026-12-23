@@ -203,6 +203,10 @@ pub struct ConfigDb {
     /// `node` is then only the name of this screen server.
     #[serde(default)]
     pub screen: bool,
+    /// Run the scripts of all nodes here instead of reading PLCs, see [`crate::scriptserver`].
+    /// `node` is then the name of this script server, or of the pair with `[redundancy]`.
+    #[serde(default)]
+    pub scripts: bool,
     /// Seconds between checks for a new deployment.
     #[serde(default = "default_poll")]
     pub poll_secs: u64,

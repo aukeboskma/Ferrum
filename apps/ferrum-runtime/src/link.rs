@@ -79,6 +79,9 @@ pub struct NodeState {
     pub active: bool,
     pub drivers: Vec<serde_json::Value>,
     pub scripts: BTreeMap<String, crate::scripts::ScriptStatus>,
+    /// From a script server: nodes it waits for, because they still run scripts themselves.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waits_for: Vec<String>,
 }
 
 /// A value on the way. JSON has no NaN or infinity: those go as text.
@@ -134,6 +137,10 @@ pub enum Command {
         by: String,
     },
     Alarms(Change),
+    /// Empty the memory of a script that runs on this server.
+    ForgetScript {
+        script: String,
+    },
     /// Send everything again. Has no answer.
     Resend,
 }
@@ -143,6 +150,7 @@ pub enum Command {
 pub enum Done {
     Written { old: Option<Wire> },
     Alarms(Vec<Transition>),
+    ScriptForgotten,
 }
 
 /// Why a command was not carried out, with its HTTP status.
@@ -282,10 +290,22 @@ async fn send_values(
 }
 
 fn state(live: &Live) -> NodeState {
+    let own = live.screen.get().is_none();
     NodeState {
         active: live.role.read().is_ok_and(|r| *r != "standby"),
-        drivers: live.driver_status(),
+        // A script server has these from the nodes.
+        drivers: if own {
+            live.driver_status()
+        } else {
+            Vec::new()
+        },
         scripts: live.scripts.read().map(|s| s.clone()).unwrap_or_default(),
+        waits_for: live
+            .screen
+            .get()
+            .and_then(|s| s.runs_scripts.get())
+            .map(|s| s.waits_for())
+            .unwrap_or_default(),
     }
 }
 
@@ -372,7 +392,8 @@ async fn serve(live: Arc<Live>, mut ws: WebSocket) -> Result<(), Gone> {
                 all |= changed;
                 let active = now.active;
                 phase = Some(now);
-                if !active {
+                // A script server has no values and alarms of its own.
+                if !active || live.screen.get().is_some() {
                     pending.clear();
                     transitions.clear();
                     continue;
@@ -415,6 +436,20 @@ fn command(live: &Arc<Live>, r: Request, done: &mpsc::Sender<FromServer>) {
     let (live, done) = (live.clone(), done.clone());
     tokio::spawn(async move {
         let result = match r.what {
+            // Never from two sides: until its next deployment this node runs them itself.
+            Command::Write { by, .. }
+                if by.starts_with("script:")
+                    && live.scripts.read().is_ok_and(|s| !s.is_empty()) =>
+            {
+                Err(Refusal {
+                    status: StatusCode::CONFLICT.as_u16(),
+                    error: "this server still runs the scripts itself".into(),
+                })
+            }
+            Command::ForgetScript { script } => match live.script_memory.forget(&script) {
+                true => Ok(Done::ScriptForgotten),
+                false => Err(Refusal::unavailable("this script does not run here")),
+            },
             Command::Write { tag, text, by } => match live.write_text(&tag, &text, &by).await {
                 Ok((old, _)) => Ok(Done::Written {
                     old: old.map(|v| Wire::new(tag.into(), Sample::good(v, chrono::Utc::now()))),
