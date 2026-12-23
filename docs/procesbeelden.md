@@ -110,6 +110,40 @@ statuswoord). Ontbreekt een waarde, dan is de uitkomst leeg: een voorwaarde is d
 onwaar en een waarde toont –. De editor controleert de formule tijdens het typen.
 Formules rekenen in de browser en schrijven niets.
 
+### Scripts
+
+Een knop of element kan een **script** uitvoeren (klikactie *Script uitvoeren*), en een
+beeld kan een script hebben **bij openen** en **bij sluiten** (eigenschappen van het beeld,
+niets geselecteerd). Een script is een paar regels:
+
+```
+// P101 starten als de tank vol genoeg is
+var doel = T101.Niveau + 5
+als P101.Storing dan
+  bericht('P101 staat in storing')
+anders
+  P101.Start := true
+  {TA100100.Setpoint} := doel
+einde
+popup('Pomp detail', 'P101')
+```
+
+- `Tag := waarde` schrijft, met dezelfde rechten, bevestiging en audit trail als een
+  faceplate. *Bevestigen* uit = geen extra vraag als de rechten er geen eisen.
+- `var x = …` bewaart een waarde voor de rest van het script.
+- `als … dan … anders als … anders … einde` (of `if … then … elseif … else … end`), ook op
+  één regel: `als Hand dan bericht('hand') einde`.
+- `open('Beeld')`, `popup('Beeld', 'Object')`, `faceplate('Object')`, `terug()`, `start()`,
+  `bericht(…)` (onderaan het scherm) en `stop()`.
+- Waarden zijn formules (zie hierboven). Bij een klik zijn namen attributen van het object
+  van het element; bij openen en sluiten gebruik je volledige tags.
+
+Er zijn geen lussen, dus een script stopt altijd. Een fout (een geweigerde schrijfactie,
+een tag zonder waarde) stopt het script en geeft een melding met het regelnummer. De editor
+controleert het script terwijl je typt. In een voorbeeld (preview) draait het script bij
+openen niet. Voor logica die zonder scherm moet lopen zijn er de Python-scripts op
+templates.
+
 ### Klikacties
 
 Elk element (niet alleen een knop) kan een `action` hebben: `display` (`target`),
