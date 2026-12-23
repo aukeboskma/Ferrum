@@ -99,7 +99,7 @@ impl Mqtt {
             })
             .collect();
         let published = plan.values().filter(|t| t.publish).count();
-        let (l1, l2) = (self.live.clone(), self.live.clone());
+        let (l1, l2, l3) = (self.live.clone(), self.live.clone(), self.live.clone());
         let src = Sources {
             values: self.live.tx.subscribe(),
             alarms: self.live.alarm_tx.subscribe(),
@@ -110,6 +110,7 @@ impl Mqtt {
                     .unwrap_or_default()
             }),
             alarm_list: Arc::new(move || l2.alarm_list_all()),
+            alarm_classes: Arc::new(move || l3.alarm_feed.classes().iter().map(|c| c.to).collect()),
         };
         let broker = format!("{}:{}", cfg.host, cfg.port());
         match Publisher::spawn(

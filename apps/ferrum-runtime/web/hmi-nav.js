@@ -71,12 +71,11 @@
   function alarmOf(names) {
     let prio = 0, unacked = false;
     for (const n of names) for (const o of meta.get(n)?.objects || []) for (const a of alarmsByObj.get(o) || []) {
-      const p = +(a.priority ?? a.prio) || 4; if (!prio || p < prio) prio = p; if (a.unacked || /unacked/.test(a.phase || '')) unacked = true;
+      const p = +(a.priority ?? a.prio) || 999; if (!prio || p < prio) prio = p; if (a.unacked || /unacked/.test(a.phase || '')) unacked = true;
     }
     return { prio, unacked };
   }
-  const PRIO = { 1: '#d4202a', 2: '#e8780c', 3: '#e6c700', 4: '#2f6fb5' };
-  window.FerrumNav = { meta, alarmOf, PRIO };
+  window.FerrumNav = { meta, alarmOf };
   const marked = []; // [button, displays]
   function mark(btn, names) {
     marked.push([btn, names]); remark(btn, names);
@@ -84,7 +83,7 @@
   function remark(btn, names) {
     const { prio, unacked } = alarmOf(names);
     btn.classList.toggle('alarm', !!prio); btn.classList.toggle('unacked', unacked);
-    if (prio) btn.style.setProperty('--pc', PRIO[prio] || PRIO[1]);
+    if (prio) btn.style.setProperty('--pc', FerrumAlarms.color(prio));
   }
 
   // ---------------------------------------------------------------- history

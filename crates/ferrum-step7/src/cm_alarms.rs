@@ -7,19 +7,29 @@ use ferrum_core::alarm::{AlarmDef, Condition};
 use ferrum_model::Attribute;
 
 /// Template, priority, message, message in Dutch.
-const FAULTS: &[(&str, u8, &str, &str)] = &[
-    ("TP_Klep", 3, "Valve fault", "Storing klep"),
-    ("TP_Motor", 2, "Motor fault", "Storing motor"),
-    ("TP_AI", 3, "Analog input fault", "Storing analoge ingang"),
-    ("TP_AO", 3, "Analog output fault", "Storing analoge uitgang"),
-    ("TP_DI", 3, "Digital input fault", "Storing digitale ingang"),
+const FAULTS: &[(&str, u16, &str, &str)] = &[
+    ("TP_Klep", 600, "Valve fault", "Storing klep"),
+    ("TP_Motor", 300, "Motor fault", "Storing motor"),
+    ("TP_AI", 600, "Analog input fault", "Storing analoge ingang"),
+    (
+        "TP_AO",
+        600,
+        "Analog output fault",
+        "Storing analoge uitgang",
+    ),
+    (
+        "TP_DI",
+        600,
+        "Digital input fault",
+        "Storing digitale ingang",
+    ),
     (
         "TP_DO",
-        3,
+        600,
         "Digital output fault",
         "Storing digitale uitgang",
     ),
-    ("TP_FQ", 4, "Totaliser fault", "Storing teller"),
+    ("TP_FQ", 900, "Totaliser fault", "Storing teller"),
 ];
 
 /// `attribute` with its alarm, when it is the fault bit of `template`.

@@ -197,6 +197,7 @@
 
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/alarm-scale.js"></script>
 <script src="/io-picker.js"></script>
 <script>
 "use strict";
@@ -417,7 +418,7 @@ function instanceForm(i) {
       ${field(T('eng.f.name'), `<input id="f-name" value="${esc(i.name)}" ${S.isNew ? '' : 'disabled'}>`, S.isNew ? T('eng.hint.inst_name') : '')}
       ${field(T('eng.f.template'), `<select id="f-template">${opt('', i.template, T('eng.choose_opt'))}${tpls.map(t => opt(t.name, i.template, `${t.name} (${levelName(t.level)})`)).join('')}</select>`)}
       ${field(T('eng.f.description'), `<span style="display:flex;gap:6px"><input id="f-description" value="${esc(i.description || '')}" style="flex:1">${trButton('desc', 0, i.description_i18n)}</span>`)}
-      ${field(T('eng.f.parent_obj'), `<select id="f-parent">${opt('', i.parent, T('eng.top_opt'))}${parents.map(p => { const pl = find('templates', p.template)?.level; const ok = !tl || !pl || LEVELS.indexOf(pl) < LEVELS.indexOf(tl) || (pl === 'control_module' && tl === pl); return ok ? opt(p.name, i.parent, `${p.name} (${levelName(pl)})`) : ''; }).join('')}</select>`, T('eng.hint.isa95'))}
+      ${field(T('eng.f.parent_obj'), `<select id="f-parent">${opt('', i.parent, T('eng.top_opt'))}${parents.map(p => { const pl = find('templates', p.template)?.level; const ok = !tl || !pl || LEVELS.indexOf(pl) < LEVELS.indexOf(tl) || (['area', 'control_module'].includes(pl) && tl === pl); return ok ? opt(p.name, i.parent, `${p.name} (${levelName(pl)})`) : ''; }).join('')}</select>`, T('eng.hint.isa95'))}
       ${field(T('eng.f.plc'), `<select id="f-device">${opt('', i.device, T('eng.none_opt'))}${list('devices').map(d => opt(d.name, i.device, `${d.name} (${d.address})`)).join('')}</select>`)}
       ${params.map(p => field(`${T('eng.f.parameter')} <code>${esc(p)}</code>`, `<input data-p="${esc(p)}" value="${esc((i.parameters || {})[p] ?? '')}">`)).join('')}
     </div>
@@ -599,7 +600,7 @@ function alarmDialog(label, alarms, onOk, canReset) {
       return `<tr data-k="${k}"><td><input data-f="name" value="${esc(r.name)}" style="width:90px"></td>
       <td><select data-f="op">${opt('above', op, T('eng.alarm.above'))}${opt('below', op, T('eng.alarm.below'))}${opt('equals', op, T('eng.alarm.equals'))}</select></td>
       <td><input data-f="limit" type="number" step="any" class="num" value="${lim}" ${op === 'equals' ? 'hidden' : ''}><select data-f="value" ${op === 'equals' ? '' : 'hidden'}>${opt('true', String(r.condition?.value ?? true), T('eng.alarm.true'))}${opt('false', String(r.condition?.value ?? true), T('eng.alarm.false'))}</select></td>
-      <td><select data-f="priority">${[1,2,3,4].map(p => opt(p, r.priority ?? 3)).join('')}</select></td>
+      <td><input data-f="priority" type="number" min="1" max="999" step="1" style="width:64px" title="${esc(T('eng.alarm.prio_tip'))}" value="${r.priority ?? 500}"></td>
       <td><input data-f="deadband" type="number" step="any" min="0" class="num" value="${r.deadband ?? 0}"></td>
       <td><input data-f="message" value="${esc(r.message || '')}" style="min-width:220px"></td>
       <td>${trButton('alarm', k, r.message_i18n)}</td>
@@ -611,8 +612,8 @@ function alarmDialog(label, alarms, onOk, canReset) {
   };
   const read = () => { rows = [...document.querySelectorAll('#alarm-rows tr[data-k]')].map(tr => { const g = f => tr.querySelector(`[data-f="${f}"]`).value; const op = g('op');
     const prev = rows[+tr.dataset.k] || {};
-    return { ...(prev.message_i18n && Object.keys(prev.message_i18n).length ? { message_i18n: prev.message_i18n } : {}), name: g('name').trim(), condition: op === 'equals' ? { op, value: g('value') === 'true' } : { op, limit: +g('limit') || 0 }, priority: +g('priority'), deadband: +g('deadband') || 0, message: g('message') }; }); };
-  $('#alarm-add').onclick = () => { read(); rows.push({ name: rows.length ? 'ALM' + (rows.length + 1) : 'HI', condition: { op: 'above', limit: 0 }, priority: 3, deadband: 0, message: '' }); draw(); };
+    return { ...(prev.message_i18n && Object.keys(prev.message_i18n).length ? { message_i18n: prev.message_i18n } : {}), name: g('name').trim(), condition: op === 'equals' ? { op, value: g('value') === 'true' } : { op, limit: +g('limit') || 0 }, priority: Math.min(999, Math.max(1, Math.round(+g('priority')) || 500)), deadband: +g('deadband') || 0, message: g('message') }; }); };
+  $('#alarm-add').onclick = () => { read(); rows.push({ name: rows.length ? 'ALM' + (rows.length + 1) : 'HI', condition: { op: 'above', limit: 0 }, priority: 500, deadband: 0, message: '' }); draw(); };
   $('#alarm-cancel').onclick = () => $('#alarm-dlg').close();
   $('#alarm-ok').onclick = () => { read(); if (rows.some(r => !r.name)) return alert(T('eng.alarm.name_required')); $('#alarm-dlg').close(); onOk(rows); };
   draw(); $('#alarm-dlg').showModal();
@@ -745,6 +746,7 @@ $('#import-ok').onclick = () => {
   } else {
     try { j = JSON.parse($('#import-text').value); } catch (e) { $('#import-err').textContent = 'JSON: ' + e.message; return; }
     if (Array.isArray(j)) j = { instances: j };
+    alarmScale(j);
     for (const k in KINDS) for (const o of j[k] || []) { if (!o?.name) { $('#import-err').textContent = T('eng.import_no_name', { kind: KINDS[k] }); return; } }
   }
   const n = stage(j);

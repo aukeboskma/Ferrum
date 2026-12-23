@@ -188,6 +188,7 @@ async fn publishes_values_alarms_and_status() {
                 .collect()
         }),
         alarm_list: Arc::new(move || -> Vec<AlarmState> { e2.lock().unwrap().list() }),
+        alarm_classes: Arc::new(|| vec![250, 500, 750, 999]),
     };
     let seen = listen(b.1).await;
     let known = Arc::new(Mutex::new(HashSet::from(["ferrum/Old/Tag".to_string()])));
@@ -374,6 +375,7 @@ async fn tls_with_login_and_read_only_consumer() {
             alarms: atx.subscribe(),
             snapshot: Arc::new(Vec::new),
             alarm_list: Arc::new(Vec::new),
+            alarm_classes: Arc::new(|| vec![250, 500, 750, 999]),
         },
         Arc::default(),
     )

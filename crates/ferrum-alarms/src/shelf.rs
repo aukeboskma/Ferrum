@@ -14,7 +14,7 @@ use std::sync::Arc;
 pub struct Shelf {
     pub tag: Arc<str>,
     pub alarm: String,
-    pub priority: u8,
+    pub priority: u16,
     /// The message at the moment of shelving.
     pub message: String,
     pub by: String,

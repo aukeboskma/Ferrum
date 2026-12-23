@@ -142,7 +142,13 @@ pub fn alarm_event(t: &Transition, topic: &str) -> Vec<u8> {
 
 /// Retained overview: counts and the most urgent alarms, for a simple status tile.
 /// Shelved alarms only count under `shelved`.
-pub fn alarm_summary(all: &[AlarmState], now: DateTime<Utc>, max: usize) -> Vec<u8> {
+/// `classes`: highest priority number of each class; `prio` has the count per class.
+pub fn alarm_summary(
+    all: &[AlarmState],
+    classes: &[u16],
+    now: DateTime<Utc>,
+    max: usize,
+) -> Vec<u8> {
     let list: Vec<&AlarmState> = all.iter().filter(|a| a.shelved_until.is_none()).collect();
     let active = list
         .iter()
@@ -152,11 +158,17 @@ pub fn alarm_summary(all: &[AlarmState], now: DateTime<Utc>, max: usize) -> Vec<
         .iter()
         .filter(|a| a.phase != Phase::ActiveAcked)
         .count();
-    let mut by_prio = [0usize; 4];
-    for a in &list {
-        let i = usize::from(a.priority.clamp(1, 4)) - 1;
-        by_prio[i] += 1;
-    }
+    let mut from = 0;
+    let by_class: serde_json::Map<String, Json> = classes
+        .iter()
+        .enumerate()
+        .map(|(i, to)| {
+            let within = from + 1..=*to;
+            from = *to;
+            let n = list.iter().filter(|a| within.contains(&a.priority)).count();
+            ((i + 1).to_string(), json!(n))
+        })
+        .collect();
     let top: Vec<Json> = list
         .iter()
         .take(max)
@@ -168,7 +180,7 @@ pub fn alarm_summary(all: &[AlarmState], now: DateTime<Utc>, max: usize) -> Vec<
     json!({
         "count": list.len(), "active": active, "unacked": unacked,
         "shelved": all.len() - list.len(),
-        "prio": { "1": by_prio[0], "2": by_prio[1], "3": by_prio[2], "4": by_prio[3] },
+        "prio": by_class,
         "top": top, "t": time(now),
     })
     .to_string()

@@ -115,6 +115,7 @@
 </dialog>
 <script src="/i18n.js"></script>
 <script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
 <script src="/session.js"></script>
 <script src="/operate.js"></script>
 <script>
@@ -285,7 +286,7 @@ function updateTile(tag) {
 function renderFpAlarms() {
   const el = $('#fp-alarms'); if (!el || !currentObj) return;
   const own = lastAlarms.filter(a => objOf(a.tag) === currentObj);
-  el.innerHTML = own.length ? `<h4>${T('objects.alarms')}</h4>` + own.map(a => `<div><span class="prio p${esc(a.priority)}">${esc(a.priority)}</span> ${esc(alarmMsg(a))} <span class="muted">(${esc(phaseLabel(a.phase))})</span></div>`).join('') : '';
+  el.innerHTML = own.length ? `<h4>${T('objects.alarms')}</h4>` + own.map(a => `<div><span class="prio p${FerrumAlarms.classOf(a.priority)}">${esc(a.priority)}</span> ${esc(alarmMsg(a))} <span class="muted">(${esc(phaseLabel(a.phase))})</span></div>`).join('') : '';
   tileEls.forEach((_, t) => updateTile(t));
 }
 async function loadFpScripts() {

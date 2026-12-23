@@ -4,20 +4,26 @@
 //! |-----------------------------|----------|---------------------------------------------------|
 //! | `GET /alarms`               | viewer   | Alarm page: current, shelved and history          |
 //! | `GET /alarms.js`            | viewer   | `window.FerrumAlarms`: live list, table, dialogs  |
+//! | `GET /alarm-classes.js`     | viewer   | Dialog for the priority classes                   |
 //! | `GET /alarm-line.js`        | viewer   | Alarm banner for the operator screens             |
+//! | `GET /alarm-scale.js`       | viewer   | Old import files to the priorities 1 to 999       |
+//! | `GET /alarm-visuals.js`     | viewer   | Alarm line, alarm list, area tree, pop-up         |
 //! | `GET /api/alarms`           | viewer   | Alarm list (`?shelved=true`: with shelved alarms) |
 //! | `GET /api/alarms/ws`        | viewer   | WebSocket with the list and its changes ([`feed`]) |
 //! | `POST /api/alarms/ack`      | operator | Acknowledge one alarm or `items`; audited         |
 //! | `POST /api/alarms/shelve`   | operator | Hide `items` for a while, with a reason; audited  |
 //! | `POST /api/alarms/unshelve` | operator | Show `items` again; audited                       |
 //! | `GET /api/alarms/history`   | viewer   | Journal with filters, newest first, in pages      |
+//! | `GET /api/alarms/occurrences` | viewer | The same, with one row per alarm                  |
+//! | `GET /api/alarms/occurrences/{id}` | viewer | The events of one alarm                      |
 
+pub mod classes;
 pub mod feed;
 
 use crate::api::{identify, require, ApiState, Live};
 use crate::auth::Role;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
@@ -50,12 +56,27 @@ pub fn routes() -> Router<St> {
             "/alarm-line.js",
             get(|| script(include_str!("../web/alarm-line.js"))),
         )
+        .route(
+            "/alarm-classes.js",
+            get(|| script(include_str!("../web/alarm-classes.js"))),
+        )
+        .route(
+            "/alarm-scale.js",
+            get(|| script(include_str!("../web/alarm-scale.js"))),
+        )
+        .route(
+            "/alarm-visuals.js",
+            get(|| script(include_str!("../web/alarm-visuals.js"))),
+        )
+        .merge(classes::routes())
         .route("/api/alarms", get(list))
         .route("/api/alarms/ws", get(ws))
         .route("/api/alarms/ack", post(ack))
         .route("/api/alarms/shelve", post(shelve))
         .route("/api/alarms/unshelve", post(unshelve))
         .route("/api/alarms/history", get(history))
+        .route("/api/alarms/occurrences", get(occurrences))
+        .route("/api/alarms/occurrences/{id}", get(occurrence))
 }
 
 async fn script(text: &'static str) -> Response {
@@ -117,7 +138,7 @@ async fn ws(State(st): State<St>, headers: HeaderMap, upgrade: WebSocketUpgrade)
     let can = json!({ "can": {
         "ack": known && !standby && may_ack(&st, &headers).is_ok(),
         "shelve": known && !standby && may_shelve(&st, &headers).is_ok(),
-    }});
+    }, "classes": st.live.alarm_feed.classes().as_ref() });
     upgrade.on_upgrade(move |socket| stream(st, socket, can.to_string()))
 }
 
@@ -401,8 +422,10 @@ struct HistoryQ {
     object: Option<String>,
     /// First four digits of the tag number, see [`section_regex`].
     section: Option<String>,
-    /// Comma-separated, e.g. `1,2`.
+    /// Priorities, comma-separated, e.g. `100,500`.
     priority: Option<String>,
+    /// Numbers of priority classes, comma-separated, e.g. `1,2` ([`classes`]).
+    class: Option<String>,
     /// Comma-separated, e.g. `raised,acked`.
     event: Option<String>,
     /// Next page: time and id of the last entry so far.
@@ -425,19 +448,21 @@ fn split(s: Option<String>) -> Option<Vec<String>> {
     text(s).map(|s| s.split(',').map(|x| x.trim().to_string()).collect())
 }
 
-async fn history(State(st): State<St>, headers: HeaderMap, Query(q): Query<HistoryQ>) -> Response {
-    if let Err(r) = require(&st, &headers, Role::Viewer) {
-        return r;
-    }
+/// The filter of the history, or why the request is refused.
+fn filter(st: &ApiState, q: HistoryQ) -> Result<Filter, &'static str> {
     let tag_regex = match text(q.section).map(|s| section_regex(&s)) {
-        Some(None) => return (StatusCode::BAD_REQUEST, "section: four digits").into_response(),
+        Some(None) => return Err("section: four digits"),
         r => r.flatten(),
     };
+    let numbers = split(q.class).map(|c| c.iter().filter_map(|x| x.parse().ok()).collect());
+    let priorities = numbers
+        .map(|n: Vec<usize>| classes::priorities(&st.live.alarm_feed.classes(), &n))
+        .or_else(|| split(q.priority).map(|p| p.iter().filter_map(|x| x.parse().ok()).collect()));
     let mut f = Filter {
         from: q.from,
         to: q.to,
         tag_regex,
-        priorities: split(q.priority).map(|p| p.iter().filter_map(|x| x.parse().ok()).collect()),
+        priorities,
         events: split(q.event),
         text: text(q.q),
         before: q.before.zip(q.before_id),
@@ -464,14 +489,24 @@ async fn history(State(st): State<St>, headers: HeaderMap, Query(q): Query<Histo
                 .collect();
         }
     }
-    let Some(client) = crate::storage::connect_journal(&st.historian_conn).await else {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            "history database unavailable",
-        )
-            .into_response();
-    };
-    let rows = match ferrum_alarms::journal::history(&client, &f).await {
+    Ok(f)
+}
+
+async fn journal(st: &ApiState) -> Result<tokio_postgres::Client, Response> {
+    crate::storage::connect_journal(&st.historian_conn)
+        .await
+        .ok_or_else(|| {
+            let e = "history database unavailable";
+            (StatusCode::SERVICE_UNAVAILABLE, e).into_response()
+        })
+}
+
+/// Rows of the journal with their object and the translations of the message.
+fn answer<T: serde::Serialize>(
+    st: &ApiState,
+    rows: Result<Vec<T>, tokio_postgres::Error>,
+) -> Response {
+    let rows = match rows {
         Ok(r) => r,
         Err(e) => {
             warn!(error = %e, "alarm history query failed");
@@ -484,12 +519,14 @@ async fn history(State(st): State<St>, headers: HeaderMap, Query(q): Query<Histo
         .iter()
         .map(|r| {
             let mut v = json!(r);
-            v["object"] = json!(places.object(&r.tag));
+            let field = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+            let (tag, alarm, message) = (field("tag"), field("alarm"), field("message"));
+            v["object"] = json!(places.object(&tag));
             let def = tags
                 .as_ref()
-                .and_then(|t| t.get(&r.tag))
-                .and_then(|t| t.alarms.iter().find(|d| d.name == r.alarm));
-            if let Some(tr) = def.map(|d| d.translate(&r.message)) {
+                .and_then(|t| t.get(tag.as_str()))
+                .and_then(|t| t.alarms.iter().find(|d| d.name == alarm));
+            if let Some(tr) = def.map(|d| d.translate(&message)) {
                 if !tr.is_empty() {
                     v["message_i18n"] = json!(tr);
                 }
@@ -498,6 +535,49 @@ async fn history(State(st): State<St>, headers: HeaderMap, Query(q): Query<Histo
         })
         .collect();
     Json(out).into_response()
+}
+
+async fn history(State(st): State<St>, headers: HeaderMap, Query(q): Query<HistoryQ>) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    let f = match filter(&st, q) {
+        Ok(f) => f,
+        Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
+    };
+    match journal(&st).await {
+        Ok(c) => answer(&st, ferrum_alarms::journal::history(&c, &f).await),
+        Err(r) => r,
+    }
+}
+
+/// One row per alarm, see [`ferrum_alarms::occurrence`].
+async fn occurrences(
+    State(st): State<St>,
+    headers: HeaderMap,
+    Query(q): Query<HistoryQ>,
+) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    let f = match filter(&st, q) {
+        Ok(f) => f,
+        Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
+    };
+    match journal(&st).await {
+        Ok(c) => answer(&st, ferrum_alarms::occurrence::list(&c, &f).await),
+        Err(r) => r,
+    }
+}
+
+async fn occurrence(State(st): State<St>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    match journal(&st).await {
+        Ok(c) => answer(&st, ferrum_alarms::occurrence::events(&c, id).await),
+        Err(r) => r,
+    }
 }
 
 #[cfg(test)]

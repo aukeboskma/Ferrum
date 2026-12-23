@@ -217,7 +217,7 @@ window.FerrumLayout = (() => {
         }
         const al = nav?.alarmOf(names); if (!al?.prio) continue;
         const c = Math.max(4, Math.min(8, b.h * .14));
-        svgEl('circle', { cx: b.x + b.w - c - 3, cy: b.y + c + 3, r: c, fill: nav.PRIO[al.prio] || nav.PRIO[1], stroke: '#fff', 'stroke-width': 1 }, r.marks).setAttribute('class', 'lay-alarm' + (al.unacked ? ' hmi-blink' : ''));
+        svgEl('circle', { cx: b.x + b.w - c - 3, cy: b.y + c + 3, r: c, fill: FerrumAlarms.color(al.prio), stroke: '#fff', 'stroke-width': 1 }, r.marks).setAttribute('class', 'lay-alarm' + (al.unacked ? ' hmi-blink' : ''));
       }
     }
   }

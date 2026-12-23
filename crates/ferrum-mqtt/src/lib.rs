@@ -76,6 +76,8 @@ pub struct Sources {
     pub snapshot: Arc<dyn Fn() -> Vec<(Arc<str>, Sample)> + Send + Sync>,
     /// Current alarm list, most urgent first.
     pub alarm_list: Arc<dyn Fn() -> Vec<AlarmState> + Send + Sync>,
+    /// Highest priority number of each priority class, for the counts in the summary.
+    pub alarm_classes: Arc<dyn Fn() -> Vec<u16> + Send + Sync>,
 }
 
 /// Publisher state for logs and the API.
@@ -590,7 +592,7 @@ impl Worker {
                     payload::topic(&self.cfg.prefix, ["_alarms", "summary"]),
                     QoS::AtLeastOnce,
                     true,
-                    payload::alarm_summary(&visible, now, 20),
+                    payload::alarm_summary(&visible, &(src.alarm_classes)(), now, 20),
                 );
             }
         }

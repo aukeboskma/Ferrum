@@ -9,6 +9,8 @@
 //   FerrumAlarms.ack(items)           acknowledge; asks first for more than one
 //   FerrumAlarms.shelve(items)        dialog for reason and end time
 //   FerrumAlarms.unshelve(items)
+//   FerrumAlarms.classOf(priority)    number of the priority class, 1 = most urgent; color()
+//       gives its colour. The classes are set on the alarm page (/api/alarms/classes).
 //   FerrumAlarms.list(el, { objects: ['WW100100'] })   table that keeps itself up to date,
 //       of the objects and everything below them; returns { update(), destroy() }
 //
@@ -17,7 +19,6 @@
 // their place: a new alarm must not move the row under the pointer just before a click.
 (() => {
   'use strict';
-  const PRIO = { 1: '#d4202a', 2: '#e8780c', 3: '#e6c700', 4: '#2f6fb5' };
   const ROW = 30;        // height of a table row [px]
   const HOLD_MS = 10000; // longest time that the rows keep their place
 
@@ -49,7 +50,12 @@
   .fa-row .fa-acts { display:flex; gap:4px; justify-content:flex-end; }
   .fa-muted { color:var(--fa-muted); font-weight:400; }
   .fa-prio { display:inline-block; min-width:22px; text-align:center; border-radius:4px; color:#fff; font-weight:600; font-size:12px; line-height:18px; padding:0 4px; }
-  .fa-p1 { background:${PRIO[1]}; } .fa-p2 { background:${PRIO[2]}; } .fa-p3 { background:${PRIO[3]}; color:#000; } .fa-p4 { background:${PRIO[4]}; }
+  .fa-color .fa-row { background:color-mix(in srgb, var(--pc) 22%, var(--fa-panel)); border-bottom-color:var(--fa-panel); }
+  .fa-color .fa-row.unacked { background:var(--pc); color:var(--pi); }
+  .fa-color .fa-row.unacked .fa-muted { color:inherit; }
+  .fa-color .fa-row.unacked .fa-prio { box-shadow:inset 0 0 0 1px var(--pi); }
+  .fa-color .fa-row .fa-btn { color:var(--text, #1d2329); }
+  .fa-color .fa-row:hover { filter:brightness(1.06); }
   .fa-btn { background:var(--fa-panel, #fff); color:inherit; border:1px solid var(--fa-line, #dde1e6); border-radius:5px; padding:1px 8px; font:inherit; font-size:12px; font-weight:400; cursor:pointer; white-space:nowrap; }
   .fa-btn:hover:not(:disabled) { border-color:currentColor; }
   .fa-btn:disabled { opacity:.45; cursor:default; }
@@ -65,6 +71,22 @@
   .fa-toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#30353b; color:#fff; padding:8px 14px; border-radius:6px; z-index:60; }
   `));
 
+  // ---------------------------------------------------------------- priority classes
+  // Highest priority, colour and name of each class; the server sends those in use.
+  let classes = [[250, '#d4202a'], [500, '#e8780c'], [750, '#e6c700'], [999, '#2f6fb5']].map(([to, color]) => ({ to, color, name: '' }));
+  const sheet = mk('style'); document.head.append(sheet);
+  // Black or white text, whichever is easier to read on the colour.
+  const ink = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return r * .299 + g * .587 + b * .114 > 150 ? '#000' : '#fff'; };
+  function setClasses(list) {
+    classes = list;
+    sheet.textContent = list.map((c, i) => `.fa-p${i + 1}, .prio.p${i + 1} { background:${c.color}; color:${ink(c.color)}; }`).join('\n');
+  }
+  setClasses(classes);
+  const classOf = p => { const i = classes.findIndex(c => (+p || 999) <= c.to); return i < 0 ? classes.length : i + 1; };
+  const color = p => classes[classOf(p) - 1].color;
+  const range = n => `${n > 1 ? classes[n - 2].to + 1 : 1}–${classes[n - 1].to}`;
+  const className = n => classes[n - 1].name ? `${classes[n - 1].name} (${range(n)})` : range(n);
+
   // ---------------------------------------------------------------- live list
   const items = new Map(); // key -> row
   const listeners = new Set();
@@ -77,7 +99,9 @@
     const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/alarms/ws');
     ws.onmessage = ev => {
       const m = JSON.parse(ev.data);
-      if (m.can) { can = m.can; return; }
+      if (m.can) can = m.can;
+      if (m.classes) { setClasses(m.classes); if (!m.can) notify(new Set([...items.values()].map(a => a.object))); }
+      if (m.can || m.classes) return;
       const objects = new Set();
       if (m.full) { for (const a of items.values()) objects.add(a.object); items.clear(); connected = ready = true; }
       for (const a of m.set || []) { objects.add(a.object); items.set(key(a), a); }
@@ -94,6 +118,8 @@
   const byUrgency = (a, b) => unacked(b) - unacked(a) || a.priority - b.priority || (a.raised_at < b.raised_at ? 1 : a.raised_at > b.raised_at ? -1 : 0) || (key(a) < key(b) ? -1 : 1);
   const cached = make => { let v = -1, r; return () => { if (v !== version) { v = version; r = make(); } return r; }; };
   const active = cached(() => [...items.values()].filter(a => !a.shelved && a.phase !== 'normal').sort(byUrgency));
+  // Newest first, but what still needs an acknowledgement before the rest.
+  const latest = cached(() => [...active()].sort((a, b) => unacked(b) - unacked(a) || (a.raised_at < b.raised_at ? 1 : a.raised_at > b.raised_at ? -1 : 0)));
   const shelved = cached(() => [...items.values()].filter(a => a.shelved).sort((a, b) => a.shelved.until < b.shelved.until ? -1 : 1));
 
   // ---------------------------------------------------------------- actions
@@ -157,13 +183,19 @@
   // ---------------------------------------------------------------- table
   const when = ts => !ts ? '' : new Date(ts).toDateString() === new Date().toDateString() ? I18n.time(ts) : `${I18n.dayMonth(ts)} ${I18n.time(ts)}`;
   const text = (a, b) => I18n.compare(a ?? '', b ?? '');
+  // From the alarm to its acknowledgement, or until now.
+  const waited = a => a.raised_at ? Math.max(0, (unacked(a) ? Date.now() : Date.parse(a.changed_at)) - Date.parse(a.raised_at)) : 0;
+  const duration = ms => { const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), p = n => String(n).padStart(2, '0'); return `${d ? d + ' d ' : ''}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
+  const badge = p => mk('span', { class: 'fa-prio fa-p' + classOf(p), title: className(classOf(p)) }, String(p));
   const COLS = {
-    prio: { w: '34px', label: 'alarm.col.prio', cmp: (a, b) => a.priority - b.priority, cell: a => mk('span', {}, mk('span', { class: 'fa-prio fa-p' + Math.min(4, a.priority) }, String(a.priority))) },
+    prio: { w: '40px', label: 'alarm.col.prio', cmp: (a, b) => a.priority - b.priority, cell: a => mk('span', {}, badge(a.priority)) },
     time: { w: '104px', label: 'alarm.col.since', cmp: (a, b) => text(b.raised_at, a.raised_at), cell: a => mk('span', { title: I18n.dateTime(a.raised_at) }, when(a.raised_at)) },
     object: { w: 'minmax(90px, .8fr)', label: 'alarm.col.object', cmp: (a, b) => text(a.object, b.object), cell: (a, o) => o.onObject ? mk('a', { class: 'fa-obj', title: a.tag, onclick: () => o.onObject(a.object, a) }, a.object) : mk('a', { class: 'fa-obj', title: T('alarm.open_trend', { tag: a.tag }), href: '/trend?tag=' + encodeURIComponent(a.tag) }, a.object) },
-    message: { w: 'minmax(120px, 3fr)', label: 'alarm.col.message', cmp: (a, b) => text(I18n.text(a, 'message'), I18n.text(b, 'message')), cell: a => mk('span', { title: `${a.tag} · ${a.alarm}` }, I18n.text(a, 'message') || a.alarm) },
-    area: { w: 'minmax(60px, .7fr)', label: 'alarm.col.area', cmp: (a, b) => text(a.area, b.area), cell: a => mk('span', { class: 'fa-muted', title: (a.path || []).join(' / ') }, a.area || '') },
-    state: { w: 'minmax(90px, 1.5fr)', label: 'alarm.col.state', cmp: (a, b) => text(phase(a), phase(b)), cell: a => mk('span', { class: 'fa-muted', title: phase(a) + (a.acked_by ? ` (${a.acked_by})` : '') }, phase(a) + (a.acked_by ? ` (${a.acked_by})` : '')) },
+    message: { w: 'minmax(120px, 3fr)', label: 'alarm.col.message', cmp: (a, b) => text(I18n.text(a, 'message'), I18n.text(b, 'message')), cell: a => mk('span', { title: `${a.tag} · ${a.alarm}` }, a.count > 1 ? mk('b', { title: T('alarm.times_tip', { count: a.count }) }, `${a.count}× `) : '', I18n.text(a, 'message') || a.alarm) },
+    area: { w: 'minmax(80px, .9fr)', label: 'alarm.col.area', cmp: (a, b) => text(a.area, b.area), cell: a => mk('span', { class: 'fa-muted', title: (a.path || []).join(' / ') }, a.area || '') },
+    state: { w: 'minmax(150px, 1.3fr)', label: 'alarm.col.state', cmp: (a, b) => text(phase(a), phase(b)), cell: a => mk('span', { class: 'fa-muted', title: phase(a) + (a.acked_by ? ` (${a.acked_by})` : '') }, phase(a) + (a.acked_by ? ` (${a.acked_by})` : '')) },
+    operator: { w: 'minmax(60px, .7fr)', label: 'alarm.col.operator', cmp: (a, b) => text(a.acked_by, b.acked_by), cell: a => mk('span', { class: 'fa-muted' }, a.acked_by || '') },
+    waited: { w: '92px', label: 'alarm.col.waited', cmp: (a, b) => waited(a) - waited(b), cell: a => { const n = mk('span', { class: 'fa-muted', style: 'font-variant-numeric:tabular-nums' }, duration(waited(a))); if (unacked(a)) n.dataset.since = a.raised_at; return n; } },
     reason: { w: 'minmax(100px, 2fr)', label: 'alarm.reason', cmp: (a, b) => text(a.shelved?.reason, b.shelved?.reason), cell: a => mk('span', { title: a.shelved?.reason }, a.shelved?.reason || '') },
     by: { w: 'minmax(50px, .7fr)', label: 'alarm.col.by', cmp: (a, b) => text(a.shelved?.by, b.shelved?.by), cell: a => mk('span', { class: 'fa-muted' }, a.shelved?.by || '') },
     until: { w: '104px', label: 'alarm.col.until', cmp: (a, b) => text(a.shelved?.until, b.shelved?.until), cell: a => mk('span', { title: I18n.dateTime(a.shelved?.until) }, when(a.shelved?.until)) },
@@ -171,7 +203,8 @@
   const below = names => { const s = new Set(names); return a => s.has(a.object) || (a.path || []).some(p => s.has(p)); };
 
   // Options: objects (names), filter (function), shelved (show the shelf), select
-  // (checkboxes), columns, onObject(object, row), onUpdate(table).
+  // (checkboxes), columns, colored (whole rows in the colour of the priority), actions (false:
+  // no buttons), onObject(object, row), onUpdate(table).
   function list(el, o = {}) {
     const names = o.columns || (o.shelved ? ['prio', 'object', 'message', 'reason', 'state', 'by', 'until'] : el.clientWidth && el.clientWidth < 640 ? ['prio', 'time', 'object', 'message'] : ['prio', 'time', 'object', 'message', 'state', 'area']);
     const cols = names.map(n => [n, COLS[n]]);
@@ -180,14 +213,14 @@
     const inScope = o.objects ? below(o.objects) : () => true;
     const head = mk('div', { class: 'fa-head' }), rows = mk('div', { class: 'fa-rows' }), empty = mk('div', { class: 'fa-empty' });
     const body = mk('div', { class: 'fa-body' }, rows, empty);
-    const root = mk('div', { class: 'fa' }, head, body);
-    if (!el.clientHeight) root.style.height = '260px';
+    const root = mk('div', { class: 'fa' + (o.colored ? ' fa-color' : '') }, head, body);
+    if (el.isConnected && !el.clientHeight) root.style.height = '260px';
     el.append(root);
     const all = mk('input', { type: 'checkbox', title: T('alarm.select_all'), onchange: () => { selected.clear(); if (all.checked) current().forEach(a => selected.add(key(a))); draw(); o.onUpdate?.(api); } });
     let acts = '';
     function layout() {
       // Room for the buttons this user gets.
-      const px = o.shelved ? (can.shelve ? 100 : 0) : (can.ack ? 100 : 0) + (can.shelve ? 116 : 0);
+      const px = o.actions === false ? 0 : o.shelved ? (can.shelve ? 100 : 0) : (can.ack ? 100 : 0) + (can.shelve ? 116 : 0);
       acts = px ? px + 'px' : '';
       const grid = [o.select ? '18px' : '', ...cols.map(([, c]) => c.w), acts].filter(Boolean).join(' ');
       root.style.setProperty('--g', grid); head.style.gridTemplateColumns = grid;
@@ -238,6 +271,7 @@
         o.select ? mk('input', { type: 'checkbox', onchange: ev => { ev.target.checked ? selected.add(k) : selected.delete(k); draw(); o.onUpdate?.(api); } }) : null,
         cols.map(([, c]) => c.cell(a, o)), acts ? mk('span', { class: 'fa-acts' }, act) : null);
       n.style.gridTemplateColumns = 'var(--g)';
+      if (o.colored) { const c = color(a.priority); n.style.setProperty('--pc', c); n.style.setProperty('--pi', ink(c)); }
       return n;
     }
     const later = () => { frame ||= requestAnimationFrame(draw); };
@@ -245,16 +279,17 @@
     body.addEventListener('pointerenter', ev => { hover = ev.pointerType === 'mouse'; });
     body.addEventListener('pointerleave', () => { hover = false; if (late) refresh(true); });
     const size = new ResizeObserver(later); size.observe(body);
+    const clock = names.includes('waited') ? setInterval(() => rows.querySelectorAll('[data-since]').forEach(n => { n.textContent = duration(Math.max(0, Date.now() - Date.parse(n.dataset.since))); }), 1000) : 0;
     let rights = '';
     const changed = () => {
       if (!el.isConnected && root.isConnected === false && seen) { destroy(); return; }
       seen ||= root.isConnected;
-      const r = JSON.stringify(can); if (r !== rights) { rights = r; layout(); }
+      const r = JSON.stringify([can, classes]); if (r !== rights) { rights = r; layout(); }
       refresh();
     };
     let seen = root.isConnected;
     const stop = onChange(changed);
-    function destroy() { stop(); size.disconnect(); clearTimeout(late); cancelAnimationFrame(frame); root.remove(); }
+    function destroy() { stop(); clearInterval(clock); size.disconnect(); clearTimeout(late); cancelAnimationFrame(frame); root.remove(); }
     const api = {
       update: () => refresh(true), destroy,
       setFilter: f => { filter = f; body.scrollTop = 0; refresh(true); },
@@ -269,7 +304,8 @@
 
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
   window.FerrumAlarms = {
-    active, shelved, onChange, ack, shelve, unshelve, list, unacked, below, when, phase, mk, PRIO,
+    active, latest, shelved, onChange, ack, shelve, unshelve, list, unacked, below, when, phase, mk, badge, duration, classOf, className, range, color, ink,
+    get classes() { return classes; },
     get can() { return can; }, get connected() { return connected; }, get ready() { return ready; },
   };
   connect();

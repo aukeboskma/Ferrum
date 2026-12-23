@@ -9,6 +9,7 @@
 
 use crate::{AlarmState, Event, Phase, Shelf, Transition};
 use chrono::{DateTime, Utc};
+use ferrum_core::alarm::MAX_PRIORITY;
 use serde::Serialize;
 use std::sync::Arc;
 use tokio_postgres::Client;
@@ -111,7 +112,13 @@ pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
         )
         .await?;
     }
+    crate::priorities::migrate(&tx).await?;
+    crate::occurrence::migrate(&tx).await?;
     tx.commit().await
+}
+
+fn smallint(priority: u16) -> i16 {
+    i16::try_from(priority).unwrap_or(i16::MAX)
 }
 
 /// Store transitions (in order) in the journal and update `alarm_current` and
@@ -129,7 +136,7 @@ pub async fn write(
     let tag: Vec<String> = items.iter().map(|t| t.tag.to_string()).collect();
     let alarm: Vec<String> = items.iter().map(|t| t.alarm.clone()).collect();
     let event: Vec<String> = items.iter().map(|t| t.event.as_str().to_string()).collect();
-    let prio: Vec<i16> = items.iter().map(|t| i16::from(t.priority)).collect();
+    let prio: Vec<i16> = items.iter().map(|t| smallint(t.priority)).collect();
     let msg: Vec<String> = items.iter().map(|t| t.message.clone()).collect();
     let val: Vec<Option<String>> = items.iter().map(|t| t.value.clone()).collect();
     let user: Vec<Option<String>> = items.iter().map(|t| t.user.clone()).collect();
@@ -143,7 +150,7 @@ pub async fn write(
         .await?;
     for t in items {
         let tag = t.tag.as_ref();
-        let prio = i16::from(t.priority);
+        let prio = smallint(t.priority);
         match t.event {
             Event::Raised => {
                 tx.execute(
@@ -215,8 +222,11 @@ pub async fn open_alarms(
 ) -> Result<Vec<(AlarmState, Option<String>)>, tokio_postgres::Error> {
     let rows = client
         .query(
-            "SELECT tag, alarm, phase, priority, message, value, raised_at, changed_at, acked_by, node
-               FROM alarm_current",
+            "SELECT tag, alarm, phase, priority, message, value, raised_at, changed_at, acked_by,
+                    (SELECT count(*) FROM alarm_occurrence o
+                      WHERE o.tag = c.tag AND o.alarm = c.alarm AND o.ended_at IS NULL),
+                    node
+               FROM alarm_current c",
             &[],
         )
         .await?;
@@ -233,7 +243,7 @@ pub async fn open_alarms(
                 tag: Arc::from(r.get::<_, &str>(0)),
                 alarm: r.get(1),
                 phase,
-                priority: u8::try_from(r.get::<_, i16>(3)).unwrap_or(u8::MAX),
+                priority: u16::try_from(r.get::<_, i16>(3)).unwrap_or(MAX_PRIORITY),
                 message: r.get(4),
                 message_i18n: Default::default(),
                 value: r.get(5),
@@ -241,8 +251,9 @@ pub async fn open_alarms(
                 changed_at: r.get(7),
                 acked_by: r.get(8),
                 shelved_until: None,
+                count: u32::try_from(r.get::<_, i64>(9)).unwrap_or(1).max(1),
             };
-            Some((state, r.get(9)))
+            Some((state, r.get(10)))
         })
         .collect())
 }
@@ -264,7 +275,7 @@ pub async fn shelves(
             let shelf = Shelf {
                 tag: Arc::from(r.get::<_, &str>(0)),
                 alarm: r.get(1),
-                priority: u8::try_from(r.get::<_, i16>(2)).unwrap_or(u8::MAX),
+                priority: u16::try_from(r.get::<_, i16>(2)).unwrap_or(MAX_PRIORITY),
                 message: r.get(3),
                 by: r.get(4),
                 reason: r.get(5),
@@ -293,9 +304,10 @@ pub struct JournalEntry {
     pub until: Option<DateTime<Utc>>,
 }
 
-const ENTRY: &str = "id, ts, tag, alarm, event, priority, message, value, user_name, reason, until";
+pub(crate) const ENTRY: &str =
+    "id, ts, tag, alarm, event, priority, message, value, user_name, reason, until";
 
-fn entry(r: &tokio_postgres::Row) -> JournalEntry {
+pub(crate) fn entry(r: &tokio_postgres::Row) -> JournalEntry {
     JournalEntry {
         id: r.get(0),
         ts: r.get(1),
@@ -331,18 +343,25 @@ pub struct Filter {
     pub limit: i64,
 }
 
+impl Filter {
+    /// `text` as a pattern for ILIKE.
+    pub(crate) fn like(&self) -> Option<String> {
+        self.text.as_deref().map(|t| {
+            let t = t
+                .replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_");
+            format!("%{t}%")
+        })
+    }
+}
+
 /// Filtered journal, newest first.
 pub async fn history(
     client: &Client,
     f: &Filter,
 ) -> Result<Vec<JournalEntry>, tokio_postgres::Error> {
-    let like = f.text.as_deref().map(|t| {
-        let t = t
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_");
-        format!("%{t}%")
-    });
+    let like = f.like();
     let (before_ts, before_id) = (f.before.map(|b| b.0), f.before.map_or(0, |b| b.1));
     let rows = client
         .query(

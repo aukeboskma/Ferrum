@@ -10,7 +10,7 @@
 
 use crate::dump::{Dump, Row, Section};
 use crate::item::{self, IoRef, Source};
-use ferrum_core::alarm::{AlarmDef, Condition};
+use ferrum_core::alarm::{AlarmDef, Condition, DEFAULT_PRIORITY, MAX_PRIORITY};
 use ferrum_core::DataType;
 use ferrum_model::{
     Access, Attribute, AttributeOverride, Device, DeviceKind, EquipmentLevel, Instance, Template,
@@ -560,14 +560,9 @@ fn number(s: &str) -> Option<f64> {
     t.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
-/// AVEVA alarm priority 1 (most urgent) ..999 to Ferrum 1..4.
-pub fn map_priority(p: f64) -> u8 {
-    match p as i64 {
-        i64::MIN..=250 => 1,
-        251..=500 => 2,
-        501..=750 => 3,
-        _ => 4,
-    }
+/// AVEVA alarm priority: the same scale, 1 (most urgent) to 999.
+pub fn map_priority(p: f64) -> u16 {
+    p.clamp(1.0, f64::from(MAX_PRIORITY)) as u16
 }
 
 fn mx_type(t: &str) -> Option<DataType> {
@@ -692,7 +687,7 @@ fn alarms_for(cols: &Cols, row: &Row, attr: &str, def: Option<&AttrDef>) -> Vec<
             } else {
                 Condition::Below { limit }
             },
-            priority: prio.map(map_priority).unwrap_or(3),
+            priority: prio.map(map_priority).unwrap_or(DEFAULT_PRIORITY),
             message: literal_text(&msg),
             message_i18n: Default::default(),
             deadband: db.unwrap_or(0.0).max(0.0),
@@ -731,7 +726,7 @@ fn alarms_for(cols: &Cols, row: &Row, attr: &str, def: Option<&AttrDef>) -> Vec<
         out.push(AlarmDef {
             name: "ALARM".into(),
             condition: Condition::Equals { value: want },
-            priority: prio.map(map_priority).unwrap_or(3),
+            priority: prio.map(map_priority).unwrap_or(DEFAULT_PRIORITY),
             message: literal_text(msg),
             message_i18n: Default::default(),
             deadband: 0.0,

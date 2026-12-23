@@ -47,8 +47,8 @@ after its first login, with its monitors as they stand on the desk. Click a moni
 | Tabs to other displays | off: the pane keeps its display |
 | Header and footer | the standard screen layout, another one, or none; per pane |
 
-*Sound for unacknowledged alarms* plays on monitor 1 until the alarms up to that priority are
-acknowledged. After saving, the workstation follows within 15 seconds, without anybody there.
+*Sound for unacknowledged alarms* plays on monitor 1 until the alarms up to that priority
+[class](alarms.md#priorities-and-colours) are acknowledged. After saving, the workstation follows within 15 seconds, without anybody there.
 Changes are in the audit trail.
 
 Monitors are numbered from left to right as they are placed in Windows (*Settings > System >

@@ -271,6 +271,7 @@
 
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/alarm-visuals.js"></script>
 <script src="/trend-embed.js"></script>
 <script src="/hmi/render.js"></script>
 <script src="/hmi/symbols.js"></script>
@@ -505,7 +506,7 @@ $('#l-add').onclick = () => { checkpoint(); const id = uid('l'); doc.layers.push
 
 const TOOLS = kind => kind === 'symbol'
   ? [['select', T('hmie.tool.select')], ['line', T('hmie.tool.line')], ['polygon', T('hmie.tool.polygon')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')]]
-  : [['select', T('hmie.tool.select')], ['line', T('hmie.tool.pipe')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')], ['value', T('hmie.t.value')], ['bar', T('hmie.t.bar')], ['trend', T('nav.trend')], ['button', T('hmi.button')], ['card', T('hmie.t.card')], ['image', T('hmie.t.image')]];
+  : [['select', T('hmie.tool.select')], ['line', T('hmie.tool.pipe')], ['rect', T('hmie.t.rect')], ['ellipse', T('hmie.t.ellipse')], ['text', T('hmie.t.text')], ['value', T('hmie.t.value')], ['bar', T('hmie.t.bar')], ['trend', T('nav.trend')], ['alarm_line', T('hmie.alarm.alarm_line')], ['alarm_list', T('hmie.alarm.alarm_list')], ['alarm_areas', T('hmie.alarm.alarm_areas')], ['button', T('hmi.button')], ['card', T('hmie.t.card')], ['image', T('hmie.t.image')]];
 function renderTools() {
   const box = $('#tools'); box.textContent = '';
   for (const [t, label] of TOOLS(kind)) box.append(h('button', { class: t === tool ? 'on' : '', onclick: () => setTool(t) }, label));
@@ -710,7 +711,7 @@ svgEl.addEventListener('pointerdown', ev => {
     } else drawing.points.push(drawing.points[drawing.points.length - 1].slice());
     drawPreview(); return;
   }
-  if (['rect', 'ellipse', 'text', 'value', 'bar', 'trend', 'button', 'card'].includes(tool)) { drag = { mode: 'create', x0: snapG(x), y0: snapG(y), x1: snapG(x), y1: snapG(y) }; return; }
+  if (['rect', 'ellipse', 'text', 'value', 'bar', 'trend', 'alarm_line', 'alarm_list', 'alarm_areas', 'button', 'card'].includes(tool)) { drag = { mode: 'create', x0: snapG(x), y0: snapG(y), x1: snapG(x), y1: snapG(y) }; return; }
   const t = ev.target;
   if (t.dataset.vertex !== undefined) { const e = items().find(i => sel.has(i.id)); checkpoint(); drag = { mode: 'vertex', e, i: +t.dataset.vertex }; return; }
   if (t.dataset.handle) { const e = items().find(i => sel.has(i.id)); checkpoint(); drag = { mode: 'resize', e, hd: t.dataset.handle, b: H.bbox(e), x0: x, y0: y, ratio: (e.w || 1) / (e.h || 1) }; return; }
@@ -797,6 +798,9 @@ svgEl.addEventListener('pointerup', ev => {
       case 'value': e = { type: 'value', tag: '', x, y, w: small ? 90 : w, h: small ? 24 : hh, size: 14, format: '{value} {unit}', align: 'end' }; break;
       case 'bar': e = { type: 'bar', tag: '', x, y, w: small ? 16 : w, h: small ? 100 : hh, min: 0, max: 100 }; break;
       case 'trend': e = { type: 'trend', tags: [], x, y, w: small ? 420 : w, h: small ? 220 : hh, span_s: 3600 }; break;
+      case 'alarm_line': e = { type: tool, x, y, w: small ? 1200 : w, h: small ? 40 : hh }; break;
+      case 'alarm_list': e = { type: tool, x, y, w: small ? 1000 : w, h: small ? 300 : hh }; break;
+      case 'alarm_areas': e = { type: tool, x, y, w: small ? 260 : w, h: small ? 400 : hh }; break;
       case 'button': e = { type: 'button', text: T('hmi.button'), x, y, w: small ? 120 : w, h: small ? 32 : hh, action: { type: 'display', target: '' } }; break;
       case 'card': e = defaultCard(null, x, y, small ? 0 : w); break;
     }
@@ -904,7 +908,7 @@ function ungroupSel() {
 // ---------------------------------------------------------------- element tree
 function elementName(e) {
   if (e.name) return e.name;
-  const t = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: e.symbol || T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), button: T('hmi.button'), card: T('hmie.t.card') }[e.type] || e.type;
+  const t = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: e.symbol || T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), alarm_line: T('hmie.alarm.alarm_line'), alarm_list: T('hmie.alarm.alarm_list'), alarm_areas: T('hmie.alarm.alarm_areas'), button: T('hmi.button'), card: T('hmie.t.card') }[e.type] || e.type;
   const ref = e.object || e.tag || (e.type === 'text' || e.type === 'button' ? String(e.text || '').slice(0, 24) : '');
   return ref ? `${t} · ${ref}` : t;
 }
@@ -1072,7 +1076,7 @@ function renderProps() {
     return;
   }
   const e = list[0];
-  const typeName = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), trend: T('nav.trend'), button: T('hmi.button'), card: T('hmie.t.card') }[e.type];
+  const typeName = { rect: T('hmie.t.rect'), ellipse: T('hmie.t.ellipse'), line: e.pipe ? T('hmie.t.pipe') : T('hmie.tool.line'), text: T('hmie.t.text'), image: T('hmie.t.image'), symbol: T('hmie.t.symbol'), value: T('hmie.t.value'), bar: T('hmie.t.bar'), trend: T('nav.trend'), alarm_line: T('hmie.alarm.alarm_line'), alarm_list: T('hmie.alarm.alarm_list'), alarm_areas: T('hmie.alarm.alarm_areas'), button: T('hmi.button'), card: T('hmie.t.card') }[e.type];
   box.append(h('h4', {}, typeName + (e.object ? ' · ' + e.object : '')));
   const add = (f, help) => box.append(...field(e, f, redraw, help));
   if (kind === 'display') add(['name', T('hmie.name'), 'text', { placeholder: elementName(Object.assign({}, e, { name: undefined })) }]);
@@ -1155,6 +1159,17 @@ function renderProps() {
       if (kind === 'display') add(['label.layer', T('hmie.on_layer'), 'select', [['', T('hmie.same_as_value')]].concat(doc.layers.map(l => [l.id, l.name]))]);
       break;
     case 'card': cardProps(box, e, add); break;
+    case 'alarm_line': case 'alarm_list': case 'alarm_areas':
+      add(['object', T('hmie.alarm.object'), 'text', { list: 'dl-obj', placeholder: T('alarm.everything') }], T('hmie.alarm.object_help'));
+      add(['size', T('hmie.font_size'), 'num', { placeholder: '13' }]);
+      if (e.type === 'alarm_areas') { box.append(h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.alarm.areas_help'))); break; }
+      add(['ack', T('hmie.alarm.ack'), 'check', { defaultOn: true }]);
+      if (e.type === 'alarm_line') { add(['counts', T('hmie.alarm.counts'), 'check', { defaultOn: true }]); break; }
+      add(['show', T('hmie.alarm.show'), 'select', [['', T('alarm.state_all')], ['unacked', T('alarm.state_unacked')]]]);
+      add(['columns', T('hmie.alarm.columns'), 'select', [['', T('hmie.alarm.columns_normal')], ['short', T('hmie.alarm.columns_short')], ['full', T('hmie.alarm.columns_full')]]]);
+      add(['colored', T('hmie.alarm.colored'), 'check', { defaultOn: true }]);
+      add(['follow', T('hmie.alarm.follow'), 'check', { defaultOn: true }]);
+      break;
     case 'trend': {
       box.append(h('h4', {}, T('hmie.trend.pens')));
       add(['object', T('eng.col.object'), 'text', { list: 'dl-obj' }], T('hmie.trend.object_help'));

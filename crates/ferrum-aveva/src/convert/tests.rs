@@ -154,7 +154,7 @@ fn template_attributes_and_io_pattern() {
     assert_eq!(a("Open").log_deadband, None);
     assert_eq!(a("Open").scan_group.as_deref(), Some("Fast"));
     assert_eq!(a("Fault").alarms.len(), 1);
-    assert_eq!(a("Fault").alarms[0].priority, 2);
+    assert_eq!(a("Fault").alarms[0].priority, 500);
     assert_eq!(
         a("Fault").alarms[0].message,
         "",
@@ -183,7 +183,7 @@ fn template_attributes_and_io_pattern() {
     let y3 = inst(&c, "YV110313");
     assert_eq!(
         y3.overrides["Fault"].alarms.as_ref().map(|a| a[0].priority),
-        Some(1)
+        Some(100)
     );
     // Unconnected: I/O switched off per attribute.
     let sp = inst(&c, "Valve_Spare");
@@ -212,7 +212,7 @@ fn analog_alarms_with_per_instance_limits() {
     let names: Vec<&str> = l.alarms.iter().map(|a| a.name.as_str()).collect();
     assert_eq!(names, vec!["HIHI", "HI"], "Lo is not alarmed");
     assert_eq!(l.alarms[1].condition, Condition::Above { limit: 80.0 });
-    assert_eq!(l.alarms[1].priority, 2);
+    assert_eq!(l.alarms[1].priority, 300);
     let t2 = inst(&c, "TK110302");
     let own = t2.overrides["Level"].alarms.clone().unwrap_or_default();
     assert_eq!(own[1].condition, Condition::Above { limit: 85.0 });
@@ -318,8 +318,8 @@ fn helpers() {
     assert!(is_plant_tag("YV110311") && is_plant_tag("FICA110311"));
     assert!(!is_plant_tag("Y110311") && !is_plant_tag("YV-110311") && !is_plant_tag("YV1103111"));
     assert_eq!(map_priority(1.0), 1);
-    assert_eq!(map_priority(500.0), 2);
-    assert_eq!(map_priority(999.0), 4);
+    assert_eq!(map_priority(500.0), 500);
+    assert_eq!(map_priority(1200.0), 999);
     assert_eq!(literal_text("me.ShortDesc"), "");
     assert_eq!(literal_text("Valve fault"), "Valve fault");
 }

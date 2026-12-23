@@ -19,6 +19,8 @@
 
 pub mod journal;
 mod mirror;
+pub mod occurrence;
+mod priorities;
 pub mod shelf;
 
 pub use shelf::Shelf;
@@ -67,13 +69,18 @@ impl Event {
     }
 }
 
+/// For [`AlarmState::count`] from a server of an earlier version.
+fn once() -> u32 {
+    1
+}
+
 /// An alarm that is in the alarm list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AlarmState {
     pub tag: Arc<str>,
     pub alarm: String,
     pub phase: Phase,
-    pub priority: u8,
+    pub priority: u16,
     pub message: String,
     /// The message in other languages, `{value}` filled in.
     #[serde(
@@ -88,6 +95,9 @@ pub struct AlarmState {
     /// Set by [`AlarmEngine::list_all`] for a shelved alarm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shelved_until: Option<DateTime<Utc>>,
+    /// How many times it came in since it was last acknowledged and gone.
+    #[serde(default = "once")]
+    pub count: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -96,7 +106,7 @@ pub struct Transition {
     pub tag: Arc<str>,
     pub alarm: String,
     pub event: Event,
-    pub priority: u8,
+    pub priority: u16,
     pub message: String,
     pub value: Option<String>,
     pub user: Option<String>,
@@ -252,6 +262,7 @@ impl AlarmEngine {
                         changed_at: ts,
                         acked_by: None,
                         shelved_until: None,
+                        count: 1,
                     };
                     out.push(transition(&s, Event::Raised, ts, None));
                     self.states.insert(key, s);
@@ -259,6 +270,7 @@ impl AlarmEngine {
                 (Some(s), true) if s.phase == Phase::ReturnedUnacked => {
                     // Came back before anyone acknowledged it: active again, still unacked.
                     s.phase = Phase::ActiveUnacked;
+                    s.count += 1;
                     s.changed_at = ts;
                     s.value = Some(value.to_string());
                     s.message = def.render(value);
@@ -291,6 +303,7 @@ impl AlarmEngine {
         let remove = match self.states.get_mut(&key) {
             Some(s) if s.phase == Phase::ActiveUnacked => {
                 s.phase = Phase::ActiveAcked;
+                s.count = 1;
                 s.acked_by = Some(user.to_string());
                 s.changed_at = ts;
                 out.push(transition(s, Event::Acked, ts, Some(user)));

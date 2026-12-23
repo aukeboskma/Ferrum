@@ -470,10 +470,13 @@ window.FerrumHMI = (() => {
     for (const tpl of tpls) for (const set of [own, BUILTIN_FACEPLATES]) for (const n in set) if ((all[n].appliesTo || []).includes(tpl)) return [n, all[n]];
     return [null, null];
   }
+  // Class (1 = most urgent) and colour of a priority; /alarms.js has the classes in use.
+  const classOf = p => window.FerrumAlarms ? FerrumAlarms.classOf(p) : Math.min(4, Math.ceil((p || 999) / 250));
+  const prioColor = p => window.FerrumAlarms ? FerrumAlarms.color(p) : C['alarm' + classOf(p)];
   function alarmPrio(obj, ctx) {
     const list = ctx.alarms ? ctx.alarms(obj) : [];
     if (!list.length) return null;
-    return { prio: Math.min(...list.map(a => a.priority || 4)), unacked: list.some(a => a.phase !== 'active_acked') };
+    return { prio: Math.min(...list.map(a => a.priority || 999)), unacked: list.some(a => a.phase !== 'active_acked') };
   }
   function bbox(e) {
     if (e.type === 'line') {
@@ -632,11 +635,11 @@ window.FerrumHMI = (() => {
     if (marked && ctx.selected?.(e.object)) triangle(g, w / 2 - (a?.unacked ? 6 : 0), '#0000ff', 'hmi-mark');
     if (!a) return;
     if (marked && a.unacked && ctx.symbolStyle !== 'isa101') { triangle(g, w / 2 + (ctx.selected?.(e.object) ? 6 : 0), '#ffff00', 'hmi-mark hmi-blink'); return; }
-    // ISA-101 alarm indicator: priority-coloured shape with the priority number.
-    const col = C['alarm' + Math.min(4, a.prio)] || C.alarm4;
+    // ISA-101 alarm indicator: shape in the colour of the priority, with the number of the class.
+    const col = prioColor(a.prio);
     const ag = el('g', { transform: `translate(${-14} ${-14})`, class: a.unacked ? 'hmi-blink' : '' }, g);
     el('rect', { x: 0, y: 0, width: 14, height: 14, fill: col, stroke: '#000', 'stroke-width': 0.8 }, ag);
-    const t = el('text', { x: 7, y: 11, 'font-size': 10, 'text-anchor': 'middle', fill: a.prio === 3 ? '#000' : '#fff', 'font-weight': 700 }, ag); t.textContent = a.prio;
+    const t = el('text', { x: 7, y: 11, 'font-size': 10, 'text-anchor': 'middle', fill: window.FerrumAlarms?.ink(col) || '#fff', 'font-weight': 700 }, ag); t.textContent = classOf(a.prio);
   }
 
   // ---- object card (tank, line, unit): title, status, level bar and rows of values ----
@@ -834,7 +837,7 @@ window.FerrumHMI = (() => {
         const obj = tag.includes('.') ? tag.slice(0, tag.lastIndexOf('.')) : '';
         const a = !ctx.editor && obj ? (ctx.alarms ? ctx.alarms(obj).filter(x => x.tag === tag) : []) : [];
         const inAlarm = a.length > 0;
-        if (e.box !== false) el('rect', { x: 0, y: 0, width: w, height: h, rx: 2, fill: e.bg || '#f4f5f6', stroke: inAlarm ? C['alarm' + Math.min(4, Math.min(...a.map(x => x.priority || 4)))] : (e.border || '#9aa3ad'), 'stroke-width': inAlarm ? 2.5 : 1 }, g);
+        if (e.box !== false) el('rect', { x: 0, y: 0, width: w, height: h, rx: 2, fill: e.bg || '#f4f5f6', stroke: inAlarm ? prioColor(Math.min(...a.map(x => x.priority || 999))) : (e.border || '#9aa3ad'), 'stroke-width': inAlarm ? 2.5 : 1 }, g);
         // Optional value → text list ("0=Idle", "1=Running"), with colour.
         const mapped = smp && smp.v !== null && smp.v !== undefined ? (e.map || []).find(m => same(m.value, smp.v)) : null;
         const vtext = ctx.editor ? (e.sample ?? '12,3') : (mapped ? mapped.text : smp ? fmtValue(smp.v, e) : '–');
@@ -849,6 +852,7 @@ window.FerrumHMI = (() => {
         break;
       }
       case 'card': drawCard(e, outer, ctx); break;
+      case 'alarm_areas': case 'alarm_line': case 'alarm_list': window.FerrumAlarmVisuals?.svgElement(e, g, ctx); break;
       case 'trend': window.FerrumTrend?.svgElement(e, g, ctx); if (!ctx.editor) outer.classList.add('hmi-click'); break;
       case 'bar': {
         const w = e.w || 16, h = e.h || 100, min = e.min ?? 0, max = e.max ?? 100;
@@ -940,7 +944,7 @@ window.FerrumHMI = (() => {
       map.set(id, n);
     }
     function place(e) {
-      if (!e) return;
+      if (!e || nodes.has(e.id) && window.FerrumAlarmVisuals?.keeps(e, ctx)) return;
       const g = layerG.get(e.layer); if (!g) return;
       if (draw && nodes.has(e.id) && off(e.layer) && (!e.label?.layer || off(e.label.layer))) { stale.add(e.id); return; }
       put(nodes, g, e.id, drawElement(e, ctx));
@@ -1178,7 +1182,7 @@ window.FerrumHMI = (() => {
               list.textContent = '';
               const as = ctx.alarms ? ctx.alarms(obj) : [];
               if (!as.length) h('span', 'fp-muted', T('hmi.fp.no_alarms'), list);
-              for (const a of as) { const r = h('div', 'fp-alarm', undefined, list); h('span', 'prio p' + Math.min(4, a.priority || 4), String(a.priority || ''), r); h('span', '', ' ' + (L(a, 'message') || a.alarm), r); }
+              for (const a of as) { const r = h('div', 'fp-alarm', undefined, list); h('span', 'prio p' + classOf(a.priority), String(a.priority || ''), r); h('span', '', ' ' + (L(a, 'message') || a.alarm), r); }
             });
             break;
           }

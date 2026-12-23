@@ -525,6 +525,7 @@
     const all = { templates: [], instances: [], devices: [], visuals: [] }, steps = [];
     for (const f of files) {
       let j; try { j = JSON.parse(await f.text()); } catch { throw new Error(T('ide.imp.bad', { file: f.name })); }
+      alarmScale(j);
       let n = 0;
       for (const k in all) if (Array.isArray(j?.[k])) for (const o of j[k]) if (o && typeof o.name === 'string' && (k !== 'visuals' || VISUALS.includes(o.kind) && o.doc)) { all[k].push(o); n++; }
       // Step and condition texts from `ferrum step7 --units`.
