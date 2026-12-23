@@ -1,6 +1,8 @@
-# Ferrum
+<img src="assets/logo.svg" alt="" width="96" align="right">
 
-**Ferrum is an open SCADA platform for Siemens PLCs, written in Rust and built to run on Linux.**
+# Skipper
+
+**Skipper is an open SCADA platform for Siemens PLCs, written in Rust and built to run on Linux.**
 
 It reads and writes S7-300/400/1500 PLCs, logs process data to a time-series historian,
 keeps a tamper-evident audit trail of every operator and engineering action, and gives
@@ -8,12 +10,12 @@ operators and engineers a browser-based HTML5 interface. The object model follow
 ISA-88 and ISA-95, so a plant is configured as areas, process cells, units and control
 modules instead of loose tag lists.
 
-> **Status:** early development (v0.1.x). Ferrum is being built and tested against real
+> **Status:** early development (v0.1.x). Skipper is being built and tested against real
 > S7-300 hardware, but it is not yet ready for production use.
 
 ![Process display with layers, faceplates and context menu](docs/images/process-display.png)
 
-## Why Ferrum
+## Why Skipper
 
 - **Built for existing Siemens plants.** A native S7Comm driver talks to S7-300/400 over
   their CP cards, with no OPC server in between. STEP 7 Classic symbol tables and AWL
@@ -42,7 +44,9 @@ modules instead of loose tag lists.
 - **Audit trail** in a separate database: append-only and protected with a hash chain.
   Old and new value, user and comment for every operator action.
 - **Data warehouse** with time-weighted hourly and minute values, batches, steps and a
-  KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC.
+  KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC. Kinds and
+  units come from the deployed model; ISA-95 equipment with history, alarm KPIs after
+  ISA-18.2 and shifts ([docs](docs/datawarehouse.md)).
 - **Plant simulator** (a dairy plant with a pasteuriser and fermentation tanks) to fill a
   historian with realistic data for testing and demos.
 
@@ -68,7 +72,7 @@ modules instead of loose tag lists.
   Edited like a spreadsheet, filled from STEP 7, CSV or Excel, thousands of attributes
   linked in one go, with unused I/O and unlinked attributes in view
   ([docs](docs/io-list.md)).
-- **Template library:** export templates (or any objects) as a Ferrum file and import them
+- **Template library:** export templates (or any objects) as a Skipper file and import them
   in another system; per-object alarm limits on top of the template's alarms.
 
 ### Operation
@@ -79,6 +83,8 @@ modules instead of loose tag lists.
   acknowledgement and an alarm journal. A banner on every operator screen, an alarm page with
   filters, counts per area and history, and shelving with a reason and an end time. See
   [docs/alarms.md](docs/alarms.md).
+- **E-mail about alarms:** rules on a screen say who gets which alarms, by priority, object and
+  hours, and after a switchover nothing is mailed twice ([docs](docs/mail.md)).
 - **Environments:** fully separate installations on one server (production, test, simulation), each with its own process and databases; a simulation never reaches a PLC ([docs](docs/omgevingen.md)).
 - **Heavy load in a simulation:** one switch makes every value of every simulated PLC change with each scan, and shows what the server, the database and each core do ([docs](docs/performance.md)).
 - **Operating with rights:** commands with a right per function, a confirmation, password or second person for critical ones, and simulation-only commands that the runtime refuses for a real PLC ([docs](docs/operating.md)).
@@ -87,12 +93,18 @@ modules instead of loose tag lists.
 - **Workstations with several monitors:** a small Windows client shows the web screens full screen on every monitor, at any resolution. An engineer sets up in the browser what each monitor shows and where a chosen display opens ([docs](docs/workstations.md)).
 - **Development environment** (`/ide`): templates and visuals in your own folders, objects by model, deployment and derivation, and every editor in a tab ([docs](docs/ontwikkelomgeving.md)).
 - **Daily parameter backup:** settings read from the PLC every day, with a table of what
-  changed, from which value to which, and whether that was done through Ferrum
+  changed, from which value to which, and whether that was done through Skipper
   ([docs](docs/parameters.md)).
 - **Change sets for parameters:** up to 50 settings in one go, with a preview, limits per
   parameter, and every write read back ([docs](docs/parameter-sets.md)).
+- **Recipe management** (ISA-88): master recipes per unit with parameters, limits and a
+  procedure. Versions are approved by a second person and then fixed, taken over from the PLC
+  and compared with it all the time ([docs](docs/recipes.md)).
 - **Diagnostics page:** scan times per PLC, queues of the historian, MQTT and browser
   traffic ([docs](docs/diagnostics.md)).
+- **System monitoring:** CPU per core, memory, disks and services of every VM on one page,
+  and every switch-over, period of buffering, lost PLC connection and script error with its
+  cause in plain words, such as the line a script hung on ([docs](docs/systeembewaking.md)).
 - **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
   and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
   strips and pens shifted back in time to compare with yesterday or last week. The same
@@ -103,6 +115,7 @@ modules instead of loose tag lists.
 - **Batch report** per batch: steps with times, holds, alarms, operator actions, notes and
   trends, on screen and as a PDF/A file for the archive
   ([docs/batch-report.md](docs/batch-report.md)).
+- **Export to Excel** of trends, alarms, batches and the audit trail ([docs](docs/excel.md)).
 - **Process displays** with layers, faceplates and a library of over 100 SVG symbols, in block or ISA-101 style
   ([docs/symbolen.md](docs/symbolen.md), Dutch): an editor for displays,
   symbols and faceplates (per template, with ISA-88 phase commands), each versioned with
@@ -126,6 +139,8 @@ modules instead of loose tag lists.
   screen. Sessions survive a failover and a restart, wrong passwords lock the account for a
   few minutes, and every login and logout goes to the audit trail. Scripts keep using HTTP
   Basic auth.
+- **Windows accounts:** log in with the Windows name and password; groups in Active Directory
+  decide the role ([docs](docs/windows-accounts.md)).
 - **User management in the browser:** accounts and roles in the configuration database,
   every change in the audit trail, emergency accounts in the configuration file for when the
   database is down.
@@ -156,32 +171,32 @@ The user interface is currently in Dutch; English and other languages are on the
 
 | Component | Purpose |
 |---|---|
-| `crates/ferrum-core` | Shared types: values, data types, quality, samples, SemVer helpers |
-| `crates/ferrum-s7` | S7Comm driver |
-| `crates/ferrum-historian` | Process data to PostgreSQL/TimescaleDB |
-| `crates/ferrum-audit` | Audit trail in a separate database with a hash chain |
-| `crates/ferrum-model` | ISA-88/95 object model, templates, deploy plans, bulk import |
-| `crates/ferrum-config` | Versioned configuration database and deployments |
-| `crates/ferrum-alarms` | ISA-18.2 alarm engine and journal |
-| `crates/ferrum-mqtt` | MQTT publisher (unified namespace) |
-| `crates/ferrum-dexpi` | DEXPI 2.0 import |
-| `crates/ferrum-step7` | STEP 7 Classic symbol table and AWL import, unit objects ([docs](docs/plc-units.md)) |
-| `crates/ferrum-aveva` | AVEVA System Platform (Galaxy dump) import |
-| `crates/ferrum-events` | ISA-88 batch events |
-| `crates/ferrum-dwh` | Data warehouse |
-| `crates/ferrum-sim` | Plant simulator |
-| `apps/ferrum-runtime` | Runtime node: drivers, historian, alarms, REST/WebSocket API and HTML5 UI |
-| `apps/ferrum-cli` | Engineering CLI `ferrum` |
-| `apps/ferrum-s7-cli` | `ferrum-s7`, a tool to test the driver against a PLC |
-| `apps/ferrum-dwh-cli` | `ferrum-dwh`, the data warehouse loader |
-| `apps/ferrum-sim-cli` | `ferrum-sim`, the simulator |
+| `crates/skipper-core` | Shared types: values, data types, quality, samples, SemVer helpers |
+| `crates/skipper-s7` | S7Comm driver |
+| `crates/skipper-historian` | Process data to PostgreSQL/TimescaleDB |
+| `crates/skipper-audit` | Audit trail in a separate database with a hash chain |
+| `crates/skipper-model` | ISA-88/95 object model, templates, deploy plans, bulk import |
+| `crates/skipper-config` | Versioned configuration database and deployments |
+| `crates/skipper-alarms` | ISA-18.2 alarm engine and journal |
+| `crates/skipper-mqtt` | MQTT publisher (unified namespace) |
+| `crates/skipper-dexpi` | DEXPI 2.0 import |
+| `crates/skipper-step7` | STEP 7 Classic symbol table and AWL import, unit objects ([docs](docs/plc-units.md)) |
+| `crates/skipper-aveva` | AVEVA System Platform (Galaxy dump) import |
+| `crates/skipper-events` | ISA-88 batch events |
+| `crates/skipper-dwh` | Data warehouse |
+| `crates/skipper-sim` | Plant simulator |
+| `apps/skipper-runtime` | Runtime node: drivers, historian, alarms, REST/WebSocket API and HTML5 UI |
+| `apps/skipper-cli` | Engineering CLI `skipper` |
+| `apps/skipper-s7-cli` | `skipper-s7`, a tool to test the driver against a PLC |
+| `apps/skipper-dwh-cli` | `skipper-dwh`, the data warehouse loader |
+| `apps/skipper-sim-cli` | `skipper-sim`, the simulator |
 
 ## Getting started
 
 ```bash
 cargo build --release
-target/release/ferrum-s7 --help
-target/release/ferrum-runtime --help
+target/release/skipper-s7 --help
+target/release/skipper-runtime --help
 ```
 
 Installation, configuration and every tool are described step by step in the detailed

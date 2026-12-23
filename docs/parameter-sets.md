@@ -2,7 +2,7 @@
 
 A change set changes up to 50 parameters in one go, with a preview, a reason and a check of
 every row. Open **Change sets** from Engineering or Parameters, or `/parameter-sets`. It is
-separate from the [daily backup](parameters.md): Ferrum never writes a backup back.
+separate from the [daily backup](parameters.md): Skipper never writes a backup back.
 
 1. Choose parameters and enter the new values and a reason. **Make preview** reads the
    current values from the PLC and saves the proposal. Nothing is written.
@@ -36,14 +36,14 @@ changed.
 - The set stops at a refusal, a different value on reading back, or an unknown result. The
   rows after it are skipped. **Earlier rows stay changed; there is no rollback.**
 - A row that is *unconfirmed* may have been written. After a crash a set can stay on
-  *started*. Check the PLC; Ferrum never resumes or repeats by itself.
+  *started*. Check the PLC; Skipper never resumes or repeats by itself.
 
 This is not a transaction in the PLC. Between the check and the write, the PLC program can
 change the value. If several parameters must change at the same moment, the PLC program has to
 support that.
 
 Every row that was tried goes to the audit trail with the set number, reason, user, old and
-new value and result. The daily backup shows the change as made through Ferrum.
+new value and result. The daily backup shows the change as made through Skipper.
 
 ## Database and API
 

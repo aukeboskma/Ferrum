@@ -14,15 +14,15 @@ Het geheugen van een script (`state`) blijft bewaard, met of zonder scriptserver
 
 ## Installeren
 
-Met [ferrum-fleet](beheer-vm.md):
+Met [skipper-fleet](beheer-vm.md):
 
 ```bash
-sudo ferrum-fleet add script-1a script 192.168.1.68
-sudo ferrum-fleet add script-1b script 192.168.1.69
-sudo ferrum-fleet apply
+sudo skipper-fleet add script-1a script 192.168.1.68
+sudo skipper-fleet add script-1b script 192.168.1.69
+sudo skipper-fleet apply
 ```
 
-Zonder ferrum-fleet: gebruik de `runtime.toml` van een PLC-server en maak ervan:
+Zonder skipper-fleet: gebruik de `runtime.toml` van een PLC-server en maak ervan:
 
 ```toml
 [config_db]
@@ -88,7 +88,9 @@ Gemeten met twee paren PLC-servers en één paar scriptservers op één machine,
 Draaien de scripts niet, dan staat dat in een rode balk op elk scherm van een schermserver. Er staat
 ook bij wanneer ze wachten op een PLC-server die ze zelf nog draait.
 
-Scriptfouten komen op dezelfde plek als altijd: bij het object, in de log en in de audit trail.
+Op de pagina *Systeem* staat bij elke omschakeling de oorzaak: netjes gestopt, uitgevallen, geen
+configuratiedatabase of geen waarden van de PLC-servers. Scriptfouten staan daar ook, net als
+wanneer de PLC-servers de scripts draaien. Zie [systeembewaking.md](systeembewaking.md).
 
 ## Nooit dubbel
 

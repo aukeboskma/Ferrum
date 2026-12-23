@@ -1,5 +1,5 @@
 ### Toegevoegd
-- `deploy/setup-demo-screen.sh`: Ferrum met een gesimuleerde PLC en een eerste gebruiker in
+- `deploy/setup-demo-screen.sh`: Skipper met een gesimuleerde PLC en een eerste gebruiker in
   één stap, zonder echte PLC. Stappenplan in `docs/installatie-ubuntu.md`.
 
 ### Gewijzigd

@@ -15,7 +15,7 @@ An attribute has an access in its template:
 | read/write | written in every environment |
 | read/write, simulation only (`simulation`) | written in an environment of the kind simulation, refused everywhere else |
 
-The commands that `ferrum step7 --units` makes are all `simulation`. The runtime refuses them
+The commands that `skipper step7 --units` makes are all `simulation`. The runtime refuses them
 in a production or test environment for every user and for scripts, whatever the rights say.
 The buttons are grey there, with the reason next to them.
 
@@ -36,6 +36,7 @@ trail and count on every node within ten seconds.
 | `mode.service` | suppress alarms, simulate feedback | no |
 | `fault.reset` | reset a fault | yes |
 | `phase.command`, `xfer.command` | phases and transfers | yes |
+| `recipe.edit`, `recipe.approve`, `recipe.download` | [recipes](recipes.md): change, approve, put in the PLC | no |
 | `value.write` | every writable attribute without its own function | yes |
 
 A template can use other names; they then appear on the page. While the rights have not been read

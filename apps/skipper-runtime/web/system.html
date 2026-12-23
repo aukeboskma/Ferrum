@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper · System</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --good:#1f7a3d; --warn:#9a6700; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --good:#4cc27a; --warn:#e3b341; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  main { padding:16px; display:grid; gap:16px; grid-template-columns:minmax(0, 1fr); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; }
+  section h3 { font-size:13px; margin:0; padding:10px 12px 4px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; padding:12px; }
+  .tile { border:1px solid var(--line); border-left:5px solid var(--muted); border-radius:6px; padding:8px 10px; cursor:pointer; background:var(--bg); }
+  .tile.sel { outline:2px solid var(--accent); }
+  .tile.ok { border-left-color:var(--good); } .tile.degraded { border-left-color:var(--warn); } .tile.fault { border-left-color:var(--bad); } .tile.unknown { border-left-color:var(--muted); opacity:.75; }
+  .tile b { font-size:14px; } .tile .role { color:var(--muted); font-size:12px; margin-left:6px; }
+  .tile .st { float:right; font-size:12px; font-weight:600; }
+  .tile .line { font-size:12px; color:var(--muted); margin-top:3px; }
+  .tile .prob { font-size:12px; margin-top:4px; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:12px; }
+  .bar label { display:flex; gap:6px; align-items:center; }
+  .scroll { overflow:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:12px; white-space:nowrap; }
+  td.nw { white-space:nowrap; }
+  tr.ev { cursor:pointer; }
+  tr.ev:hover td { background:var(--bg); }
+  .sev { font-size:11px; font-weight:600; text-transform:uppercase; }
+  .sev.info { color:var(--muted); } .sev.warning { color:var(--warn); } .sev.error, .sev.critical { color:var(--bad); }
+  .cause { color:var(--muted); }
+  pre { margin:0; padding:8px 10px; background:var(--bg); border-radius:6px; font-size:12px; white-space:pre-wrap; }
+  input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:5px 12px; cursor:pointer; font:inherit; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .muted { color:var(--muted); } .err { color:var(--bad); } .ok { color:var(--good); } .warn { color:var(--warn); }
+  .pad { padding:10px 12px; margin:0; }
+  .trends { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; padding:12px; }
+  .trend { border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  .trend .t { font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }
+  .trend svg { width:100%; height:60px; display:block; }
+  .trend polyline { fill:none; stroke:var(--accent); stroke-width:1.5; vector-effect:non-scaling-stroke; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:0 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="system.title">System</h1>
+  <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <a href="/diagnostics" data-i18n="nav.diagnostics">Diagnostics</a>
+  <a href="/ide" data-i18n="nav.engineering">Engineering</a>
+  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
+  <span id="lang"></span>
+</header>
+<main>
+  <p class="err pad" id="err" role="alert" hidden></p>
+  <section>
+    <h2 data-i18n="system.servers">Servers</h2>
+    <div class="tiles" id="tiles"></div>
+    <p class="pad muted" id="no-servers" data-i18n="system.no_servers" hidden></p>
+  </section>
+  <section id="detail" hidden>
+    <h2><span id="detail-title"></span>
+      <select id="range">
+        <option value="60" data-i18n="system.range_hour">last hour</option>
+        <option value="1440" data-i18n="system.range_day">last 24 hours</option>
+        <option value="10080" data-i18n="system.range_week">last 7 days</option>
+      </select>
+    </h2>
+    <div class="trends" id="trends"></div>
+    <div class="grid2">
+      <div><h3 data-i18n="system.services">Services</h3><div class="scroll" id="services"></div></div>
+      <div><h3 data-i18n="system.disks">Disks</h3><div class="scroll" id="disks"></div></div>
+    </div>
+    <div id="components"></div>
+  </section>
+  <section>
+    <h2 data-i18n="system.events">What happened, and why</h2>
+    <div class="bar">
+      <label><span data-i18n="system.server">Server</span> <select id="f-node"></select></label>
+      <label><span data-i18n="system.at_least">At least</span>
+        <select id="f-sev">
+          <option value="" data-i18n="system.sev.all">everything</option>
+          <option value="warning" data-i18n="system.sev.warning">warning</option>
+          <option value="error" data-i18n="system.sev.error">error</option>
+          <option value="critical" data-i18n="system.sev.critical">critical</option>
+        </select></label>
+      <label><span data-i18n="system.search">Search</span> <input id="f-q" size="18"></label>
+    </div>
+    <div class="scroll" id="events"></div>
+    <div class="bar"><button class="btn sec" id="more" data-i18n="system.more" hidden>Older events</button></div>
+    <p class="pad muted" data-i18n="system.events_help"></p>
+  </section>
+</main>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path) {
+  const r = await fetch(path, { cache: 'no-store' });
+  const text = await r.text();
+  let body = null; try { body = JSON.parse(text); } catch { /* not JSON */ }
+  if (!r.ok) { const e = new Error(body?.error || text || r.status); e.body = body; throw e; }
+  return body;
+}
+const td = (v, cls) => `<td${cls ? ` class="${cls}"` : ''}>${esc(v ?? '–')}</td>`;
+const table = (heads, rows) => `<table><thead><tr>${heads.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.join('')}</tr>`).join('')}</tbody></table>`;
+const pct = v => v == null ? '–' : I18n.num(v, 0, 1) + ' %';
+const span = s => s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h`;
+/** Params with no value read as a dash, not as "null". */
+const clean = p => Object.fromEntries(Object.entries(p || {}).map(([k, v]) => [k, v == null || v === '' ? '–' : v]));
+const txt = (key, params, fallback) => I18n.has(key) ? T(key, clean(params)) : fallback;
+
+let overview = null, selected = null, events = [], lastEventId = null;
+
+/** A VM is "unknown" when its agent has not reported for three rounds. */
+function nodeState(n) {
+  if (n.age_s > 3 * n.interval_s + 5) return 'unknown';
+  const comps = overview.components.filter(c => c.node === n.node && c.age_s <= 3 * c.interval_s + 5);
+  const order = ['ok', 'degraded', 'fault'];
+  return [n.data.health, ...comps.map(c => c.health)].reduce((a, b) => order.indexOf(b) > order.indexOf(a) ? b : a, 'ok');
+}
+
+function renderTiles() {
+  const o = overview;
+  $('#no-servers').hidden = o.nodes.length > 0;
+  $('#tiles').innerHTML = o.nodes.map(n => {
+    const st = nodeState(n), m = n.data.machine || {};
+    const runtime = o.components.find(c => c.node === n.node && c.component === 'runtime');
+    const problems = (n.data.problems || []).map(p => txt('system.problem.' + p.split(':')[0], { what: p.split(':').slice(1).join(':') }, p));
+    const down = (n.data.services || []).filter(s => s.active !== 'active').map(s => s.unit.replace(/\.service$/, ''));
+    return `<div class="tile ${st}${selected === n.node ? ' sel' : ''}" data-node="${esc(n.node)}">
+      <span class="st ${st === 'ok' ? 'ok' : st === 'degraded' ? 'warn' : st === 'fault' ? 'err' : 'muted'}">${esc(T('system.state.' + st))}</span>
+      <b>${esc(n.node)}</b><span class="role">${esc(n.role)}</span>
+      <div class="line">${esc(T('system.tile_cpu', { cpu: pct(m.cpu), core: pct(m.cpu_max_core) }))}</div>
+      <div class="line">${esc(T('system.tile_mem_disk', { mem: pct(m.mem_pct), disk: pct(m.disk_max_pct) }))}</div>
+      <div class="line">${esc(T('system.tile_services', { up: n.data.services_up ?? 0, expected: n.data.services_expected ?? 0 }))}</div>
+      ${runtime ? `<div class="line">${esc(runtime.summary)}</div>` : ''}
+      ${st === 'unknown' ? `<div class="prob err">${esc(T('system.stale', { age: span(n.age_s) }))}</div>` : ''}
+      ${down.length ? `<div class="prob err">${esc(T('system.down', { units: down.join(', ') }))}</div>` : ''}
+      ${problems.map(p => `<div class="prob warn">${esc(p)}</div>`).join('')}
+    </div>`;
+  }).join('');
+  for (const el of document.querySelectorAll('.tile')) el.onclick = () => { selected = el.dataset.node; renderTiles(); renderDetail(true); };
+  const sel = $('#f-node'), cur = sel.value;
+  sel.innerHTML = `<option value="">${esc(T('system.all_servers'))}</option>` + o.nodes.map(n => `<option>${esc(n.node)}</option>`).join('');
+  sel.value = cur;
+}
+
+const TRENDS = [['cpu', 'system.trend.cpu'], ['cpu_max_core', 'system.trend.core'], ['mem_pct', 'system.trend.mem'], ['disk_max_pct', 'system.trend.disk'], ['load1', 'system.trend.load'], ['net_rx_kbs', 'system.trend.net']];
+
+async function drawTrends() {
+  const node = selected, minutes = $('#range').value;
+  const parts = await Promise.all(TRENDS.map(([k]) => api(`/api/system/trend?node=${encodeURIComponent(node)}&key=${k}&minutes=${minutes}`).catch(() => [])));
+  if (node !== selected) return;
+  $('#trends').innerHTML = TRENDS.map(([k, label], i) => {
+    const pts = parts[i];
+    if (!pts.length) return `<div class="trend"><div class="t"><span>${esc(T(label))}</span><span>–</span></div></div>`;
+    const t0 = Date.parse(pts[0].ts), t1 = Math.max(t0 + 1, Date.parse(pts.at(-1).ts));
+    const top = /pct|cpu/.test(k) ? 100 : Math.max(1, ...pts.map(p => p.v));
+    const line = pts.map(p => `${((Date.parse(p.ts) - t0) / (t1 - t0) * 100).toFixed(2)},${(60 - p.v / top * 58).toFixed(2)}`).join(' ');
+    const max = Math.max(...pts.map(p => p.v));
+    return `<div class="trend"><div class="t"><span>${esc(T(label))}</span><span>${esc(T('system.trend_now_max', { now: I18n.num(pts.at(-1).v, 0, 1), max: I18n.num(max, 0, 1) }))}</span></div>
+      <svg viewBox="0 0 100 60" preserveAspectRatio="none"><polyline points="${line}"/></svg></div>`;
+  }).join('');
+}
+
+function renderDetail(trends) {
+  const n = overview?.nodes.find(x => x.node === selected);
+  $('#detail').hidden = !n;
+  if (!n) return;
+  const d = n.data, m = d.machine || {};
+  $('#detail-title').textContent = T('system.detail', { node: n.node, role: n.role, version: n.version, uptime: span(m.uptime_s || 0) });
+  $('#services').innerHTML = table(['unit', 'state', 'result', 'restarts', 'cpu', 'mem', 'since'].map(k => T('system.col.' + k)), (d.services || []).map(s => [
+    td(s.unit.replace(/\.service$/, '')), td(s.active + (s.sub ? ' / ' + s.sub : ''), s.active === 'active' ? 'ok' : 'err'), td(s.result), td(s.restarts),
+    td(s.cpu_pct == null ? null : pct(s.cpu_pct)), td(s.mem_mb == null ? null : I18n.num(s.mem_mb, 0, 0) + ' MB'), td(s.since, 'nw')]));
+  $('#disks').innerHTML = table(['mount', 'used', 'size', 'io'].map(k => T('system.col.' + k)), (m.disks || []).map(x => [
+    td(x.mount), td(pct(x.pct), x.pct >= 95 ? 'err' : x.pct >= 85 ? 'warn' : ''), td(I18n.num(x.total_gb, 0, 1) + ' GB'), td(`${I18n.num(x.read_mbs, 0, 1)} / ${I18n.num(x.write_mbs, 0, 1)} MB/s`)]));
+  const comps = overview.components.filter(c => c.node === n.node);
+  let html = comps.map(c => {
+    let h = `<h3>${esc(c.component)} · <span class="${c.health === 'ok' ? 'ok' : c.health === 'degraded' ? 'warn' : 'err'}">${esc(T('system.state.' + c.health))}</span> · ${esc(c.summary)}</h3>`;
+    const plcs = c.data.plcs || [], scripts = Object.entries(c.data.scripts || {});
+    if (plcs.length) h += `<div class="scroll">${table([T('system.col.plc'), T('system.col.state')], plcs.map(p => [td(p.name), td(T(p.connected ? 'system.connected' : 'system.not_connected'), p.connected ? 'ok' : 'err')]))}</div>`;
+    if (scripts.length) h += `<div class="scroll">${table(['script', 'runs', 'errors', 'last_ms', 'last_error'].map(k => T('system.col.' + k)), scripts.map(([id, s]) => [
+      td(id), td(s.runs), td(s.errors, s.errors ? 'err' : ''), td(s.last_ms == null ? null : I18n.num(s.last_ms, 0, 1)), td(s.last_error, s.last_error ? 'err' : '')]))}</div>`;
+    return h;
+  }).join('');
+  if (d.postgres && Object.keys(d.postgres).length) {
+    const p = d.postgres;
+    html += `<h3>PostgreSQL</h3>` + (p.error ? `<p class="pad err">${esc(p.error)}</p>` :
+      `<p class="pad">${esc(T('system.pg', { conn: p.connections, max: p.max_connections, longest: I18n.num(p.longest_query_s, 0, 1), replica: T(p.replica ? 'common.yes' : 'common.no') }))}</p>` +
+      table([T('system.col.database'), 'MB'], (p.databases || []).map(x => [td(x.db), td(x.mb)])));
+  }
+  $('#components').innerHTML = html;
+  if (trends) drawTrends();
+}
+
+function sentence(e) {
+  const p = { ...e.params, node: e.params?.node ?? e.node };
+  const what = txt('system.kind.' + e.kind, p, e.message);
+  const why = e.cause ? txt('system.cause.' + e.cause, p, '') : '';
+  return { what, why };
+}
+
+function renderEvents() {
+  if (!events.length) { $('#events').innerHTML = `<p class="pad muted">${esc(T('system.no_events'))}</p>`; return; }
+  $('#events').innerHTML = `<table><thead><tr>${['time', 'server', 'severity', 'event'].map(k => `<th>${esc(T('system.col.' + k))}</th>`).join('')}</tr></thead><tbody>` +
+    events.map((e, i) => {
+      const { what, why } = sentence(e);
+      const times = e.count > 1 ? T('system.repeated', { count: e.count, last: I18n.time(e.last_ts) }) : '';
+      return `<tr class="ev" data-i="${i}"><td class="nw">${esc(I18n.dateTime(e.ts))}${times ? `<div class="muted">${esc(times)}</div>` : ''}</td>
+        <td class="nw">${esc(e.node)}<div class="muted">${esc(e.component)}</div></td><td><span class="sev ${esc(e.severity)}">${esc(T('system.sev.' + e.severity))}</span></td>
+        <td>${esc(what)}${why ? `<div class="cause">${esc(T('system.because', { why }))}</div>` : ''}</td></tr>
+        <tr class="more" data-for="${i}" hidden><td colspan="4"><p class="pad">${esc(e.message)}</p>${Object.keys(e.details || {}).length ? `<pre>${esc(JSON.stringify(e.details, null, 2))}</pre>` : ''}</td></tr>`;
+    }).join('') + '</tbody></table>';
+  for (const r of document.querySelectorAll('tr.ev')) r.onclick = () => { const m = document.querySelector(`tr.more[data-for="${r.dataset.i}"]`); m.hidden = !m.hidden; };
+}
+
+function eventQuery(before) {
+  const q = new URLSearchParams({ limit: 100 });
+  if ($('#f-node').value) q.set('node', $('#f-node').value);
+  if ($('#f-sev').value) q.set('severity', $('#f-sev').value);
+  if ($('#f-q').value.trim()) q.set('q', $('#f-q').value.trim());
+  if (before) q.set('before', before);
+  return '/api/system/events?' + q;
+}
+
+async function loadEvents() {
+  const open = new Set([...document.querySelectorAll('tr.more:not([hidden])')].map(r => events[r.dataset.for]?.id));
+  events = await api(eventQuery());
+  $('#more').hidden = events.length < 100;
+  renderEvents();
+  events.forEach((e, i) => { if (open.has(e.id)) document.querySelector(`tr.more[data-for="${i}"]`).hidden = false; });
+}
+
+async function refresh() {
+  try {
+    overview = await api('/api/system/overview');
+    $('#err').hidden = true;
+    $('#meta').textContent = T('system.updated', { time: I18n.time(overview.now) });
+    renderTiles(); renderDetail(false);
+    await loadEvents();
+  } catch (e) {
+    $('#err').hidden = false;
+    $('#err').textContent = e.body?.error === 'no_monitor' ? T('system.no_monitor') : e.body?.error === 'unavailable' ? T('system.unavailable', { why: txt('system.cause.' + e.body.cause, {}, e.body.cause) }) : T('system.stale_page', { msg: e.message });
+  }
+  setTimeout(refresh, 5000);
+}
+let typing = null;
+$('#f-node').onchange = $('#f-sev').onchange = () => loadEvents().catch(() => {});
+$('#f-q').oninput = () => { clearTimeout(typing); typing = setTimeout(() => loadEvents().catch(() => {}), 300); };
+$('#range').onchange = () => drawTrends();
+$('#more').onclick = async () => {
+  const older = await api(eventQuery(events.at(-1)?.id));
+  events = events.concat(older); $('#more').hidden = older.length < 100; renderEvents();
+};
+setInterval(() => { if (selected) drawTrends(); }, 60000);
+(async () => { await I18n.init(); $('#lang').appendChild(I18n.picker()); refresh(); })();
+</script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>

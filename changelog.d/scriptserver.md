@@ -2,7 +2,7 @@
 
 - **Scriptserver**: scripts op een eigen server of een paar, los van het lezen van PLC's en met de
   waarden van alle paren. Aan te zetten met `[config_db] scripts = true` of met de rol `script` van
-  `ferrum-fleet`, en te kiezen op het scherm *Servers*. Zie `docs/scriptserver.md`.
+  `skipper-fleet`, en te kiezen op het scherm *Servers*. Zie `docs/scriptserver.md`.
 - Het geheugen van een script (`state`) blijft bewaard bij een omschakeling, een herstart en een
   deploy, met of zonder scriptserver. Bij het object is het te zien en leeg te maken.
 

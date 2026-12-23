@@ -1,5 +1,5 @@
-# Hoe DEXPI-items Ferrum-objecten worden (voorbeeld voor de zuivelfabriek).
-# Gebruik: ferrum dexpi plant.xml --map dexpi-mapping.toml --csv voorstel.csv
+# Hoe DEXPI-items Skipper-objecten worden (voorbeeld voor de zuivelfabriek).
+# Gebruik: skipper dexpi plant.xml --map dexpi-mapping.toml --csv voorstel.csv
 # Klassen en lettercodes zonder regel worden overgeslagen en in het rapport geteld.
 
 # Tags zijn overal gelijk (EPLAN, P&ID, PLC, SCADA): 2-4 letters en 6 cijfers, zonder

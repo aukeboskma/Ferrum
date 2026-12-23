@@ -1,6 +1,6 @@
 # Performance and heavy load
 
-How to put a heavy load on Ferrum, what was measured, and which part uses which core.
+How to put a heavy load on Skipper, what was measured, and which part uses which core.
 
 ## Heavy load in a simulation
 

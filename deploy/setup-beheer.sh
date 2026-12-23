@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Maakt van een kale Ubuntu 24.04 de beheer-VM: bouwt het Ferrum-pakket en installeert
-# `ferrum-fleet`, waarmee je alle andere VM's inricht en bijwerkt. Zie docs/beheer-vm.md.
-# Draai het opnieuw na `git pull` voor een nieuw pakket; daarna: sudo ferrum-fleet update
+# Maakt van een kale Ubuntu 24.04 de beheer-VM: bouwt het Skipper-pakket en installeert
+# `skipper-fleet`, waarmee je alle andere VM's inricht en bijwerkt. Zie docs/beheer-vm.md.
+# Draai het opnieuw na `git pull` voor een nieuw pakket; daarna: sudo skipper-fleet update
 #
 # Gebruik, vanuit de gekloonde repository:  sudo deploy/setup-beheer.sh
 set -euo pipefail
@@ -12,14 +12,19 @@ die() { echo "FOUT: $*" >&2; exit 1; }
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 USER_NAME="${SUDO_USER:-root}"
 USER_HOME="$(getent passwd "$USER_NAME" | cut -d: -f6)"
-[[ ! -f /etc/ferrum/node.json && ! -f /etc/ferrum/runtime.toml ]] || die "op deze VM draait al een Ferrum; neem een aparte VM voor beheer"
+[[ ! -f /etc/skipper/node.json && ! -f /etc/skipper/runtime.toml ]] || die "op deze VM draait al een Skipper; neem een aparte VM voor beheer"
 
 say "1. Pakketten"
 export DEBIAN_FRONTEND=noninteractive
-apt-get -q -y -o DPkg::Lock::Timeout=300 update
+# A new Ubuntu may be fetching its own updates, and the timeout does not cover that lock.
+for ((try = 1; ; try++)); do
+    apt-get -q -y -o DPkg::Lock::Timeout=300 update && break
+    ((try < 12)) || die "apt-get update lukt niet; heeft deze VM internet?"
+    sleep 10
+done
 apt-get -q -y -o DPkg::Lock::Timeout=300 install build-essential pkg-config git curl ca-certificates python3 openssh-client
 
-say "2. Ferrum bouwen (de eerste keer duurt dit een tijd)"
+say "2. Skipper bouwen (de eerste keer duurt dit een tijd)"
 MEM_MB="$(awk '/^(MemTotal|SwapTotal):/ { kb += $2 } END { print int(kb / 1024) }' /proc/meminfo)"
 if [[ $MEM_MB -lt 5500 && ! -e /swapfile && -z "${SKIP_BUILD:-}" ]]; then
     echo "Weinig werkgeheugen ($MEM_MB MB): 4 GB swap toevoegen in /swapfile."
@@ -38,18 +43,19 @@ fi
 WORK="$(sudo -u "$USER_NAME" mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 sudo -u "$USER_NAME" -H env CARGO="$CARGO" SKIP_BUILD="${SKIP_BUILD:-}" VERSION="${VERSION:-}" \
-    "$REPO/deploy/fleet/build-deb.sh" "$WORK/ferrum.deb"
+    "$REPO/deploy/fleet/build-deb.sh" "$WORK/skipper.deb"
 
 say "3. Installeren"
-apt-get -q -y -o DPkg::Lock::Timeout=300 install --allow-downgrades "$WORK/ferrum.deb"
-install -d -m 700 /var/lib/ferrum-fleet
-install -m 600 "$WORK/ferrum.deb" /var/lib/ferrum-fleet/ferrum.deb
-ferrum-fleet init
-systemctl enable -q --now ferrum-backup.timer
+apt-get -q -y -o DPkg::Lock::Timeout=300 install --allow-downgrades "$WORK/skipper.deb"
+install -d -m 700 /var/lib/skipper-fleet
+install -m 600 "$WORK/skipper.deb" /var/lib/skipper-fleet/skipper.deb
+skipper-fleet init
+systemctl enable -q --now skipper-backup.timer
 
 say "Klaar"
-if [[ "$(ferrum-fleet list 2>/dev/null)" == *'(oud)'* ]]; then
-    echo "Zet het nieuwe pakket op alle VM's met:  sudo ferrum-fleet update"
+if [[ "$(skipper-fleet list 2>/dev/null)" == *'(oud)'* ]]; then
+    echo "Zet het nieuwe pakket op alle VM's met:  sudo skipper-fleet update"
 else
-    echo "Verder met de VM's: zie docs/beheer-vm.md. Alle opdrachten: ferrum-fleet --help"
+    echo "Maak de andere VM's met: sudo skipper-fleet create   (zie docs/beheer-vm.md)."
+    echo "Alle opdrachten: skipper-fleet --help"
 fi

@@ -1,6 +1,6 @@
 ### Toegevoegd
 
-- **Bediening in de simulatie:** kleppen, motoren, fases en transfers uit `ferrum step7 --units`
+- **Bediening in de simulatie:** kleppen, motoren, fases en transfers uit `skipper step7 --units`
   hebben hun commando's uit het PLC-programma. De faceplates van klep en motor hebben een tab
   Bediening. De gesimuleerde PLC reageert met terugmelding: een klep loopt open, een fase start,
   een transfer komt in de wachtrij en een tank loopt vol. Zie `docs/operating.md`.

@@ -1,6 +1,6 @@
 ### Toegevoegd
 
-- `ferrum step7 --units` maakt van elke fase van een unit een eigen object (`TP_Fase`, onder de
+- `skipper step7 --units` maakt van elke fase van een unit een eigen object (`TP_Fase`, onder de
   unit) met toestand, stap, commando en alle interlocks en running faults met de tekst uit
   het PLC-programma. Xfers krijgen hun voorwaarden ook.
 - Units met een receptdatablok krijgen de template `TP_Unit` (afgeleid van `TP_Lijn`): recept,

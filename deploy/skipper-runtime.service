@@ -1,0 +1,29 @@
+# systemd unit voor de Skipper datalogger.
+#   sudo cp target/release/skipper-runtime /usr/local/bin/
+#   sudo mkdir -p /etc/skipper && sudo cp deploy/runtime.example.toml /etc/skipper/runtime.toml
+#   echo 'SKIPPER_DB_PASSWORD=...' | sudo tee /etc/skipper/runtime.env && sudo chmod 600 /etc/skipper/runtime.env
+#   sudo cp deploy/skipper-runtime.service /etc/systemd/system/ && sudo systemctl enable --now skipper-runtime
+[Unit]
+Description=Skipper runtime (datalogger en bedien-API)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=skipper
+EnvironmentFile=-/etc/skipper/runtime.env
+ExecStart=/usr/local/bin/skipper-runtime --config /etc/skipper/runtime.toml
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+# /var/lib/skipper stays writable: store-and-forward spool ([storage] spool_dir)
+# and the self-signed TLS certificate ([api] tls_dir).
+StateDirectory=skipper
+# Alleen nodig als [api] bind poort 443 gebruikt (in plaats van 8443):
+# AmbientCapabilities=CAP_NET_BIND_SERVICE
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

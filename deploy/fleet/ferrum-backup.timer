@@ -1,9 +1,0 @@
-[Unit]
-Description=Ferrum: dagelijkse back-up
-
-[Timer]
-OnCalendar=*-*-* 02:30
-Persistent=true
-
-[Install]
-WantedBy=timers.target

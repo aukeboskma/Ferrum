@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --unc:#a15c07; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --unc:#f0a33a; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:middle; }
+  nav button { background:none; border:0; padding:6px 10px; color:var(--muted); cursor:pointer; font:inherit; border-radius:6px; }
+  nav button.on { color:var(--text); background:var(--bg); }
+  main { padding:16px; display:grid; gap:16px; grid-template-columns: minmax(0,1fr) 420px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; }
+  input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:5px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; position:sticky; top:0; background:var(--panel); }
+  td.v { font-variant-numeric: tabular-nums; text-align:right; }
+  tr.sel { background:color-mix(in srgb, var(--accent) 12%, transparent); }
+  tr:hover { background:color-mix(in srgb, var(--accent) 6%, transparent); cursor:pointer; }
+  .scroll { max-height: calc(100vh - 150px); overflow:auto; }
+  .q-good { color:var(--good); } .q-bad { color:var(--bad); } .q-unc { color:var(--unc); }
+  .pill { font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .pad { padding:12px; }
+  .muted { color:var(--muted); }
+  svg { display:block; width:100%; height:220px; }
+  .prio { display:inline-block; min-width:22px; text-align:center; border-radius:4px; color:#fff; font-weight:600; font-size:12px; padding:1px 4px; }
+  .p1 { background:#c0262d; } .p2 { background:#d9730d; } .p3 { background:#b8930b; } .p4 { background:#2f6fb5; }
+  .btn.small { padding:2px 8px; font-size:12px; }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); min-width:340px; }
+  dialog label { display:block; margin:8px 0 4px; color:var(--muted); font-size:12px; }
+  dialog input, dialog textarea { width:100%; }
+  .err { color:var(--bad); min-height:1.4em; }
+  #view-objects { grid-template-columns: 320px minmax(0,1fr); }
+  @media (max-width: 1000px) { #view-objects { grid-template-columns: 1fr; } }
+  .tree ul { list-style:none; margin:0; padding-left:16px; }
+  .tree > ul { padding:6px 8px; }
+  .tree li > div { display:flex; gap:6px; align-items:center; padding:2px 6px; border-radius:5px; cursor:pointer; white-space:nowrap; }
+  .tree li > div:hover { background:color-mix(in srgb, var(--accent) 6%, transparent); }
+  .tree li > div.sel { background:color-mix(in srgb, var(--accent) 14%, transparent); }
+  .tree .tw { width:14px; text-align:center; color:var(--muted); flex:none; }
+  .tree .lvl { font-size:10px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  .tree .bad { color:var(--bad); }
+  .fp-head { padding:12px; border-bottom:1px solid var(--line); }
+  .fp-head h3 { margin:0 0 4px; font-size:18px; }
+  .crumbs a { color:var(--accent); cursor:pointer; text-decoration:none; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; padding:12px; }
+  .tile { border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .tile .n { color:var(--muted); font-size:12px; }
+  .tile .val { font-size:24px; font-variant-numeric:tabular-nums; margin:2px 0; }
+  .tile .u { font-size:13px; color:var(--muted); margin-left:4px; }
+  .tile .acts { display:flex; gap:6px; margin-top:6px; }
+  .tile.alarm { border-color:var(--bad); }
+  .fp-sub { padding:0 12px 12px; }
+  .fp-sub h4 { margin:8px 0 4px; font-size:12px; color:var(--muted); font-weight:500; text-transform:uppercase; letter-spacing:.04em; }
+</style>
+</head>
+<body>
+<header>
+  <h1 style="white-space:nowrap"><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
+  <span class="meta" id="meta" data-i18n="live.connecting">connecting…</span>
+  <span class="spacer"></span>
+  <nav><button class="on" data-view="live" data-i18n="nav.live">Live</button><button data-view="objects" id="tab-objects" hidden data-i18n="nav.objects">Objects</button><button data-view="audit" id="tab-audit" hidden data-i18n="nav.audit">Audit</button><a href="/hmi" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.displays">Process displays</a><a href="/alarms" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.alarms">Alarms</a><a href="/batches" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.batches">Batches</a><a href="/recipes" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.recipes">Recipes</a><a href="/trend" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.trend">Trend</a><a href="/screenshots" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="tab-eng" hidden style="padding:6px 10px; color:var(--accent); text-decoration:none" data-i18n="nav.engineering">Engineering</a></nav>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<main id="view-live">
+  <section>
+    <h2><span data-i18n="live.tags">Tags</span> <input id="filter" data-i18n-ph="live.filter" placeholder="Filter, e.g. P101" style="margin-left:auto;width:220px"></h2>
+    <div class="scroll"><table>
+      <thead><tr><th data-i18n="live.col.tag">Tag</th><th style="text-align:right" data-i18n="live.col.value">Value</th><th data-i18n="live.col.unit">Unit</th><th data-i18n="live.col.quality">Quality</th><th data-i18n="live.col.time">Time</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+  <section>
+    <h2><span data-i18n="live.trend">Trend</span> <span id="trend-tag" class="muted" data-i18n="live.pick_tag">(pick a tag)</span>
+      <select id="range" style="margin-left:auto"><option value="900" data-i18n="live.range.15m">15 min</option><option value="3600" selected data-i18n="live.range.1h">1 hour</option><option value="28800" data-i18n="live.range.8h">8 hours</option><option value="86400" data-i18n="live.range.24h">24 hours</option></select></h2>
+    <div class="pad"><svg id="trend" viewBox="0 0 400 220" preserveAspectRatio="none"></svg>
+      <div class="muted" id="trend-info"></div>
+      <div id="detail" class="muted" style="margin-top:8px"></div></div>
+  </section>
+</main>
+<main id="view-objects" hidden>
+  <section>
+    <h2><span data-i18n="objects.title">Objects</span> <input id="tree-filter" data-i18n-ph="objects.search" placeholder="Search" style="margin-left:auto;width:150px"></h2>
+    <div class="scroll tree" id="tree"></div>
+  </section>
+  <section id="faceplate"><div class="pad muted" data-i18n="objects.pick">Pick an object in the tree.</div></section>
+</main>
+<main id="view-audit" hidden style="grid-template-columns:1fr">
+  <section><h2><span data-i18n="audit.title">Audit trail</span> <span class="muted" data-i18n="audit.last">(last 200)</span><button class="btn sec" id="audit-reload" style="margin-left:auto" data-i18n="common.refresh">Refresh</button><button class="btn sec" id="audit-xlsx" data-i18n="export.excel">Excel</button></h2>
+    <div class="scroll"><table><thead><tr><th data-i18n="audit.col.time">Time</th><th data-i18n="audit.col.user">User</th><th data-i18n="audit.col.category">Category</th><th data-i18n="audit.col.action">Action</th><th data-i18n="audit.col.object">Object</th><th data-i18n="audit.col.change">Old → new</th><th data-i18n="audit.col.outcome">Outcome</th><th data-i18n="audit.col.comment">Comment</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
+  </section>
+</main>
+<dialog id="dlg">
+  <form method="dialog" id="dlg-form">
+    <strong id="dlg-title"></strong>
+    <div class="muted" id="dlg-sub"></div>
+    <label data-i18n="live.new_value">New value</label><input id="dlg-value" autocomplete="off" required>
+    <label data-i18n="live.comment_audit">Comment (goes into the audit trail)</label><textarea id="dlg-comment" rows="2"></textarea>
+    <div class="err" id="dlg-err"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sec" value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button><button class="btn" id="dlg-ok" value="ok" data-i18n="live.write">Write</button></div>
+  </form>
+</dialog>
+<script src="/i18n.js"></script>
+<script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
+<script src="/session.js"></script>
+<script src="/export.js"></script>
+<script src="/operate.js"></script>
+<script src="/script-memory.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const tags = new Map(), values = new Map(), rowEls = new Map();
+let info = {}, selected = null;
+let objects = new Map(), children = new Map(), openNodes = new Set(), currentObj = null, lastAlarms = [], alarmTags = new Set();
+const tileEls = new Map();
+
+function fmt(v) { if (v === null || v === undefined) return '–'; if (typeof v === 'number') return I18n.num(v); if (typeof v === 'boolean') return T(v ? 'common.on' : 'common.off'); return String(v); }
+function qclass(s) { return !s ? 'q-unc' : s.good ? 'q-good' : (s.q.startsWith('bad') ? 'q-bad' : 'q-unc'); }
+function time(ts) { return ts ? I18n.time(ts) : ''; }
+async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(await r.text() || r.status); return r.json(); }
+
+function render() {
+  // Parameters (tens of thousands) only show up when searched for; see /parameters.
+  const f = $('#filter').value.trim().toLowerCase();
+  const body = $('#rows'); body.textContent = ''; rowEls.clear();
+  for (const t of [...tags.values()].filter(t => !f ? !t.parameter : t.name.toLowerCase().includes(f) || I18n.text(t, 'description').toLowerCase().includes(f))) {
+    const tr = document.createElement('tr'); tr.dataset.tag = t.name;
+    tr.innerHTML = `<td title="${esc(t.address)} · ${esc(t.device)}">${esc(t.name)}</td><td class="v"></td><td class="muted">${esc(t.unit)}</td><td></td><td class="muted"></td><td>${SkipperOperate.can(t) && info.can_write ? `<span class="pill">${T('live.writable')}</span>` : ''}</td>`;
+    tr.onclick = () => select(t.name);
+    if (t.name === selected) tr.classList.add('sel');
+    body.appendChild(tr); rowEls.set(t.name, tr); update(t.name);
+  }
+}
+function update(name) {
+  updateTile(name);
+  const tr = rowEls.get(name), s = values.get(name); if (!tr) return;
+  tr.children[1].textContent = s ? fmt(s.v) : '–';
+  tr.children[1].className = 'v ' + qclass(s);
+  tr.children[3].innerHTML = s ? `<span class="dot" style="background:currentColor"></span>${esc(s.q)}` : 'initial';
+  tr.children[3].className = qclass(s);
+  tr.children[4].textContent = s ? time(s.ts) : '';
+}
+function select(name) {
+  selected = name; document.querySelectorAll('tr.sel').forEach(e => e.classList.remove('sel')); rowEls.get(name)?.classList.add('sel');
+  const t = tags.get(name);
+  $('#detail').innerHTML = `${esc(I18n.text(t, 'description'))}<br>${esc(t.device)} · ${esc(t.address)} · ${t.data_type?.STRING ? 'STRING[' + esc(t.data_type.STRING) + ']' : esc(t.data_type)}${t.historize ? ' · ' + T('live.historized') : ''}${t.publish ? ' · MQTT' : ''}` +
+    (SkipperOperate.can(t) && info.can_write ? `<div style="margin-top:8px"><button class="btn" id="wbtn">${T('live.write_value')}</button></div>` : '');
+  if ($('#wbtn')) $('#wbtn').onclick = () => openWrite(t);
+  trend();
+}
+async function trend() {
+  if (!selected) return;
+  const secs = +$('#range').value, to = new Date(), from = new Date(to - secs * 1000);
+  $('#trend-tag').textContent = selected; $('#trend-tag').className = '';
+  const svg = $('#trend'); svg.innerHTML = '';
+  let rows;
+  try { rows = await api(`/api/history?tag=${encodeURIComponent(selected)}&from=${from.toISOString()}&to=${to.toISOString()}&bucket=${Math.max(1, secs / 400)}`); }
+  catch (e) { $('#trend-info').textContent = T('live.no_history', { msg: e.message }); return; }
+  const pts = rows.filter(r => r.avg !== null).map(r => [new Date(r.ts).getTime(), r.avg, r.min, r.max]);
+  if (!pts.length) { $('#trend-info').textContent = T('live.no_history_range'); return; }
+  let lo = Math.min(...pts.map(p => p[2])), hi = Math.max(...pts.map(p => p[3])); if (lo === hi) { lo -= 1; hi += 1; }
+  const x = t => (t - from) / (secs * 1000) * 400, y = v => 210 - (v - lo) / (hi - lo) * 200;
+  const band = pts.map(p => `${x(p[0])},${y(p[3])}`).join(' ') + ' ' + pts.slice().reverse().map(p => `${x(p[0])},${y(p[2])}`).join(' ');
+  svg.innerHTML = `<polygon points="${band}" fill="var(--accent)" opacity="0.15"/><polyline points="${pts.map(p => `${x(p[0])},${y(p[1])}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+  $('#trend-info').textContent = T('live.trend_info', { min: fmt(lo), max: fmt(hi), count: pts.length });
+}
+function openWrite(t) {
+  $('#dlg-title').textContent = t.name; $('#dlg-sub').textContent = T('live.current_value', { address: t.address, value: fmt(values.get(t.name)?.v), unit: t.unit ?? '' });
+  $('#dlg-value').value = ''; $('#dlg-comment').value = ''; $('#dlg-err').textContent = '';
+  $('#dlg').showModal();
+  $('#dlg-form').onsubmit = async ev => {
+    if (ev.submitter?.value !== 'ok') return;
+    ev.preventDefault();
+    // This dialog is a confirmation; a password is asked for after it.
+    try { if (await SkipperOperate.send(t, $('#dlg-value').value, { text: t.name, comment: $('#dlg-comment').value, confirmed: true })) $('#dlg').close(); }
+    catch (e) { $('#dlg-err').textContent = e.message; }
+  };
+}
+async function loadAudit() {
+  const rows = await api('/api/audit?limit=200'); const b = $('#audit-rows'); b.textContent = '';
+  for (const e of rows) {
+    const tr = document.createElement('tr');
+    const val = v => v && typeof v === 'object' ? JSON.stringify(v).slice(0, 60) + '…' : fmt(v);
+    const ch = (e.old_value ?? e.new_value) !== undefined && (e.old_value !== null || e.new_value !== null) ? `${val(e.old_value)} → ${val(e.new_value)}${e.details?.command ? ` (${e.details.command})` : ''}` : '';
+    tr.innerHTML = `<td>${I18n.dateTime(e.ts)}</td><td>${esc(e.user)}</td><td>${esc(e.category)}</td><td>${esc(e.action)}</td><td>${esc(e.object)}</td><td>${esc(ch)}</td><td class="${e.outcome === 'success' ? 'q-good' : 'q-bad'}">${esc(e.outcome)}</td><td class="muted">${esc(e.comment)}</td>`;
+    b.appendChild(tr);
+  }
+}
+const phaseLabel = p => I18n.has('alarm.phase.' + p) ? T('alarm.phase.' + p) : p;
+const alarmMsg = a => I18n.text(a, 'message');
+SkipperAlarms.onChange(() => {
+  lastAlarms = SkipperAlarms.active(); alarmTags = new Set(lastAlarms.map(a => a.tag));
+  if (currentObj) renderFpAlarms(); markTree();
+});
+window.onAlarmObject = obj => { if (objects.has(obj)) { showView('objects'); showObject(obj); } };
+function connect() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws?alarms=false');
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.snapshot) { values.clear(); m.snapshot.forEach(s => values.set(s.tag, s)); render(); }
+    if (m.updates) m.updates.forEach(s => { values.set(s.tag, s); update(s.tag); });
+  };
+  ws.onclose = () => { $('#meta').textContent = T('live.reconnecting'); setTimeout(start, 2000); };
+}
+// ---- Object view: ISA-95 tree and faceplates ----
+const levelLabel = l => I18n.has('level.' + l) ? T('level.' + l) : l;
+function objOf(tag) { return tag.split('.')[0]; }
+async function loadObjects() {
+  let list = [];
+  try { list = await api('/api/objects'); } catch { }
+  objects = new Map(list.map(o => [o.name, o])); children = new Map();
+  for (const o of list) { const p = o.parent && objects.has(o.parent) ? o.parent : ''; if (!children.has(p)) children.set(p, []); children.get(p).push(o.name); }
+  for (const c of children.values()) c.sort(I18n.compare);
+  $('#tab-objects').hidden = list.length === 0;
+  renderTree();
+  if (currentObj && objects.has(currentObj)) showObject(currentObj);
+}
+function subtreeMatches(name, f) { return name.toLowerCase().includes(f) || I18n.text(objects.get(name), 'description').toLowerCase().includes(f) || (children.get(name) || []).some(c => subtreeMatches(c, f)); }
+function renderTree() {
+  const f = $('#tree-filter').value.trim().toLowerCase();
+  const build = parent => {
+    const ul = document.createElement('ul');
+    for (const n of children.get(parent) || []) {
+      if (f && !subtreeMatches(n, f)) continue;
+      const o = objects.get(n), kids = children.get(n) || [], open = f || openNodes.has(n);
+      const li = document.createElement('li'), row = document.createElement('div');
+      row.dataset.obj = n; if (n === currentObj) row.className = 'sel';
+      row.innerHTML = `<span class="tw">${kids.length ? (open ? '▾' : '▸') : ''}</span><span class="nm">${esc(n)}</span><span class="lvl">${esc(levelLabel(o.level))}</span><span class="muted" style="overflow:hidden;text-overflow:ellipsis">${esc(I18n.text(o, 'description'))}</span>`;
+      row.onclick = ev => { if (ev.target.classList.contains('tw')) { openNodes.has(n) ? openNodes.delete(n) : openNodes.add(n); renderTree(); } else showObject(n); };
+      li.appendChild(row);
+      if (kids.length && open) li.appendChild(build(n));
+      ul.appendChild(li);
+    }
+    return ul;
+  };
+  const t = $('#tree'); t.textContent = ''; t.appendChild(build('')); markTree();
+}
+function markTree() {
+  const inAlarm = new Set(lastAlarms.map(a => objOf(a.tag)));
+  document.querySelectorAll('#tree [data-obj]').forEach(r => r.querySelector('.nm').classList.toggle('bad', inAlarm.has(r.dataset.obj)));
+}
+function pathOf(name) { const p = []; let c = name, g = 0; while (c && objects.has(c) && g++ < 64) { p.unshift(c); c = objects.get(c).parent; } return p; }
+function showObject(name) {
+  currentObj = name; const o = objects.get(name); if (!o) return;
+  for (const p of pathOf(name).slice(0, -1)) openNodes.add(p);
+  renderTree();
+  const own = [...tags.values()].filter(t => objOf(t.name) === name);
+  const fp = $('#faceplate'); tileEls.clear();
+  fp.innerHTML = `<div class="fp-head"><div class="crumbs muted">${pathOf(name).map(p => `<a data-go="${esc(p)}">${esc(p)}</a>`).join(' / ')}</div>
+    <h3>${esc(name)}</h3><div>${esc(I18n.text(o, 'description'))}</div>
+    <div class="muted" style="margin-top:4px">${esc(levelLabel(o.level))} · template ${esc(o.template)} v${esc(o.template_version)} · object v${esc(o.version)}</div></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="fp-sub"><div id="fp-alarms"></div><div id="fp-scripts"></div><div id="fp-children"></div></div>`;
+  fp.querySelectorAll('[data-go]').forEach(a => a.onclick = () => showObject(a.dataset.go));
+  const tiles = $('#tiles');
+  if (!own.length) tiles.innerHTML = `<div class="muted">${T('objects.no_tags')}</div>`;
+  for (const t of own) {
+    const d = document.createElement('div'); d.className = 'tile';
+    d.innerHTML = `<div class="n" title="${esc(t.address)}">${esc(t.name.slice(name.length + 1))}</div><div><span class="val">–</span><span class="u">${esc(t.unit)}</span></div><div class="q muted"></div><div class="acts"><button class="btn sec small" data-a="trend">${T('live.trend')}</button>${SkipperOperate.can(t) && info.can_write ? `<button class="btn small" data-a="write">${T('live.write_short')}</button>` : ''}</div>`;
+    d.querySelector('[data-a=trend]').onclick = () => { $('#filter').value = name + '.'; showView('live'); render(); select(t.name); };
+    const w = d.querySelector('[data-a=write]'); if (w) w.onclick = () => openWrite(t);
+    tiles.appendChild(d); tileEls.set(t.name, d); updateTile(t.name);
+  }
+  const kids = children.get(name) || [];
+  $('#fp-children').innerHTML = kids.length ? `<h4>${T('objects.parts', { count: kids.length })}</h4>` + kids.map(k => `<a class="pill" style="cursor:pointer;display:inline-block;margin:0 4px 4px 0" data-go="${esc(k)}">${esc(k)}</a>`).join('') : '';
+  $('#fp-children').querySelectorAll('[data-go]').forEach(a => a.onclick = () => showObject(a.dataset.go));
+  renderFpAlarms(); loadFpScripts();
+}
+function updateTile(tag) {
+  const d = tileEls.get(tag); if (!d) return; const s = values.get(tag);
+  const v = d.querySelector('.val'); v.textContent = s ? (typeof s.v === 'boolean' ? T(s.v ? 'common.on' : 'common.off') : fmt(s.v)) : '–'; v.className = 'val ' + qclass(s);
+  d.querySelector('.q').textContent = s ? `${s.q} · ${time(s.ts)}` : T('common.no_value');
+  d.classList.toggle('alarm', alarmTags.has(tag));
+}
+function renderFpAlarms() {
+  const el = $('#fp-alarms'); if (!el || !currentObj) return;
+  const own = lastAlarms.filter(a => objOf(a.tag) === currentObj);
+  el.innerHTML = own.length ? `<h4>${T('objects.alarms')}</h4>` + own.map(a => `<div><span class="prio p${SkipperAlarms.classOf(a.priority)}">${esc(a.priority)}</span> ${esc(alarmMsg(a))} <span class="muted">(${esc(phaseLabel(a.phase))})</span></div>`).join('') : '';
+  tileEls.forEach((_, t) => updateTile(t));
+}
+async function loadFpScripts() {
+  const el = $('#fp-scripts'); if (!el || !currentObj) return;
+  let all = {}; try { all = await api('/api/scripts'); } catch { }
+  const own = Object.entries(all).filter(([id]) => objOf(id) === currentObj);
+  el.innerHTML = own.length ? `<h4>${T('objects.scripts')}</h4><table><thead><tr><th>${T('objects.col.script')}</th><th>${T('objects.col.trigger')}</th><th>${T('objects.col.runs')}</th><th>${T('objects.col.errors')}</th><th>${T('objects.col.last_error')}</th><th></th></tr></thead><tbody>` +
+    own.map(([id, s]) => `<tr><td>${esc(id.slice(currentObj.length + 1))}</td><td class="muted">${esc(s.trigger)}</td><td>${I18n.num(s.runs)}</td><td class="${s.errors ? 'q-bad' : ''}">${I18n.num(s.errors)}</td><td class="q-bad" style="white-space:normal">${esc(s.last_error)}</td><td>${SkipperScriptMemory.button(id)}</td></tr>`).join('') + '</tbody></table>' : '';
+}
+function showView(v) {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.view === v));
+  for (const k of ['live', 'objects', 'audit']) $('#view-' + k).hidden = k !== v;
+  if (v === 'audit') loadAudit();
+}
+
+async function start() {
+  try {
+    info = await api('/api/info');
+    const [list] = await Promise.all([api('/api/tags'), SkipperOperate.init()]); tags.clear(); list.forEach(t => tags.set(t.name, t));
+    const devs = info.devices.map(d => `<span class="dot" style="background:${d.status.state.state === 'connected' ? 'var(--good)' : 'var(--bad)'}"></span>${esc(d.name)}`).join(' ');
+    $('#meta').innerHTML = esc(T('live.meta', { node: info.node, role: info.role && info.role !== 'single' ? ` (${T(info.role === 'active' ? 'node.active' : 'node.standby')})` : '', version: info.version, deployment: String(info.deployment ?? '–'), tags: info.tags })) + ` · ${devs}${info.mqtt ? ` · <span class="dot" style="background:${info.mqtt.connected ? 'var(--good)' : 'var(--bad)'}" title="${esc(info.mqtt.last_error || info.mqtt.broker)}"></span>${esc(T('live.mqtt', { topics: info.mqtt.topics, published: info.mqtt.published }))}` : ''}`;
+    $('#who').textContent = info.user; $('#tab-audit').hidden = !info.can_audit; $('#tab-eng').hidden = !info.can_engineer; SkipperScriptMemory.may = info.can_engineer;
+    render(); connect(); loadObjects();
+  } catch (e) { $('#meta').textContent = T('common.error', { msg: e.message }); setTimeout(start, 5000); }
+}
+$('#filter').oninput = render; $('#range').onchange = trend; $('#audit-reload').onclick = loadAudit;
+$('#audit-xlsx').onclick = () => SkipperExport.period('audit');
+$('#tree-filter').oninput = renderTree;
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
+setInterval(() => { if (selected) trend(); }, 30000);
+setInterval(() => { if (currentObj && !$('#view-objects').hidden) loadFpScripts(); }, 10000);
+I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
+</script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>

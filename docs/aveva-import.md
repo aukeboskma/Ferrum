@@ -1,6 +1,6 @@
 # Importing from AVEVA System Platform
 
-Ferrum can take over objects and templates from AVEVA System Platform (Application
+Skipper can take over objects and templates from AVEVA System Platform (Application
 Server, formerly Wonderware) in bulk. The source is a **Galaxy dump**, the CSV export of
 the AVEVA IDE.
 
@@ -9,39 +9,39 @@ the AVEVA IDE.
 ## 1. Export from AVEVA
 
 1. In the IDE, select one or more **templates** (all their instances are exported) or
-   instances. Selecting the `$Area` template as well gives Ferrum the area objects with
-   their descriptions; otherwise Ferrum creates the areas itself.
+   instances. Selecting the `$Area` template as well gives Skipper the area objects with
+   their descriptions; otherwise Skipper creates the areas itself.
 2. *Galaxy > Export > Galaxy Dump*, save the `.csv`.
 
 A unit and its contained objects (phases, transfers) are often exported separately: choose
-all files at once, Ferrum reads them as one dump.
+all files at once, Skipper reads them as one dump.
 
 The dump contains instances only: AVEVA cannot export template definitions as CSV, and an
 `.aaPKG` is a closed binary format. Every instance row carries the definition of its
-attributes (`UDAs` and `Extensions` columns) and their configured values, so Ferrum
+attributes (`UDAs` and `Extensions` columns) and their configured values, so Skipper
 rebuilds each template from its instances. A template without instances cannot be taken
 over this way: create one instance in AVEVA before exporting.
 
 Recent AVEVA versions write the type after every column name (`Level(MxFloat)`,
 `Level.InputSource(MxReferenceType)`) and often leave the `UDAs` and `Extensions`
-definitions empty. Ferrum then takes the attributes from the typed columns: every column
+definitions empty. Skipper then takes the attributes from the typed columns: every column
 without a dot is an attribute, `<attribute>.<setting>` columns are its settings. Columns of
 scripts (`<script>.ExecuteText`, `.TriggerPeriod`, ...) are recognised as such.
 
-## 2. Import in Ferrum
+## 2. Import in Skipper
 
 In the engineering screen (`/eng`), **Import > AVEVA Galaxy dump**, choose the file(s). The
 file is analysed on the server and nothing is saved yet. The screen shows:
 
-- **Templates**: one Ferrum template per AVEVA template. Untick to leave it out, change the
-  Ferrum name (for instance when a Ferrum template with that name already exists and is
+- **Templates**: one Skipper template per AVEVA template. Untick to leave it out, change the
+  Skipper name (for instance when a Skipper template with that name already exists and is
   used by other objects), and set the ISA-88/95 level.
 - **Templates that could be one**: AVEVA templates with exactly the same attributes, such
   as one contained template per transfer (`$Unit.AA100100xferIn`, `$Unit.BB200100xferOut`).
-  **Merge as ...** turns them into one Ferrum template; every object keeps its own address
-  parameters. Typing the same Ferrum name for several templates does the same.
+  **Merge as ...** turns them into one Skipper template; every object keeps its own address
+  parameters. Typing the same Skipper name for several templates does the same.
 - **PLCs**: every DI object (PLC connection) found in the I/O references. Map it to an
-  existing Ferrum PLC, or keep the name and fill in an IP address to create it.
+  existing Skipper PLC, or keep the name and fill in an IP address to create it.
 - **Version after saving**: `new 1.0.0`, `unchanged`, or `1.0.0 → 1.1.0` with what changed,
   computed exactly as Save would (Semantic Versioning, see [versioning.md](versioning.md)).
   Importing a newer dump of the same templates again updates them with a new version and
@@ -57,15 +57,15 @@ Options:
 
 | Option | Default | Effect |
 |---|---|---|
-| Plant tag names | on | `YV_110311`, `YV-110311`, `yv 110311` → `YV110311` (2-4 letters + 6 digits). Other names are only cleaned (characters Ferrum does not allow become `_`). |
+| Plant tag names | on | `YV_110311`, `YV-110311`, `yv 110311` → `YV110311` (2-4 letters + 6 digits). Other names are only cleaned (characters Skipper does not allow become `_`). |
 | Create missing areas | on | Areas referred to in the `Area` column but not in the dump become objects of template `Area` (an existing `Area` template is used). |
-| Leave existing objects alone | off | Objects and templates that already exist in Ferrum are not touched. |
+| Leave existing objects alone | off | Objects and templates that already exist in Skipper are not touched. |
 
 From the command line (no database needed):
 
 ```sh
-ferrum aveva unit.csv contained.csv --out aveva.json --report aveva-report.json [--options options.json]
-ferrum import aveva.json --comment "Taken over from AVEVA"
+skipper aveva unit.csv contained.csv --out aveva.json --report aveva-report.json [--options options.json]
+skipper import aveva.json --comment "Taken over from AVEVA"
 ```
 
 `options.json` has the same choices as the screen:
@@ -84,7 +84,7 @@ ferrum import aveva.json --comment "Taken over from AVEVA"
 
 ## How the mapping works
 
-| AVEVA | Ferrum |
+| AVEVA | Skipper |
 |---|---|
 | Template `$Valve` | Template `Valve` |
 | Instance (Tagname) | Object, name per the tag convention |
@@ -125,20 +125,20 @@ derived template). Other objects are *control modules*, or *equipment modules* /
 when they contain other objects. Change the level per template in the import screen.
 
 **Step texts.** A string array whose name ends in `Steps` holds a text per PLC step
-number. The import lists them (scope: the Ferrum template, or the object where it has other
+number. The import lists them (scope: the Skipper template, or the object where it has other
 texts) and **Save step texts now** stores them in the step-text catalogue that the trend
 tool uses, in the base language. This overwrites an existing text for the same step and is
 written to the audit trail.
 
 ## Not converted
 
-- **QuickScripts**: Ferrum scripts are Python. The import lists every script with its text
-  and trigger so it can be rewritten on the Ferrum template. Scripts locked in a parent
+- **QuickScripts**: Skipper scripts are Python. The import lists every script with its text
+  and trigger so it can be rewritten on the Skipper template. Scripts locked in a parent
   template are exported without code; they are listed by name.
 - **Acknowledge write-back** (`<alarm>.Acked.OutputDest`): counted per template.
 - **Arrays** other than step texts (UDA `IsArray`, `MxString[]`), and types such as `MxReferenceType`, `MxStatus`, custom enums.
 - **References to other objects** in I/O fields (`me.Level`, `Tank1.PV`): counted in the
-  report; Ferrum attributes read PLC memory or are set by scripts.
+  report; Skipper attributes read PLC memory or are set by scripts.
 - **Separate feedback**: when input and output addresses differ, only the input is used.
 - **Other settings** (security groups, execution order, ROC/deviation/bad-value alarms,
   historian specifics such as `ForceStoragePeriod`, `TrendHi`): listed per template under

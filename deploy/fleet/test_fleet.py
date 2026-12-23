@@ -1,4 +1,4 @@
-"""The order in which `ferrum-fleet` touches the servers of a pair, without real VMs.
+"""The order in which `skipper-fleet` touches the servers of a pair, without real VMs.
 Run with: python3 deploy/fleet/test_fleet.py"""
 
 import contextlib
@@ -14,15 +14,47 @@ sys.dont_write_bytecode = True
 
 
 def load(name):
-    loader = importlib.machinery.SourceFileLoader(name, str(Path(__file__).with_name(f"ferrum-{name}")))
+    loader = importlib.machinery.SourceFileLoader(name, str(Path(__file__).with_name(f"skipper-{name}")))
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
     loader.exec_module(module)
     return module
 
 
 fleet, node = load("fleet"), load("node")
+sys.path.insert(0, str(Path(__file__).parent))
+sys.dont_write_bytecode = True
+import skipper_create  # noqa: E402
 
 VMS = {"conf-1": "conf", "hist-1": "hist", "plc-1a": "plc", "plc-1b": "plc", "dwh-1": "dwh"}
+
+
+class Monitoring(unittest.TestCase):
+    def settings(self, name):
+        vms = {**VMS, "scherm-1": "scherm"}
+        f = {"vms": {n: {"role": r, "address": n} for n, r in vms.items()}, "db_password": "pw", "user": {}}
+        return fleet.node_settings(f, name)
+
+    def test_every_vm_reaches_the_monitoring_database(self):
+        conf = self.settings("conf-1")
+        self.assertEqual(sorted(conf["allow"]), ["dwh-1", "hist-1", "plc-1a", "plc-1b", "scherm-1"])
+        self.assertEqual(self.settings("hist-1")["hosts"]["monitor"], "conf-1")
+
+    def test_agent_settings_per_role(self):
+        a = tomllib.loads(node.agent_toml(self.settings("plc-1a")))
+        self.assertEqual((a["node"], a["role"], a["services"]), ("plc-1a", "plc", ["skipper-runtime"]))
+        self.assertIn("host=conf-1", a["conn"])
+        self.assertNotIn("postgres", a)
+        h = tomllib.loads(node.agent_toml(self.settings("hist-1")))
+        self.assertEqual(h["services"], ["postgresql"])
+        self.assertIn("host=127.0.0.1", h["postgres"])
+
+    def test_runtime_reports_to_the_monitoring_database(self):
+        s = self.settings("plc-1a")
+        s["user"] = {"name": "u", "hash": "h"}
+        t = tomllib.loads(node.runtime_toml(s))
+        self.assertIn("dbname=skipper_monitor", t["monitor"]["conn"])
+        del s["hosts"]["monitor"]  # settings from before the monitoring
+        self.assertIn("host=conf-1", tomllib.loads(node.runtime_toml(s))["monitor"]["conn"])
 
 
 class Rolling(unittest.TestCase):
@@ -34,10 +66,10 @@ class Rolling(unittest.TestCase):
 
     def status(self, vm):
         n = vm["address"]
-        return {"role": self.list["vms"][n]["role"], "name": n, "down": ["ferrum-runtime"] if n in self.broken else [], "holder": self.active}
+        return {"role": self.list["vms"][n]["role"], "name": n, "down": ["skipper-runtime"] if n in self.broken else [], "holder": self.active}
 
     def remote(self, address, command, **_):
-        self.assertEqual((address, command), (self.active, "ferrum-node release"))
+        self.assertEqual((address, command), (self.active, "skipper-node release"))
         self.active = "plc-1b" if address == "plc-1a" else "plc-1a"
         self.log.append("switch")
 
@@ -141,6 +173,55 @@ class Rolling(unittest.TestCase):
         self.list["vms"]["script-2a"] = {"role": "script", "address": "192.0.2.8"}
         with self.assertRaises(fleet.Failed):
             fleet.check_list(self.list)
+
+
+FACTS = """memory=15000
+cores=4
+bridge=vmbr0 192.0.2.5/24
+gateway=192.0.2.1
+dns=192.0.2.1
+storage=local-lvm 900
+name=other
+"""
+
+
+class Create(unittest.TestCase):
+    def test_names(self):
+        for name, role in {"conf-1": "conf", "plc-3b": "plc", "plc-sim": "plc-sim", "scherm-2": "scherm", "web-1": None}.items():
+            self.assertEqual(skipper_create.role_of(name), role)
+        for _, names in skipper_create.SETS:
+            self.assertTrue(all(skipper_create.role_of(n) in fleet.ROLES for n in names))
+        self.assertEqual(set(skipper_create.SIZES), set(fleet.ROLES))
+
+    def settle(self, facts, **where):
+        return skipper_create.settle(fleet, skipper_create.parse_facts(facts), where or {"conf-1": "192.0.2.61"})
+
+    def test_network_of_the_proxmox_server(self):
+        plan = self.settle(FACTS)
+        self.assertEqual((plan["storage"], plan["bridge"], plan["prefix"]), (("local-lvm", 900), "vmbr0", "24"))
+        self.assertEqual((plan["gateway"], plan["dns"]), ("192.0.2.1", "192.0.2.1"))
+
+    def test_leaves_what_is_there_alone(self):
+        with self.assertRaises(fleet.Failed):
+            self.settle(FACTS + "inuse=192.0.2.61\n")
+        with self.assertRaises(fleet.Failed):
+            self.settle(FACTS + "name=conf-1\n")
+        with self.assertRaises(fleet.Failed):
+            self.settle(FACTS, x="198.51.100.4")
+
+    def test_next_address(self):
+        self.assertEqual(skipper_create.next_address({"vms": {}}, "192.0.2.60"), "192.0.2.61")
+        there = {"vms": {"a": {"address": "192.0.2.9"}, "b": {"address": "192.0.2.70"}}}
+        self.assertEqual(skipper_create.next_address(there, "192.0.2.60"), "192.0.2.71")
+
+    def test_warnings(self):
+        facts = skipper_create.parse_facts(FACTS)
+        vms = {n: [r, *skipper_create.SIZES[r]] for n, r in (("plc-1b", "plc"), ("hist-1", "hist"))}
+        there = {"vms": {"plc-1a": {"role": "plc", "address": "192.0.2.60", "host": "pve"}}}
+        warn = lambda host, storage: skipper_create.warnings(there, host, vms, facts, storage)  # noqa: E731
+        self.assertEqual(warn("other", ("x", 900)), [])
+        self.assertIn("plc-1a en plc-1b", warn("pve", ("x", 900))[0])
+        self.assertIn("120 GB", warn("other", ("x", 100))[0])
 
 
 if __name__ == "__main__":

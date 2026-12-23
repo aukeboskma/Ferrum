@@ -1,6 +1,6 @@
 ### Toegevoegd
 - AVEVA-import: meerdere dumpbestanden tegelijk (unit en contained objecten apart
-  geëxporteerd), in `/eng` en `ferrum aveva a.csv b.csv`.
+  geëxporteerd), in `/eng` en `skipper aveva a.csv b.csv`.
 - AVEVA-import: voorstel om templates met precies dezelfde attributen samen te voegen
   (bijvoorbeeld één template per transfer), met één klik.
 - AVEVA-import: stap-teksten uit tekstarrays (`StepNum_Steps`) naar de stap-tekstcatalogus.

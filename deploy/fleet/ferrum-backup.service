@@ -1,6 +1,0 @@
-[Unit]
-Description=Ferrum: back-up van configuratie en audit trail
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/ferrum-fleet backup

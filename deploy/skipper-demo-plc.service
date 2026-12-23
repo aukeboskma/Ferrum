@@ -1,0 +1,19 @@
+# systemd unit voor de gesimuleerde PLC van deploy/setup-demo-screen.sh.
+# Bedient alle adressen uit /etc/skipper/demo-plc.json op 127.0.0.1:10103 (alleen lokaal).
+[Unit]
+Description=Skipper gesimuleerde PLC (demo)
+Before=skipper-runtime.service
+
+[Service]
+Type=simple
+User=skipper
+ExecStart=/usr/local/bin/skipper-demo-plc /etc/skipper/demo-plc.json 127.0.0.1:10103
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

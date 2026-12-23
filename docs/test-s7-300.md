@@ -1,7 +1,7 @@
-# Ferrum testen met een echte S7-300
+# Skipper testen met een echte S7-300
 
-Voor een aparte VM met een lege Ferrum: geen objecten, geen gesimuleerde PLC. Deel A kan
-zonder PLC. Pas in deel B maakt Ferrum verbinding, en alles hieronder leest alleen.
+Voor een aparte VM met een lege Skipper: geen objecten, geen gesimuleerde PLC. Deel A kan
+zonder PLC. Pas in deel B maakt Skipper verbinding, en alles hieronder leest alleen.
 
 Gebruik een losse PLC waar geen installatie aan hangt.
 
@@ -13,7 +13,7 @@ Klik rechtsboven op **Create VM** en neem deze waarden over; laat de rest staan.
 
 | Tabblad | Instelling |
 |---|---|
-| General | *Name*: `ferrum-s7300` |
+| General | *Name*: `skipper-s7300` |
 | OS | *ISO image*: Ubuntu Server 24.04 |
 | Disks | *Disk size*: 40 |
 | CPU | *Cores*: 4, *Type*: `host` |
@@ -39,24 +39,24 @@ ssh naam@adres
 
 Bij de eerste keer typ je `yes`. Tijdens het typen van je wachtwoord zie je niets.
 
-### 3. Ferrum installeren
+### 3. Skipper installeren
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone https://github.com/aukeboskma/Ferrum.git
-cd Ferrum
+git clone https://github.com/aukeboskma/Skipper.git
+cd Skipper
 sudo deploy/install-test-ubuntu.sh
 ```
 
 Dit is klaar als er `== Klaar` staat. Gaat er iets mis, dan mag je het opnieuw starten.
 
-### 4. Lege Ferrum starten
+### 4. Lege Skipper starten
 
 ```bash
 sudo deploy/setup-demo-screen.sh --empty
 ```
 
-Kies een wachtwoord voor het Ferrum-scherm. Aan het eind staat het webadres, zoals
+Kies een wachtwoord voor het Skipper-scherm. Aan het eind staat het webadres, zoals
 `https://192.168.1.50:8443/`. Open het in je browser, ga door na de waarschuwing over het
 certificaat en log in. Er staan nog geen tags: dat klopt.
 
@@ -67,11 +67,11 @@ certificaat en log in. Er staan nog geen tags: dat klopt.
 Kijk in HW Config:
 
 - **Ethernet**: een CPU met PN-poort (zoals 315-2 PN/DP) of een CP 343-1. Met alleen MPI of
-  PROFIBUS kan Ferrum de PLC niet bereiken.
+  PROFIBUS kan Skipper de PLC niet bereiken.
 - **IP-adres en subnetmasker** van die poort of CP.
 - **Slot van de CPU**: bij een S7-300 altijd 2, ook als de kabel in een CP zit.
 - **Beveiliging** (eigenschappen van de CPU, tabblad *Protection*): bij niveau 3
-  (lees- en schrijfbeveiliging) kan Ferrum niet lezen. Niveau 1 en 2 zijn goed.
+  (lees- en schrijfbeveiliging) kan Skipper niet lezen. Niveau 1 en 2 zijn goed.
 
 ### 6. De VM in het netwerk van de PLC zetten
 
@@ -89,7 +89,7 @@ netwerkkaart:
    ```
 3. Geef die kaart een vrij adres in het netwerk van de PLC. Vul je eigen kaartnaam en adres in:
    ```bash
-   cd ~/Ferrum
+   cd ~/Skipper
    sudo deploy/install-test-ubuntu.sh --skip-build --plc-nic ens19 --plc-ip 192.168.0.100/24
    ```
 
@@ -99,7 +99,7 @@ Vervang het adres door dat van je PLC. Het eerste commando kijkt alleen of poort
 
 ```bash
 nc -zv -w 3 192.168.0.10 102
-ferrum-s7 --host 192.168.0.10 --slot 2 info
+skipper-s7 --host 192.168.0.10 --slot 2 info
 ```
 
 `info` toont het bestelnummer van de CPU, RUN of STOP en de *PDU size*. Bij een S7-300 is die
@@ -110,21 +110,21 @@ PDU meestal 240 bytes.
 Deze adressen bestaan in elke S7-300, ook zonder programma:
 
 ```bash
-ferrum-s7 --host 192.168.0.10 read MW100 IB0 QB0
+skipper-s7 --host 192.168.0.10 read MW100 IB0 QB0
 ```
 
 Daarna live volgen, stoppen met Ctrl+C:
 
 ```bash
-ferrum-s7 --host 192.168.0.10 poll --interval 500 MW100 IB0
+skipper-s7 --host 192.168.0.10 poll --interval 500 MW100 IB0
 ```
 
 Verander MW100 in een variabelentabel (VAT) in STEP 7, of schakel een ingang. De nieuwe waarde
 hoort binnen een seconde te verschijnen. Een DB lezen kan ook, bijvoorbeeld `DB10.DBD0:REAL`.
 
-Gebruik `ferrum-s7 ... write` hier niet: dat schrijft echt in de PLC.
+Gebruik `skipper-s7 ... write` hier niet: dat schrijft echt in de PLC.
 
-### 9. De PLC in Ferrum zetten
+### 9. De PLC in Skipper zetten
 
 Open in de browser **Engineering**.
 
@@ -140,7 +140,7 @@ Open in de browser **Engineering**.
 3. **Objecten > + Nieuw**: naam `Test1`, template `TestSignalen`, PLC `PLC_TEST`. Klik
    *Toevoegen*.
 4. Klik onderin op **Opslaan**.
-5. **Deploy > Deployen**. Vanaf nu leest Ferrum de PLC.
+5. **Deploy > Deployen**. Vanaf nu leest Skipper de PLC.
 
 Na ongeveer tien seconden staan `Test1.Merker` en `Test1.Ingang` op het bedienscherm met
 kwaliteit *good*.
@@ -148,11 +148,11 @@ kwaliteit *good*.
 ### 10. Kabel eruit
 
 Trek de netwerkkabel van de PLC los. De kwaliteit hoort binnen enkele seconden slecht te worden.
-Steek hem terug: Ferrum maakt vanzelf weer verbinding.
+Steek hem terug: Skipper maakt vanzelf weer verbinding.
 
 Verbinding stoppen zonder iets weg te gooien: zet bij **PLC's** het vinkje *Actief* uit, klik
-*Wijziging toepassen*, *Opslaan* en deploy opnieuw. Of stop Ferrum helemaal met
-`sudo systemctl stop ferrum-runtime`.
+*Wijziging toepassen*, *Opslaan* en deploy opnieuw. Of stop Skipper helemaal met
+`sudo systemctl stop skipper-runtime`.
 
 ## Als het niet werkt
 
@@ -162,4 +162,4 @@ Verbinding stoppen zonder iets weg te gooien: zet bij **PLC's** het vinkje *Acti
 | `nc` meldt *refused* | Het adres is niet van de CPU of CP |
 | `nc` lukt, `info` niet | Slot; of alle verbindingen van de CPU of CP zijn bezet |
 | `info` lukt, `read` geeft een fout | Beveiliging uit stap 5, of het adres bestaat niet |
-| Alleen Ferrum leest niet | `journalctl -u ferrum-runtime -n 50 --no-pager` |
+| Alleen Skipper leest niet | `journalctl -u skipper-runtime -n 50 --no-pager` |

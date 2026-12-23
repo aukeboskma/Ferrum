@@ -1,0 +1,21 @@
+[package]
+name = "skipper-dexpi"
+description = "Skipper DEXPI 2.0 import: equipment, instruments and valves from P&ID data to Skipper objects"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+skipper-model.workspace = true
+regex.workspace = true
+roxmltree.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
+
+[lints]
+workspace = true
