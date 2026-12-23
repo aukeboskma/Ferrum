@@ -9,7 +9,8 @@
 //! * attributes `IL1`, `IL2`, ... (interlocks) and `RF1`, ... (running faults) on phases
 //!   and transfers, for the conditions the program uses. The description of the attribute
 //!   is the text of the condition, see [`conditions`];
-//! * the step texts, from the comments of the step bits (`Prod_Step103 : BOOL; //Fill`).
+//! * the step texts, from the comments of the step bits (`Prod_Step103 : BOOL; //Fill`);
+//! * one `TP_CIP` object `<unit>_CIP` per CIP circuit of the unit, see [`cip`].
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -23,6 +24,7 @@ use crate::units::{
     Options, Spec, LINE, XFER,
 };
 
+pub mod cip;
 pub mod conditions;
 use conditions::{Conditions, Path};
 
@@ -148,6 +150,8 @@ pub struct StepText {
 pub struct Report {
     pub units: usize,
     pub phases: usize,
+    /// CIP circuits of lines and units.
+    pub cip: usize,
     /// Conditions with an address and a text.
     pub conditions: usize,
     /// Phases and transfers whose conditions are not in the sources.
@@ -234,6 +238,14 @@ fn template_attribute(s: &Spec) -> Attribute {
     )
 }
 
+fn reason_attribute() -> Attribute {
+    let mut a = attribute("Reason", Kind::Int)
+        .role(TagRole::State)
+        .historize();
+    a.description = "Condition that last changed the state (text number)".into();
+    a
+}
+
 /// Phase prefixes of a unit DB in the order of the DB: `X_C` with `X_PL` and `X_HMI`.
 /// `X_Seq` is optional: a phase without steps has none.
 fn phases_of(m: &HashMap<&str, &S7Address>) -> Vec<String> {
@@ -248,6 +260,74 @@ fn phases_of(m: &HashMap<&str, &S7Address>) -> Vec<String> {
         .collect();
     v.sort();
     v.into_iter().map(|(_, p)| p).collect()
+}
+
+/// A phase in the sources: DB name, prefix of its members, start of its command, DB number.
+type Found = (String, String, u32, u16);
+
+/// Address pattern of each attribute: its most common distance to the command.
+fn patterns(specs: &[Spec], found: &[Found], l: &Layouts) -> BTreeMap<&'static str, String> {
+    let mut patterns = BTreeMap::new();
+    for s in specs {
+        let of = |(db, p, start, _): &Found| {
+            let a = l
+                .by_name
+                .get(db.as_str())?
+                .get(format!("{p}{}", s.member).as_str())?;
+            Some((a.start.checked_sub(*start)?, a.bit))
+        };
+        let Some(rel) = most_common(found.iter().filter_map(|f| of(f).map(|x| x.0))) else {
+            continue;
+        };
+        let bit = found
+            .iter()
+            .filter_map(of)
+            .find(|x| x.0 == rel)
+            .map_or(0, |x| x.1);
+        patterns.insert(
+            s.name,
+            io(s.kind, &offset("c", i64::from(rel)), bit, "{db}"),
+        );
+    }
+    patterns
+}
+
+/// Give the object its own address where the pattern of the template does not fit.
+/// `at` = DB name and prefix of the members.
+fn place(
+    i: &mut Instance,
+    specs: &[Spec],
+    patterns: &BTreeMap<&str, String>,
+    at: (&str, &str),
+    l: &Layouts,
+) {
+    for s in specs {
+        let want = l.address(at.0, &format!("{}{}", at.1, s.member), s.kind);
+        let templ = patterns
+            .get(s.name)
+            .and_then(|x| ferrum_model::resolve::expand(x, &i.parameters).ok());
+        if want != templ {
+            set_io(i, s.name, want.unwrap_or_default());
+        }
+    }
+}
+
+/// `IL1`.., `RF1`.. and `Reason` of the phase whose command is `<prefix>_C`.
+fn phase_conditions(
+    i: &mut Instance,
+    c: &Conditions,
+    at: (&str, &str),
+    l: &Layouts,
+    report: &mut Report,
+) {
+    let lists = c.of_phase(at.0, &format!("{}_C", at.1));
+    let reason = lists
+        .1
+        .and_then(|(db, list)| l.address(db, &format!("{list}.Header.EvInfoCause"), Kind::Int));
+    if let Some(a) = reason {
+        set_io(i, "Reason", a);
+    }
+    add_conditions(i, conditions(c, l, lists), report);
 }
 
 /// `Prod_Step103` -> 103.
@@ -295,7 +375,7 @@ pub fn extend(
         .filter(|i| i.template == LINE)
         .map(|i| i.name.clone())
         .collect();
-    let mut found: Vec<(String, String, u32, u16)> = Vec::new();
+    let mut found: Vec<Found> = Vec::new();
     for u in &units {
         let Some((db, m)) = layout.get(u.as_str()).zip(l.by_name.get(u.as_str())) else {
             continue;
@@ -307,29 +387,7 @@ pub fn extend(
             }
         }
     }
-    // Address pattern of each attribute: its most common distance to the command.
-    let mut patterns: BTreeMap<&str, String> = BTreeMap::new();
-    for s in PHASE_DATA {
-        let of = |(u, p, start, _): &(String, String, u32, u16)| {
-            let a = l
-                .by_name
-                .get(u.as_str())?
-                .get(format!("{p}{}", s.member).as_str())?;
-            Some((a.start.checked_sub(*start)?, a.bit))
-        };
-        let Some(rel) = most_common(found.iter().filter_map(|f| of(f).map(|x| x.0))) else {
-            continue;
-        };
-        let bit = found
-            .iter()
-            .filter_map(of)
-            .find(|x| x.0 == rel)
-            .map_or(0, |x| x.1);
-        patterns.insert(
-            s.name,
-            io(s.kind, &offset("c", i64::from(rel)), bit, "{db}"),
-        );
-    }
+    let patterns = patterns(PHASE_DATA, &found, &l);
     let mut phases = Vec::new();
     for (u, p, start, num) in &found {
         let mut i = Instance::new(format!("{u}_{p}"), PHASE)
@@ -344,23 +402,8 @@ pub fn extend(
             }
             None => i.description = p.clone(),
         }
-        for s in PHASE_DATA {
-            let want = l.address(u, &format!("{p}{}", s.member), s.kind);
-            let templ = patterns
-                .get(s.name)
-                .and_then(|x| ferrum_model::resolve::expand(x, &i.parameters).ok());
-            if want != templ {
-                set_io(&mut i, s.name, want.unwrap_or_default());
-            }
-        }
-        let lists = c.of_phase(u, &format!("{p}_C"));
-        let reason = lists
-            .1
-            .and_then(|(db, list)| l.address(db, &format!("{list}.Header.EvInfoCause"), Kind::Int));
-        if let Some(a) = reason {
-            set_io(&mut i, "Reason", a);
-        }
-        add_conditions(&mut i, conditions(c, &l, lists), &mut report);
+        place(&mut i, PHASE_DATA, &patterns, (u, p), &l);
+        phase_conditions(&mut i, c, (u, p), &l, &mut report);
         for m in layout.get(u.as_str()).map_or(&[][..], |d| &d.members) {
             let Some(step_no) = step_number(&m.path, p) else {
                 continue;
@@ -448,11 +491,7 @@ pub fn extend(
             a.io = patterns.get(s.name).cloned();
             t = t.attr(a);
         }
-        let mut reason = attribute("Reason", Kind::Int)
-            .role(TagRole::State)
-            .historize();
-        reason.description = "Condition that last changed the state (text number)".into();
-        t = t.attr(reason);
+        t = t.attr(reason_attribute());
         for a in condition_attributes(&phases, PHASE) {
             t = t.attr(a);
         }
@@ -463,7 +502,8 @@ pub fn extend(
         t.attributes.extend(of_xfers);
     }
     conv.instances.extend(phases);
-    if report.phases > 0 {
+    cip::extend(conv, dbs, &l, c, opts, &mut report, &mut steps);
+    if report.phases + report.cip > 0 {
         steps.extend(c.all_texts().into_iter().map(|(n, t)| StepText {
             scope: TEXT_ID_SCOPE.into(),
             step_no: n,

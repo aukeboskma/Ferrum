@@ -1,0 +1,236 @@
+TYPE "_STD_CIPActvitySteps"
+  STRUCT
+   S0 : BOOL ;	//Init Step
+   S2 : BOOL ;
+   S7 : BOOL ;	//Fill Circuit
+   S10 : BOOL ;	//Circulation
+   S15 : BOOL ;	//Complete
+  END_STRUCT ;
+END_TYPE
+
+TYPE "_STD_CL>CC"
+  STRUCT
+   PLI_Stat : "_STD_PLI_Stat";
+   IL : BOOL ;
+   RF : BOOL ;
+   Activity : INT ;	//CIP: Activity code of cleaning liquid being pumped out
+   ElapsedTime : INT ;
+   StepNo : INT ;
+   TempSp : REAL ;
+  END_STRUCT ;
+END_TYPE
+
+DATA_BLOCK "CL200100_CC"
+  STRUCT
+   CIP : STRUCT 
+    ToCC : "_STD_CL>CC";
+   END_STRUCT ;
+   CC01_C : DINT ;	//Control of Phase
+   CC01_PL : "_STD_PLI_Stat";
+   CC01_SL : "_STD_SLI_Stat";
+   CC01_HMI : "_STD_PhaseHMIStatus";
+   CC01_StepNo : INT ;
+   CC01_FlipStepNo : INT ;
+   CC01_SelRecipe : INT ;	//Selected Recipe(from UI)
+   CC01_ActRecipe : INT ;
+   CC01_LastRecipe : INT ;
+   CC01_EnRecipe : INT ;	//Enable mask for recipes in UI
+   CC01_QueIndex : INT ;
+   CC01_QueFull : BOOL ;
+   CC01_FlipRemTime : INT ;
+   CC01_RemTime : INT ;
+   CC03_C : DINT ;	//Control of Phase
+   CC03_PL : "_STD_PLI_Stat";
+   CC03_SL : "_STD_SLI_Stat";
+   CC03_HMI : "_STD_PhaseHMIStatus";
+   CC03_StepNo : INT ;
+   CC03_FlipStepNo : INT ;
+   CC03_SelRecipe : INT ;	//Selected Recipe(from UI)
+   CC03_ActRecipe : INT ;
+   CC03_LastRecipe : INT ;
+   CC03_EnRecipe : INT ;	//Enable mask for recipes in UI
+   CC03_QueIndex : INT ;
+   CC03_QueFull : BOOL ;
+   CC03_FlipRemTime : INT ;
+   CC03_RemTime : INT ;
+   CC03_LastCleanRecipe : INT ;
+   CC03_Spare : INT ;
+   CC04_C : DINT ;	//Control of Phase
+   CC04_PL : "_STD_PLI_Stat";
+   CC04_SL : "_STD_SLI_Stat";
+   CC04_HMI : "_STD_PhaseHMIStatus";
+   CC04_StepNo : INT ;
+   CC04_FlipStepNo : INT ;
+   CC04_SelRecipe : INT ;	//Selected Recipe(from UI)
+   CC04_ActRecipe : INT ;
+   CC04_LastRecipe : INT ;
+   CC04_EnRecipe : INT ;	//Enable mask for recipes in UI
+   CC04_QueIndex : INT ;
+   CC04_QueFull : BOOL ;
+   CC04_FlipRemTime : INT ;
+   CC04_RemTime : INT ;
+   CC05_C : DINT ;	//Control of Phase
+   CC05_PL : "_STD_PLI_Stat";
+   CC05_SL : "_STD_SLI_Stat";
+   CC05_HMI : "_STD_PhaseHMIStatus";
+   CC05_StepNo : INT ;
+   CC05_FlipStepNo : INT ;
+   CC05_SelRecipe : INT ;	//Selected Recipe(from UI)
+   CC05_ActRecipe : INT ;
+   CC05_LastRecipe : INT ;
+   CC05_EnRecipe : INT ;	//Enable mask for recipes in UI
+   CC05_QueIndex : INT ;
+   CC05_QueFull : BOOL ;
+   CC05_FlipRemTime : INT ;
+   CC05_RemTime : INT ;
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "CL200100_CC_Cond"
+  STRUCT
+   CC01_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 10 ] OF "_STD_CondType";
+   END_STRUCT ;
+   CC01_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 10 ] OF "_STD_CondType";
+   END_STRUCT ;
+   CC03_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 10 ] OF "_STD_CondType";
+   END_STRUCT ;
+   CC03_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 10 ] OF "_STD_CondType";
+   END_STRUCT ;
+   CC04_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 10 ] OF "_STD_CondType";
+   END_STRUCT ;
+   CC04_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 10 ] OF "_STD_CondType";
+   END_STRUCT ;
+   CC05_IL : STRUCT 
+    Header : "_STD_CondHeader";
+    IL : ARRAY  [1 .. 10 ] OF "_STD_CondType";
+   END_STRUCT ;
+   CC05_RF : STRUCT 
+    Header : "_STD_CondHeader";
+    RF : ARRAY  [1 .. 10 ] OF "_STD_CondType";
+   END_STRUCT ;
+  END_STRUCT ;
+BEGIN
+END_DATA_BLOCK
+
+FUNCTION_BLOCK "_USR_CipCircuit"
+VERSION : 0.1
+
+VAR_IN_OUT
+  StepNo : INT ;
+END_VAR
+BEGIN
+NETWORK
+TITLE =Step decoding
+//-Step 0  = Idle step
+//-Step 30 = Cleaning step
+//-Step 60 = Drain step 1 
+      L     #StepNo; 
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK "CL200100 CC01_CC10"
+VERSION : 0.1
+
+VAR
+  CC01 : "_USR_CipCircuit";
+  CC03 : "_USR_CipCircuit";	//WW200500
+  CC04 : "_USR_CipCircuit";
+  CC05 : "_USR_CipCircuit";
+END_VAR
+BEGIN
+NETWORK
+TITLE =CC01 INTERLOCK
+      CALL "_USR_Interlock_10x" (
+           _1_TextID             := "TextID".EStat,
+           _2_TextID             := "TextID".Queue,
+           Phase_IL              := "CL200100_CC_Cond".CC01_IL);
+      CALL "_USR_RunningFault_10x" (
+           _1_TextID             := "TextID".Valve,
+           Phase_RF              := "CL200100_CC_Cond".CC01_RF);
+NETWORK
+TITLE =CC01 PHASE
+      CALL #CC01 (
+           CFG_CircNoID             := "CIPCircuit".CC01,
+           CFG_EnRecipe             := W#16#14C,
+           SelRecipeID              := "CL200100_CC".CC01_SelRecipe,
+           Interlock                := "CL200100_CC_Cond".CC01_IL,
+           RunningFault             := "CL200100_CC_Cond".CC01_RF,
+           UNIT                     := "PL200100".CIP,
+           CIP                      := "CL200100_CC".CIP,
+           CMD                      := "CL200100_CC".CC01_C);
+NETWORK
+TITLE =CC03 INTERLOCK
+//-Program 4(Acid) is interlocked unless the unit is cleaned by
+//Program 3(Lye) OR Program 7(LyeAcid).
+      CALL "_USR_Interlock_10x" (
+           _1_TextID             := "TextID".EStat,
+           _2_TextID             := "TextID".Queue,
+           _3_TextID             := "TextID".Maint,
+           _4_TextID             := "TextID".Phase,
+           _5_TextID             := "TextID".NoProgram,
+           Phase_IL              := "CL200100_CC_Cond".CC03_IL);
+      CALL "_USR_RunningFault_10x" (
+           _1_TextID             := "TextID".Valve,
+           Phase_RF              := "CL200100_CC_Cond".CC03_RF);
+NETWORK
+TITLE =CC03 PHASE
+      CALL #CC03 (
+           CFG_CircNoID             := "CIPCircuit".CC03,
+           CFG_EnRecipe             := W#16#14C,
+           SelRecipeID              := "CL200100_CC".CC03_SelRecipe,
+           Interlock                := "CL200100_CC_Cond".CC03_IL,
+           RunningFault             := "CL200100_CC_Cond".CC03_RF,
+           UNIT                     := "WW200500".CIP,
+           CIP                      := "CL200100_CC".CIP,
+           CMD                      := "CL200100_CC".CC03_C);
+NETWORK
+TITLE =CC04 INTERLOCK
+      CALL "_USR_Interlock_10x" (
+           _1_TextID             := "TextID".EStat,
+           Phase_IL              := "CL200100_CC_Cond".CC04_IL);
+      CALL "_USR_RunningFault_10x" (
+           _1_TextID             := "TextID".Valve,
+           Phase_RF              := "CL200100_CC_Cond".CC04_RF);
+NETWORK
+TITLE =CC04 PHASE
+      CALL #CC04 (
+           CFG_CircNoID             := "CIPCircuit".CC04,
+           CFG_EnRecipe             := W#16#14C,
+           SelRecipeID              := "CL200100_CC".CC04_SelRecipe,
+           Interlock                := "CL200100_CC_Cond".CC04_IL,
+           RunningFault             := "CL200100_CC_Cond".CC04_RF,
+           UNIT                     := "TA100100".CIP,
+           CIP                      := "CL200100_CC".CIP,
+           CMD                      := "CL200100_CC".CC04_C);
+NETWORK
+TITLE =CC05 INTERLOCK
+      CALL "_USR_Interlock_10x" (
+           _1_TextID             := "TextID".EStat,
+           Phase_IL              := "CL200100_CC_Cond".CC05_IL);
+      CALL "_USR_RunningFault_10x" (
+           _1_TextID             := "TextID".Valve,
+           Phase_RF              := "CL200100_CC_Cond".CC05_RF);
+NETWORK
+TITLE =CC05 PHASE
+      CALL #CC05 (
+           CFG_CircNoID             := "CIPCircuit".CC05,
+           CFG_EnRecipe             := W#16#14C,
+           SelRecipeID              := "CL200100_CC".CC05_SelRecipe,
+           Interlock                := "CL200100_CC_Cond".CC05_IL,
+           RunningFault             := "CL200100_CC_Cond".CC05_RF,
+           UNIT                     := "WW200500".CIP,
+           CIP                      := "CL200100_CC".CIP,
+           CMD                      := "CL200100_CC".CC05_C);
+END_FUNCTION_BLOCK

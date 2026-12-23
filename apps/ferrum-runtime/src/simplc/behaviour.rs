@@ -10,12 +10,15 @@
 //! | motor    | `ManMode`, `ManRun`                | the same, with run feedback               |
 //! | phase    | a command with function `phase.command` | states of ISA-88 as in the PLC blocks |
 //! | transfer | a command with function `xfer.command`  | queue, selection, then as a phase     |
+//! | CIP      | a phase with `Queued` and `Program` | queue, station, draining: see [`cip`] |
 //! | tank     | `Level`, `Fill_State`/`Empt_State` | level moves while a phase runs            |
 //!
 //! The command words, state words and the toggles are those of the PLC blocks. Times, steps
 //! and amounts are not: this shows that a command arrives and what the operator then sees,
 //! it does not replace a test with the PLC program. There are no interlocks between devices,
 //! and no phase drives a valve.
+
+mod cip;
 
 use super::Memory;
 use crate::api::TagInfo;
@@ -453,6 +456,7 @@ pub(super) struct Behaviour {
     motors: Vec<Motor>,
     units: Vec<Unit>,
     transfers: Vec<Transfer>,
+    circuits: Vec<cip::Circuit>,
     tickets: u64,
 }
 
@@ -532,6 +536,11 @@ impl Behaviour {
                 });
                 continue;
             }
+            if let (true, Some((c, _))) = (cip::Circuit::is_one(&a), of("phase.command").first()) {
+                own.insert(format!("{name}.TempSP"));
+                b.circuits.push(cip::Circuit::new(a, c, m));
+                continue;
+            }
             let phases: Vec<Phase> = of("phase.command")
                 .into_iter()
                 .filter(|(c, _)| match a.0.get(*c) {
@@ -588,6 +597,7 @@ impl Behaviour {
         for t in &mut self.transfers {
             t.step(m, dt, &mut self.tickets);
         }
+        cip::step(&mut self.circuits, m, dt, &mut self.tickets);
         for t in &self.transfers {
             // Place in the queue of the same line.
             let place = t.ticket.map_or(0, |n| {
@@ -788,6 +798,95 @@ mod tests {
         assert_eq!(p.num("WW100100.Prod_State") as i32, state::RUNNING);
         assert_eq!(p.num("WW100100_Ster.State") as i32, state::RUNNING);
         assert_eq!(p.num("WW100100_Ster.StepNo"), 1.0);
+    }
+
+    /// Two circuits of one station, which reports in the first bytes of the DB.
+    const CIRCUITS: &[Def] = &[
+        (
+            "A_CIP.C",
+            "DB1.DBD20:DINT",
+            Some(("phase.command", "State")),
+        ),
+        ("A_CIP.State", "DB1.DBW24:INT", None),
+        ("A_CIP.Queued", "DB1.DBX26.1", None),
+        ("A_CIP.Selected", "DB1.DBX26.2", None),
+        ("A_CIP.IL", "DB1.DBX26.3", None),
+        ("A_CIP.StepNo", "DB1.DBW28:INT", None),
+        ("A_CIP.Program", "DB1.DBW30:INT", None),
+        ("A_CIP.Programs", "DB1.DBW32:INT", None),
+        ("A_CIP.QueuePlace", "DB1.DBW34:INT", None),
+        ("A_CIP.ProgramClean", "DB1.DBW36:INT", None),
+        ("A_CIP.With1", "DB1.DBX38.0", None),
+        ("A_CIP.With1_En", "DB1.DBX38.1", None),
+        ("A_CIP.Activity", "DB1.DBW2:INT", None),
+        (
+            "B_CIP.C",
+            "DB1.DBD40:DINT",
+            Some(("phase.command", "State")),
+        ),
+        ("B_CIP.State", "DB1.DBW44:INT", None),
+        ("B_CIP.Queued", "DB1.DBX46.1", None),
+        ("B_CIP.Selected", "DB1.DBX46.2", None),
+        ("B_CIP.Program", "DB1.DBW50:INT", None),
+        ("B_CIP.QueuePlace", "DB1.DBW54:INT", None),
+        ("B_CIP.Activity", "DB1.DBW2:INT", None),
+    ];
+
+    #[test]
+    fn a_cip_station_cleans_one_circuit_at_a_time() {
+        let mut p = Bench::new(CIRCUITS);
+        p.wait(0.2);
+        assert!(p.num("A_CIP.Programs") > 0.0 && p.on("A_CIP.With1_En"));
+        // Not without a program.
+        p.command("A_CIP.C", command::START);
+        p.wait(0.2);
+        assert!(!p.on("A_CIP.Queued"));
+        p.write("A_CIP.Program", Value::Int(3));
+        p.write("A_CIP.With1", Value::Bool(true));
+        p.write("B_CIP.Program", Value::Int(4));
+        p.command("A_CIP.C", command::START);
+        p.wait(0.2);
+        p.command("B_CIP.C", command::START);
+        p.wait(0.2);
+        assert!(p.on("A_CIP.Queued") && p.on("B_CIP.Queued"));
+        p.wait(5.0);
+        assert!(p.on("A_CIP.Selected") && p.on("B_CIP.Queued"));
+        assert_eq!(p.num("A_CIP.State") as i32, state::RUNNING);
+        assert_eq!(p.num("B_CIP.State") as i32, state::IDLE);
+        assert_eq!(p.num("B_CIP.QueuePlace"), 2.0);
+        assert_eq!(p.num("A_CIP.StepNo"), 30.0);
+        assert_eq!(p.num("A_CIP.Activity"), 100.0);
+        // Draining is done by the circuit itself, so the other one gets the station.
+        p.wait(80.0);
+        assert!(!p.on("A_CIP.Selected") && p.on("B_CIP.Selected"));
+        p.wait(20.0);
+        assert_eq!(p.num("A_CIP.State") as i32, state::IDLE);
+        assert_eq!(p.num("A_CIP.Program"), 0.0);
+        assert_eq!(p.num("A_CIP.ProgramClean"), 3.0);
+        assert!(!p.on("A_CIP.With1"));
+        // Aborting gives the station back.
+        p.command("B_CIP.C", command::ABORT);
+        p.wait(0.4);
+        assert_eq!(p.num("B_CIP.State") as i32, state::ABORTED);
+        assert!(!p.on("B_CIP.Selected"));
+    }
+
+    #[test]
+    fn a_cip_request_can_be_taken_back() {
+        let mut p = Bench::new(CIRCUITS);
+        p.wait(0.2);
+        p.write("A_CIP.Program", Value::Int(1));
+        p.command("A_CIP.C", command::START);
+        p.wait(0.4);
+        assert!(p.on("A_CIP.Queued"));
+        p.command("A_CIP.C", command::ACQUIRE);
+        p.wait(5.0);
+        assert!(!p.on("A_CIP.Queued") && !p.on("A_CIP.Selected"));
+        assert_eq!(p.num("A_CIP.State") as i32, state::IDLE);
+        p.write("A_CIP.IL", Value::Bool(true));
+        p.command("A_CIP.C", command::START);
+        p.wait(0.4);
+        assert!(!p.on("A_CIP.Queued"), "interlocked");
     }
 
     #[test]
