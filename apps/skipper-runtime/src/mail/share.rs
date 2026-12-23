@@ -144,7 +144,11 @@ fn compose(
         .unwrap_or_default();
     let what = t.get(
         "shot.mail.made",
-        &[("title", &short(&shot.title)), ("time", &when), ("user", &shot.by)],
+        &[
+            ("title", &short(&shot.title)),
+            ("time", &when),
+            ("user", &shot.by),
+        ],
     );
     let foot = t.get("shot.mail.foot", &[("user", user)]);
     let (mut text, mut html) = (String::new(), String::new());
