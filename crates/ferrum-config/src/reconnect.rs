@@ -9,7 +9,7 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 use tokio::sync::Mutex;
 use tokio_postgres::tls::NoTlsStream;
-use tokio_postgres::{Client, Connection, Error, NoTls, Socket};
+use tokio_postgres::{Client, Connection, Error, Socket};
 
 const RETRY: Duration = Duration::from_secs(1);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -58,10 +58,9 @@ async fn supervise(
 }
 
 async fn connect(conn: &str) -> Option<(Client, Connection<Socket, NoTlsStream>)> {
-    let attempt: Result<_, Error> =
-        tokio::time::timeout(CONNECT_TIMEOUT, tokio_postgres::connect(conn, NoTls))
-            .await
-            .ok()?;
+    let attempt: Result<_, Error> = tokio::time::timeout(CONNECT_TIMEOUT, ferrum_pg::connect(conn))
+        .await
+        .ok()?;
     attempt
         .inspect_err(|e| tracing::debug!(error = %e, "configuration database still unavailable"))
         .ok()

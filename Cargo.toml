@@ -24,6 +24,7 @@ ferrum-step7 = { path = "crates/ferrum-step7", version = "0.1.0" }
 ferrum-mqtt = { path = "crates/ferrum-mqtt", version = "0.1.0" }
 ferrum-events = { path = "crates/ferrum-events", version = "0.1.0" }
 ferrum-dwh = { path = "crates/ferrum-dwh", version = "0.1.0" }
+ferrum-pg = { path = "crates/ferrum-pg", version = "0.1.0" }
 ferrum-sim = { path = "crates/ferrum-sim", version = "0.1.0" }
 ferrum-spool = { path = "crates/ferrum-spool", version = "0.1.0" }
 

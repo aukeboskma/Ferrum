@@ -21,9 +21,10 @@ mod writer;
 pub use writer::{Historian, HistorianConfig, HistorianStats};
 
 /// Connect with a libpq-style connection string, e.g.
-/// `host=127.0.0.1 user=ferrum password=... dbname=ferrum_history`.
+/// `host=127.0.0.1 user=ferrum password=... dbname=ferrum_history`. See [`ferrum_pg::connect`]
+/// for a database on two servers.
 pub async fn connect(conn: &str) -> Result<tokio_postgres::Client, tokio_postgres::Error> {
-    let (client, connection) = tokio_postgres::connect(conn, tokio_postgres::NoTls).await?;
+    let (client, connection) = ferrum_pg::connect(conn).await?;
     tokio::spawn(async move {
         if let Err(e) = connection.await {
             tracing::warn!(error = %e, "historian database connection closed");

@@ -1030,6 +1030,7 @@ name = "ferrum-audit"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "ferrum-pg",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1092,6 +1093,7 @@ dependencies = [
  "chrono",
  "ferrum-core",
  "ferrum-model",
+ "ferrum-pg",
  "semver",
  "serde",
  "serde_json",
@@ -1170,6 +1172,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "ferrum-core",
+ "ferrum-pg",
  "ferrum-spool",
  "futures-util",
  "serde",
@@ -1213,6 +1216,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferrum-pg"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "tokio",
+ "tokio-postgres",
+]
+
+[[package]]
 name = "ferrum-runtime"
 version = "0.1.0"
 dependencies = [
@@ -1235,6 +1247,7 @@ dependencies = [
  "ferrum-historian",
  "ferrum-model",
  "ferrum-mqtt",
+ "ferrum-pg",
  "ferrum-s7",
  "ferrum-spool",
  "ferrum-step7",

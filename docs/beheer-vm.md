@@ -21,14 +21,15 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 | `scherm` | Waarden en alarmen van alle PLC-servers samen op één scherm | `scherm-1` |
 | `dwh` | Datawarehouse, met een eigen database | `dwh-1` |
 | `plc-sim` | Gesimuleerde PLC's, alleen om te testen | `plc-sim` |
+| `stem` | Derde stem bij databases met een kopie, zie [databases-dubbel.md](databases-dubbel.md) | `stem-1` |
 | `db` | `conf` en `hist` op één VM, voor een kleine test | `db-1` |
 
 Er kunnen meer paren PLC-servers zijn, zoals `plc-2a` met `plc-2b`. Welk paar welke PLC leest,
 kies je in Ferrum: zie [plc-verdeling.md](plc-verdeling.md). Met meer dan één paar wil je ook een
 [schermserver](schermserver.md). Daar mogen er meer van zijn.
 
-**Wat nog niet kan:** er kan nog geen kopie van de databases zijn. Valt `conf-1` uit, dan
-stoppen alle PLC-servers met lezen.
+**Let op:** valt `conf-1` uit, dan stoppen alle PLC-servers met lezen. Voor productie geef je de
+databases een kopie: zie [databases-dubbel.md](databases-dubbel.md).
 
 ## 1. De beheer-VM maken
 

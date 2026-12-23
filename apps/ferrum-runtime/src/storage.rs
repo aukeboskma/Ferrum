@@ -306,40 +306,126 @@ async fn drain_journal(c: &mut tokio_postgres::Client, sp: &Arc<Mutex<Spool>>, n
     }
 }
 
+/// The alarm list as it is in the journal, of all nodes.
+#[derive(Clone)]
+struct StoredAlarms {
+    states: Vec<(ferrum_alarms::AlarmState, Option<String>)>,
+    shelves: Vec<(ferrum_alarms::Shelf, Option<String>)>,
+}
+
+async fn stored_alarms(c: &tokio_postgres::Client) -> Option<StoredAlarms> {
+    match (
+        ferrum_alarms::journal::open_alarms(c).await,
+        ferrum_alarms::journal::shelves(c).await,
+    ) {
+        (Ok(states), Ok(shelves)) => Some(StoredAlarms { states, shelves }),
+        (Err(e), _) | (_, Err(e)) => {
+            warn!(error = %e, "stored alarm list not read");
+            None
+        }
+    }
+}
+
+fn restore(live: &api::Live, stored: StoredAlarms, scope: &crate::nodes::AlarmScope<'_>) {
+    let states = stored
+        .states
+        .into_iter()
+        .filter(|(s, node)| scope.takes(&s.tag, node.as_deref()))
+        .map(|(s, _)| s);
+    let shelves = stored
+        .shelves
+        .into_iter()
+        .filter(|(s, node)| scope.takes(&s.tag, node.as_deref()))
+        .map(|(s, _)| s);
+    if let Ok(mut e) = live.alarms.lock() {
+        let n = e.restore(states);
+        e.restore_shelves(shelves);
+        info!(alarms = n, "alarm list restored from the journal");
+    }
+}
+
 /// Take over the alarm list from the journal before the drivers start, so
 /// alarms that are still active are not raised again and keep their
 /// acknowledgement. Best effort: without the database the list starts empty.
 pub async fn restore_alarms(live: &api::Live, conn: &str, scope: &crate::nodes::AlarmScope<'_>) {
-    let Some(c) = connect_journal(conn).await else {
-        warn!("alarm list not restored: journal database unavailable");
-        return;
+    let stored = match connect_journal(conn).await {
+        Some(c) => stored_alarms(&c).await,
+        None => None,
     };
-    match ferrum_alarms::journal::open_alarms(&c).await {
-        Ok(states) => {
-            let states = states
-                .into_iter()
-                .filter(|(s, node)| scope.takes(&s.tag, node.as_deref()))
-                .map(|(s, _)| s);
-            let n = live
-                .alarms
-                .lock()
-                .map(|mut e| e.restore(states))
-                .unwrap_or(0);
-            info!(alarms = n, "alarm list restored from the journal");
-        }
-        Err(e) => warn!(error = %e, "alarm list not restored"),
+    match stored {
+        Some(s) => restore(live, s, scope),
+        None => warn!("alarm list not restored: journal database unavailable"),
     }
-    match ferrum_alarms::journal::shelves(&c).await {
-        Ok(shelves) => {
-            let shelves = shelves
-                .into_iter()
-                .filter(|(s, node)| scope.takes(&s.tag, node.as_deref()))
-                .map(|(s, _)| s);
-            if let Ok(mut e) = live.alarms.lock() {
-                e.restore_shelves(shelves);
-            }
+}
+
+/// [`restore_alarms`] at a switch-over. The database may have been on the same machine as the
+/// server that failed: then the copy that this server kept as standby has to do.
+pub async fn take_over_alarms(
+    live: &api::Live,
+    conn: &str,
+    scope: &crate::nodes::AlarmScope<'_>,
+    copy: Option<&AlarmCopy>,
+) {
+    let fresh = async { stored_alarms(&connect_journal(conn).await?).await };
+    let fresh = tokio::time::timeout(Duration::from_secs(1), fresh).await;
+    if let Ok(Some(s)) = fresh {
+        return restore(live, s, scope);
+    }
+    match copy.and_then(|c| c.last.lock().ok()?.clone()) {
+        Some(s) => {
+            warn!("journal database unavailable: alarm list from a few seconds ago");
+            restore(live, s, scope);
         }
-        Err(e) => warn!(error = %e, "shelved alarms not restored"),
+        None => warn!("alarm list not restored: journal database unavailable"),
+    }
+}
+
+/// The alarm list that a standby server keeps at hand.
+pub struct AlarmCopy {
+    last: Mutex<Option<StoredAlarms>>,
+    paused: std::sync::atomic::AtomicBool,
+}
+
+impl AlarmCopy {
+    pub fn spawn(conn: &str) -> Arc<AlarmCopy> {
+        let copy = Arc::new(AlarmCopy {
+            last: Mutex::new(None),
+            paused: false.into(),
+        });
+        let (c, conn) = (copy.clone(), conn.to_string());
+        tokio::spawn(async move {
+            let mut client: Option<tokio_postgres::Client> = None;
+            let mut tick = tokio::time::interval(Duration::from_secs(3));
+            loop {
+                tick.tick().await;
+                if c.paused() {
+                    client = None;
+                    continue;
+                }
+                if client.as_ref().is_none_or(|c| c.is_closed()) {
+                    client = connect_journal(&conn).await;
+                }
+                let Some(db) = &client else { continue };
+                let stored = stored_alarms(db).await;
+                if let (Some(s), false, Ok(mut last)) = (stored, c.paused(), c.last.lock()) {
+                    *last = Some(s);
+                }
+            }
+        });
+        copy
+    }
+
+    fn paused(&self) -> bool {
+        self.paused.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// The active server has the list itself.
+    pub fn pause(&self, on: bool) {
+        self.paused.store(on, std::sync::atomic::Ordering::SeqCst);
+        // What was read before being active is too old for the next time.
+        if let (false, Ok(mut last)) = (on, self.last.lock()) {
+            *last = None;
+        }
     }
 }
 

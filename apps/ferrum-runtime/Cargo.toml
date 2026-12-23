@@ -25,6 +25,7 @@ tokio-postgres.workspace = true
 ferrum-config.workspace = true
 ferrum-events.workspace = true
 ferrum-model.workspace = true
+ferrum-pg.workspace = true
 semver.workspace = true
 ferrum-core.workspace = true
 ferrum-historian.workspace = true

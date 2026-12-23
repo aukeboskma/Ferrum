@@ -114,6 +114,9 @@ modules instead of loose tag lists.
   configuration database (database clock, self-fencing), so there is never more than one
   node polling and writing. The alarm list, with its acknowledgements, carries over to the
   node that takes over, and survives a restart.
+- **Databases with a copy:** the configuration database and the historian can run on two
+  servers, with automatic takeover (Patroni). Three votes (etcd) then decide who is active, so
+  polling goes on while a database is away ([docs/databases-dubbel.md](docs/databases-dubbel.md)).
 - **Store-and-forward:** process data, alarm transitions and audit events that cannot reach
   their database are kept on local disk and written later, in order, oldest first. Survives
   a restart of the runtime.

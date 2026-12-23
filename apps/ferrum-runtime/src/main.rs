@@ -57,6 +57,7 @@ mod tls;
 mod trend;
 mod trendlib;
 mod users;
+mod votes;
 
 use anyhow::Result;
 use clap::Parser;
@@ -379,6 +380,21 @@ async fn main() -> Result<()> {
         (Some(_), None) => anyhow::bail!("[redundancy] needs [config_db]"),
         _ => None,
     };
+    // Three votes decide instead of the configuration database.
+    let votes = match (&cfg.redundancy, &store, &redundancy) {
+        (Some(r), Some((s, _, _)), Some((group, me, ttl))) if !r.votes.is_empty() => {
+            let pair = votes::Pair {
+                group: group.clone(),
+                me: me.clone(),
+                ttl: *ttl,
+            };
+            Some(votes::Keeper::spawn(r.votes.clone(), pair, s.clone()))
+        }
+        _ => None,
+    };
+    let alarm_copy = redundancy
+        .is_some()
+        .then(|| storage::AlarmCopy::spawn(&historian_conn));
     let node_id = redundancy
         .as_ref()
         .map_or_else(|| audit.station.clone(), |r| r.1.clone());
@@ -460,8 +476,11 @@ async fn main() -> Result<()> {
         redundancy
             .as_ref()
             // Every 1/5 ttl: the fencing check below then falls at 4/5 ttl, not at the
-            // end of the lease, when the standby may already take over.
-            .map_or(Duration::from_secs(3600), |r| r.2 / 5),
+            // end of the lease, when the standby may already take over. The votes have their
+            // own task that renews; here it is only a look at the result.
+            .map_or(Duration::from_secs(3600), |r| {
+                r.2 / if votes.is_some() { 20 } else { 5 }
+            }),
     );
     // Longest wait for one configuration database call in this loop: well inside the
     // fencing margin (1/5 ttl), so a database that hangs cannot hold up fencing.
@@ -471,6 +490,9 @@ async fn main() -> Result<()> {
     // Quick, so that a PLC that moves here is without values for a moment only.
     let mut waiting = tokio::time::interval(Duration::from_secs(1));
     let mut renew_claims = false;
+    // The last error of each, to log it once and not every second.
+    let mut lease_error = String::new();
+    let mut database_error = String::new();
     let stop = shutdown_signal();
     tokio::pin!(stop);
     loop {
@@ -494,26 +516,41 @@ async fn main() -> Result<()> {
                 // error, or the fencing below never runs.
                 // The lease runs from when the database handled the request, which is
                 // after this moment: counting from here keeps fencing on the safe side.
-                let sent = tokio::time::Instant::now();
-                let renewed = match tokio::time::timeout(db_wait, s.lease(group, me, *ttl)).await {
-                    Ok(r) => r.map_err(|e| e.to_string()),
-                    Err(_) => Err("configuration database does not answer".to_string()),
+                let mut sent = tokio::time::Instant::now();
+                let renewed = if let Some(v) = &votes {
+                    let (since, renewed) = v.renewed();
+                    sent = since;
+                    renewed
+                } else {
+                    match tokio::time::timeout(db_wait, s.lease(group, me, *ttl)).await {
+                        Ok(r) => r.map_err(|e| e.to_string()),
+                        Err(_) => Err("configuration database does not answer".to_string()),
+                    }
                 };
+                if renewed.is_ok() {
+                    lease_error.clear();
+                }
                 match renewed {
                     Ok(true) => {
                         last_renew = sent;
                         if !active {
+                            if let Some(v) = &votes {
+                                v.set_active(true);
+                            }
+                            if let Some(c) = &alarm_copy {
+                                c.pause(true);
+                            }
                             info!(group = %group, node = %me, "lease acquired: becoming ACTIVE");
                             active = true;
                             plan.withheld = nodes::claim(s, &node_name, &plan.drivers, claim_ttl, db_wait, &plan.withheld).await;
                             let scope = nodes::AlarmScope::new(&node_name, plan.share.as_ref(), &plan.tags, &plan.withheld);
-                            storage::restore_alarms(&live, &historian_conn, &scope).await;
+                            storage::take_over_alarms(&live, &historian_conn, &scope, alarm_copy.as_deref()).await;
                             handles = start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await;
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             set_role(&live, true, true);
                             host = start_scripts(&plan, &cfg.scripts, true, &live, &script_tx);
                             publisher = mqtt.start(&plan.mqtt);
-                            audit.record(AuditEvent::new(Category::System, "became_active", "ferrum-runtime").object(group.clone())).await;
+                            record_later(&audit, AuditEvent::new(Category::System, "became_active", "ferrum-runtime").object(group.clone()));
                         }
                     }
                     Ok(false) => {
@@ -524,20 +561,24 @@ async fn main() -> Result<()> {
                             demote(&mut handles, &live, &plan).await;
                             active = false;
                             set_role(&live, true, false);
-                            audit.record(AuditEvent::new(Category::System, "became_standby", "ferrum-runtime").object(group.clone())).await;
+                            stands_by(votes.as_deref(), alarm_copy.as_deref());
+                            record_later(&audit, AuditEvent::new(Category::System, "became_standby", "ferrum-runtime").object(group.clone()));
                         }
                     }
                     Err(e) => {
                         // Self-fencing: without a renewed lease we must assume the standby takes over.
                         if active && last_renew.elapsed() >= *ttl * 4 / 5 {
                             error!(error = %e, "lease cannot be renewed: stopping drivers (fencing)");
-                            stop_scripts(&mut host).await;
-                            mqtt.stop(&mut publisher).await;
+                            // The drivers first: that is what must stop in time.
                             demote(&mut handles, &live, &plan).await;
                             active = false;
+                            stands_by(votes.as_deref(), alarm_copy.as_deref());
+                            stop_scripts(&mut host).await;
+                            mqtt.stop(&mut publisher).await;
                             set_role(&live, true, false);
-                        } else {
+                        } else if e != lease_error {
                             warn!(error = %e, "lease renewal failed");
+                            lease_error = e;
                         }
                     }
                 }
@@ -563,12 +604,15 @@ async fn main() -> Result<()> {
                 }
             }
             _ = poll.tick(), if store.is_some() => {
-                renew_claims = true;
                 let Some((s, node, _)) = &store else { continue };
                 let latest = match tokio::time::timeout(db_wait, s.latest_deployment(node)).await {
                     Ok(r) => r.map_err(|e| e.to_string()),
                     Err(_) => Err("configuration database does not answer".to_string()),
                 };
+                if latest.is_ok() {
+                    renew_claims = true;
+                    database_error.clear();
+                }
                 match latest {
                     Ok(id) if id != plan.deployment => match plan_from_db(s, node, live.simulation, false).await {
                         // Something for another node only: nothing to restart here.
@@ -613,7 +657,14 @@ async fn main() -> Result<()> {
                         Err(e) => error!(error = %e, "new deployment cannot be loaded; keeping the running one"),
                     },
                     Ok(_) => {}
-                    Err(e) => warn!(error = %e, "configuration database unavailable"),
+                    Err(e) => {
+                        if e != database_error {
+                            warn!(error = %e, "configuration database unavailable");
+                            database_error = e;
+                        }
+                        // Soon again: the claims on the PLCs may be over by then.
+                        poll.reset_after(Duration::from_secs(1));
+                    }
                 }
             }
         }
@@ -630,7 +681,12 @@ async fn main() -> Result<()> {
     mqtt.stop(&mut publisher).await;
     if let (Some((s, _, _)), Some((group, me, _)), true) = (&store, &redundancy, active) {
         // Hand over at once instead of letting the lease expire.
-        let _ = s.release(group, me).await;
+        match &votes {
+            Some(v) => v.release().await,
+            None => {
+                let _ = s.release(group, me).await;
+            }
+        }
     }
     // Let the forwarders hand over the final (out of service) samples before the last flush.
     tokio::time::sleep(Duration::from_millis(200)).await;
@@ -876,6 +932,22 @@ fn set_role(live: &api::Live, redundant: bool, active: bool) {
             (true, false) => "standby",
         };
     }
+}
+
+/// This server is standby now, and no driver runs any more.
+fn stands_by(votes: Option<&votes::Keeper>, alarms: Option<&storage::AlarmCopy>) {
+    if let Some(v) = votes {
+        v.set_active(false);
+    }
+    if let Some(a) = alarms {
+        a.pause(false);
+    }
+}
+
+/// Without waiting for the audit database: that may be away at a switch-over.
+fn record_later(audit: &Arc<Audit>, event: AuditEvent) {
+    let audit = audit.clone();
+    tokio::spawn(async move { audit.record(event).await });
 }
 
 /// Stop all drivers and clear the live values (they are no longer updated).

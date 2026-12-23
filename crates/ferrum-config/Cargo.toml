@@ -11,6 +11,7 @@ repository.workspace = true
 chrono.workspace = true
 ferrum-core.workspace = true
 ferrum-model.workspace = true
+ferrum-pg.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -211,7 +211,7 @@ fn parse_version(s: &str) -> Result<Version, ConfigError> {
 
 impl ConfigStore {
     pub async fn connect(conn: &str) -> Result<ConfigStore, ConfigError> {
-        let (client, connection) = tokio_postgres::connect(conn, tokio_postgres::NoTls).await?;
+        let (client, connection) = ferrum_pg::connect(conn).await?;
         let client = reconnect::keep_connected(conn, client, connection);
         migrate(&mut *client.lock().await).await?;
         Ok(ConfigStore { client })

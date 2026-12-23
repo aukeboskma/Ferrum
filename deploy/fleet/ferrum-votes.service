@@ -1,0 +1,24 @@
+# One of the three votes (etcd) that decide which server of a pair is active.
+# Settings: written by ferrum-node, see ferrum_pair.py.
+[Unit]
+Description=Ferrum vote: which server is active
+After=network-online.target ferrum-firewall.service
+Wants=network-online.target ferrum-firewall.service
+ConditionPathExists=/etc/ferrum-votes/etcd.json
+
+[Service]
+Type=exec
+User=etcd
+ExecStart=/usr/bin/etcd --config-file /etc/ferrum-votes/etcd.json
+StateDirectory=ferrum-votes
+StateDirectoryMode=0700
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+# It has to answer in time, also when the database on this VM is busy.
+Nice=-10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=0
+
+[Install]
+WantedBy=multi-user.target
