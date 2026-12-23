@@ -887,6 +887,12 @@
     "script_open": "script on opening {name}",
     "sent": "{what}: sent",
     "standard_faceplate": "standard faceplate",
+    "tagnames": {
+      "button": "Tags",
+      "copied": "{name} copied",
+      "copy": "{name} (click to copy)",
+      "tip": "Show the object and tag names on the display (Alt+T)"
+    },
     "cip": {
       "activity": {
         "a100": "Pre-rinse",

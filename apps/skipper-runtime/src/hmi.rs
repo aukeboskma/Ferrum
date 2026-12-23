@@ -36,6 +36,7 @@
 //! | `GET /hmi/faceplates-cm.js` | viewer | Read-only faceplates of control modules       |
 //! | `GET /hmi/cip.js`    | viewer    | CIP circuits in the faceplate of a unit         |
 //! | `GET /hmi/unit.js`   | viewer    | Faceplate of production units and its controls   |
+//! | `GET /hmi/tagnames.js`    | viewer   | Viewer button that shows tag names            |
 //! | `GET /hmi/symbols.js`     | viewer   | Symbol library (valves, pumps, tanks, ...)    |
 //! | `GET /hmi/pipes.js`       | viewer   | Interrupted pipes at crossings      |
 //! | `GET /hmi/symbols-pm.js`  | viewer   | Symbols in block style              |
@@ -546,6 +547,7 @@ pub fn routes() -> Router<St> {
         .route("/hmi/cip.js", get(cip_js))
         .route("/hmi/unit.js", get(unit_js))
         .route("/hmi/symbols.js", get(symbols_js))
+        .route("/hmi/tagnames.js", get(tagnames_js))
         .route("/hmi/symbols-pm.js", get(symbols_pm_js))
         .route("/api/hmi/list", get(list))
         .route("/api/hmi/doc", get(doc))
@@ -686,6 +688,17 @@ async fn script_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/hmi-script.js"),
+    )
+        .into_response()
+}
+
+async fn tagnames_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-tagnames.js"),
     )
         .into_response()
 }

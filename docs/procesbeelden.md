@@ -88,6 +88,13 @@ hierboven. Animaties werken alleen in het operatorbeeld en in *Voorbeeld*.
 In de editor staan ze onder *Animaties* in het eigenschappenpaneel; kleurregels typ je
 als `Draait == true: #5cb85c`, één per regel.
 
+### Tagnamen tonen
+
+In het operatorscherm zet de knop **Tags** (rechtsonder, naast de zoomknoppen, of
+**Alt+T**) boven elk element de naam van het object of de tag. Handig om aan de telefoon
+te zeggen welke klep je bedoelt. Klik op een naam om hem te kopiëren. De browser onthoudt
+of de namen aan staan.
+
 ### Formules
 
 Waar een voorwaarde of een waarde staat, mag ook een formule:
