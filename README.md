@@ -106,6 +106,10 @@ modules instead of loose tag lists.
   and every switch-over, period of buffering, lost PLC connection and script error with its
   cause in plain words, such as the line a script hung on. Limits per VM are set on the page;
   system alarms go to the alarm list and by mail ([docs](docs/systeembewaking.md)).
+- **Dashboard of servers and engines:** every VM as a tile, and per engine (server pair) which
+  server is active, its PLCs, scan groups with real interval and cycle time, and the objects
+  in them. An engineer can force a switch-over to the standby. The same views are elements
+  for process displays ([docs](docs/dashboard.md)).
 - **Trend analysis for shifts and engineers:** a shared trend library in folders, notes
   and operator actions (from the audit trail) on the time axis, alarm limit lines, stacked
   strips and pens shifted back in time to compare with yesterday or last week. The same
@@ -123,7 +127,7 @@ modules instead of loose tag lists.
   SemVer and released to operators. Tank/line overviews with object cards and transfer
   (xfer) blocks, generated from a matrix; line faceplates with tabs, source/destination
   lists and a phase list with interlocks; unit faceplates with recipe queue, phases, interlock
-  texts, parameters, notes, trends and synoptic ([docs/units-and-phases.md](docs/units-and-phases.md)). Animations per element (colour, blink, fill, move, rotate, tooltip), click actions, groups, an element tree and find & replace of tags in the editor, which has a menu bar, arrange and format toolbars, a property grid and symbols with parameters. Pipes can carry a medium colour (product, CIP, water, steam, control signal). The viewer has area tabs with alarm marks, back/forward/home and displays as popup windows. Values, bars, animations and conditions can use formulas such as `Niveau / Max * 100` or `Draait and not Storing`. See [docs/procesbeelden.md](docs/procesbeelden.md).
+  texts, parameters, notes, trends and synoptic ([docs/units-and-phases.md](docs/units-and-phases.md)). Animations per element (colour, blink, fill, move, rotate, tooltip), click actions, groups, an element tree and find & replace of tags in the editor, which has a menu bar, arrange and format toolbars, a property grid and symbols with parameters. Pipes can carry a medium colour (product, CIP, water, steam, control signal). The viewer has area tabs with alarm marks, back/forward/home and displays as popup windows. Values, bars, animations and conditions can use formulas such as `Niveau / Max * 100` or `Draait and not Storing`. Operators can show all tag names on a display with one button (Alt+T). The editor has a test mode with live or hand-set test values, smart guides while dragging and an automatic draft. Buttons and displays can run short scripts (write, if/then, popup, message) through the same rights and audit trail. See [docs/procesbeelden.md](docs/procesbeelden.md).
 
 ### Availability
 - **Active/standby redundancy:** two runtime nodes compete for a lease in the

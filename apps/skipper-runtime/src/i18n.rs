@@ -345,6 +345,7 @@ mod tests {
                 "environments.html",
                 include_str!("../web/environments.html"),
             ),
+            ("dashboard.html", include_str!("../web/dashboard.html")),
             ("diagnostics.html", include_str!("../web/diagnostics.html")),
             ("environment.js", include_str!("../web/environment.js")),
             ("trend.html", include_str!("../web/trend.html")),
@@ -362,6 +363,15 @@ mod tests {
                 include_str!("../web/hmi-edit-shell.js"),
             ),
             (
+                "hmi-edit-assist.js",
+                include_str!("../web/hmi-edit-assist.js"),
+            ),
+            (
+                "hmi-edit-script.js",
+                include_str!("../web/hmi-edit-script.js"),
+            ),
+            ("hmi-edit-test.js", include_str!("../web/hmi-edit-test.js")),
+            (
                 "hmi-faceplates-cm.js",
                 include_str!("../web/hmi-faceplates-cm.js"),
             ),
@@ -371,7 +381,9 @@ mod tests {
             ("hmi-unit.js", include_str!("../web/hmi-unit.js")),
             ("hmi-expr.js", include_str!("../web/hmi-expr.js")),
             ("hmi-render.js", include_str!("../web/hmi-render.js")),
+            ("hmi-script.js", include_str!("../web/hmi-script.js")),
             ("hmi-symbols.js", include_str!("../web/hmi-symbols.js")),
+            ("hmi-tagnames.js", include_str!("../web/hmi-tagnames.js")),
             (
                 "hmi-symbols-pm.js",
                 include_str!("../web/hmi-symbols-pm.js"),
@@ -402,6 +414,10 @@ mod tests {
             ("station-pane.js", include_str!("../web/station-pane.js")),
             ("stations.html", include_str!("../web/stations.html")),
             ("system.html", include_str!("../web/system.html")),
+            (
+                "system-visuals.js",
+                include_str!("../web/system-visuals.js"),
+            ),
             ("users.html", include_str!("../web/users.html")),
             ("i18n.js", JS),
         ];

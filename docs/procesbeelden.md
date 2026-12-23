@@ -88,6 +88,13 @@ hierboven. Animaties werken alleen in het operatorbeeld en in *Voorbeeld*.
 In de editor staan ze onder *Animaties* in het eigenschappenpaneel; kleurregels typ je
 als `Draait == true: #5cb85c`, één per regel.
 
+### Tagnamen tonen
+
+In het operatorscherm zet de knop **Tags** (rechtsonder, naast de zoomknoppen, of
+**Alt+T**) boven elk element de naam van het object of de tag. Handig om aan de telefoon
+te zeggen welke klep je bedoelt. Klik op een naam om hem te kopiëren. De browser onthoudt
+of de namen aan staan.
+
 ### Formules
 
 Waar een voorwaarde of een waarde staat, mag ook een formule:
@@ -109,6 +116,40 @@ en de functies `min`, `max`, `avg`, `abs`, `round(x, decimalen)`, `floor`, `ceil
 statuswoord). Ontbreekt een waarde, dan is de uitkomst leeg: een voorwaarde is dan
 onwaar en een waarde toont –. De editor controleert de formule tijdens het typen.
 Formules rekenen in de browser en schrijven niets.
+
+### Scripts
+
+Een knop of element kan een **script** uitvoeren (klikactie *Script uitvoeren*), en een
+beeld kan een script hebben **bij openen** en **bij sluiten** (eigenschappen van het beeld,
+niets geselecteerd). Een script is een paar regels:
+
+```
+// P101 starten als de tank vol genoeg is
+var doel = T101.Niveau + 5
+als P101.Storing dan
+  bericht('P101 staat in storing')
+anders
+  P101.Start := true
+  {TA100100.Setpoint} := doel
+einde
+popup('Pomp detail', 'P101')
+```
+
+- `Tag := waarde` schrijft, met dezelfde rechten, bevestiging en audit trail als een
+  faceplate. *Bevestigen* uit = geen extra vraag als de rechten er geen eisen.
+- `var x = …` bewaart een waarde voor de rest van het script.
+- `als … dan … anders als … anders … einde` (of `if … then … elseif … else … end`), ook op
+  één regel: `als Hand dan bericht('hand') einde`.
+- `open('Beeld')`, `popup('Beeld', 'Object')`, `faceplate('Object')`, `terug()`, `start()`,
+  `bericht(…)` (onderaan het scherm) en `stop()`.
+- Waarden zijn formules (zie hierboven). Bij een klik zijn namen attributen van het object
+  van het element; bij openen en sluiten gebruik je volledige tags.
+
+Er zijn geen lussen, dus een script stopt altijd. Een fout (een geweigerde schrijfactie,
+een tag zonder waarde) stopt het script en geeft een melding met het regelnummer. De editor
+controleert het script terwijl je typt. In een voorbeeld (preview) draait het script bij
+openen niet. Voor logica die zonder scherm moet lopen zijn er de Python-scripts op
+templates.
 
 ### Klikacties
 
@@ -175,6 +216,27 @@ De editor is ingedeeld zoals een klassieke SCADA-grafische editor:
   hoogte, groeperen, naar een andere laag.
 - `/hmi/edit?d=<naam>` opent direct een beeld; *Beelden bewerken* in het operatorbeeld
   opent het beeld dat je bekijkt.
+
+### Testwaarden
+
+**Testen** (naast *Voorbeeld*) tekent het beeld in de editor zoals de operator het ziet:
+animaties, kleuren, zichtbaarheid en formules werken, met een oranje rand en de melding
+*Testmodus*. Het tabblad *Testwaarden* rechts toont per object alle tags die het beeld
+leest, met de live waarde. Vul een waarde in (of kies aan/uit) om te zien wat het beeld
+doet bij een klep op storing of een tank op 80 %; leeg = de live waarde. Zonder *Live
+waarden gebruiken* tellen alleen je eigen waarden, zodat je zonder PLC test. Er gaat
+niets naar de PLC en de testwaarden worden niet opgeslagen.
+
+### Hulplijnen en concept
+
+Bij het slepen springt de selectie naar de linker-, midden- of rechterkant (en boven,
+midden, onder) van andere elementen en van het beeld; een rode stippellijn laat zien waar
+hij op uitlijnt. Houd **Ctrl** ingedrukt om vrij te slepen.
+
+Wat je nog niet hebt opgeslagen, bewaart de editor elke paar seconden als concept in de
+browser. Sluit je het tabblad of loopt de browser vast, dan zie je bij het openen van het
+beeld een gele balk met *Herstellen* of *Weggooien*. Opslaan ruimt het concept op. Het
+concept staat alleen in die browser op die pc.
 
 ### Xfers en de tank/lijn-matrix
 

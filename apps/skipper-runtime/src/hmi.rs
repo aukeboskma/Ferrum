@@ -26,12 +26,17 @@
 //! | `GET /hmi`                | viewer   | Process display viewer                        |
 //! | `GET /hmi/nav.js`         | viewer   | Viewer navigation: area tabs, history, popups |
 //! | `GET /hmi/edit`           | engineer | Display, symbol and faceplate editor          |
+//! | `GET /hmi/edit-assist.js` | engineer | Editor guides while dragging, automatic draft |
+//! | `GET /hmi/edit-script.js` | engineer | Editor script fields with live check          |
 //! | `GET /hmi/edit-shell.js`  | engineer | Editor workbench: menus, toolbars, panels     |
+//! | `GET /hmi/edit-test.js`   | engineer | Editor test values (draw without a PLC)       |
 //! | `GET /hmi/expr.js`        | viewer   | Formulas in displays (conditions, values)     |
+//! | `GET /hmi/script.js`      | viewer   | Display scripts: on click, on open and close  |
 //! | `GET /hmi/render.js`      | viewer   | Shared drawing code of viewer and editor      |
 //! | `GET /hmi/faceplates-cm.js` | viewer | Read-only faceplates of control modules       |
 //! | `GET /hmi/cip.js`    | viewer    | CIP circuits in the faceplate of a unit         |
 //! | `GET /hmi/unit.js`   | viewer    | Faceplate of production units and its controls   |
+//! | `GET /hmi/tagnames.js`    | viewer   | Viewer button that shows tag names            |
 //! | `GET /hmi/symbols.js`     | viewer   | Symbol library (valves, pumps, tanks, ...)    |
 //! | `GET /hmi/pipes.js`       | viewer   | Interrupted pipes at crossings      |
 //! | `GET /hmi/symbols-pm.js`  | viewer   | Symbols in block style              |
@@ -168,6 +173,8 @@ const ELEMENT_TYPES: &[&str] = &[
     "alarm_areas",
     "alarm_line",
     "alarm_list",
+    "system_engines",
+    "system_nodes",
 ];
 /// Element types allowed inside a symbol.
 const SYMBOL_SHAPES: &[&str] = &["rect", "ellipse", "line", "text"];
@@ -525,10 +532,14 @@ pub fn routes() -> Router<St> {
     Router::new()
         .route("/hmi", get(viewer))
         .route("/hmi/nav.js", get(nav_js))
+        .route("/hmi/edit-assist.js", get(editor_assist_js))
+        .route("/hmi/edit-script.js", get(editor_script_js))
         .route("/hmi/edit-shell.js", get(editor_shell_js))
+        .route("/hmi/edit-test.js", get(editor_test_js))
         .route("/hmi/edit", get(editor))
         .route("/hmi/pipes.js", get(pipes_js))
         .route("/hmi/expr.js", get(expr_js))
+        .route("/hmi/script.js", get(script_js))
         .route("/hmi/render.js", get(render_js))
         .route("/hmi/draw.js", get(draw_js))
         .route("/hmi/live.js", get(live_js))
@@ -536,6 +547,7 @@ pub fn routes() -> Router<St> {
         .route("/hmi/cip.js", get(cip_js))
         .route("/hmi/unit.js", get(unit_js))
         .route("/hmi/symbols.js", get(symbols_js))
+        .route("/hmi/tagnames.js", get(tagnames_js))
         .route("/hmi/symbols-pm.js", get(symbols_pm_js))
         .route("/api/hmi/list", get(list))
         .route("/api/hmi/doc", get(doc))
@@ -592,6 +604,39 @@ async fn editor(State(st): State<St>, headers: HeaderMap) -> Response {
     Html(include_str!("../web/hmi-edit.html")).into_response()
 }
 
+async fn editor_assist_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Engineer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-edit-assist.js"),
+    )
+        .into_response()
+}
+
+async fn editor_script_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Engineer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-edit-script.js"),
+    )
+        .into_response()
+}
+
+async fn editor_test_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Engineer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-edit-test.js"),
+    )
+        .into_response()
+}
+
 async fn editor_shell_js(State(st): State<St>, headers: HeaderMap) -> Response {
     if let Err(r) = require(&st, &headers, Role::Engineer) {
         return r;
@@ -632,6 +677,28 @@ async fn expr_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/hmi-expr.js"),
+    )
+        .into_response()
+}
+
+async fn script_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-script.js"),
+    )
+        .into_response()
+}
+
+async fn tagnames_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-tagnames.js"),
     )
         .into_response()
 }

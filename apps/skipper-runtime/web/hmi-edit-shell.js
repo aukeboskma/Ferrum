@@ -91,6 +91,8 @@
     trend: ln('M2.5 2.5v15h15', K.k, 1.3) + ln('M4 13l3.5-5 3 3 4.5-6', K.g, 1.8) + ln('M4 9.5h13', K.r, 1),
     alarm_line: box(1, 6, 18, 8, '#fff', K.k) + `<rect x="2.5" y="7.5" width="4" height="5" rx=".8" fill="${K.r}"/>` + ln('M8.5 10h8', K.k, 1.3),
     alarm_list: box(2, 2, 16, 16, '#fff', K.k) + `<rect x="3.5" y="4" width="2.5" height="2.5" fill="${K.r}"/><rect x="3.5" y="8.7" width="2.5" height="2.5" fill="${K.a}"/><rect x="3.5" y="13.4" width="2.5" height="2.5" fill="#e6c700"/>` + ln('M8 5.2h8M8 10h8M8 14.6h8', K.gr, 1.2),
+    system_nodes: box(2, 2, 7, 7, K.grl, K.k) + box(11, 2, 7, 7, K.grl, K.k) + box(2, 11, 7, 7, K.grl, K.k) + box(11, 11, 7, 7, K.grl, K.k) + `<rect x="2.6" y="2.6" width="1.6" height="5.8" fill="${K.g}"/><rect x="11.6" y="2.6" width="1.6" height="5.8" fill="${K.g}"/><rect x="2.6" y="11.6" width="1.6" height="5.8" fill="${K.g}"/><rect x="11.6" y="11.6" width="1.6" height="5.8" fill="${K.a}"/>`,
+    system_engines: box(2, 3, 16, 6, '#fff', K.k) + box(2, 11, 16, 6, '#fff', K.k) + `<circle cx="5" cy="6" r="1.4" fill="${K.g}"/><circle cx="5" cy="14" r="1.4" fill="${K.gr}"/>` + ln('M8.5 6h7M8.5 14h7', K.gr, 1.3),
     alarm_areas: box(2, 2, 7, 5, K.grl, K.k) + box(10, 8, 8, 4, '#fff', K.k) + box(10, 14, 8, 4, '#fff', K.k) + ln('M5.5 7v9h4.5M5.5 10h4.5', K.gr, 1.2) + `<circle cx="16" cy="10" r="1.3" fill="${K.r}"/>`,
     button: `<rect x="2" y="5" width="16" height="10" rx="2.5" fill="${K.grl}" stroke="${K.k}" stroke-width="1.2"/>` + ln('M3.5 13.5h13', '#fff', 1.2) + ln('M6 10h8', K.k, 1.6),
     card: box(3, 2, 14, 16, '#fff', K.k) + `<rect x="3.6" y="2.6" width="12.8" height="3.6" fill="${K.b}"/>` + ln('M5.5 9.5h9M5.5 12.5h9M5.5 15.5h6', K.gr, 1.3),
@@ -447,7 +449,7 @@
   }
 
   // ------------------------------------------------------------------ automatic names
-  const BASE = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', value: 'Value', bar: 'Bar', alarm_line: 'AlarmLine', alarm_list: 'AlarmList', alarm_areas: 'AlarmAreas', button: 'Button', card: 'Card', image: 'Image' };
+  const BASE = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', value: 'Value', bar: 'Bar', alarm_line: 'AlarmLine', alarm_list: 'AlarmList', alarm_areas: 'AlarmAreas', system_nodes: 'Servers', system_engines: 'Engines', button: 'Button', card: 'Card', image: 'Image' };
   const baseName = e => e.type === 'line' ? (e.pipe ? 'Pipe' : e.closed ? 'Polygon' : 'Line') : e.type === 'symbol' ? (e.object ? e.object + '_' : '') + 'Symbol' : BASE[e.type] || 'Element';
   function nextName(e, taken) {
     const b = baseName(e); let n = 1;
