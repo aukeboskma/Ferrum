@@ -16,9 +16,12 @@
 //!
 //! Valves, motors, phases and transfers react to their commands, see [`behaviour`].
 //!
+//! For a limited time every value can change, to see what the system can take: [`load`].
+//!
 //! The memory survives a new deployment, not a restart of the runtime.
 
 mod behaviour;
+pub mod load;
 
 use crate::api::TagInfo;
 use behaviour::Behaviour;
@@ -28,6 +31,7 @@ use ferrum_model::TagRole;
 use ferrum_s7::{codec, Area, DriverConfig, S7Address};
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -155,19 +159,30 @@ struct Plc {
     memory: Arc<Memory>,
     moving: Moving,
     behaviour: Arc<Mutex<Behaviour>>,
+    values: Arc<Mutex<load::Values>>,
 }
 
 /// The simulated PLCs of this process, one per device name.
 #[derive(Default)]
-pub struct Simulator(tokio::sync::Mutex<HashMap<String, Plc>>);
+pub struct Simulator {
+    plcs: tokio::sync::Mutex<HashMap<String, Plc>>,
+    load: Arc<load::Load>,
+}
 
 impl Simulator {
+    pub fn new(load: Arc<load::Load>) -> Simulator {
+        Simulator {
+            plcs: Default::default(),
+            load,
+        }
+    }
+
     /// Point `cfg` at the simulated PLC for its device, starting that when needed.
     /// `None` when it cannot start: the driver must then not start at all.
     pub async fn redirect(&self, mut cfg: DriverConfig, tags: &[TagInfo]) -> Option<DriverConfig> {
-        let mut plcs = self.0.lock().await;
+        let mut plcs = self.plcs.lock().await;
         if !plcs.contains_key(&cfg.name) {
-            match Plc::start().await {
+            match Plc::start(self.load.clone()).await {
                 Ok(p) => {
                     info!(device = %cfg.name, addr = %p.addr, "simulated PLC started; the configured address is not used");
                     plcs.insert(cfg.name.clone(), p);
@@ -203,6 +218,15 @@ impl Simulator {
                 moving.push((t.address.clone(), m, seed(&t.name)));
             }
         }
+        let values = load::Values::new(cfg.groups.iter().flat_map(|g| {
+            let info = &info;
+            g.tags
+                .iter()
+                .filter_map(|t| Some((g.interval, &t.address, *info.get(t.name.as_str())?)))
+        }));
+        if let Ok(mut v) = plc.values.lock() {
+            *v = values;
+        }
         if let Ok(mut m) = plc.moving.lock() {
             *m = moving;
         }
@@ -222,7 +246,7 @@ fn seed(s: &str) -> u64 {
 }
 
 impl Plc {
-    async fn start() -> std::io::Result<Plc> {
+    async fn start(load: Arc<load::Load>) -> std::io::Result<Plc> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         let addr = listener.local_addr()?;
         let memory = Arc::new(Memory::default());
@@ -239,12 +263,18 @@ impl Plc {
                 }
             }
         });
-        let (m, list) = (memory.clone(), moving.clone());
+        let values = Arc::new(Mutex::new(load::Values::default()));
+        let busy = Arc::new(AtomicBool::new(false));
+        load::spawn(load, memory.clone(), values.clone(), busy.clone());
+        let (m, list, wait) = (memory.clone(), moving.clone(), busy.clone());
         tokio::spawn(async move {
             let start = tokio::time::Instant::now();
             let mut tick = tokio::time::interval(STEP);
             loop {
                 tick.tick().await;
+                if wait.load(Relaxed) {
+                    continue;
+                }
                 if let Ok(l) = list.lock() {
                     step(&m, &l, start.elapsed().as_secs_f64());
                 }
@@ -257,6 +287,9 @@ impl Plc {
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 tick.tick().await;
+                if busy.load(Relaxed) {
+                    continue;
+                }
                 if let Ok(mut b) = b.lock() {
                     b.step(&m, REACT.as_secs_f64());
                 }
@@ -267,6 +300,7 @@ impl Plc {
             memory,
             moving,
             behaviour,
+            values,
         })
     }
 }

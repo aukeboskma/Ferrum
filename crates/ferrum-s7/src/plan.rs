@@ -55,6 +55,8 @@ struct TagSlot {
     range: usize,
     offset: usize,
     len: usize,
+    /// Another tag is in the same range.
+    shared: bool,
 }
 
 /// One S7 read job.
@@ -91,7 +93,7 @@ impl ReadPlan {
         sorted.sort_by_key(|(i, a)| (a.area, a.db, a.start, isolated.contains(i), *i));
 
         let mut ranges: Vec<Range> = Vec::new();
-        let mut slots = Vec::with_capacity(sorted.len());
+        let mut slots: Vec<TagSlot> = Vec::with_capacity(sorted.len());
         let mut last_mergeable = false;
         for (idx, a) in sorted {
             let unit = if a.area.is_element_addressed() { 2 } else { 1 };
@@ -123,11 +125,20 @@ impl ReadPlan {
             last_mergeable = !iso;
             let ri = ranges.len() - 1;
             let r = &ranges[ri];
+            // Slots of one range are next to each other.
+            let shared = match slots.last_mut() {
+                Some(TagSlot { range, shared, .. }) if *range == ri => {
+                    *shared = true;
+                    true
+                }
+                _ => false,
+            };
             slots.push(TagSlot {
                 tag: idx,
                 range: ri,
                 offset: (a.start - r.start) as usize * unit,
                 len: if unit == 2 { 2 } else { a.byte_len() as usize },
+                shared,
             });
         }
 
@@ -265,16 +276,9 @@ impl ReadPlan {
                 .iter()
                 .find(|(ri, a, b, _)| *ri == s.range && s.offset < *b && end > *a)
                 .map(|e| e.3);
-            let shared = self
-                .slots
-                .iter()
-                .filter(|o| o.range == s.range)
-                .take(2)
-                .count()
-                > 1;
             match err {
-                Some(e) => (s.tag, Err(e), shared),
-                None => (s.tag, Ok(&bufs.data[s.range][s.offset..end]), shared),
+                Some(e) => (s.tag, Err(e), s.shared),
+                None => (s.tag, Ok(&bufs.data[s.range][s.offset..end]), s.shared),
             }
         })
     }
@@ -396,6 +400,15 @@ mod tests {
             &iso,
         );
         assert_eq!(p.jobs[0].items.len(), 3);
+    }
+
+    #[test]
+    fn knows_which_tags_share_a_range() {
+        let a = addrs(&["DB1.DBW0", "DB1.DBW2", "DB1.DBW4", "DB2.DBW0"]);
+        let p = plan(&a, 240, 8);
+        let bufs = p.buffers();
+        let shared: Vec<_> = p.results(&bufs).map(|(i, _, s)| (i, s)).collect();
+        assert_eq!(shared, [(0, true), (1, true), (2, true), (3, false)]);
     }
 
     #[test]

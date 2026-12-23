@@ -90,6 +90,10 @@ impl TagInfo {
 pub struct Live {
     /// Every driver of this process talks to a simulated PLC. Fixed at start.
     pub simulation: bool,
+    /// Heavy load on the simulated PLCs, see [`crate::simload`].
+    pub load: Arc<crate::simplc::load::Load>,
+    /// Changed values since the start.
+    pub changes: std::sync::atomic::AtomicU64,
     pub diagnostics: crate::diagnostics::Metrics,
     pub values: RwLock<HashMap<Arc<str>, Sample>>,
     pub tags: RwLock<HashMap<String, TagInfo>>,
@@ -175,6 +179,8 @@ impl Live {
         let (alarm_tx, _) = broadcast::channel(1024);
         Arc::new(Live {
             simulation,
+            load: Default::default(),
+            changes: Default::default(),
             diagnostics: crate::diagnostics::Metrics::default(),
             alarms: std::sync::Mutex::new(AlarmEngine::new()),
             alarm_tx,
@@ -256,6 +262,8 @@ impl Live {
                 v.insert(u.tag.clone(), u.sample.clone());
             }
         }
+        self.changes
+            .fetch_add(batch.len() as u64, std::sync::atomic::Ordering::Relaxed);
         let mut transitions = Vec::new();
         if let Ok(mut e) = self.alarms.lock() {
             for u in batch.iter() {
@@ -367,6 +375,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::parameters::routes())
         .merge(crate::rights::routes())
         .merge(crate::session::routes())
+        .merge(crate::simload::routes())
         .merge(crate::stations::routes())
         .merge(crate::users::routes())
         .layer(axum::middleware::from_fn_with_state(

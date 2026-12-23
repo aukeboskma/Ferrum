@@ -136,6 +136,7 @@ function render() {
       <div class="what"><b>${esc(e.name)}</b> ${e.this ? `<span class="muted">(${T('envs.here')})</span>` : ''}<br>
         <span class="muted">${T('envs.kind.' + (e.kind || 'none'))}</span> · <span class="${esc(e.state)}">${T('envs.state.' + e.state)}</span></div>
       ${e.state === 'running' ? `<a class="btn" href="${esc(link(e, '/eng'))}">${T('envs.open_eng')}</a><a class="btn sec" href="${esc(link(e, '/'))}">${T('envs.open_hmi')}</a>` : ''}
+      ${e.state === 'running' && e.kind === 'simulation' ? `<a class="btn sec" href="${esc(link(e, '/simulation'))}">${T('simload.open')}</a>` : ''}
       ${eng() && !e.this ? `<button class="btn sec" data-do="${e.state === 'stopped' ? 'start' : 'stop'}">${T(e.state === 'stopped' ? 'envs.start' : 'envs.stop')}</button>` : ''}
       ${eng() ? `<button class="btn sec" data-do="edit">${T('envs.edit')}</button>` : ''}
       ${e.error ? `<p class="err">${esc(e.error)}</p>` : ''}

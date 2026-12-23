@@ -188,3 +188,80 @@ async fn spools_to_disk_and_forwards_after_restart() {
     assert_eq!(pts[999].value_num, Some(999.0));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Several connections write at once: every sample arrives exactly once, and new tags get
+/// one id.
+#[tokio::test(flavor = "multi_thread")]
+async fn parallel_writers_store_every_sample_once() {
+    let most = write_in_parallel("par", false).await;
+    assert!(most.is_none_or(|n| (2..=4).contains(&n)), "{most:?}");
+}
+
+/// The server ends all connections while they are writing: nothing is lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn parallel_writers_survive_a_database_restart() {
+    write_in_parallel("parkill", true).await;
+}
+
+/// Returns the largest number of connections seen; `None` without a database.
+async fn write_in_parallel(name: &str, kill: bool) -> Option<usize> {
+    const ROUNDS: i64 = 100;
+    let conn = test_db(name).await?;
+    let app = format!("ferrum_{name}_{}", std::process::id());
+    let dir = std::env::temp_dir().join(&app);
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut cfg = HistorianConfig::new(format!("{conn} application_name={app}"));
+    cfg.batch_size = 500;
+    cfg.writers = 4;
+    cfg.spool_dir = Some(dir.clone());
+    cfg.drain_batches_per_flush = 1000;
+    let h = Historian::start(cfg);
+    let admin = ferrum_historian::connect(&conn).await.expect("connect");
+    let t0 = Utc::now();
+    for round in 0..ROUNDS {
+        let items: Vec<_> = (0..1000)
+            .map(|i| {
+                let ts = t0 + CDuration::milliseconds(round);
+                (
+                    Arc::from(format!("T{i}.PV")),
+                    Sample::good(Value::Real(round as f32), ts),
+                )
+            })
+            .collect();
+        h.record_many(items).await;
+        if kill && round == ROUNDS / 2 {
+            while h.stats().borrow().written == 0 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            admin
+                .execute(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = $1",
+                    &[&app],
+                )
+                .await
+                .expect("terminate");
+        }
+    }
+    let (mut stats, mut most) = (h.stats().borrow().clone(), 0);
+    for _ in 0..40 {
+        h.flush().await;
+        stats = h.stats().borrow().clone();
+        most = most.max(stats.writers);
+        if stats.buffered == 0 && stats.spool_bytes == 0 && stats.written >= 100_000 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    assert_eq!((stats.written, stats.dropped), (100_000, 0), "{stats:?}");
+    let row = admin
+        .query_one(
+            "SELECT count(*), count(DISTINCT (tag_id, ts)), (SELECT count(*) FROM tag) FROM sample",
+            &[],
+        )
+        .await
+        .expect("count");
+    let n: (i64, i64, i64) = (row.get(0), row.get(1), row.get(2));
+    assert_eq!(n, (100_000, 100_000, 1000));
+    let _ = std::fs::remove_dir_all(&dir);
+    Some(most)
+}

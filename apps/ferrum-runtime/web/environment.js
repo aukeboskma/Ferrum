@@ -37,6 +37,11 @@
     if (login) { login.append(a); login.style.margin = '6px 0 10px'; }
     else {
       const h = document.querySelector('header h1');
+      if (env.kind === 'simulation' && h && location.pathname !== '/simulation') {
+        const l = Object.assign(document.createElement('a'), { href: '/simulation', textContent: T('simload.open'), title: T('simload.title') });
+        l.style.cssText = `color:${color};font-size:12px;white-space:nowrap`;
+        h.after(l);
+      }
       if (h) h.after(a); else { a.style.cssText += ';position:fixed;right:8px;top:8px;z-index:50'; document.body.append(a); }
     }
     if (env.kind === 'simulation' || env.kind === 'test') (document.querySelector('header') || document.body).style.borderTop = `3px solid ${color}`;

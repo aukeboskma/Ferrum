@@ -33,12 +33,11 @@
   .empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#3a4048; text-align:center; padding:20px; }
   .hmi-click { cursor:pointer; }
   .hmi-click:hover { filter: drop-shadow(0 0 2px #2a7de1); }
-  @keyframes hmiblink { 50% { opacity:.25; } }
-  .hmi-blink { animation: hmiblink 1s steps(1) infinite; }
-  .hmi-blink-fast { animation: hmiblink .4s steps(1) infinite; }
+  /* switched by hmi-draw.js */
+  .hmi-blink-off .hmi-blink, .hmi-blink-fast-off .hmi-blink-fast { opacity:.25; }
   .hmi-disabled { cursor:not-allowed; }
   @keyframes hmiflow { to { stroke-dashoffset: -32; } }
-  .hmi-flow { animation: hmiflow 1s linear infinite; }
+  .hmi-flow { animation: hmiflow 1s steps(16) infinite; }
   /* faceplates */
   .fp { position:absolute; width:330px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.25); z-index:10; display:flex; flex-direction:column; max-height:calc(100% - 20px); }
   .fp-head { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line); cursor:move; }
@@ -139,6 +138,7 @@
 <script src="/operate.js"></script>
 <script src="/trend-embed.js"></script>
 <script src="/hmi/render.js"></script>
+<script src="/hmi/draw.js"></script>
 <script src="/hmi/live.js"></script>
 <script src="/hmi/symbols.js"></script>
 <script src="/hmi/symbols-pm.js"></script>

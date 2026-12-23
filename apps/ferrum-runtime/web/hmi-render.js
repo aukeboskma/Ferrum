@@ -929,14 +929,20 @@ window.FerrumHMI = (() => {
     }
     const byId = new Map(doc.elements.map(e => [e.id, e]));
     const labelNodes = new Map();
+    // With hmi-draw.js: draw changes between the frames, and nothing on a layer that is off.
+    const draw = window.FerrumHMI.draw, stale = new Set();
+    const later = draw?.queue(id => place(byId.get(id)), () => svg.isConnected && layerG.get(doc.layers[0]?.id)?.parentNode === svg);
+    const change = ids => { if (later) later.add(ids); else for (const id of ids) place(byId.get(id)); };
+    const off = id => layerG.get(id)?.getAttribute('display') === 'none';
     function put(map, g, id, n) {
       const old = map.get(id);
-      if (old && old.parentNode === g) g.replaceChild(n, old); else { old?.remove(); g.appendChild(n); }
+      if (old && old.parentNode === g) { if (draw) n = draw.patch(old, n); else g.replaceChild(n, old); } else { old?.remove(); g.appendChild(n); }
       map.set(id, n);
     }
     function place(e) {
       if (!e) return;
       const g = layerG.get(e.layer); if (!g) return;
+      if (draw && nodes.has(e.id) && off(e.layer) && (!e.label?.layer || off(e.label.layer))) { stale.add(e.id); return; }
       put(nodes, g, e.id, drawElement(e, ctx));
       const lg = !ctx.inlineLabels && e.label?.layer && layerG.get(e.label.layer);
       if (lg) put(labelNodes, lg, e.id, drawLabelNode(e, ctx));
@@ -951,12 +957,12 @@ window.FerrumHMI = (() => {
     }
     return {
       nodes, layers: layerG,
-      redraw(tags) { const ids = new Set(); for (const t of tags) for (const id of deps.get(t) || []) ids.add(id); for (const id of ids) place(byId.get(id)); },
-      redrawObjects(objs) { for (const e of doc.elements) if (e.object && objs.has(e.object) || (e.tag && objs.has(e.tag.slice(0, e.tag.lastIndexOf('.'))))) place(e); },
-      redrawAll() { for (const e of doc.elements) place(e); },
+      redraw(tags) { const ids = new Set(); for (const t of tags) for (const id of deps.get(t) || []) ids.add(id); change(ids); },
+      redrawObjects(objs) { change(doc.elements.filter(e => e.object && objs.has(e.object) || (e.tag && objs.has(e.tag.slice(0, e.tag.lastIndexOf('.'))))).map(e => e.id)); },
+      redrawAll() { change(byId.keys()); },
       redrawIds(ids) { for (const id of ids) place(byId.get(id)); },
       labelNodes,
-      setLayerVisible(id, on) { const g = layerG.get(id); if (g) on ? g.removeAttribute('display') : g.setAttribute('display', 'none'); },
+      setLayerVisible(id, on) { const g = layerG.get(id); if (g) on ? g.removeAttribute('display') : g.setAttribute('display', 'none'); if (on && stale.size) { const ids = [...stale]; stale.clear(); change(ids); } },
     };
   }
 
