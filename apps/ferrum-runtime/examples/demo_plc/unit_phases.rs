@@ -2,6 +2,7 @@
 //!
 //! * Production runs through the step numbers of the PLC program and counts up the produced
 //!   amount; at the target the queued batch takes over, unless it is paused.
+//! * CIP circuits (`TP_CIP`) offer programs, and of every station one circuit is cleaning.
 //! * Some phases that do not run have an interlock and refuse to start.
 
 use super::{hash, Phase, Plc, HELD, IDLE, RUNNING};
@@ -32,6 +33,30 @@ fn condition(p: &Plc, i: &Instance, kind: &str) -> usize {
     let pick = usize::try_from(hash(&i.name) % 97).unwrap_or(0) % n + 1;
     p.flag(&i.name, &format!("{kind}{pick}"), true);
     pick
+}
+
+/// The first circuit of a station cleans, the others are idle.
+fn circuit(p: &Plc, n: &str) {
+    let first = p.get(n, "StationState") == 0.0;
+    p.set(n, "State", f64::from(if first { RUNNING } else { IDLE }));
+    p.set(n, "Programs", f64::from(0x14C));
+    p.set(n, "ProgramLast", 7.0);
+    p.set(n, "ProgramClean", if first { 0.0 } else { 7.0 });
+    if first {
+        for (a, v) in [
+            ("StationState", f64::from(RUNNING)),
+            ("Program", 7.0),
+            ("ProgramActive", 7.0),
+            ("StepNo", 30.0),
+            ("Activity", 102.0),
+            ("StationStep", 10.0),
+            ("Elapsed", 312.0),
+            ("TempSP", 75.0),
+        ] {
+            p.set(n, a, v);
+        }
+        p.flag(n, "Selected", true);
+    }
 }
 
 pub(super) fn start(
@@ -75,6 +100,9 @@ pub(super) fn start(
             if p.get(&i.name, "State") == f64::from(IDLE) && h % 3 == 0 {
                 p.flag(&i.name, "IL", condition(p, i, "IL") > 0);
             }
+        }
+        if i.template == "TP_CIP" {
+            circuit(p, &i.name);
         }
         if i.template == "TP_Xfer" && p.get(&i.name, "Interlock") != 0.0 {
             condition(p, i, "IL");

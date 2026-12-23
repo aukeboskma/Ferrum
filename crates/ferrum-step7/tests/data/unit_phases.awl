@@ -103,6 +103,8 @@ DATA_BLOCK "TextID"
    Flow : INT  := 12;	//12 Flow too low
    Queue : INT  := 13;	//13 Queue full
    Valve : INT  := 14;	//14 Valve fault
+   Phase : INT  := 15;	//15 Other phase in operation
+   NoProgram : INT  := 16;	//16 No valid cleaning program selected
   END_STRUCT ;
 BEGIN
 END_DATA_BLOCK
@@ -256,6 +258,11 @@ DATA_BLOCK "WW200500"
    ProdCream_ActAmount : REAL ;
    PL200100_XferIn : "_USR_Xfer";
    PL200200_XferIn : "_USR_Xfer";
+   MX200600CIP_En : BOOL ;	//Machine can be cleaned with the unit
+   MX200700CIP_En : BOOL ;
+   MX200600CIP_Sel : BOOL ;	//Machine is cleaned with the unit
+   MX200700CIP_Sel : BOOL ;
+   MX200800CIP_Sel : BOOL ;	//Without CIP_En: not a choice
   END_STRUCT ;
 BEGIN
 END_DATA_BLOCK

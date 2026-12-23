@@ -942,8 +942,8 @@ fn step7_units(
 
 fn print_unit_phases(r: &ferrum_step7::unit_phases::Report, step_texts: usize) {
     println!(
-        "{} units with recipes, {} phases, {} interlocks and running faults, {step_texts} step and condition texts",
-        r.units, r.phases, r.conditions
+        "{} units with recipes, {} phases, {} CIP circuits, {} interlocks and running faults, {step_texts} step and condition texts",
+        r.units, r.phases, r.cip, r.conditions
     );
     if !r.without_conditions.is_empty() {
         println!(

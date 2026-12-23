@@ -31,8 +31,46 @@ an address and the faceplate leaves it out.
 
 **Conditions of transfers**: `TP_Xfer` objects get `IL1`... and `RF1`... too.
 
+**CIP circuits**: one `TP_CIP` object per circuit, `<unit>_CIP`, see
+[CIP circuits](#cip-circuits).
+
 The phase commands (`C`, `Prod_C`) work in a simulation environment only, see
 [operating.md](operating.md). Everything else is read-only.
+
+## CIP circuits
+
+The circuits of a CIP station are together in one DB per station (`"CL200100_CC"`), not in the
+DB of the unit. The call of the circuit block says which unit a circuit cleans:
+
+```text
+CALL #CC03 (
+     CFG_CircNoID := "CIPCircuit".CC03,
+     UNIT         := "WW200500".CIP,
+     CMD          := "CL200100_CC".CC03_C);
+```
+
+This gives `WW200500_CIP`, described as `CIP (CL200100 CC03)`; a second circuit of the same
+unit is `WW200500_CIP2`. Template `TP_CIP` is derived from `TP_Fase`, so state, command, step,
+interlocks, running faults and their texts work as for any phase. It adds:
+
+| Attribute | Member | |
+|---|---|---|
+| `Program` | `CC03_SelRecipe` | chosen program; the PLC sets it back to 0 at the end |
+| `Programs` | `CC03_EnRecipe` | programs of this circuit, bit 0 = program 1 |
+| `ProgramActive`, `ProgramLast`, `ProgramClean` | `_ActRecipe`, `_LastRecipe`, `_LastCleanRecipe` | running, last, and last one that made the unit clean |
+| `Queued`, `Selected`, `QueuePlace`, `QueueFull` | `CC03_SL`, `_QueIndex`, `_QueFull` | the queue of the station |
+| `FlipStepNo`, `FlipRemTime` | `CC03_Flip...` | valve flip sequence |
+| `StationState`, `Activity`, `StationStep`, `Elapsed`, `TempSP` | `CIP.ToCC` | what the station does; belongs to this circuit only while `Selected` is on |
+| `With1`, `With1_En`, ... | `<machine>CIP_Sel`, `<machine>CIP_En` in the unit DB | machine that is cleaned together with the unit, and whether it can be chosen; the description is its tag |
+
+A start command is a request: the circuit goes into the queue, and runs once the station
+selects it. The same command again gives the request back, so the screen does not offer
+*Start* while a request is open. `C`, `Program` and `With1`... can be written in a simulation
+environment only.
+
+Names of programs come from comments of the form `Program 4(Acid)` and are in the step-text
+catalogue under the scope `CipProgram`; add the missing ones there. A program without a name
+shows as a number.
 
 ## Where the texts come from
 
@@ -72,6 +110,7 @@ material and amounts.
 |---|---|
 | Production | sources and destinations (the transfers), production phases, and the conditions of whatever is picked. *Current batch* marks selected and active transfers, *Next batch* queued ones |
 | Phases | all phases of the unit with their conditions |
+| CIP | per circuit: program and machines to choose, the current activity, the last result; below it the commands and conditions |
 | Parameters | live values of `<unit>_Par` ([parameters.md](parameters.md)), with a search field |
 | Alarms | alarms of the unit, its phases and its transfers |
 | Notes | notes of the trend tool about this unit; adding one needs the operator role |
@@ -83,6 +122,10 @@ its conditions. Buttons of a phase: start (restart when held, reset after a stop
 stop. The conditions panel has every command. By default it lists only what blocks; *all*
 shows the rest, and a condition without a good value shows as `?`, never as OK.
 
+![Unit faceplate, tab CIP](images/unit-cip.png)
+
+A CIP circuit has a faceplate of its own as well, *TP CIP*, for circuits of a line.
+
 Commands need a writable command attribute and the right role; the PLC keeps the real
 interlock.
 
@@ -92,6 +135,7 @@ phases, recipes and conditions, to try it without a PLC.
 
 ## Not covered
 
-- Phases in another DB than the unit DB, such as CIP in a separate CIP DB.
+- CIP circuits of tanks, and of machines that are not a line or unit themselves.
+- The CIP station itself: tanks, concentrations and recipes are in the PLC of the station.
 - Transfers whose logic is in another PLC: import that PLC as well.
 - Bypassing a condition (`EnableBypass`, `ByPass`).
