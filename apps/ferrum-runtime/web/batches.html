@@ -86,6 +86,7 @@
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
 <script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
 <script src="/trend-embed.js"></script>
 <script>
 'use strict';
@@ -176,7 +177,7 @@ function draw(box) {
   out.push(trends, ...(charts.length ? charts : [none('no_trends')]));
 
   out.push(lost('alarms') ? h('alarms') : h('alarms', r.alarms.length), lost('alarms') ? none('warn.alarms') : r.alarms.length ? table(['prio', 'tag', 'message', 'raised', 'cleared', 'acked', 'acked_by'], r.alarms.map(a =>
-    [td(mk('span', { class: 'fa-prio fa-p' + Math.min(4, a.priority) }, String(a.priority))), td(trendLink(a.tag), 'w'), td(a.message || a.alarm, 'w'), td(when(a.raised), 't'), td(when(a.cleared), 't'), td(when(a.acked), 't'), td(a.acked_by)])) : none('no_alarms'));
+    [td(FerrumAlarms.badge(a.priority)), td(trendLink(a.tag), 'w'), td(a.message || a.alarm, 'w'), td(when(a.raised), 't'), td(when(a.cleared), 't'), td(when(a.acked), 't'), td(a.acked_by)])) : none('no_alarms'));
   out.push(lost('actions') ? h('actions') : h('actions', r.actions.length), lost('actions') ? none('warn.actions') : r.actions.length ? table(['time', 'user', 'tag', 'action_what', 'comment'], r.actions.map(a =>
     [td(when(a.t), 't'), td([a.user, a.second].filter(Boolean).join(' + ')), td(trendLink(a.tag), 'w'), td(a.action === 'write' ? `${value(a.old)} → ${value(a.new)} ${a.unit || ''}` : I18n.has('batch.action.' + a.action) ? T('batch.action.' + a.action) : a.action, 'w'),
       td([a.comment, a.failed && T('batch.failed', { why: a.failed })].filter(Boolean).join(' · '), 'w')])) : none('no_actions'));

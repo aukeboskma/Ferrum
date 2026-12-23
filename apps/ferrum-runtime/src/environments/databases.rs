@@ -138,6 +138,7 @@ pub async fn fill(
     let mut src = connect(from).await?;
     let mut dst = connect(to).await?;
     for c in [&mut src, &mut dst] {
+        crate::alarms::classes::migrate(c).await?;
         crate::users::migrate(c).await?;
         crate::hmi::migrate(c).await?;
         crate::hmi_object::migrate(c).await?;

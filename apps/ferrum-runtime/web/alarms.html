@@ -17,7 +17,7 @@
   header .spacer { flex:1; }
   header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; }
   header nav a.on { color:var(--text); background:var(--bg); }
-  main { flex:1; min-height:0; display:grid; grid-template-columns:250px minmax(0, 1fr); gap:12px; padding:12px; }
+  main { flex:1; min-height:0; display:grid; grid-template-columns:270px minmax(0, 1fr); gap:12px; padding:12px; }
   aside, .main { background:var(--panel); border:1px solid var(--line); border-radius:8px; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
   .top { display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
   .top .grow { flex:1; }
@@ -31,10 +31,11 @@
   .prios button.on { opacity:1; }
   .top .fa-btn { padding:5px 10px; font-size:13px; }
   .tree { overflow:auto; padding:6px; flex:1; }
+  .tree .av-tree { padding:2px; }
+  .place { font-size:15px; }
   .node { display:flex; gap:6px; align-items:center; padding:3px 6px; border-radius:5px; cursor:pointer; white-space:nowrap; }
   .node:hover { background:color-mix(in srgb, var(--accent) 7%, transparent); }
   .node.sel { background:color-mix(in srgb, var(--accent) 16%, transparent); }
-  .node .tw { width:14px; text-align:center; color:var(--muted); flex:none; }
   .node .nm { flex:1; overflow:hidden; text-overflow:ellipsis; }
   .node.quiet .nm { color:var(--muted); }
   .node .n { font-variant-numeric:tabular-nums; }
@@ -45,6 +46,9 @@
   .hist th { color:var(--muted); font-weight:500; font-size:12px; position:sticky; top:0; background:var(--panel); }
   .hist td.wrap { white-space:normal; }
   .hist a { color:inherit; }
+  .hist tr.open { cursor:pointer; }
+  .hist tr.open:hover { background:color-mix(in srgb, var(--accent) 7%, transparent); }
+  .hist tr.events td { background:var(--bg); padding-left:34px; white-space:normal; }
   .muted { color:var(--muted); }
   .foot { padding:6px 12px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
   .lost { background:#c040c0; color:#fff; padding:6px 16px; font-weight:600; }
@@ -68,7 +72,9 @@
   <div class="main">
     <div class="top">
       <div class="seg" id="view"><button data-v="current"></button><button data-v="shelved"></button><button data-v="history" data-i18n="alarm.history">History</button></div>
+      <b class="place" id="place"></b>
       <span class="grow"></span>
+      <button class="fa-btn" id="classes" hidden data-i18n="alarm.classes.button">Priorities</button>
       <button class="fa-btn pri" id="do-ack"></button>
       <button class="fa-btn" id="do-shelve"></button>
       <button class="fa-btn" id="do-unshelve"></button>
@@ -76,6 +82,7 @@
     <div class="top">
       <div class="prios" id="prios"></div>
       <select id="state"><option value="" data-i18n="alarm.state_all">All states</option><option value="unacked" data-i18n="alarm.state_unacked">Not acknowledged</option><option value="active" data-i18n="alarm.state_active">Active</option><option value="returned" data-i18n="alarm.state_returned">Returned</option></select>
+      <div class="seg" id="per" hidden><button data-v="alarm" data-i18n="alarm.per_alarm">Per alarm</button><button data-v="event" data-i18n="alarm.per_event">All events</button></div>
       <select id="event" hidden></select>
       <select id="period" hidden><option value="1" data-i18n="alarm.period.1h">Last hour</option><option value="8" selected data-i18n="alarm.period.8h">Last 8 hours</option><option value="24" data-i18n="alarm.period.24h">Last 24 hours</option><option value="168" data-i18n="alarm.period.7d">Last 7 days</option><option value="720" data-i18n="alarm.period.30d">Last 30 days</option><option value="" data-i18n="alarm.period.custom">From – to</option></select>
       <span id="custom" hidden><input type="datetime-local" id="from"> – <input type="datetime-local" id="to"></span>
@@ -84,13 +91,15 @@
       <button class="fa-btn" id="reload" hidden data-i18n="common.refresh">Refresh</button>
     </div>
     <div class="list" id="list"></div>
-    <div class="hist" id="hist" hidden><table><thead><tr><th data-i18n="alarm.col.prio">Prio</th><th data-i18n="alarm.col.time">Time</th><th data-i18n="alarm.col.object">Object</th><th data-i18n="alarm.col.message">Message</th><th data-i18n="alarm.col.event">Event</th><th data-i18n="alarm.col.value">Value</th><th data-i18n="alarm.col.by">By</th><th data-i18n="alarm.reason">Reason</th></tr></thead><tbody id="hist-rows"></tbody></table><div class="fa-empty" id="hist-empty" hidden data-i18n="alarm.no_history">Nothing in this period with these filters.</div></div>
+    <div class="hist" id="hist" hidden><table><thead id="occ-head"><tr><th data-i18n="alarm.col.number">No.</th><th data-i18n="alarm.col.prio">Prio</th><th data-i18n="alarm.col.object">Object</th><th data-i18n="alarm.col.message">Message</th><th data-i18n="alarm.col.raised">Raised</th><th data-i18n="alarm.col.acked">Acknowledged</th><th data-i18n="alarm.col.operator">Operator</th><th data-i18n="alarm.col.cleared">Gone</th><th data-i18n="alarm.col.active_for">Active for</th><th data-i18n="alarm.col.waited">Not ack. for</th></tr></thead><thead id="event-head"><tr><th data-i18n="alarm.col.prio">Prio</th><th data-i18n="alarm.col.time">Time</th><th data-i18n="alarm.col.object">Object</th><th data-i18n="alarm.col.message">Message</th><th data-i18n="alarm.col.event">Event</th><th data-i18n="alarm.col.value">Value</th><th data-i18n="alarm.col.by">By</th><th data-i18n="alarm.reason">Reason</th></tr></thead><tbody id="hist-rows"></tbody></table><div class="fa-empty" id="hist-empty" hidden data-i18n="alarm.no_history">Nothing in this period with these filters.</div></div>
     <div class="foot" id="foot"></div>
   </div>
 </main>
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
 <script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
+<script src="/alarm-classes.js"></script>
 <script>
 'use strict';
 const A = window.FerrumAlarms, mk = A.mk;
@@ -99,13 +108,13 @@ const url = new URLSearchParams(location.search);
 const EVENTS = ['raised', 'cleared', 'acked', 'normal', 'shelved', 'unshelved'];
 const st = {
   view: ['current', 'shelved', 'history'].includes(url.get('view')) ? url.get('view') : 'current',
+  per: url.get('per') === 'event' ? 'event' : 'alarm',
   group: url.get('group') === 'section' ? 'section' : 'area',
   object: url.get('object') || '', section: url.get('section') || '',
-  prio: new Set((url.get('prio') || '1,2,3,4').split(',').map(Number).filter(p => p >= 1 && p <= 4)),
+  prio: new Set((url.get('class') || '').split(',').map(Number).filter(p => p >= 1)), // none chosen = all
   q: url.get('q') || '', state: url.get('state') || '',
 };
-let objects = new Map(), table = null;
-const openNodes = new Set();
+let objects = new Map(), table = null, tree = null;
 const sectionOf = name => /^[A-Za-z]{2,4}(\d{4})\d{2}(?!\d)/.exec(name || '')?.[1] || '';
 
 function saveUrl() {
@@ -113,14 +122,15 @@ function saveUrl() {
   if (st.view !== 'current') p.set('view', st.view);
   if (st.group !== 'area') p.set('group', st.group);
   for (const k of ['object', 'section', 'q', 'state']) if (st[k]) p.set(k, st[k]);
-  if (st.prio.size < 4) p.set('prio', [...st.prio].join());
+  if (st.per !== 'alarm') p.set('per', st.per);
+  if (st.prio.size) p.set('class', [...st.prio].join());
   history.replaceState(null, '', '/alarms' + (p.size ? '?' + p : ''));
 }
 
 // ---- filters ----
 // Everything but the place, so the tree shows how the matching alarms are spread.
 function matches(a) {
-  if (!st.prio.has(Math.min(4, a.priority))) return false;
+  if (st.prio.size && !st.prio.has(A.classOf(a.priority))) return false;
   if (st.state === 'unacked' && !A.unacked(a)) return false;
   if (st.state === 'active' && !a.phase.startsWith('active')) return false;
   if (st.state === 'returned' && a.phase !== 'returned_unacked') return false;
@@ -130,54 +140,31 @@ function matches(a) {
 const inPlace = () => { if (st.section) return a => sectionOf(a.object) === st.section; if (st.object) return A.below([st.object]); return () => true; };
 
 // ---- tree with counts ----
-// Containers of the plant model: everything above unit level, units, and what has parts.
-let kids = new Map(), sections = [];
-function buildTree() {
-  const parents = new Set([...objects.values()].map(o => o.parent).filter(Boolean));
-  kids = new Map();
-  for (const o of objects.values()) {
-    if (!parents.has(o.name) && ['equipment_module', 'control_module'].includes(o.level)) continue;
-    const p = objects.has(o.parent) ? o.parent : '';
-    if (!kids.has(p)) kids.set(p, []); kids.get(p).push(o.name);
-  }
-  for (const l of kids.values()) l.sort(I18n.compare);
-  sections = [...new Set([...objects.keys()].map(sectionOf).filter(Boolean))].sort();
-  if ((kids.get('') || []).length === 1) openNodes.add(kids.get('')[0]);
-  // The chosen object is visible.
-  let o = objects.get(st.object); for (let n = 0; o?.parent && n < 32; n++) { openNodes.add(o.parent); o = objects.get(o.parent); }
-}
+// Areas of the plant model, or sections: the first four digits of the tags.
+let sections = [];
+const counted = () => st.view === 'history' ? [] : (st.view === 'shelved' ? A.shelved() : A.active()).filter(matches);
+function buildTree() { sections = [...new Set([...objects.keys()].map(sectionOf).filter(Boolean))].sort(); }
 function renderTree() {
-  const count = new Map();
-  let total = 0;
-  if (st.view !== 'history') for (const a of st.view === 'shelved' ? A.shelved() : A.active()) {
-    if (!matches(a)) continue; total++;
-    for (const k of st.group === 'section' ? [sectionOf(a.object)] : new Set([a.object, ...(a.path || [])])) {
-      const c = count.get(k) || { n: 0, prio: 9 }; c.n++; c.prio = Math.min(c.prio, a.priority); count.set(k, c);
-    }
+  const box = $('#tree');
+  if (st.group === 'area') {
+    if (!tree) { box.textContent = ''; tree = FerrumAlarmVisuals.tree(box, { objects, selected: st.object, items: counted, onSelect: name => { st.object = name; st.section = ''; apply(); } }); }
+    tree.select(st.object); return;
   }
-  const box = $('#tree'), top = box.scrollTop, out = [];
-  const node = (name, label, depth, more) => {
-    const c = name === '' ? { n: total } : count.get(name), sel = st.group === 'section' ? st.section : st.object;
-    const n = mk('div', { class: 'node' + (sel === name ? ' sel' : '') + (c?.n || st.view === 'history' ? '' : ' quiet'), style: `padding-left:${6 + depth * 14}px` },
-      mk('span', { class: 'tw' }, more ? (openNodes.has(name) ? '▾' : '▸') : ''), mk('span', { class: 'nm', title: label }, label),
-      c?.n ? mk('span', { class: c.prio ? 'fa-prio fa-p' + Math.min(4, c.prio) : 'n muted' }, String(c.n)) : null);
-    n.dataset.name = name; out.push(n);
-  };
-  node('', T('alarm.everything'), 0, false);
-  if (st.group === 'section') for (const s of sections) node(s, s, 0, false);
-  else {
-    const walk = (p, depth) => { for (const k of kids.get(p) || []) { const d = I18n.text(objects.get(k), 'description'); node(k, d ? `${k} · ${d}` : k, depth, kids.has(k)); if (openNodes.has(k) && depth < 32) walk(k, depth + 1); } };
-    walk('', 0);
-  }
-  box.replaceChildren(...out); box.scrollTop = top;
+  tree?.destroy(); tree = null;
+  const count = new Map(), list = counted();
+  for (const a of list) { const k = sectionOf(a.object), c = count.get(k) || { n: 0, prio: 999 }; c.n++; c.prio = Math.min(c.prio, a.priority); count.set(k, c); }
+  const top = box.scrollTop;
+  box.replaceChildren(...['', ...sections].map(s => {
+    const c = s ? count.get(s) : { n: list.length };
+    const n = mk('div', { class: 'node' + (st.section === s ? ' sel' : '') + (c?.n || st.view === 'history' ? '' : ' quiet') }, mk('span', { class: 'nm' }, s || T('alarm.everything')), c?.n ? mk('span', { class: c.prio ? 'fa-prio fa-p' + A.classOf(c.prio) : 'n muted' }, String(c.n)) : null);
+    n.dataset.name = s; return n;
+  }));
+  box.scrollTop = top;
 }
 $('#tree').addEventListener('pointerdown', ev => {
-  // On press: the tree is redrawn when alarms change, which would swallow a click.
+  // On press: the sections are redrawn when alarms change, which would swallow a click.
   const n = ev.target.closest('.node'); if (!n || ev.button) return;
-  const name = n.dataset.name;
-  if (ev.target.classList.contains('tw') && ev.target.textContent) { openNodes.has(name) ? openNodes.delete(name) : openNodes.add(name); renderTree(); return; }
-  st.object = st.group === 'area' ? name : ''; st.section = st.group === 'section' ? name : '';
-  apply();
+  st.object = ''; st.section = n.dataset.name; apply();
 });
 
 // ---- current and shelved ----
@@ -206,23 +193,40 @@ function histParams() {
   if (st.object) p.set('object', st.object);
   if (st.section) p.set('section', st.section);
   if (st.q) p.set('q', st.q);
-  if (st.prio.size < 4) p.set('priority', [...st.prio].join() || '0');
-  if ($('#event').value) p.set('event', $('#event').value);
+  if (st.prio.size) p.set('class', [...st.prio].join());
+  if (st.per === 'event' && $('#event').value) p.set('event', $('#event').value);
   return p;
+}
+// One row per alarm; a click shows its events.
+function occurrence(e) {
+  const at = t => t ? I18n.dateTime(t) : '', span = (from, to) => to ? A.duration(Date.parse(to) - Date.parse(from)) : '';
+  const tr = mk('tr', { class: 'open', title: T('alarm.show_events'), onclick: async ev => {
+    if (ev.target.closest('a')) return;
+    if (tr.nextSibling?.classList.contains('events')) { tr.nextSibling.remove(); return; }
+    const box = mk('td', { colspan: 10 }, T('common.loading')), more = mk('tr', { class: 'events' }, box); tr.after(more);
+    try {
+      const r = await fetch('/api/alarms/occurrences/' + e.id); if (!r.ok) throw new Error(await r.text() || r.status);
+      box.replaceChildren(...(await r.json()).map(x => mk('div', {}, `${I18n.dateTime(x.ts)} · ${T('alarm.event.' + x.event)}`, x.user ? ` · ${x.user}` : '', x.reason ? ` · ${x.reason} (${T('alarm.until', { time: A.when(x.until) })})` : '', x.value != null ? mk('span', { class: 'muted' }, ` · ${T('alarm.col.value')} ${valueText(x.value)}`) : '')));
+    } catch (err) { box.textContent = T('common.error', { msg: err.message }); }
+  } }, mk('td', { class: 'muted' }, String(e.id)), mk('td', {}, A.badge(e.priority)),
+    mk('td', {}, mk('a', { href: '/trend?tag=' + encodeURIComponent(e.tag), title: T('alarm.open_trend', { tag: e.tag }) }, e.object)), mk('td', { class: 'wrap' }, I18n.text(e, 'message') || e.alarm),
+    mk('td', {}, at(e.raised_at)), mk('td', {}, at(e.acked_at)), mk('td', {}, e.acked_by || ''),
+    mk('td', {}, at(e.cleared_at) || mk('b', {}, T(e.ended_at ? 'alarm.removed' : 'alarm.still_active'))), mk('td', {}, span(e.raised_at, e.cleared_at)), mk('td', {}, span(e.raised_at, e.acked_at)));
+  return tr;
 }
 async function loadHistory(next) {
   if (next && (hist.busy || hist.done)) return;
-  if (!next) { hist = { rows: [], done: false, busy: false, run: hist.run + 1, params: histParams() }; $('#hist').scrollTop = 0; }
+  if (!next) { hist = { rows: [], done: false, busy: false, run: hist.run + 1, per: st.per, params: histParams() }; $('#hist').scrollTop = 0; }
   const h = hist, p = new URLSearchParams(h.params), last = h.rows.at(-1); h.busy = true;
-  if (last) { p.set('before', last.ts); p.set('before_id', last.id); }
+  if (last) { p.set('before', last.ts || last.raised_at); p.set('before_id', last.id); }
   $('#foot').textContent = T('common.loading');
   try {
-    const r = await fetch('/api/alarms/history?' + p); if (!r.ok) throw new Error(await r.text() || r.status);
+    const r = await fetch((h.per === 'alarm' ? '/api/alarms/occurrences?' : '/api/alarms/history?') + p); if (!r.ok) throw new Error(await r.text() || r.status);
     const rows = await r.json(); if (h !== hist || st.view !== 'history') return;
     if (!next) $('#hist-rows').textContent = '';
     h.rows.push(...rows); h.done = rows.length < 200;
-    for (const e of rows) $('#hist-rows').append(mk('tr', {},
-      mk('td', {}, mk('span', { class: 'fa-prio fa-p' + Math.min(4, e.priority) }, String(e.priority))), mk('td', {}, I18n.dateTime(e.ts)),
+    for (const e of rows) $('#hist-rows').append(h.per === 'alarm' ? occurrence(e) : mk('tr', {},
+      mk('td', {}, A.badge(e.priority)), mk('td', {}, I18n.dateTime(e.ts)),
       mk('td', {}, mk('a', { href: '/trend?tag=' + encodeURIComponent(e.tag), title: T('alarm.open_trend', { tag: e.tag }) }, e.object)), mk('td', { class: 'wrap' }, I18n.text(e, 'message') || e.alarm),
       mk('td', {}, T('alarm.event.' + e.event)), mk('td', { class: 'muted' }, valueText(e.value)), mk('td', { class: 'muted' }, e.user || ''),
       mk('td', { class: 'wrap' }, e.reason ? `${e.reason} (${T('alarm.until', { time: A.when(e.until) })})` : '')));
@@ -239,13 +243,16 @@ function apply() {
   const history = st.view === 'history';
   document.querySelectorAll('#view button').forEach(b => b.classList.toggle('on', b.dataset.v === st.view));
   document.querySelectorAll('#group button').forEach(b => b.classList.toggle('on', b.dataset.v === st.group));
-  document.querySelectorAll('#prios button').forEach(b => { const on = st.prio.has(+b.dataset.p); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  $('#state').hidden = history; $('#event').hidden = $('#period').hidden = $('#reload').hidden = !history;
+  document.querySelectorAll('#prios button').forEach(b => { const on = !st.prio.size || st.prio.has(+b.dataset.p); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('#per button').forEach(b => b.classList.toggle('on', b.dataset.v === st.per));
+  $('#per').hidden = !history; $('#event').hidden = !history || st.per !== 'event'; $('#occ-head').hidden = st.per !== 'alarm'; $('#event-head').hidden = st.per === 'alarm';
+  $('#place').textContent = st.object || st.section;
+  $('#state').hidden = history; $('#period').hidden = $('#reload').hidden = !history;
   $('#custom').hidden = !history || !!$('#period').value;
   $('#list').hidden = history; $('#hist').hidden = !history;
   if (history) { table?.destroy(); table = null; drawn = ''; buttons(); loadHistory(); } else {
     const f = inPlace(), filter = a => f(a) && matches(a);
-    if (drawn !== st.view) { table?.destroy(); table = null; drawn = st.view; table = A.list($('#list'), { shelved: st.view === 'shelved', select: true, filter, onUpdate: buttons }); } else table.setFilter(filter);
+    if (drawn !== st.view) { table?.destroy(); table = null; drawn = st.view; table = A.list($('#list'), { shelved: st.view === 'shelved', select: true, filter, colored: true, columns: st.view === 'shelved' ? undefined : ['time', 'state', 'prio', 'area', 'object', 'message', 'operator', 'waited'], onUpdate: buttons }); } else table.setFilter(filter);
     buttons();
   }
   renderTree(); tabs();
@@ -255,33 +262,42 @@ function tabs() {
   $('#view [data-v=shelved]').textContent = T('alarm.shelved_count', { count: A.shelved().length });
   $('#lost').hidden = A.connected || !A.ready;
 }
-for (const id of ['view', 'group']) $('#' + id).addEventListener('click', ev => {
+for (const id of ['view', 'group', 'per']) $('#' + id).addEventListener('click', ev => {
   const v = ev.target.dataset.v; if (!v) return; st[id] = v;
   if (id === 'group') st.object = st.section = '';
   apply();
 });
-$('#prios').addEventListener('click', ev => { const p = +ev.target.closest('button')?.dataset.p; if (!p) return; st.prio.has(p) ? st.prio.delete(p) : st.prio.add(p); apply(); });
+$('#prios').addEventListener('click', ev => { const p = +ev.target.closest('button')?.dataset.p; if (!p) return; if (!st.prio.size) A.classes.forEach((c, i) => st.prio.add(i + 1));
+  st.prio.has(p) ? st.prio.delete(p) : st.prio.add(p); if (st.prio.size === A.classes.length) st.prio.clear(); apply(); });
 let typing = 0;
 $('#q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { st.q = $('#q').value.trim(); apply(); }, 250); });
 $('#state').onchange = () => { st.state = $('#state').value; apply(); };
 for (const id of ['event', 'period', 'from', 'to']) $('#' + id).onchange = apply;
 $('#reload').onclick = () => loadHistory();
-$('#reset').onclick = () => { Object.assign(st, { object: '', section: '', q: '', state: '', prio: new Set([1, 2, 3, 4]) }); $('#q').value = $('#state').value = $('#event').value = ''; apply(); };
+$('#reset').onclick = () => { Object.assign(st, { object: '', section: '', q: '', state: '', prio: new Set() }); $('#q').value = $('#state').value = $('#event').value = ''; apply(); };
+
+// One button per class, with its range.
+let shownClasses = null;
+function prioButtons() {
+  if (shownClasses === A.classes) return; shownClasses = A.classes;
+  $('#prios').replaceChildren(...A.classes.map((c, i) => mk('button', { 'data-p': i + 1, class: !st.prio.size || st.prio.has(i + 1) ? 'on' : '', title: T('alarm.prio', { prio: A.className(i + 1) }) }, mk('span', { class: 'fa-prio fa-p' + (i + 1) }, c.name || A.range(i + 1)))));
+}
 
 async function start() {
-  for (const p of [1, 2, 3, 4]) $('#prios').append(mk('button', { 'data-p': p, title: T('alarm.prio', { prio: p }) }, mk('span', { class: 'fa-prio fa-p' + p }, String(p))));
+  prioButtons();
   $('#event').append(mk('option', { value: '' }, T('alarm.event_all')), ...EVENTS.map(e => mk('option', { value: e }, T('alarm.event.' + e))));
   $('#q').value = st.q; $('#state').value = st.state; st.state = $('#state').value;
   try {
     const get = async p => { const r = await fetch(p); if (!r.ok) throw new Error(await r.text() || r.status); return r.json(); };
     const [info, list] = await Promise.all([get('/api/info'), get('/api/objects').catch(() => [])]);
     $('#meta').textContent = `node ${info.node}${info.role && info.role !== 'single' ? ` (${T(info.role === 'active' ? 'node.active' : 'node.standby')})` : ''} · v${info.version}`;
-    $('#who').textContent = info.user; $('#nav-eng').hidden = !info.can_engineer;
+    $('#who').textContent = info.user; $('#nav-eng').hidden = $('#classes').hidden = !info.can_engineer;
     objects = new Map(list.map(o => [o.name, o]));
   } catch (e) { $('#meta').textContent = T('common.error', { msg: e.message }); }
+  $('#classes').onclick = () => FerrumAlarmClasses.edit();
   buildTree(); apply();
   let frame = 0;
-  A.onChange(() => { frame ||= requestAnimationFrame(() => { frame = 0; tabs(); if (st.view !== 'history') renderTree(); buttons(); }); });
+  A.onChange(() => { frame ||= requestAnimationFrame(() => { frame = 0; tabs(); prioButtons(); if (st.view !== 'history') renderTree(); buttons(); }); });
 }
 I18n.init().then(() => { document.title = 'Ferrum · ' + T('nav.alarms'); $('#lang').append(I18n.picker()); start(); });
 </script>

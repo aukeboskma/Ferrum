@@ -148,7 +148,7 @@ Alarmtoestand (ISA-18.2):
 
 ```json
 {"tag":"Tank1.Temp","alarm":"HI","state":"active_unacked","active":true,"acked":false,
- "prio":2,"msg":"Temperatuur hoog: 82.3 °C","value":"82.3","raised":"…","t":"…","by":null}
+ "prio":300,"msg":"Temperatuur hoog: 82.3 °C","value":"82.3","raised":"…","t":"…","by":null}
 ```
 
 `state` is `active_unacked`, `active_acked`, `returned_unacked` of `normal`. Een
@@ -162,6 +162,9 @@ Overzicht (`_alarms/summary`):
 ```json
 {"count":3,"active":2,"unacked":1,"shelved":0,"prio":{"1":0,"2":2,"3":1,"4":0},"top":[…],"t":"…"}
 ```
+
+`prio` telt per [prioriteitsklasse](alarms.md#priorities-and-colours): `"1"` is de meest
+urgente klasse. In `top` en bij een alarm staat de prioriteit zelf, 1 tot en met 999.
 
 ## Belasting
 

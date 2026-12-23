@@ -17,7 +17,6 @@
 (function () {
   'use strict';
   const COLORS = ['#2f62b8', '#b86a1e', '#2e7d4f', '#7b4aa6', '#8a7300', '#16808c'];
-  const PRIO = { 1: '#c0262d', 2: '#d9730d', 3: '#b8930b', 4: '#2f6fb5' };
   const LANE = new Set(['digital', 'state', 'identity']);
   const SPANS = [3600, 8 * 3600, 86400, 7 * 86400];
   const tr = (k, p, fb) => (window.T ? window.T(k, p) : fb);
@@ -176,7 +175,7 @@
         for (const t of gr.tags) {
           for (const lim of info(t).limits || []) {
             if (lim.value < gr.lo || lim.value > gr.hi) continue;
-            const y = Math.round(ys(lim.value)) + .5; g.strokeStyle = PRIO[lim.priority] || PRIO[4]; g.setLineDash([2, 4]);
+            const y = Math.round(ys(lim.value)) + .5; g.strokeStyle = window.FerrumAlarms?.color(lim.priority) || '#d9730d'; g.setLineDash([2, 4]);
             g.beginPath(); g.moveTo(left, y); g.lineTo(right, y); g.stroke(); g.setLineDash([]);
           }
           const pts = points(data.get(t), from); if (!pts.length) continue;

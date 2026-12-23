@@ -1,26 +1,43 @@
 # Alarms
 
 Alarms follow ISA-18.2. You define them on the attributes of a template (limit with
-deadband, or a bit) with a priority from 1 (highest) to 4. An alarm that returns to normal
-before anyone acknowledged it stays in the list until someone does.
+deadband, or a bit) with a priority from 1 (most urgent) to 999, the scale of AVEVA System
+Platform. An alarm that returns to normal before anyone acknowledged it stays in the list
+until someone does. When it comes in again in the meantime, the list keeps one row with a
+count (*12×*), and one acknowledgement counts for all of them.
 
-![Alarm page](images/alarm-page.png)
+## Priorities and colours
 
-## Alarm banner
+The screens group the priorities in classes, each with a colour. **Priorities…** on the alarm
+page (engineers) sets the limits, the colours and, if you like, a name per class: 1 to 8
+classes. Standard are 1–250, 251–500, 501–750 and 751–999. Open screens follow within ten
+seconds. The marks on symbols show the number of the class, 1 being the most urgent.
 
-Every operator screen (operate, process displays, trend, parameters) has a banner at the top:
+Earlier versions had the priorities 1 to 4. They became 100, 300, 600 and 900: the first
+start converts the model and the alarm history once. An import file in which no alarm has a
+priority above 4 is converted while it is imported. With a server pair, update both servers
+before the next deploy: the old version cannot read priorities above 255.
 
-- the number of alarms per priority; click one for the alarm page with that filter;
-- the most urgent alarm: not acknowledged first, then by priority, then the newest. A blinking
-  dot means it is not acknowledged. On a process display and on the operate screen, a click
-  on the object opens its faceplate;
-- ▲ ▼ to step through the other alarms. After 30 seconds the banner returns to the most
-  urgent one;
-- **Acknowledge**, and **Alarm list**, which folds out the whole list.
+## Alarm line
 
-When the connection is lost the banner turns purple and says that the list is not up to date.
+Every operator screen (operate, process displays, trend, parameters) has an alarm line at the
+top, in the colour of the alarm:
+
+- the number of alarms per class; click one for the alarm page with that filter;
+- the newest alarm that nobody acknowledged yet; when there are none, the newest one. On a
+  process display and on the operate screen, a click on the object opens its faceplate;
+- **Acknowledge** for the alarm in the line, and ▲ ▼ to step through the others. After 30
+  seconds the line returns to the newest one;
+- **Alarm list** opens a window with the active alarms over the screen. You can move it and
+  change its size, and from there open the full alarm list.
+
+![Window with active alarms over a process display](images/alarm-popup.png)
+
+When the connection is lost the line turns purple and says that the list is not up to date.
 
 ## Alarm page
+
+![Alarm page inside a screen layout](images/alarm-page.png)
 
 `/alarms` has three lists:
 
@@ -28,15 +45,61 @@ When the connection is lost the banner turns purple and says that the list is no
 |---------|----------------------------------------------------------------------------|
 | Current | All alarms that are not normal, without the shelved ones                   |
 | Shelved | Alarms that somebody hid for a while: who, why and until when              |
-| History | Every transition from the journal, for a period, newest first              |
+| History | One row per alarm, or every event, for a period, newest first              |
 
-On the left are the counts per area and unit of the plant model, or per section (the first
-four digits of a tag such as `PV100101`). A click filters all three lists. Other filters are
-priority, state, event and text; text also finds translated messages. The filters are in the
-address, so you can bookmark or share a view.
+On the left is the tree of areas from the plant model, with the number of alarms in the colour
+of the most urgent one; it blinks while one is not acknowledged. An alarm belongs to the area
+that its object hangs under, and counts in every area above it. An area can hold other areas.
+The other choice is per section (the first four digits of a tag such as `PV100101`). A click
+filters all three lists. Other filters are priority, state, event and text; text also finds
+translated messages. The filters are in the address, so you can bookmark or share a view.
+
+With a [screen layout](screen-layout.md) the page opens between the fixed menu and footer.
 
 While the mouse is over the list, the rows keep their place for up to ten seconds, so a new
 alarm never moves another row under the pointer just before a click.
+
+## On your own displays
+
+The display editor has three alarm elements, which can stand on any display and in the fixed
+areas of a screen layout:
+
+| Element       | Shows                                         | Settings                               |
+|---------------|-----------------------------------------------|----------------------------------------|
+| `alarm_line`  | The alarm line, with the window behind it     | `ack`, `counts`                        |
+| `alarm_list`  | The active alarms as a table                  | `ack`, `show` (`unacked`), `columns` (`short`, `full`), `colored`, `follow` |
+| `alarm_areas` | The tree of areas with its marks              |                                        |
+
+![Display with the three elements](images/alarm-visuals.png)
+
+All three have `object` (an area or object: only its alarms and those below it; empty is the
+whole plant) and `size` (font size). A click in the tree filters the lists on the same display,
+except those with `follow` off. When an alarm line for the whole plant is on the screen, the
+one at the top makes room for it.
+
+## One number per alarm
+
+Every time an alarm comes in it gets a number. Its acknowledgement, shelving and return carry
+the same number, so the history shows one row per alarm: when it came in, who acknowledged it
+and when, when it was gone, and how long that took. A click on the row shows the events.
+
+The database keeps this itself, in the table `alarm_occurrence` of the history database, so a
+report reads it without joining events:
+
+```sql
+SELECT tag, message, raised_at, acked_at, acked_by, cleared_at, active_for, unacked_for
+  FROM alarm_occurrence WHERE raised_at >= now() - interval '1 day' ORDER BY active_for DESC;
+```
+
+| Case                                            | What happens                                  |
+|-------------------------------------------------|-----------------------------------------------|
+| Acknowledged after it was gone                  | Same number; `ended_at` is the acknowledgement |
+| Comes in again before anyone acknowledged it    | A new number each time. One acknowledgement fills `acked_at` and `acked_by` of all of them; `ack_event` points at it |
+| Restart or takeover while it is active          | Same number                                   |
+| Removed from the model while active             | `ended_at` is filled, `cleared_at` stays empty |
+
+`alarm_event.occurrence` holds the number of each event. The table `alarm_event` is otherwise
+unchanged. An existing history gets its numbers at the first start, once.
 
 ## Shelving
 
@@ -61,7 +124,10 @@ is only in the history. Shelves are stored next to the alarm list in the history
 | `POST /api/alarms/ack`      | `{tag, alarm}` or `{items: [{tag, alarm}]}`, `comment`       |
 | `POST /api/alarms/shelve`   | `{items, reason, minutes}` or `until` instead of `minutes`   |
 | `POST /api/alarms/unshelve` | `{items}`                                                   |
-| `GET /api/alarms/history`   | `from`, `to`, `q`, `object`, `section`, `priority`, `event`, `limit`; next page with `before` and `before_id` |
+| `GET /api/alarms/history`   | `from`, `to`, `q`, `object`, `section`, `priority`, `class`, `event`, `limit`; next page with `before` and `before_id` |
+| `GET /api/alarms/occurrences` | The same filters without `event`; one row per alarm         |
+| `GET /api/alarms/occurrences/{id}` | The events of one alarm                                |
+| `GET`, `PUT /api/alarms/classes` | Priority classes `[{to, color, name}]`, most urgent first; `PUT` for engineers |
 
 Acknowledging and shelving need the operator role.
 

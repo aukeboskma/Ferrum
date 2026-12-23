@@ -17,6 +17,8 @@ pub mod io;
 mod reconnect;
 mod recreate;
 
+pub mod priorities;
+
 use chrono::{DateTime, Utc};
 use ferrum_core::version::{bump, ChangeKind};
 use ferrum_model::deploy::{plan, DeployPlan, Model};
@@ -809,6 +811,7 @@ async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
         )
         .await?;
     }
+    priorities::migrate(&tx).await?;
     io::migrate(&tx).await?;
     tx.commit().await
 }

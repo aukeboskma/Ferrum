@@ -61,7 +61,7 @@ const MIGRATIONS: &[(i32, &str)] = &[(
 #[serde(default, deny_unknown_fields)]
 struct Setup {
     title: String,
-    /// Sound for unacknowledged alarms up to this priority; 0 is no sound.
+    /// Sound for unacknowledged alarms up to this priority class; 0 is no sound.
     sound_prio: u8,
     /// Monitor 1 first. A monitor without an entry shows a default.
     screens: Vec<Screen>,
@@ -152,8 +152,8 @@ impl Setup {
         if self.title.len() > 120 {
             return Err("description: at most 120 characters".into());
         }
-        if self.sound_prio > 4 {
-            return Err("sound: priority 0 to 4".into());
+        if self.sound_prio > 8 {
+            return Err("sound: priority class 0 to 8".into());
         }
         if self.screens.len() > MAX_SCREENS {
             return Err(format!("at most {MAX_SCREENS} monitors"));

@@ -313,11 +313,11 @@
     const list = h('div', 'fp-scroll', undefined, body);
     let drawn = null;
     updaters.push(() => {
-      const as = names.flatMap(n => (ctx.alarms?.(n) || []).map(a => [n, a])).sort((a, b) => (a[1].priority || 4) - (b[1].priority || 4));
+      const as = names.flatMap(n => (ctx.alarms?.(n) || []).map(a => [n, a])).sort((a, b) => (a[1].priority || 999) - (b[1].priority || 999));
       const key = JSON.stringify(as); if (key === drawn) return; drawn = key;
       list.textContent = '';
       if (!as.length) h('span', 'fp-muted', T('hmi.fp.no_alarms'), list);
-      for (const [n, a] of as) { const r = h('div', 'fp-alarm', undefined, list); h('span', 'prio p' + Math.min(4, a.priority || 4), String(a.priority || ''), r); h('b', '', ` ${n} `, r); h('span', '', L(a, 'message') || a.alarm, r); }
+      for (const [n, a] of as) { const r = h('div', 'fp-alarm', undefined, list); h('span', 'prio p' + (window.FerrumAlarms?.classOf(a.priority) || 1), String(a.priority || ''), r); h('b', '', ` ${n} `, r); h('span', '', L(a, 'message') || a.alarm, r); }
     });
   };
 

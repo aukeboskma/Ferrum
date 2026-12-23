@@ -129,6 +129,7 @@ async fn run(args: &Args, publish: bool) -> Result<(Run, Option<ferrum_mqtt::Mqt
                 alarms: arx,
                 snapshot: Arc::new(Vec::new),
                 alarm_list: Arc::new(Vec::new),
+                alarm_classes: Arc::new(|| vec![250, 500, 750, 999]),
             },
             Arc::default(),
         )?;

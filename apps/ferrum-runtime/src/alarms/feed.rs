@@ -7,12 +7,14 @@
 //! * `{"full": true, "set": [row, ...]}`: the whole list, on connect and after a deploy
 //!   or a takeover;
 //! * `{"set": [row, ...], "del": [[tag, alarm], ...]}`: changed rows, and alarms that are
-//!   normal again.
+//!   normal again;
+//! * `{"classes": [...]}`: other priority classes ([`super::classes`]).
 //!
 //! A row is the alarm state plus `object`, its `area` and `path` (the objects above it,
 //! top first), and `shelved` when it is on the shelf. A shelved alarm that is not active
 //! is a row with phase `normal`. The same task ends shelving when the time is over.
 
+use super::classes::{self, Class};
 use crate::api::{Live, ObjectInfo};
 use chrono::Utc;
 use ferrum_alarms::{AlarmEngine, Key};
@@ -27,6 +29,7 @@ const TICK: Duration = Duration::from_millis(250);
 pub struct Feed {
     pub tx: broadcast::Sender<Arc<str>>,
     places: RwLock<Arc<Places>>,
+    classes: RwLock<Arc<Vec<Class>>>,
 }
 
 impl Default for Feed {
@@ -34,6 +37,7 @@ impl Default for Feed {
         Feed {
             tx: broadcast::channel(64).0,
             places: Default::default(),
+            classes: RwLock::new(Arc::new(classes::standard())),
         }
     }
 }
@@ -41,6 +45,17 @@ impl Default for Feed {
 impl Feed {
     pub fn places(&self) -> Arc<Places> {
         self.places.read().map(|p| p.clone()).unwrap_or_default()
+    }
+
+    /// Priority classes, most urgent first.
+    pub fn classes(&self) -> Arc<Vec<Class>> {
+        self.classes.read().map(|c| c.clone()).unwrap_or_default()
+    }
+
+    pub fn set_classes(&self, list: Vec<Class>) {
+        if let Ok(mut c) = self.classes.write() {
+            *c = Arc::new(list);
+        }
     }
 }
 

@@ -416,6 +416,7 @@ async fn main() -> Result<()> {
         });
         users::spawn_refresh(state.clone());
         rights::spawn_refresh(state.clone());
+        alarms::classes::spawn_refresh(state.clone());
         tls::serve(a, api::router(state)).await?;
         // After this one listens, so a shared self-signed certificate exists.
         environments.start_all().await;

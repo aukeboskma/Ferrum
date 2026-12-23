@@ -100,7 +100,7 @@ ferrum import aveva.json --comment "Taken over from AVEVA"
 | `Hi`/`HiHi`/`Lo`/`LoLo` `.Limit`, `.Alarmed`, `.Priority` | Alarms `HI`, `HIHI`, `LO`, `LOLO` (above/below) |
 | Alarm extension, `ActiveAlarmState`, `Category` = Discrete, `Priority` | Alarm `ALARM` (equals true/false) |
 | String array `...Steps` (`StepNum_Steps(MxString[])`) | Step texts: element *n* is the text of step *n* (see below) |
-| Priority 1-250 / 251-500 / 501-750 / 751-999 | Priority 1 / 2 / 3 / 4 |
+| Priority 1-999 | The same priority; 500 when the dump has none |
 
 **One template, many instances.** For every setting, the value most instances share goes
 on the template; instances that differ keep their own value as an override (other limit,

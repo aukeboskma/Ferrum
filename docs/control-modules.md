@@ -52,7 +52,7 @@ same command they go under the control module, see [plc-units.md](plc-units.md#p
 ## Alarms
 
 `Storing` of every kind except PID has one alarm (ISA-18.2), "Valve fault" and so on:
-motors priority 2, valves and I/O priority 3, totalisers priority 4. The PLC combines all
+motors priority 300, valves and I/O priority 600, totalisers priority 900. The PLC combines all
 causes in `Fault`, so the separate fault bits have no alarm of their own; the faceplate shows
 the cause. Change the priority or text on the template, or per object. See
 [alarms.md](alarms.md) for the alarm page.

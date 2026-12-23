@@ -199,7 +199,7 @@ pub struct Limit {
     pub value: f64,
     /// `above` or `below`.
     pub side: &'static str,
-    pub priority: u8,
+    pub priority: u16,
 }
 
 /// The analog limits of a tag's alarms (discrete alarms have no line).

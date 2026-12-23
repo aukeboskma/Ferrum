@@ -54,6 +54,7 @@ Lagen worden in volgorde getekend (eerste = onderop). `visible` = standaard zich
 | `symbol`  | `symbol`, `object`, `faceplate`, `label`, `manualAttr`, `manualValue`, `attrMap`, `menu` |
 | `value`   | `tag`, `format`, `text`, `decimals`, `unit`, `onText`, `offText`, `map`, `size`, `align`, `color`, `bg`, `box`, `bold`, `label` |
 | `bar`     | `tag`, `min`, `max`, `orient`, `fill`, `bg`                             |
+| `alarm_line`, `alarm_list`, `alarm_areas` | `object`, `size` en per soort eigen instellingen; zie [alarms.md](alarms.md#on-your-own-displays) |
 | `trend`   | `object`, `tags`, `step`, `span_s`, `live`; zie [trend-in-beelden.md](trend-in-beelden.md) |
 | `button`  | `text`, `action` (`{type: display, target}`, `{type: faceplate, object}`, `{type: write, tag, value, confirm}`) |
 | `card`    | `object`, `title`, `size`, `rowH`, `faceplate`, `statusAttr`, `statusMap`, `level`, `headValue`, `rows`, `bg` |

@@ -309,6 +309,8 @@ mod tests {
         keys(&en, "", &mut known);
         let pages = [
             ("alarm-line.js", include_str!("../web/alarm-line.js")),
+            ("alarm-classes.js", include_str!("../web/alarm-classes.js")),
+            ("alarm-visuals.js", include_str!("../web/alarm-visuals.js")),
             ("alarms.html", include_str!("../web/alarms.html")),
             ("alarms.js", include_str!("../web/alarms.js")),
             ("batches.html", include_str!("../web/batches.html")),

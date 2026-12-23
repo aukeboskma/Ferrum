@@ -4,45 +4,64 @@
     "format_locale": "nl-NL"
   },
   "alarm": {
-    "ack": "Bevestigen",
+    "ack": "Accepteren",
     "ack_many": {
-      "one": "{count} alarm bevestigen",
-      "other": "{count} alarmen bevestigen"
+      "one": "{count} alarm accepteren",
+      "other": "{count} alarmen accepteren"
     },
-    "ack_selected": "Selectie bevestigen ({count})",
-    "ack_shown": "Alle getoonde bevestigen ({count})",
+    "ack_selected": "Selectie accepteren ({count})",
+    "ack_shown": "Alle getoonde accepteren ({count})",
     "acked": {
-      "one": "{count} alarm bevestigd",
-      "other": "{count} alarmen bevestigd"
+      "one": "{count} alarm geaccepteerd",
+      "other": "{count} alarmen geaccepteerd"
     },
+    "active_title": "Actieve alarmen",
     "and_more": "en nog {count}",
     "by_area": "Gebied",
     "by_section": "Sectie",
     "by_section_tip": "Op de eerste vier cijfers van het tagnummer",
+    "classes": {
+      "add": "Klasse toevoegen",
+      "button": "Prioriteiten…",
+      "help": "Alarmen hebben een prioriteit van 1 (meest urgent) tot en met 999. Stel hier in welke prioriteiten welke kleur krijgen, met een naam als je wilt.",
+      "name": "Naam (mag leeg)",
+      "order": "Elke grens moet hoger zijn dan die erboven.",
+      "remove": "Verwijderen",
+      "title": "Prioriteiten en kleuren"
+    },
     "col": {
+      "acked": "Geaccepteerd",
+      "active_for": "Actief geweest",
       "area": "Gebied",
       "by": "Door",
+      "cleared": "Weg",
       "event": "Gebeurtenis",
       "message": "Melding",
+      "number": "Nr.",
       "object": "Object",
+      "operator": "Operator",
       "prio": "Prio",
+      "raised": "Binnengekomen",
       "since": "Sinds",
       "state": "Toestand",
       "time": "Tijd",
       "until": "Tot",
-      "value": "Waarde"
+      "value": "Waarde",
+      "waited": "Niet geaccepteerd"
     },
+    "count_text": "{count} alarmen, {unacked} niet geaccepteerd",
     "current_count": "Actueel ({count})",
     "event": {
       "raised": "opgekomen",
       "cleared": "hersteld",
-      "acked": "bevestigd",
+      "acked": "geaccepteerd",
       "normal": "normaal",
       "shelved": "onderdrukt",
       "unshelved": "teruggezet"
     },
     "event_all": "Alle gebeurtenissen",
     "everything": "Hele fabriek",
+    "full_list": "Volledige alarmlijst",
     "history": "Historie",
     "history_all": {
       "one": "{count} regel",
@@ -59,6 +78,8 @@
     "none_shelved": "Geen onderdrukte alarmen",
     "open_page": "Alarmpagina openen",
     "open_trend": "Trend van {tag}",
+    "per_alarm": "Per alarm",
+    "per_event": "Alle gebeurtenissen",
     "period": {
       "1h": "Laatste uur",
       "8h": "Laatste 8 uur",
@@ -68,15 +89,16 @@
       "custom": "Van – tot"
     },
     "phase": {
-      "active_acked": "actief, bevestigd",
-      "active_unacked": "actief, niet bevestigd",
+      "active_acked": "actief, geaccepteerd",
+      "active_unacked": "actief, niet geaccepteerd",
       "normal": "normaal",
-      "returned_unacked": "hersteld, niet bevestigd"
+      "returned_unacked": "hersteld, niet geaccepteerd"
     },
     "previous": "Vorig alarm",
     "prio": "Prioriteit {prio}",
-    "prio_count": "Prioriteit {prio}: {count} alarmen, {unacked} niet bevestigd",
+    "prio_count": "Prioriteit {prio}: {count} alarmen, {unacked} niet geaccepteerd",
     "reason": "Reden",
+    "removed": "verwijderd",
     "reset": "Filters wissen",
     "search": "Zoek op tag of tekst",
     "select_all": "Alles selecteren",
@@ -95,11 +117,14 @@
       "one": "{count} alarm onderdrukt",
       "other": "{count} alarmen onderdrukt"
     },
+    "show_events": "Klik voor de gebeurtenissen van dit alarm",
     "shown": "{count} van {total} getoond",
     "state_active": "Actief",
     "state_all": "Alle toestanden",
     "state_returned": "Hersteld",
-    "state_unacked": "Niet bevestigd",
+    "state_unacked": "Niet geaccepteerd",
+    "still_active": "nog actief",
+    "times_tip": "{count} keer binnengekomen voordat het geaccepteerd was",
     "unshelve": "Terugzetten",
     "unshelve_selected": "Selectie terugzetten ({count})",
     "unshelved_done": {
@@ -182,7 +207,7 @@
     "on": "aan",
     "off": "uit",
     "action": {
-      "ack": "alarm bevestigd",
+      "ack": "alarm geaccepteerd",
       "shelve": "alarm onderdrukt",
       "unshelve": "alarm teruggezet"
     },
@@ -314,7 +339,8 @@
       "name_required": "Elk alarm heeft een naam nodig.",
       "new_attr": "(nieuw attribuut)",
       "none": "Geen alarmen.",
-      "true": "waar"
+      "true": "waar",
+      "prio_tip": "1 (meest urgent) tot en met 999"
     },
     "alarms_btn": "Alarmen ({count})",
     "alarms_on": "Alarmen op",
@@ -833,6 +859,23 @@
     "toggle": "omzetten"
   },
   "hmie": {
+    "alarm": {
+      "ack": "Knoppen om te accepteren",
+      "alarm_areas": "Alarmgebieden",
+      "alarm_line": "Alarmregel",
+      "alarm_list": "Alarmlijst",
+      "areas_help": "De area's uit het objectmodel, met een markering waar alarmen actief zijn. Een klik filtert de alarmlijsten op dit scherm.",
+      "colored": "Regels in de kleur van de prioriteit",
+      "columns": "Kolommen",
+      "columns_full": "alles, met operator en tijd",
+      "columns_normal": "normaal",
+      "columns_short": "weinig",
+      "counts": "Aantallen per prioriteit",
+      "follow": "Volg de gekozen area",
+      "object": "Area of object",
+      "object_help": "Alleen alarmen van deze area of dit object en alles daaronder. Leeg: de hele fabriek.",
+      "show": "Alarmen"
+    },
     "act": {
       "display": "ander procesbeeld openen",
       "faceplate": "faceplate openen",
@@ -2011,7 +2054,7 @@
     "env_real": "Deze omgeving praat met echte PLC's. Commando's die alleen voor simulatie zijn vrijgegeven, worden hier geweigerd, wat de rechten ook zeggen.",
     "env_simulation": "Simulatie-omgeving: commando's gaan naar de gesimuleerde PLC, nooit naar een echte.",
     "fn": {
-      "alarm_ack": "Alarmen bevestigen",
+      "alarm_ack": "Alarmen accepteren",
       "alarm_shelve": "Alarmen tijdelijk wegzetten",
       "fault_reset": "Storingen resetten",
       "mode_manual": "Automaat / hand",
@@ -2046,7 +2089,7 @@
     "name_ph": "Computernaam",
     "add": "Toevoegen",
     "description": "Omschrijving",
-    "sound": "Geluid bij niet-bevestigde alarmen",
+    "sound": "Geluid bij niet-geaccepteerde alarmen",
     "sound_off": "Geen geluid",
     "sound_prio": "Tot en met prioriteit {p}",
     "monitors": "Monitoren",

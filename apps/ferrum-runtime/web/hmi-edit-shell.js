@@ -68,7 +68,8 @@
     select: 'M4 2l10 7-5 1 3 6-2 1-3-6-3 4z',
     line: 'M3 15L15 3', pipe: 'M2 13h7V5h7', polygon: 'M3 14L5 4l9 2 1 8z',
     rect: 'M3 4h12v10H3z', ellipse: 'M9 4a6 5 0 1 0 .01 0z', text: 'M4 4h10M9 4v11M6 15h6',
-    value: 'M2 6h14v6H2zM5 8v2M8 8v2M11 8v2', bar: 'M7 2h4v14H7zM7 10h4', button: 'M2 5h14v8H2zM6 9h6',
+    value: 'M2 6h14v6H2zM5 8v2M8 8v2M11 8v2', bar: 'M7 2h4v14H7zM7 10h4', trend: 'M2 2v14h14M4 12l3-5 3 3 5-6',
+    alarm_line: 'M1 6h16v6H1zM4 9h.01M7 9h7', alarm_list: 'M2 2h14v14H2zM2 6h14M2 9.5h14M2 13h14M5 6v10', alarm_areas: 'M2 2h7v4H2zM9 8h7v3H9zM9 13h7v3H9zM5 6v8.5h4M5 9.5h4', button: 'M2 5h14v8H2zM6 9h6',
     card: 'M3 2h12v14H3zM3 6h12M6 9h6M6 12h6', image: 'M2 3h14v12H2zM2 12l4-4 4 4 2-2 4 4M12 6.5a1 1 0 1 0 .01 0',
     al_left: 'M3 2v14M5 5h9M5 11h5', al_hcenter: 'M9 2v14M4 5h10M6 11h6', al_right: 'M15 2v14M4 5h9M8 11h5',
     al_top: 'M2 3h14M5 5v9M11 5v5', al_vcenter: 'M2 9h14M5 4v10M11 6v6', al_bottom: 'M2 15h14M5 4v9M11 8v5',
@@ -393,7 +394,7 @@
   }
 
   // ------------------------------------------------------------------ automatic names
-  const BASE = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', value: 'Value', bar: 'Bar', button: 'Button', card: 'Card', image: 'Image' };
+  const BASE = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', value: 'Value', bar: 'Bar', alarm_line: 'AlarmLine', alarm_list: 'AlarmList', alarm_areas: 'AlarmAreas', button: 'Button', card: 'Card', image: 'Image' };
   const baseName = e => e.type === 'line' ? (e.pipe ? 'Pipe' : e.closed ? 'Polygon' : 'Line') : e.type === 'symbol' ? (e.object ? e.object + '_' : '') + 'Symbol' : BASE[e.type] || 'Element';
   function nextName(e, taken) {
     const b = baseName(e); let n = 1;

@@ -163,6 +163,7 @@
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
 <script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
 <script src="/trend-objects.js"></script>
 <script>
 'use strict';
@@ -485,7 +486,7 @@ function drawLimits(L, p, g) {
   ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'right';
   for (const lim of p.limits) {
     if (lim.value < g.lo || lim.value > g.hi) continue;
-    const y = Math.round(g.ys(lim.value)) + .5; const c = PRIO_COLORS[lim.priority] || PRIO_COLORS[4];
+    const y = Math.round(g.ys(lim.value)) + .5; const c = FerrumAlarms.color(lim.priority);
     ctx.strokeStyle = c; ctx.globalAlpha = .7; ctx.setLineDash([2, 4]); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(L.left, y); ctx.lineTo(L.right, y); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = c; ctx.fillText(`${lim.name} ${fmtNum(lim.value)}`, L.right - 4, y + (lim.side === 'above' ? -6 : 7)); ctx.globalAlpha = 1;
@@ -610,7 +611,6 @@ function drawPhaseRow(L, u, y, h) {
     if (x1 - x0 > ctx.measureText(label).width + 8) { ctx.fillStyle = '#1d2329'; ctx.textAlign = 'left'; ctx.fillText(label, x0 + 4, y + h / 2 + 1); }
   }
 }
-const PRIO_COLORS = { 1: '#c0262d', 2: '#d9730d', 3: '#b8930b', 4: '#2f6fb5' };
 function visibleAlarms() {
   const units = new Set(st.pens.map(p => unitOf(p.tag)));
   const [from, to] = windowRange();
@@ -621,7 +621,7 @@ function drawAlarmRow(L, y, h) {
   const list = visibleAlarms();
   for (const a of list) {
     const x0 = Math.max(L.left, L.X(a.start)), x1 = Math.min(L.right, L.X(a.end ?? Date.now())); if (x1 < L.left || x0 > L.right) continue;
-    ctx.fillStyle = PRIO_COLORS[a.priority] || PRIO_COLORS[4]; ctx.globalAlpha = .35; ctx.fillRect(x0, y + 5, Math.max(2, x1 - x0), h - 8); ctx.globalAlpha = 1;
+    ctx.fillStyle = FerrumAlarms.color(a.priority); ctx.globalAlpha = .35; ctx.fillRect(x0, y + 5, Math.max(2, x1 - x0), h - 8); ctx.globalAlpha = 1;
     if (a.start >= L.from) { const x = L.X(a.start); ctx.beginPath(); ctx.moveTo(x, y + 2); ctx.lineTo(x + 5, y + h - 1); ctx.lineTo(x - 5, y + h - 1); ctx.closePath(); ctx.fill();
       ctx.globalAlpha = .35; ctx.strokeStyle = ctx.fillStyle; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, L.mainTop); ctx.lineTo(Math.round(x) + .5, L.mainTop + L.mainH); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
   }
@@ -701,7 +701,7 @@ function updateReadout(L) {
       const stx = s ? (s.step_no !== null && s.step_no !== undefined ? `${T('trend.step_n', { step: String(s.step_no) })}${stepInfo(u, s.step_no) ? ' ' + stepInfo(u, s.step_no).text : ''}` : s.element) : '';
       rows += `<tr><td class="muted">${esc(u)}</td><td colspan="3">${esc(b.batch_id)}${b.work_id ? ' · ' + esc(b.work_id) : ''}${ph ? ' · <b>' + esc(ph.label) + '</b>' : ''}${stx ? ' · ' + esc(stx) : ''}</td></tr>`; }
     const act = visibleAlarms().filter(a => t >= a.start && t <= (a.end ?? Date.now())).slice(0, 5);
-    for (const a of act) rows += `<tr><td><span class="sw" style="background:${PRIO_COLORS[a.priority] || PRIO_COLORS[4]};height:8px;width:8px"></span> ${esc(a.tag)}</td><td colspan="3">${esc(I18n.text(a, 'message') || a.alarm)}</td></tr>`;
+    for (const a of act) rows += `<tr><td><span class="sw" style="background:${FerrumAlarms.color(a.priority)};height:8px;width:8px"></span> ${esc(a.tag)}</td><td colspan="3">${esc(I18n.text(a, 'message') || a.alarm)}</td></tr>`;
     const ev = eventsNear(L, L.X(t));
     for (const a of ev.actions.slice(0, 4)) rows += `<tr><td><span class="sw" style="background:var(--accent);height:8px;width:8px;transform:rotate(45deg)"></span> ${esc(fmtTime(a.t))}</td><td colspan="3">${esc(actionText(a))}</td></tr>`;
     for (const n of ev.notes.slice(0, 3)) rows += `<tr><td><span class="sw" style="background:${NOTE_COLOR};height:8px;width:8px"></span> ${esc(n.user)}</td><td colspan="3" style="white-space:normal;max-width:360px">${esc(n.text)}${n.tag ? ` <span class="muted">(${esc(n.tag)})</span>` : ''}</td></tr>`;

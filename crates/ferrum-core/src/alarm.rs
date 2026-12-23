@@ -21,9 +21,10 @@ pub struct AlarmDef {
     /// Short name, unique per attribute: `HI`, `HIHI`, `Storing`, ...
     pub name: String,
     pub condition: Condition,
-    /// 1 = highest (urgent) .. 4 = lowest. ISA-18.2 recommends a small number of levels.
+    /// 1 = most urgent .. 999 = least urgent. The screens group them in a few classes, each
+    /// with its own colour.
     #[serde(default = "default_priority")]
-    pub priority: u8,
+    pub priority: u16,
     /// Text for the operator. `{value}` is replaced by the current value.
     #[serde(default)]
     pub message: String,
@@ -35,8 +36,25 @@ pub struct AlarmDef {
     pub deadband: f64,
 }
 
-fn default_priority() -> u8 {
-    3
+/// Least urgent priority.
+pub const MAX_PRIORITY: u16 = 999;
+/// Priority of an alarm that does not say.
+pub const DEFAULT_PRIORITY: u16 = 500;
+
+fn default_priority() -> u16 {
+    DEFAULT_PRIORITY
+}
+
+/// Ferrum used to have four priorities. What each became on the scale to 999; other
+/// numbers stay as they are.
+pub fn from_four_priorities(old: u16) -> u16 {
+    match old {
+        1 => 100,
+        2 => 300,
+        3 => 600,
+        4 => 900,
+        p => p,
+    }
 }
 
 impl AlarmDef {

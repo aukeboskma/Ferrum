@@ -289,7 +289,12 @@ async fn main() -> Result<()> {
                     ..Default::default()
                 }
             } else {
-                serde_json::from_str::<Changes>(&text).context(
+                let mut file: serde_json::Value = serde_json::from_str(&text)?;
+                let n = ferrum_config::priorities::upgrade_import(&mut file);
+                if n > 0 {
+                    println!("{n} alarm priorities converted from 1-4 to the scale of 1 to 999");
+                }
+                serde_json::from_value::<Changes>(file).context(
                     "JSON must look like {\"templates\":[..],\"devices\":[..],\"instances\":[..]}",
                 )?
             };

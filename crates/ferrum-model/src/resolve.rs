@@ -1,6 +1,7 @@
 //! From templates and instances to concrete tags.
 
 use crate::object::{Access, Attribute, Instance, Script, TagRole, Template, Trigger};
+use ferrum_core::alarm::MAX_PRIORITY;
 use ferrum_core::DataType;
 use ferrum_s7::S7Address;
 use serde::Serialize;
@@ -515,6 +516,17 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             d => Ok(d.filter(|d| *d > 0.0)),
         };
         let deadband = check_deadband(ov.and_then(|o| o.log_deadband).or(a.log_deadband), "log")?;
+        let alarms = ov.and_then(|o| o.alarms.as_ref()).unwrap_or(&a.alarms);
+        if let Some(d) = alarms
+            .iter()
+            .find(|d| !(1..=MAX_PRIORITY).contains(&d.priority))
+        {
+            return Err(ModelError::Io {
+                instance: inst.name.clone(),
+                attribute: a.name.clone(),
+                msg: format!("alarm `{}`: priority must be 1 to {MAX_PRIORITY}", d.name),
+            });
+        }
         let publish_deadband = check_deadband(
             ov.and_then(|o| o.publish_deadband).or(a.publish_deadband),
             "publish",
@@ -556,9 +568,7 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
                 }
                 None => a.description_i18n.clone(),
             },
-            alarms: ov
-                .and_then(|o| o.alarms.clone())
-                .unwrap_or_else(|| a.alarms.clone()),
+            alarms: alarms.clone(),
         });
     }
     Ok(out)

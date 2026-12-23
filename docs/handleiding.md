@@ -131,7 +131,7 @@ WebSocket, kwaliteit per tag, trend uit de historian en schrijven naar schrijfba
 attributen (rol *operator*). Elke bediening, ook een geweigerde, komt met oude en nieuwe
 waarde, gebruiker en opmerking in de audit trail. Engineers zien de audit trail in het scherm.
 Alarmen definieer je op attributen in de template (zie `deploy/examples/library.json`):
-grens boven/onder met deadband, of een discreet alarm op een bit, met prioriteit 1–4.
+grens boven/onder met deadband, of een discreet alarm op een bit, met prioriteit 1–999 (1 is het meest urgent; zie [alarms.md](alarms.md)).
 Ze volgen ISA-18.2: een alarm dat vanzelf herstelt blijft in de lijst tot iemand het
 bevestigt. Elke overgang gaat naar het alarmjournaal, elke bevestiging naar de audit trail.
 

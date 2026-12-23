@@ -15,23 +15,41 @@
       "one": "{count} alarm acknowledged",
       "other": "{count} alarms acknowledged"
     },
+    "active_title": "Active alarms",
     "and_more": "and {count} more",
     "by_area": "Area",
     "by_section": "Section",
     "by_section_tip": "By the first four digits of the tag number",
+    "classes": {
+      "add": "Add a class",
+      "button": "Priorities…",
+      "help": "Alarms have a priority from 1 (most urgent) to 999. Set here which priorities get which colour, with a name if you like.",
+      "name": "Name (optional)",
+      "order": "Each limit must be higher than the one above it.",
+      "remove": "Remove",
+      "title": "Priorities and colours"
+    },
     "col": {
+      "acked": "Acknowledged",
+      "active_for": "Active for",
       "area": "Area",
       "by": "By",
+      "cleared": "Gone",
       "event": "Event",
       "message": "Message",
+      "number": "No.",
       "object": "Object",
+      "operator": "Operator",
       "prio": "Prio",
+      "raised": "Raised",
       "since": "Since",
       "state": "State",
       "time": "Time",
       "until": "Until",
-      "value": "Value"
+      "value": "Value",
+      "waited": "Not ack. for"
     },
+    "count_text": "{count} alarms, {unacked} not acknowledged",
     "current_count": "Current ({count})",
     "event": {
       "raised": "raised",
@@ -43,6 +61,7 @@
     },
     "event_all": "All events",
     "everything": "Whole plant",
+    "full_list": "Full alarm list",
     "history": "History",
     "history_all": {
       "one": "{count} entry",
@@ -62,6 +81,8 @@
     "none_shelved": "No shelved alarms",
     "open_page": "Open the alarm page",
     "open_trend": "Trend of {tag}",
+    "per_alarm": "Per alarm",
+    "per_event": "All events",
     "period": {
       "1h": "Last hour",
       "8h": "Last 8 hours",
@@ -80,6 +101,7 @@
     "prio": "Priority {prio}",
     "prio_count": "Priority {prio}: {count} alarms, {unacked} not acknowledged",
     "reason": "Reason",
+    "removed": "removed",
     "reset": "Clear filters",
     "search": "Search tag or text",
     "select_all": "Select all",
@@ -98,11 +120,14 @@
       "one": "{count} alarm shelved",
       "other": "{count} alarms shelved"
     },
+    "show_events": "Click for the events of this alarm",
     "shown": "{count} of {total} shown",
     "state_active": "Active",
     "state_all": "All states",
     "state_returned": "Returned",
     "state_unacked": "Not acknowledged",
+    "still_active": "still active",
+    "times_tip": "Came in {count} times before it was acknowledged",
     "unshelve": "Unshelve",
     "unshelve_selected": "Unshelve selected ({count})",
     "unshelved_done": {
@@ -317,7 +342,8 @@
       "name_required": "Every alarm needs a name.",
       "new_attr": "(new attribute)",
       "none": "No alarms.",
-      "true": "true"
+      "true": "true",
+      "prio_tip": "1 (most urgent) to 999"
     },
     "alarms_btn": "Alarms ({count})",
     "alarms_on": "Alarms on",
@@ -836,6 +862,23 @@
     "toggle": "toggle"
   },
   "hmie": {
+    "alarm": {
+      "ack": "Acknowledge buttons",
+      "alarm_areas": "Alarm areas",
+      "alarm_line": "Alarm line",
+      "alarm_list": "Alarm list",
+      "areas_help": "The areas of the plant model, with a mark where alarms are active. A click filters the alarm lists on this display.",
+      "colored": "Rows in the colour of the priority",
+      "columns": "Columns",
+      "columns_full": "all, with operator and time",
+      "columns_normal": "normal",
+      "columns_short": "few",
+      "counts": "Counts per priority",
+      "follow": "Follow the chosen area",
+      "object": "Area or object",
+      "object_help": "Only alarms of this area or object and everything below it. Empty: the whole plant.",
+      "show": "Alarms"
+    },
     "act": {
       "display": "open another process display",
       "faceplate": "open faceplate",

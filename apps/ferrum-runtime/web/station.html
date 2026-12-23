@@ -55,6 +55,7 @@
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
 <script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
 <script>
 // One monitor of a workstation: a thin bar, the alarm line and one to four panes with the
 // ordinary screens. Which ones is set on /stations; this page asks every few seconds, so a
@@ -166,7 +167,7 @@ function beep() {
 }
 function sound() {
   if (SCREEN !== 1 || !setup?.sound_prio || Date.now() - lastBeep < 4000) return;
-  if (FerrumAlarms.active().some(a => FerrumAlarms.unacked(a) && a.priority <= setup.sound_prio)) { lastBeep = Date.now(); beep(); }
+  if (FerrumAlarms.active().some(a => FerrumAlarms.unacked(a) && FerrumAlarms.classOf(a.priority) <= setup.sound_prio)) { lastBeep = Date.now(); beep(); }
 }
 
 // ---- menu ----
