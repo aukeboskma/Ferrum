@@ -554,7 +554,7 @@ async fn script() -> Response {
         (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
         (header::CACHE_CONTROL, "no-cache"),
     ];
-    (headers, include_str!("../web/links.js")).into_response()
+    (headers, include_str!("../../web/links.js")).into_response()
 }
 
 /// `null` on a server that reads its own PLCs.

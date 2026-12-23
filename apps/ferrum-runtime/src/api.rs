@@ -109,7 +109,7 @@ pub struct Live {
     /// Deployed objects (instances) for the object view.
     pub objects: RwLock<Vec<ObjectInfo>>,
     /// Set on a screen server: values, alarms and commands go by the servers of the nodes.
-    pub screen: std::sync::OnceLock<Arc<crate::screen::Screen>>,
+    pub screen: std::sync::OnceLock<Arc<crate::link::screen::Screen>>,
     /// MQTT publisher status while it runs (active node with `[mqtt]`).
     pub mqtt: RwLock<Option<tokio::sync::watch::Receiver<ferrum_mqtt::MqttStatus>>>,
 }
@@ -392,6 +392,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::i18n::routes())
         .merge(crate::io::routes())
         .merge(crate::link::routes())
+        .merge(crate::link::screen::routes())
         .merge(crate::nodes::routes())
         .merge(crate::hmi::routes())
         .merge(crate::hmi_layout::routes())
@@ -402,7 +403,6 @@ pub fn router(state: St) -> Router {
         .merge(crate::parameter_sets::routes())
         .merge(crate::parameters::routes())
         .merge(crate::rights::routes())
-        .merge(crate::screen::routes())
         .merge(crate::session::routes())
         .merge(crate::stations::routes())
         .merge(crate::users::routes())

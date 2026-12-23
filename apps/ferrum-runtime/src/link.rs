@@ -1,6 +1,6 @@
 //! What a server of a node tells the screen servers, and what they ask of it.
 //!
-//! A screen server ([`crate::screen`]) opens `GET /api/link/ws` on every server of every
+//! A screen server ([`crate::link::screen`]) opens `GET /api/link/ws` on every server of every
 //! node and keeps it open, on the standby servers too: whichever becomes active starts to
 //! send. The server puts its address, certificate and a secret in the configuration
 //! database ([`ferrum_config::nodes::Server`]), so there is nothing to set up. The secret
@@ -9,6 +9,8 @@
 //! Every message is JSON ([`FromServer`], [`Request`]). An active server sends all values
 //! and alarms once, then the changes. Rights, confirmation and the audit trail of a command
 //! are up to the screen server, where the user is logged in; this server carries it out.
+
+pub mod screen;
 
 use crate::alarms::Change;
 use crate::api::{ApiState, Live};

@@ -43,7 +43,6 @@ mod operate;
 mod parameter_sets;
 mod parameters;
 mod rights;
-mod screen;
 mod scripts;
 mod session;
 mod simplc;
@@ -246,7 +245,7 @@ async fn main() -> Result<()> {
     }
     let cfg = config::Config::load(&cli.config)?;
     if cfg.config_db.as_ref().is_some_and(|c| c.screen) {
-        return screen::run(&cfg, cli.check).await;
+        return link::screen::run(&cfg, cli.check).await;
     }
     let base = cli.config.parent().map(PathBuf::from).unwrap_or_default();
 

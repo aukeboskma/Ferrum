@@ -199,7 +199,7 @@ pub struct ConfigDb {
     pub conn: String,
     /// Runtime node name, as used in `ferrum deploy --node`.
     pub node: String,
-    /// Show the values and alarms of all nodes instead of reading PLCs, see [`crate::screen`].
+    /// Show the values and alarms of all nodes instead of reading PLCs, see [`crate::link::screen`].
     /// `node` is then only the name of this screen server.
     #[serde(default)]
     pub screen: bool,
