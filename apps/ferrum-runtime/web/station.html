@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrum</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; overflow:hidden; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); display:flex; flex-direction:column; }
+  #top { flex:none; position:relative; z-index:5; }
+  header { display:flex; gap:12px; align-items:center; padding:3px 10px; background:var(--panel); border-bottom:1px solid var(--line); font-size:13px; }
+  header h1 { font-size:14px; margin:0; }
+  header .spacer { flex:1; }
+  header .meta { color:var(--muted); white-space:nowrap; }
+  header .standby { color:var(--bad); font-weight:600; }
+  #clock { font-variant-numeric:tabular-nums; font-weight:600; }
+  .btn { background:none; color:inherit; border:1px solid var(--line); border-radius:6px; padding:1px 8px; font:inherit; cursor:pointer; }
+  #menu { position:absolute; right:10px; top:100%; min-width:220px; background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.25); padding:4px 0; z-index:20; }
+  #menu a, #menu button { display:block; width:100%; text-align:left; background:none; border:0; color:var(--text); font:inherit; padding:7px 14px; cursor:pointer; text-decoration:none; }
+  #menu a:hover, #menu button:hover { background:color-mix(in srgb, var(--accent) 12%, transparent); }
+  #panes { flex:1; min-height:0; display:grid; gap:3px; background:#55606b; }
+  #panes.one { grid-template:1fr / 1fr; }
+  #panes.columns { grid-template:1fr / 1fr 1fr; }
+  #panes.rows { grid-template:1fr 1fr / 1fr; }
+  #panes.grid { grid-template:1fr 1fr / 1fr 1fr; }
+  #panes.large { grid-template:1fr 1fr / 2fr 1fr; }
+  #panes.large > :first-child { grid-row:1 / 3; }
+  .pane { position:relative; overflow:hidden; min-width:0; min-height:0; background:var(--bg); }
+  .pane iframe { position:absolute; left:0; top:0; border:0; transform-origin:0 0; }
+</style>
+</head>
+<body>
+<div id="top">
+  <header>
+    <h1>Ferrum</h1>
+    <span class="meta" id="where"></span>
+    <span class="meta standby" id="role" hidden data-i18n="station.standby">Standby server: operating is not possible</span>
+    <span class="spacer"></span>
+    <span id="clock"></span>
+    <span class="meta" id="who"></span>
+    <button class="btn" id="menu-btn" aria-haspopup="true" aria-expanded="false" data-i18n-title="station.menu">☰</button>
+    <div id="menu" hidden>
+      <a href="/stations" id="m-setup" hidden data-i18n="station.m_setup">Set up workstations</a>
+      <button id="m-reload" data-i18n="station.m_reload">Reload this monitor</button>
+      <button id="m-client" hidden data-i18n="station.m_client">Client settings</button>
+      <button id="m-quit" hidden data-i18n="station.m_quit">Close Ferrum client</button>
+    </div>
+  </header>
+</div>
+<div id="panes"></div>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/alarms.js"></script>
+<script>
+// One monitor of a workstation: a thin bar, the alarm line and one to four panes with the
+// ordinary screens. Which ones is set on /stations; this page asks every few seconds, so a
+// change there needs nobody at the workstation. Also works in a browser window:
+// /station?station=NAME&screen=2
+'use strict';
+const $ = s => document.querySelector(s);
+const q = new URLSearchParams(location.search);
+const NAME = (q.get('station') || 'BROWSER').toUpperCase(), SCREEN = Math.max(1, parseInt(q.get('screen'), 10) || 1);
+// Set by the Windows client: { monitors, version, locked }.
+const native = window.ferrumClient;
+const tell = msg => native && window.ipc?.postMessage(JSON.stringify(msg));
+const PATHS = { display: '/hmi', alarms: '/alarms', trend: '/trend', live: '/' };
+const COUNT = { one: 1, columns: 2, rows: 2, large: 3, grid: 4 };
+let setup = null, screen = null, shown = '', info = {};
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(await r.text() || r.status);
+  return r.json();
+}
+
+// ---- what to show ----
+// A monitor nobody has set up: displays, alarms on the second one, trend on the third.
+function defaults(n) {
+  return { off: false, layout: 'one', zoom: 0, alarm_line: true, panes: [{ show: ['display', 'alarms', 'trend'][n - 1] || 'display', tabs: true }] };
+}
+function apply() {
+  const s = setup.screens[SCREEN - 1] || defaults(SCREEN);
+  const now = JSON.stringify(s);
+  if (now === shown) return;
+  // Only the size changed: keep the screens as they are.
+  const same = screen && JSON.stringify({ ...screen, zoom: 0, alarm_line: 0 }) === JSON.stringify({ ...s, zoom: 0, alarm_line: 0 });
+  shown = now; screen = s;
+  tell({ cmd: s.off ? 'hide' : 'show' });
+  document.body.classList.toggle('no-alarms', !s.alarm_line);
+  const line = $('#alarm-line'); if (line) line.hidden = !s.alarm_line;
+  if (!same) build();
+  size();
+}
+function build() {
+  const box = $('#panes'); box.className = screen.layout; box.textContent = '';
+  if (screen.off) return;
+  for (let i = 0; i < COUNT[screen.layout]; i++) {
+    const p = screen.panes[i] || { show: 'display', tabs: true };
+    const f = document.createElement('iframe');
+    f.dataset.ferrumPane = i + 1;
+    f.dataset.pane = JSON.stringify({ station: NAME, screen: SCREEN, pane: i + 1, tabs: p.tabs !== false, opens: p.opens || null });
+    f.title = T('station.show.' + p.show);
+    f.src = PATHS[p.show] + (p.show === 'display' && p.display ? '?d=' + encodeURIComponent(p.display) : p.show === 'trend' && p.set ? '?set=' + p.set : '');
+    const d = document.createElement('div'); d.className = 'pane'; d.append(f); box.append(d);
+  }
+}
+
+// ---- resolution ----
+// The screens are made for 1920 x 1080 (or upright 1080 x 1920). On a larger area they grow
+// along, so texts stay readable on a 4K monitor at 100%; a small area shrinks them a little.
+const auto = (w, h, min) => Math.min(3, Math.max(min, Math.min(Math.max(w, h) / 1920, Math.min(w, h) / 1080)));
+function size() {
+  if (!screen || screen.off) return;
+  const fixed = screen.zoom / 100;
+  $('#top').style.zoom = fixed || auto(innerWidth, innerHeight, .85);
+  document.querySelectorAll('.pane').forEach(d => {
+    const w = d.clientWidth, h = d.clientHeight, z = fixed || auto(w, h, .7), f = d.firstChild;
+    f.style.width = w / z + 'px'; f.style.height = h / z + 'px'; f.style.transform = z === 1 ? '' : `scale(${z})`;
+  });
+}
+new ResizeObserver(size).observe($('#panes'));
+addEventListener('resize', size);
+
+// ---- choosing a display for another pane or monitor ----
+const frame = n => document.querySelector(`iframe[data-ferrum-pane="${n}"]`);
+function show(n, display) {
+  const f = frame(n); if (!f) return false;
+  const p = f.contentWindow.FerrumPane;
+  if (p?.show) p.show(display); else f.src = '/hmi?d=' + encodeURIComponent(display);
+  return true;
+}
+const bus = new BroadcastChannel('ferrum-station');
+bus.onmessage = ev => {
+  const m = ev.data;
+  if (m.open && m.station === NAME && m.to[0] === SCREEN && screen && !screen.off && show(m.to[1], m.open)) bus.postMessage({ done: m.id });
+};
+
+// ---- alarm line: links stay on this monitor ----
+const displayPane = () => [...document.querySelectorAll('iframe')].find(f => f.contentWindow.onAlarmObject && f.contentWindow.location.pathname === '/hmi');
+window.onAlarmObject = obj => {
+  const f = displayPane();
+  if (f) f.contentWindow.onAlarmObject(obj); else open('/alarms');
+};
+function open(url) { const f = frame(1); if (f) f.src = url; }
+document.addEventListener('click', ev => {
+  const a = ev.target.closest('#alarm-line a[href^="/"]');
+  if (a) { ev.preventDefault(); open(a.getAttribute('href')); }
+});
+
+// ---- alarm sound, on monitor 1 only ----
+let audio = null, lastBeep = 0;
+function beep() {
+  try {
+    audio ||= new AudioContext();
+    if (audio.state === 'suspended') audio.resume();
+    for (const [at, hz] of [[0, 880], [.22, 660]]) {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+      o.frequency.value = hz; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .2);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .2);
+    }
+  } catch (e) { console.warn('no sound:', e); }
+}
+function sound() {
+  if (SCREEN !== 1 || !setup?.sound_prio || Date.now() - lastBeep < 4000) return;
+  if (FerrumAlarms.active().some(a => FerrumAlarms.unacked(a) && a.priority <= setup.sound_prio)) { lastBeep = Date.now(); beep(); }
+}
+
+// ---- menu ----
+const menu = open => { $('#menu').hidden = !open; $('#menu-btn').setAttribute('aria-expanded', open); };
+$('#menu-btn').onclick = () => menu($('#menu').hidden);
+document.addEventListener('pointerdown', ev => { if (!ev.target.closest('#menu, #menu-btn')) menu(false); });
+addEventListener('blur', () => menu(false)); // a click in a pane
+$('#m-reload').onclick = () => location.reload();
+$('#m-client').onclick = () => { menu(false); tell({ cmd: 'settings' }); };
+$('#m-quit').onclick = () => tell({ cmd: 'quit' });
+
+// ---- polling ----
+async function poll() {
+  try { setup = (await api('/api/station/' + encodeURIComponent(NAME))).setup; apply(); } catch { /* keep what is on the screen */ }
+  try {
+    info = await api('/api/info');
+    $('#who').textContent = info.user; $('#role').hidden = info.role !== 'standby';
+    $('#m-setup').hidden = !info.can_engineer;
+    // On a locked workstation only an engineer closes the client or changes it.
+    $('#m-client').hidden = $('#m-quit').hidden = !native || (native.locked && !info.can_engineer);
+    tell({ cmd: 'alive', role: info.role });
+  } catch { /* the client looks for another server by itself */ }
+}
+function report() {
+  if (!native || SCREEN !== 1) return;
+  api(`/api/station/${encodeURIComponent(NAME)}/report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ monitors: native.monitors, client: native.version }) }).catch(e => console.warn('report:', e));
+}
+(async () => {
+  await I18n.init();
+  $('#where').textContent = `${NAME} · ${T('station.monitor', { n: String(SCREEN) })}`;
+  document.title = `Ferrum · ${NAME} ${SCREEN}`;
+  const clock = () => { $('#clock').textContent = I18n.time(new Date()); };
+  clock(); setInterval(clock, 1000); setInterval(sound, 500);
+  await poll();
+  if (!setup) { setup = { screens: [] }; apply(); }
+  setInterval(poll, 10000);
+  report(); setInterval(report, 600000);
+  const t = setInterval(() => { const l = $('#alarm-line'); if (l) { clearInterval(t); l.hidden = !screen.alarm_line; } }, 100);
+})();
+</script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>

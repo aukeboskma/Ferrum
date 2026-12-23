@@ -361,6 +361,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::parameters::routes())
         .merge(crate::rights::routes())
         .merge(crate::session::routes())
+        .merge(crate::stations::routes())
         .merge(crate::users::routes())
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

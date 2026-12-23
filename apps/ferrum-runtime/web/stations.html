@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrum · Workstations</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  header .meta { color:var(--muted); font-size:12px; }
+  main { padding:16px; display:grid; grid-template-columns:260px minmax(0,1fr); gap:16px; align-items:start; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); }
+  #list button { display:block; width:100%; text-align:left; background:none; border:0; border-left:3px solid transparent; border-bottom:1px solid var(--line); color:inherit; font:inherit; padding:8px 12px; cursor:pointer; }
+  #list button.on { border-left-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, transparent); }
+  #list small { display:block; color:var(--muted); }
+  .bar { display:flex; gap:12px; align-items:end; padding:12px; flex-wrap:wrap; } .bar .grow { flex:1; }
+  label.f { display:flex; flex-direction:column; gap:3px; color:var(--muted); font-size:12px; }
+  label.c { display:flex; gap:7px; align-items:center; }
+  select, input:not([type=checkbox]) { font:inherit; font-size:14px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 13px; cursor:pointer; font:inherit; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .muted { color:var(--muted); } .err { color:var(--bad); white-space:pre-wrap; } .pad { padding:10px 12px; margin:0; }
+  #desk { position:relative; margin:12px; height:300px; background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  .mon { position:absolute; border:3px solid #55606b; border-radius:5px; background:#55606b; display:grid; gap:2px; cursor:pointer; padding:0; font:inherit; color:var(--text); overflow:hidden; }
+  .mon.on { border-color:var(--accent); outline:2px solid var(--accent); }
+  .mon.off { opacity:.5; }
+  .mon > span { background:var(--panel); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; overflow:hidden; text-align:center; min-width:0; min-height:0; padding:2px; }
+  .mon .nr { position:absolute; left:3px; top:3px; background:#55606b; color:#fff; border-radius:4px; padding:0 6px; font-weight:600; font-size:12px; min-height:0; display:block; }
+  .mon.on .nr { background:var(--accent); }
+  .mon small { color:var(--muted); }
+  .one { grid-template:1fr / 1fr; } .columns { grid-template:1fr / 1fr 1fr; } .rows { grid-template:1fr 1fr / 1fr; }
+  .grid { grid-template:1fr 1fr / 1fr 1fr; } .large { grid-template:1fr 1fr / 2fr 1fr; } .large > .p1 { grid-row:1 / 3; }
+  .pane { border-top:1px solid var(--line); }
+  .pane b { align-self:center; min-width:56px; }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="station.title">Workstations</h1>
+  <span class="spacer"></span>
+  <a href="/users" data-i18n="nav.users">Users</a>
+  <a href="/ide" data-i18n="nav.engineering">Engineering</a>
+  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<main>
+  <section>
+    <h2 data-i18n="station.list">Operator PCs</h2>
+    <div id="list"></div>
+    <p class="pad muted" id="none" hidden data-i18n="station.none">None yet. A PC appears here after the Ferrum client has logged in on it once.</p>
+    <form class="bar" id="add"><input id="new-name" size="16" maxlength="63" pattern="[A-Za-z0-9._\-]+" required data-i18n-ph="station.name_ph" placeholder="Computer name"><button class="btn sec" data-i18n="station.add">Add</button></form>
+  </section>
+  <section id="edit" hidden>
+    <h2 id="name"></h2>
+    <div class="bar">
+      <label class="f"><span data-i18n="station.description">Description</span><input id="title" size="30" maxlength="120"></label>
+      <label class="f"><span data-i18n="station.sound">Sound for unacknowledged alarms</span><select id="sound"></select></label>
+      <label class="f"><span data-i18n="station.monitors">Monitors</span><input id="count" type="number" min="1" max="12" style="width:70px"></label>
+      <label class="f" id="copy-f"><span data-i18n="station.copy">Copy the layout from</span><select id="copy"></select></label>
+    </div>
+    <div id="desk"></div>
+    <div id="mon"></div>
+    <div class="bar" style="border-top:1px solid var(--line)">
+      <button class="btn sec" id="del" data-i18n="station.delete">Delete</button>
+      <a class="btn sec" id="try" target="_blank" style="text-decoration:none" data-i18n="station.try">Open this monitor in the browser</a>
+      <span class="grow"></span><span class="muted" id="state"></span>
+      <button class="btn sec" id="undo" data-i18n="station.undo">Undo</button>
+      <button class="btn" id="save" data-i18n="common.save">Save</button>
+    </div>
+    <p class="err pad" id="err" role="alert"></p>
+  </section>
+</main>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const COUNT = { one: 1, columns: 2, rows: 2, large: 3, grid: 4 };
+const SHOW = ['display', 'alarms', 'trend', 'live'];
+let list = [], displays = [], trends = [], cur = null, draft = null, saved = '', sel = 0;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts), text = await r.text();
+  if (!r.ok) throw new Error(text || r.status);
+  return text ? JSON.parse(text) : null;
+}
+const mk = (tag, attrs, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k.startsWith('on') || k in n && typeof v === 'boolean') n[k] = v; else if (v !== null && v !== undefined) n.setAttribute(k, v); }
+  n.append(...kids.flat().filter(x => x !== null && x !== undefined)); return n;
+};
+const field = (label, input) => mk('label', { class: 'f' }, mk('span', {}, label), input);
+const options = (sel, items, value) => { sel.replaceChildren(...items.map(([v, t]) => mk('option', { value: v }, t))); sel.value = value; return sel; };
+const pick = (items, value, fn) => { const s = options(mk('select'), items, value); s.onchange = () => { fn(s.value); render(); }; return s; };
+
+// The same as in /station for a monitor without a set-up.
+const fresh = n => ({ off: false, layout: 'one', zoom: 0, alarm_line: true, panes: [{ show: ['display', 'alarms', 'trend'][n] || 'display', tabs: true }] });
+function fill() {
+  // Every pane that the layout has, and no more; no links to panes that are gone.
+  for (const s of draft.screens) { s.panes.length = Math.min(s.panes.length, COUNT[s.layout]); while (s.panes.length < COUNT[s.layout]) s.panes.push({ show: 'display', tabs: true }); }
+  draft.screens.forEach((s, i) => s.panes.forEach((p, j) => {
+    if (p.show !== 'display') { delete p.opens; delete p.display; }
+    if (p.show !== 'trend') delete p.set;
+    if (p.opens && !targets(i, j).some(([v]) => v === p.opens.join('.'))) delete p.opens;
+  }));
+}
+const targets = (i, j) => draft.screens.flatMap((s, m) => s.off ? [] : s.panes.map((p, k) => [`${m + 1}.${k + 1}`, s.panes.length > 1 ? T('station.pane_of', { m: String(m + 1), p: String(k + 1) }) : T('station.monitor', { n: String(m + 1) }), p, m, k])
+  .filter(([, , p, m2, k]) => p.show === 'display' && !(m2 === i && k === j)));
+const copyOf = x => JSON.parse(JSON.stringify(x));
+
+function choose(name) {
+  cur = list.find(s => s.name === name) || null;
+  $('#edit').hidden = !cur; if (!cur) { renderList(); return; }
+  draft = copyOf(cur.setup); sel = 0;
+  const n = Math.max(draft.screens.length, cur.monitors.length, 1);
+  while (draft.screens.length < n) draft.screens.push(fresh(draft.screens.length));
+  fill(); saved = JSON.stringify(draft); $('#err').textContent = ''; render();
+}
+const dirty = () => draft && JSON.stringify(draft) !== saved;
+const leave = () => !dirty() || confirm(T('station.unsaved'));
+
+function renderList() {
+  $('#none').hidden = !!list.length;
+  $('#list').replaceChildren(...list.map(s => mk('button', { class: s === cur ? 'on' : '', onclick: () => { if (s !== cur && leave()) choose(s.name); } }, s.name,
+    s.setup.title ? mk('small', {}, s.setup.title) : null,
+    mk('small', {}, s.last_seen ? T('station.seen', { when: I18n.dateTime(s.last_seen) }) : T('station.never')))));
+}
+const paneText = p => p.show === 'display' ? displays.find(d => d[0] === p.display)?.[1] || p.display || T('station.show.display') : trends.find(t => t[0] === p.set)?.[1] || T('station.show.' + p.show);
+
+// The monitors as they stand on the desk; without a report simply next to each other.
+function renderDesk() {
+  const real = cur.monitors, box = $('#desk'), W = box.clientWidth - 20, HH = 280;
+  let right = Math.max(0, ...real.map(m => m.x + m.width));
+  const ms = draft.screens.map((_, i) => { if (real[i]) return real[i]; const m = { x: right, y: 0, width: 1920, height: 1080, guess: true }; right += 1920; return m; });
+  const x0 = Math.min(...ms.map(m => m.x)), y0 = Math.min(...ms.map(m => m.y));
+  const w = Math.max(...ms.map(m => m.x + m.width)) - x0, h = Math.max(...ms.map(m => m.y + m.height)) - y0;
+  const k = Math.min(W / w, HH / h);
+  box.replaceChildren(...ms.map((m, i) => {
+    const s = draft.screens[i];
+    const b = mk('button', { type: 'button', class: `mon ${s.off ? 'one off' : s.layout}${i === sel ? ' on' : ''}`, 'aria-pressed': String(i === sel), onclick: () => { sel = i; render(); } },
+      s.off ? mk('span', {}, T('station.off')) : s.panes.map((p, j) => mk('span', { class: 'p' + (j + 1) }, paneText(p), j === 0 && !m.guess ? mk('small', {}, `${m.width} × ${m.height}${m.scale && m.scale !== 1 ? ` · ${Math.round(m.scale * 100)}%` : ''}`) : null)),
+      mk('span', { class: 'nr' }, String(i + 1)));
+    b.style.cssText = `left:${10 + (W - w * k) / 2 + (m.x - x0) * k}px;top:${10 + (m.y - y0) * k}px;width:${m.width * k - 4}px;height:${m.height * k - 4}px`;
+    return b;
+  }));
+}
+
+function renderMonitor() {
+  const s = draft.screens[sel], box = $('#mon');
+  const check = (label, value, fn) => { const c = mk('input', { type: 'checkbox', checked: value }); c.onchange = () => { fn(c.checked); render(); }; return mk('label', { class: 'c' }, c, label); };
+  const rows = [mk('div', { class: 'bar' }, mk('b', { style: 'align-self:center' }, T('station.monitor', { n: String(sel + 1) })),
+    check(T('station.use'), !s.off, v => { s.off = !v; }),
+    ...(s.off ? [] : [
+      field(T('station.layout'), pick(Object.keys(COUNT).map(l => [l, T('station.layouts.' + l)]), s.layout, v => { s.layout = v; })),
+      field(T('station.zoom'), pick([[0, T('station.zoom_auto')], ...[75, 100, 125, 150, 175, 200, 250, 300].map(z => [z, z + '%'])], s.zoom, v => { s.zoom = +v; })),
+      check(T('station.alarm_line'), s.alarm_line, v => { s.alarm_line = v; })]))];
+  if (!s.off) s.panes.forEach((p, j) => rows.push(mk('div', { class: 'bar pane' }, s.panes.length > 1 ? mk('b', {}, T('station.pane', { n: String(j + 1) })) : null,
+    field(T('station.shows'), pick(SHOW.map(v => [v, T('station.show.' + v)]), p.show, v => { p.show = v; })),
+    ...(p.show !== 'trend' ? [] : [field(T('station.trend'), pick([['', T('station.trend_empty')], ...trends, ...(p.set && !trends.some(t => t[0] === p.set) ? [[p.set, '#' + p.set]] : [])], p.set || '', v => { if (v) p.set = +v; else delete p.set; }))]),
+    ...(p.show !== 'display' ? [] : [
+      field(T('station.display'), pick([['', T('station.start_display')], ...displays, ...(p.display && !displays.some(d => d[0] === p.display) ? [[p.display, p.display]] : [])], p.display || '', v => { if (v) p.display = v; else delete p.display; })),
+      field(T('station.opens'), pick([['', T('station.opens_here')], ...targets(sel, j)], p.opens ? p.opens.join('.') : '', v => { if (v) p.opens = v.split('.').map(Number); else delete p.opens; })),
+      check(T('station.tabs'), p.tabs !== false, v => { p.tabs = v; })]))));
+  box.replaceChildren(...rows);
+}
+
+function render() {
+  fill(); renderList();
+  $('#name').textContent = cur.name + (cur.client ? ` · client ${cur.client}` : '');
+  $('#title').value = draft.title; $('#count').value = draft.screens.length;
+  options($('#sound'), [[0, T('station.sound_off')], ...[1, 2, 3, 4].map(p => [p, T('station.sound_prio', { p: String(p) })])], draft.sound_prio);
+  const rest = list.filter(s => s !== cur && s.setup.screens.length);
+  $('#copy-f').hidden = !rest.length; options($('#copy'), [['', '–'], ...rest.map(s => [s.name, s.name])], '');
+  $('#try').href = `/station?station=${encodeURIComponent(cur.name)}&screen=${sel + 1}`;
+  renderDesk(); renderMonitor(); mark();
+}
+function mark() { $('#save').disabled = $('#undo').disabled = !dirty(); $('#state').textContent = dirty() ? T('station.not_saved') : ''; }
+
+$('#title').oninput = () => { draft.title = $('#title').value; mark(); };
+$('#sound').onchange = () => { draft.sound_prio = +$('#sound').value; mark(); };
+$('#count').onchange = () => {
+  const n = Math.min(12, Math.max(1, parseInt($('#count').value, 10) || 1));
+  draft.screens.length = Math.min(draft.screens.length, n);
+  while (draft.screens.length < n) draft.screens.push(fresh(draft.screens.length));
+  sel = Math.min(sel, n - 1); render();
+};
+$('#copy').onchange = () => { const s = list.find(x => x.name === $('#copy').value); if (!s) return; draft.screens = copyOf(s.setup.screens); sel = 0; render(); };
+$('#undo').onclick = () => choose(cur.name);
+$('#save').onclick = async () => {
+  try {
+    await api('/api/stations/' + encodeURIComponent(cur.name), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) });
+    const keep = sel; await load(cur.name); sel = Math.min(keep, draft.screens.length - 1); render(); $('#state').textContent = T('station.saved');
+  } catch (e) { $('#err').textContent = e.message; }
+};
+$('#del').onclick = async () => {
+  if (!confirm(T('station.delete_confirm', { name: cur.name }))) return;
+  try { if (cur.changed_at || cur.last_seen) await api('/api/stations/' + encodeURIComponent(cur.name), { method: 'DELETE' }); await load(); } catch (e) { $('#err').textContent = e.message; }
+};
+$('#add').onsubmit = ev => {
+  ev.preventDefault(); if (!leave()) return;
+  const name = $('#new-name').value.trim().toUpperCase(); $('#new-name').value = '';
+  if (!list.some(s => s.name === name)) list.push({ name, setup: { title: '', sound_prio: 0, screens: [] }, monitors: [] });
+  choose(name); saved = ''; mark();
+};
+addEventListener('beforeunload', ev => { if (dirty()) ev.preventDefault(); });
+addEventListener('resize', () => { if (cur) renderDesk(); });
+
+async function load(name) {
+  list = await api('/api/stations');
+  choose(name || list[0]?.name);
+}
+(async () => {
+  await I18n.init(); $('#lang').append(I18n.picker());
+  try {
+    $('#who').textContent = (await api('/api/info')).user;
+    const l = await api('/api/hmi/list').catch(() => ({ docs: [] }));
+    displays = l.docs.filter(d => d.kind === 'display' && d.released && !d.templates?.length).map(d => [d.name, I18n.text(d, 'title') || d.name]);
+    // Only shared ones: whoever logs in must be able to open it.
+    trends = (await api('/api/trend/sets').catch(() => [])).filter(t => t.shared && !t.definition?.group).map(t => [t.id, [t.folder, t.name].filter(Boolean).join(' / ')]);
+    await load();
+  } catch (e) { $('#none').hidden = false; $('#none').textContent = T('common.error', { msg: e.message }); }
+})();
+</script>
+</body>
+</html>

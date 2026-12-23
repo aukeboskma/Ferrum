@@ -4,10 +4,18 @@
 // - sends the browser to the login screen when a call answers 401 (session ended).
 (function () {
   "use strict";
+  // A pane of a workstation screen (/station): the whole monitor goes to the login screen.
+  const pane = window.frameElement?.dataset.ferrumPane;
+  const page = pane ? window.top : window;
   const toLogin = () => {
-    if (location.pathname === '/login') return;
-    location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search);
+    if (page.location.pathname === '/login') return;
+    page.location.href = '/login?next=' + encodeURIComponent(page.location.pathname + page.location.search);
   };
+  if (pane) document.head.append(Object.assign(document.createElement('script'), { src: '/station-pane.js' }));
+
+  // Logging out on one monitor logs out the others too: they share the session.
+  const others = new BroadcastChannel('ferrum-session');
+  others.onmessage = ev => { if (ev.data === 'logout') toLogin(); };
 
   // Name and kind of the environment in the header (/environment.js).
   document.head.append(Object.assign(document.createElement('script'), { src: '/environment.js' }));
@@ -20,6 +28,7 @@
     b.style.cssText = 'font:inherit;font-size:12px;background:none;border:1px solid currentColor;border-radius:6px;padding:1px 8px;cursor:pointer;color:inherit;opacity:.8;margin-left:6px;white-space:nowrap';
     b.addEventListener('click', async () => {
       try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* go anyway */ }
+      others.postMessage('logout');
       location.href = '/login';
     });
     who.after(b);

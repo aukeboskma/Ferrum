@@ -1,0 +1,89 @@
+# Workstations: several monitors, any resolution
+
+An operator PC shows Ferrum full screen on all its monitors with the **Ferrum client** for
+Windows. The client has no screens of its own: it opens the ordinary web screens. An update of
+the server therefore reaches every PC by itself. What each monitor shows is set up in Ferrum.
+
+![Setting up the monitors of a workstation](images/workstations.png)
+
+## Installing the client
+
+You need Windows 10 or 11, 64 bit, with the WebView2 Runtime of Microsoft (part of Windows 11
+and of most installations of Windows 10; the client says so when it is missing).
+
+1. Put `ferrum-client.exe` in a fixed place, for example `C:\Ferrum\`. It is one file, without
+   an installer. It comes from the workflow *Windows client* on GitHub (artifact
+   `ferrum-client-windows`). It is not signed yet, so Windows warns the first time.
+2. Start it and enter the address of the server, such as `https://scada-a:8443`.
+   With two servers, enter both, one per line.
+3. With a self-signed certificate the client shows its fingerprint. Compare it with the log of
+   the server and approve it:
+
+   ```bash
+   journalctl -u ferrum-runtime | grep fingerprint
+   ```
+
+4. Log in on one monitor. The other monitors follow, and so they do when you log out.
+
+Settings of the client: name of the workstation (the computer name by default), start with
+Windows, keep the monitors on, and *locked*. On a locked workstation only an engineer gets
+*Close* and *Client settings* in the menu ☰. Without a server you get in with
+`ferrum-client.exe --setup`. Locking prevents mistakes; it does not protect against somebody
+with access to Windows itself.
+
+## Setting up the monitors
+
+Open *Workstations* (`/stations`, engineers) from the engineering screen. A PC appears there
+after its first login, with its monitors as they stand on the desk. Click a monitor:
+
+| Setting | Meaning |
+|---|---|
+| Use for Ferrum | off: the client leaves this monitor to Windows |
+| Layout | whole monitor, two side by side, two on top of each other, one large and two small, four |
+| Size | of texts and buttons: by resolution, or a fixed percentage |
+| Alarm line | on or off for this monitor |
+| Shows | per pane: a process display, the alarms, a (shared) trend or the live values |
+| Chosen displays open on | a click on a button or tab in this pane opens the display in another pane or on another monitor |
+| Tabs to other displays | off: the pane keeps its display |
+
+*Sound for unacknowledged alarms* plays on monitor 1 until the alarms up to that priority are
+acknowledged. After saving, the workstation follows within 15 seconds, without anybody there.
+Changes are in the audit trail.
+
+Monitors are numbered from left to right as they are placed in Windows (*Settings > System >
+Display*); monitors above each other from top to bottom. Without a set-up monitor 1 shows the
+start display, 2 the alarms and 3 the trend.
+
+## Resolutions
+
+- A process display always fits its pane and keeps its proportions; it is drawn as vectors, so
+  it stays sharp on 4K.
+- The rest of the screens is made for 1920 × 1080 (or upright 1080 × 1920). *By resolution*
+  makes texts and buttons larger or smaller for each pane, so they stay readable on a 4K
+  monitor at 100%.
+- Every monitor may have its own scale in Windows.
+- On an ultrawide monitor, two or three panes use the width better than one display.
+
+## Two servers
+
+The client tries every server every two seconds. When the current one does not answer for six
+seconds, or is the standby node for longer than twenty seconds, all monitors go to the other
+one. A login belongs to one server, so you log in again after that. The client does not go
+back by itself. If no server answers, every monitor says so instead of showing old values.
+
+## In a browser
+
+The same page works without the client, for example on Linux:
+`/station?station=NAME&screen=2`, with Edge or Chrome in kiosk mode. You then place the windows
+yourself, and sound needs one click first.
+
+## When something is wrong
+
+The client writes `%LOCALAPPDATA%\Ferrum\client.log`: monitors, chosen server, certificates and
+pages that did not load. The settings are in `%APPDATA%\Ferrum\client.json`.
+
+## Building
+
+`cargo build --release -p ferrum-client` on Windows, with
+`RUSTFLAGS="-C target-feature=+crt-static"` for one file without a separate C runtime.
+`apps/ferrum-client/tests/smoke.py` runs the result against test servers; CI does both.

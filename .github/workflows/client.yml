@@ -1,0 +1,35 @@
+name: Windows client
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/ferrum-client/**", ".github/workflows/client.yml"]
+  pull_request:
+    paths: ["apps/ferrum-client/**", ".github/workflows/client.yml"]
+
+env:
+  CARGO_TERM_COLOR: always
+  # One file without a separate C runtime to install.
+  RUSTFLAGS: -C target-feature=+crt-static
+
+jobs:
+  client:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --locked --release -p ferrum-client --all-targets -- -D warnings
+      - run: cargo test --locked --release -p ferrum-client
+      - run: cargo build --locked --release -p ferrum-client
+      - run: python apps/ferrum-client/tests/smoke.py target/release/ferrum-client.exe smoke
+        timeout-minutes: 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ferrum-client-windows
+          path: |
+            target/release/ferrum-client.exe
+            smoke/*.png
