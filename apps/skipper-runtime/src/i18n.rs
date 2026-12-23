@@ -360,6 +360,7 @@ mod tests {
                 "hmi-edit-shell.js",
                 include_str!("../web/hmi-edit-shell.js"),
             ),
+            ("hmi-edit-test.js", include_str!("../web/hmi-edit-test.js")),
             (
                 "hmi-faceplates-cm.js",
                 include_str!("../web/hmi-faceplates-cm.js"),

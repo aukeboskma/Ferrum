@@ -432,7 +432,7 @@ function draw() {
   const svg = $('#svg');
   if (!doc) { svg.textContent = ''; return; }
   const cd = canvasDoc();
-  view = H.renderDisplay(svg, cd, ctxEditor);
+  view = H.renderDisplay(svg, cd, window.hmiTestCtx?.() || ctxEditor); // test values: hmi-edit-test.js
   // Grid and overlay on top.
   const NS = H.NS;
   const ov = document.createElementNS(NS, 'g'); ov.id = 'overlay'; svg.appendChild(ov);
@@ -1773,6 +1773,7 @@ async function start() {
 I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
 <script src="/hmi/edit-shell.js"></script>
+<script src="/hmi/edit-test.js"></script>
 <script src="/hmi/template.js"></script>
 <script src="/ide/frame.js"></script>
 </body>

@@ -1239,6 +1239,18 @@
     },
     "tag_help": "For example Tank1.Temp or Tank1.Level.",
     "tagnames_of": "Tag names of {count} symbols",
+    "test": {
+      "badge": "Test mode – nothing is written",
+      "button": "Test",
+      "stop": "Stop testing",
+      "tab": "Test values",
+      "tip": "Draw the display as the operator sees it, with live values and/or your own test values",
+      "live": "Use live values",
+      "reset": "All back to live",
+      "live_value": "Live value",
+      "none": "This display reads no tags yet.",
+      "help": "Set a value to try the display: a valve on fault, a tank at 80 %. Empty = live value. Nothing goes to the PLC."
+    },
     "text_object_help": "With an object you can use {object} and {description} in the text.",
     "texts": "Texts",
     "thickness": "Thickness",

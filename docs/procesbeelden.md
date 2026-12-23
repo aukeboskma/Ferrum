@@ -176,6 +176,16 @@ De editor is ingedeeld zoals een klassieke SCADA-grafische editor:
 - `/hmi/edit?d=<naam>` opent direct een beeld; *Beelden bewerken* in het operatorbeeld
   opent het beeld dat je bekijkt.
 
+### Testwaarden
+
+**Testen** (naast *Voorbeeld*) tekent het beeld in de editor zoals de operator het ziet:
+animaties, kleuren, zichtbaarheid en formules werken, met een oranje rand en de melding
+*Testmodus*. Het tabblad *Testwaarden* rechts toont per object alle tags die het beeld
+leest, met de live waarde. Vul een waarde in (of kies aan/uit) om te zien wat het beeld
+doet bij een klep op storing of een tank op 80 %; leeg = de live waarde. Zonder *Live
+waarden gebruiken* tellen alleen je eigen waarden, zodat je zonder PLC test. Er gaat
+niets naar de PLC en de testwaarden worden niet opgeslagen.
+
 ### Xfers en de tank/lijn-matrix
 
 Een xfer is de koppeling tussen een tank en een lijn. De ingebouwde symbolen

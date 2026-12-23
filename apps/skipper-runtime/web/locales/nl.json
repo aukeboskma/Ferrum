@@ -1236,6 +1236,18 @@
     },
     "tag_help": "Bijvoorbeeld Tank1.Temp of Tank1.Niveau.",
     "tagnames_of": "Tagnamen van {count} symbolen",
+    "test": {
+      "badge": "Testmodus – er wordt niets geschreven",
+      "button": "Testen",
+      "stop": "Stoppen met testen",
+      "tab": "Testwaarden",
+      "tip": "Teken het beeld zoals de operator het ziet, met live waarden en/of eigen testwaarden",
+      "live": "Live waarden gebruiken",
+      "reset": "Alles terug naar live",
+      "live_value": "Live waarde",
+      "none": "Dit beeld leest nog geen tags.",
+      "help": "Vul een waarde in om het beeld te proberen: een klep op storing, een tank op 80 %. Leeg = live waarde. Er gaat niets naar de PLC."
+    },
     "text_object_help": "Met een object kun je {object} en {description} in de tekst gebruiken.",
     "texts": "Teksten",
     "thickness": "Dikte",
