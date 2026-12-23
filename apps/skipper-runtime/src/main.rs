@@ -813,6 +813,7 @@ async fn serve_api(s: Serve<'_>) -> Result<()> {
     users::spawn_refresh(state.clone());
     directory::spawn_refresh(state.clone());
     mail::spawn(state.clone());
+    monitor::alarms::spawn(state.clone());
     rights::spawn_refresh(state.clone());
     alarms::classes::spawn_refresh(state.clone());
     let (config, node) = (state.config.clone(), state.node.clone());

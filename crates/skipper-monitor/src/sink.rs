@@ -419,5 +419,10 @@ async fn purge(c: &Client, p: &Purge) -> Result<(), tokio_postgres::Error> {
         &[&p.node, &days(p.event_days)],
     )
     .await?;
+    c.execute(
+        "DELETE FROM mon_alarm_event WHERE node = $1 AND ts < now() - make_interval(days => $2)",
+        &[&p.node, &days(p.event_days)],
+    )
+    .await?;
     Ok(())
 }

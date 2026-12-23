@@ -54,29 +54,9 @@ impl Default for Retention {
     }
 }
 
-/// When the VM counts as degraded (warning) or in fault (critical).
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-pub struct Limits {
-    pub disk_warn_pct: f64,
-    pub disk_fault_pct: f64,
-    pub memory_warn_pct: f64,
-    pub cpu_warn_pct: f64,
-    /// How long CPU must stay above the limit before it counts, in seconds.
-    pub cpu_warn_after_s: u64,
-}
-
-impl Default for Limits {
-    fn default() -> Self {
-        Limits {
-            disk_warn_pct: 85.0,
-            disk_fault_pct: 95.0,
-            memory_warn_pct: 90.0,
-            cpu_warn_pct: 90.0,
-            cpu_warn_after_s: 120,
-        }
-    }
-}
+/// The limits of agent.toml count until the page *System* has saved its own, see
+/// [`crate::central`].
+pub use skipper_monitor::settings::Limits;
 
 impl Config {
     pub fn load(path: &Path) -> Result<Config> {

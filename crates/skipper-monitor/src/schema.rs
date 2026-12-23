@@ -6,9 +6,10 @@ use tokio_postgres::Client;
 use tracing::info;
 
 /// Ordered migrations. Never edit one that has shipped; add a new one.
-const MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    r#"
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
+        1,
+        r#"
     -- Latest report of the agent on each VM: machine figures and services.
     CREATE TABLE mon_node (
         node        text PRIMARY KEY,
@@ -68,7 +69,56 @@ const MIGRATIONS: &[(i32, &str)] = &[(
         WHERE fingerprint IS NOT NULL;
     COMMENT ON TABLE mon_event IS 'System events with their cause (skipper-monitor)';
     "#,
-)];
+    ),
+    (
+        2,
+        r#"
+    -- Limits and system alarms, set on the page System (skipper_monitor::settings).
+    CREATE TABLE mon_setting (
+        name       text PRIMARY KEY,
+        value      jsonb NOT NULL,
+        changed_at timestamptz NOT NULL DEFAULT now(),
+        changed_by text NOT NULL
+    );
+    -- Who evaluates the system alarms, and the last event looked at.
+    CREATE TABLE mon_lease (
+        name   text PRIMARY KEY,
+        holder text NOT NULL,
+        until  timestamptz NOT NULL,
+        cursor bigint NOT NULL DEFAULT 0
+    );
+    -- System alarms in the alarm list (skipper_monitor::alarms).
+    CREATE TABLE mon_alarm (
+        node       text NOT NULL,
+        what       text NOT NULL,
+        kind       text NOT NULL,
+        phase      text NOT NULL CHECK (phase IN ('active_unacked', 'active_acked', 'returned_unacked')),
+        priority   smallint NOT NULL,
+        message    text NOT NULL,
+        messages   jsonb NOT NULL DEFAULT '{}',
+        params     jsonb NOT NULL DEFAULT '{}',
+        raised_at  timestamptz NOT NULL,
+        changed_at timestamptz NOT NULL,
+        acked_by   text,
+        count      integer NOT NULL DEFAULT 1,
+        PRIMARY KEY (node, what)
+    );
+    CREATE TABLE mon_alarm_event (
+        id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        ts        timestamptz NOT NULL DEFAULT now(),
+        node      text NOT NULL,
+        what      text NOT NULL,
+        kind      text NOT NULL,
+        event     text NOT NULL CHECK (event IN ('raised', 'cleared', 'acked', 'normal')),
+        priority  smallint NOT NULL,
+        message   text NOT NULL,
+        user_name text
+    );
+    CREATE INDEX mon_alarm_event_ts ON mon_alarm_event (ts);
+    COMMENT ON TABLE mon_alarm IS 'System alarms in the alarm list; one runtime evaluates them (mon_lease)';
+    "#,
+    ),
+];
 
 /// Create or upgrade the schema. Safe to call at every start and from several
 /// processes at once.

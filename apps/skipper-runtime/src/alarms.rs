@@ -263,10 +263,31 @@ async fn carry_out(
         What::Shelve { .. } => ("shelve", c.by.clone()),
         What::Unshelve => ("unshelve", c.by.clone()),
     };
-    let (done, refused) = match st.live.screen.get() {
+    // System alarms are in the monitor database, the same for every server.
+    let (system, items) = crate::monitor::alarms::split(c.items);
+    let c = Change { items, ..c };
+    let what = c.what.clone();
+    let (mut done, mut refused) = match st.live.screen.get() {
+        _ if c.items.is_empty() => (Vec::new(), None),
         Some(s) => s.change_alarms(c).await,
         None => (change(&st.live, &c), None),
     };
+    match (&what, system.is_empty()) {
+        (_, true) => {}
+        (What::Ack, false) => match crate::monitor::alarms::ack(st, &system, &user).await {
+            Ok(t) => done.extend(t),
+            Err(e) => {
+                refused = Some(crate::link::Refusal {
+                    status: 503,
+                    error: e,
+                })
+            }
+        },
+        (_, false) => {
+            let error = "system alarms cannot be shelved".to_string();
+            refused = Some(crate::link::Refusal { status: 400, error });
+        }
+    }
     // Acknowledging an alarm that is over also makes it normal: one event is enough.
     let events: Vec<AuditEvent> = done
         .iter()

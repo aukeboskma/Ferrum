@@ -86,6 +86,7 @@
     </div>
     <div id="components"></div>
   </section>
+  <section id="sys-alarms"></section>
   <section>
     <h2 data-i18n="system.events">What happened, and why</h2>
     <div class="bar">
@@ -127,7 +128,7 @@ const span = s => s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.floor(s / 6
 const clean = p => Object.fromEntries(Object.entries(p || {}).map(([k, v]) => [k, v == null || v === '' ? '–' : v]));
 const txt = (key, params, fallback) => I18n.has(key) ? T(key, clean(params)) : fallback;
 
-let overview = null, selected = null, events = [], lastEventId = null;
+let overview = null, selected = new URLSearchParams(location.search).get('node'), events = [], lastEventId = null;
 
 /** A VM is "unknown" when its agent has not reported for three rounds. */
 function nodeState(n) {
@@ -273,6 +274,7 @@ $('#more').onclick = async () => {
 setInterval(() => { if (selected) drawTrends(); }, 60000);
 (async () => { await I18n.init(); $('#lang').appendChild(I18n.picker()); refresh(); })();
 </script>
+<script src="/system-alarms.js"></script>
 <script src="/alarm-line.js"></script>
 </body>
 </html>

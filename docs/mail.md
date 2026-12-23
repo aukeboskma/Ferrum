@@ -29,7 +29,7 @@ A rule says who gets which mails:
 | Only when it lasts | Not for an alarm that is over within so many minutes |
 | Only when nobody acknowledged it | For example: after 10 minutes, to the manager |
 | Also when it is over | A second mail when the alarm has gone |
-| Skipper itself | Connection with a PLC lost, another server took over, a script failed |
+| Skipper itself | Connection with a PLC lost, system alarms (VMs, services, limits; see [systeembewaking.md](systeembewaking.md)), another server took over, a script failed |
 | Days and hours | 17:00 to 07:00 goes through the night; the night belongs to the day it starts |
 | At most one mail per | What comes in between goes together in the next mail |
 

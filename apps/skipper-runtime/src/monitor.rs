@@ -24,6 +24,9 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
+pub mod alarms;
+mod limits;
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MonitorConfig {
@@ -745,6 +748,7 @@ pub fn routes() -> Router<St> {
         .route("/api/system/overview", get(overview))
         .route("/api/system/events", get(events))
         .route("/api/system/trend", get(trend))
+        .merge(limits::routes())
 }
 
 async fn page(State(st): State<St>, h: HeaderMap) -> Response {

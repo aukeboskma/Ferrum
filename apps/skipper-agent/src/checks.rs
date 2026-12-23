@@ -120,6 +120,11 @@ impl Levels {
         v.sort();
         v
     }
+
+    /// How bad each check is, for the system alarms; 0 is fine.
+    pub fn levels(&self) -> std::collections::BTreeMap<&str, u8> {
+        self.levels.iter().map(|(k, l)| (k.as_str(), *l)).collect()
+    }
 }
 
 pub fn severity(level: u8) -> Severity {

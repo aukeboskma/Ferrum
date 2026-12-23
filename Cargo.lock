@@ -3499,6 +3499,7 @@ dependencies = [
  "serde",
  "serde_json",
  "skipper-monitor",
+ "skipper-pg",
  "sysinfo",
  "tokio",
  "tokio-postgres",

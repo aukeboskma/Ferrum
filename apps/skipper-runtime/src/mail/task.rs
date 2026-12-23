@@ -237,16 +237,29 @@ impl Mailer {
         server: &Server,
         epoch: Option<u64>,
     ) {
-        let Some(list) = seen(&st.live, epoch) else {
+        let Some(mut list) = seen(&st.live, epoch) else {
             return;
         };
+        // One server mails the system alarms: the one that evaluates them.
+        if crate::monitor::alarms::leader() {
+            list.extend(crate::monitor::alarms::states().into_iter().map(|s| Seen {
+                key: (s.tag.clone(), s.alarm.clone()),
+                shelved: false,
+                phase: s.phase,
+                priority: s.priority,
+                message: s.message,
+                messages: s.message_i18n,
+                raised_at: s.raised_at,
+                changed_at: s.changed_at,
+            }));
+        }
         let now = Utc::now();
         let zone = server.zone();
         let places = st.live.alarm_feed.places();
         let tags = st.live.tags.read().ok();
         let known = |tag: &str| {
             let t = tags.as_ref().and_then(|t| t.get(tag));
-            t.is_some_and(|t| !t.alarms.is_empty())
+            t.is_some_and(|t| !t.alarms.is_empty()) || crate::monitor::alarms::is_system(tag)
         };
         let below = |tag: &str, object: &str| places.is_below(tag, object);
         let news = self.watch.step(now, zone, &set.rules, &list, known, below);
