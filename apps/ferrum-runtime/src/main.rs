@@ -37,12 +37,14 @@ mod io_import;
 mod live_stream;
 mod logfilter;
 mod mqtt;
+mod nodes;
 mod operate;
 mod parameter_sets;
 mod parameters;
 mod rights;
 mod scripts;
 mod session;
+mod simload;
 mod simplc;
 mod stations;
 mod steptext;
@@ -105,13 +107,44 @@ struct Plan {
     mqtt: Vec<mqtt::TopicSource>,
     /// Units with a batch binding and their context tags.
     batch: Vec<ferrum_model::runtime::BatchUnit>,
+    /// With several nodes: what the others do.
+    share: Option<nodes::Share>,
+    /// PLCs of this node that another node still reads: no driver for them yet.
+    withheld: Vec<String>,
+}
+
+impl Plan {
+    /// The drivers, scripts and logging of `other` would do exactly the same.
+    fn runs_the_same(&self, other: &Plan) -> bool {
+        self.drivers == other.drivers
+            && self.tags == other.tags
+            && self.historize == other.historize
+            && self.scripts == other.scripts
+            && self.mqtt == other.mqtt
+            && self.batch == other.batch
+            && self.share.is_some() == other.share.is_some()
+    }
 }
 
 async fn plan_from_db(store: &ConfigStore, node: &str, simulation: bool) -> Result<Plan> {
     let deployment = store.latest_deployment(node).await?;
     let model = store.deployed(node).await?;
-    let (drivers, tags) = ferrum_model::runtime::driver_configs(&model)?;
-    let scripts = ferrum_model::runtime::scripts(&model)?;
+    let (mut drivers, mut tags) = ferrum_model::runtime::driver_configs(&model)?;
+    let mut scripts = ferrum_model::runtime::scripts(&model)?;
+    let mut batch = ferrum_model::runtime::batch_units(&model)?;
+    // With several nodes on this configuration only the own part runs here. The objects of
+    // the others stay known, for the object tree and the displays.
+    let share = store.deployed_placement(node).await?.map(|p| {
+        nodes::Share::split(
+            &p,
+            node,
+            &model,
+            &mut drivers,
+            &mut tags,
+            &mut scripts,
+            &mut batch,
+        )
+    });
     let objects = model
         .instances
         .iter()
@@ -131,7 +164,6 @@ async fn plan_from_db(store: &ConfigStore, node: &str, simulation: bool) -> Resu
         })
         .collect();
     let mqtt = mqtt::from_model(&model, &tags)?;
-    let batch = ferrum_model::runtime::batch_units(&model)?;
     let historize: std::collections::HashMap<Arc<str>, Option<f64>> = tags
         .iter()
         .filter(|t| t.historize)
@@ -142,6 +174,7 @@ async fn plan_from_db(store: &ConfigStore, node: &str, simulation: bool) -> Resu
         model
             .instances
             .iter()
+            .filter(|i| share.as_ref().is_none_or(|s| s.objects.contains(&i.name)))
             .map(|i| (Kind::Instance, i.name.clone(), i.version.clone())),
     );
     running.extend(
@@ -186,6 +219,8 @@ async fn plan_from_db(store: &ConfigStore, node: &str, simulation: bool) -> Resu
         objects,
         mqtt,
         batch,
+        share,
+        withheld: Vec::new(),
     })
 }
 
@@ -213,6 +248,9 @@ async fn main() -> Result<()> {
         None => None,
     };
     let environments = environments::Environments::new(&cfg);
+    if let (Some((s, node, _)), false) = (&store, cli.check) {
+        s.register_node(node).await?;
+    }
     let mut plan = match &store {
         Some((s, node, _)) => plan_from_db(s, node, environments.simulation()).await?,
         None => {
@@ -253,6 +291,8 @@ async fn main() -> Result<()> {
                 objects: Vec::new(),
                 mqtt,
                 batch: Vec::new(),
+                share: None,
+                withheld: Vec::new(),
             }
         }
     };
@@ -321,13 +361,18 @@ async fn main() -> Result<()> {
     info!(plcs = plan.drivers.len(), tags = tag_count, deployment = ?plan.deployment, "ferrum-runtime starting");
 
     session::set_environment(environments.id());
-    let simulator = environments.simulation().then(simplc::Simulator::default);
     let live = api::Live::new(environments.simulation());
+    let simulator = environments
+        .simulation()
+        .then(|| simplc::Simulator::new(live.load.clone()));
     let _ = live.diagnostics.historian.set(historian.stats());
     storage::spawn_alarm_journal(
         &live,
         historian_conn.clone(),
         storage::open_spool(spool_dir, "alarms", cfg.storage.alarm_spool_max_mb),
+        store
+            .as_ref()
+            .map_or_else(|| "local".to_string(), |s| s.1.clone()),
     );
     alarms::feed::spawn(live.clone());
     // Redundancy: only the node holding the lease runs drivers.
@@ -346,8 +391,20 @@ async fn main() -> Result<()> {
     let mqtt = mqtt::Mqtt::new(cfg.mqtt.clone(), node_id, live.clone())?;
     let mut active = redundancy.is_none();
     let mut last_renew = tokio::time::Instant::now();
+    let node_name = store
+        .as_ref()
+        .map_or_else(|| "local".to_string(), |s| s.1.clone());
+    // Which PLCs another node still reads. A claim lasts a few polls, so that one slow answer
+    // of the database does not lose it.
+    let claim_ttl = Duration::from_secs(store.as_ref().map_or(10, |s| s.2.max(1)) * 4);
     let mut handles = if active {
-        storage::restore_alarms(&live, &historian_conn).await;
+        if let Some((s, node, _)) = &store {
+            let wait = Duration::from_secs(5);
+            plan.withheld = nodes::claim(s, node, &plan.drivers, claim_ttl, wait, &[]).await;
+        }
+        let scope =
+            nodes::AlarmScope::new(&node_name, plan.share.as_ref(), &plan.tags, &plan.withheld);
+        storage::restore_alarms(&live, &historian_conn, &scope).await;
         start(
             max_interval,
             &plan,
@@ -445,6 +502,9 @@ async fn main() -> Result<()> {
     let db_wait = redundancy
         .as_ref()
         .map_or(Duration::from_secs(5), |r| r.2 / 15);
+    // Quick, so that a PLC that moves here is without values for a moment only.
+    let mut waiting = tokio::time::interval(Duration::from_secs(1));
+    let mut renew_claims = false;
     let stop = shutdown_signal();
     tokio::pin!(stop);
     loop {
@@ -479,7 +539,9 @@ async fn main() -> Result<()> {
                         if !active {
                             info!(group = %group, node = %me, "lease acquired: becoming ACTIVE");
                             active = true;
-                            storage::restore_alarms(&live, &historian_conn).await;
+                            plan.withheld = nodes::claim(s, &node_name, &plan.drivers, claim_ttl, db_wait, &plan.withheld).await;
+                            let scope = nodes::AlarmScope::new(&node_name, plan.share.as_ref(), &plan.tags, &plan.withheld);
+                            storage::restore_alarms(&live, &historian_conn, &scope).await;
                             handles = start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await;
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             set_role(&live, true, true);
@@ -514,7 +576,28 @@ async fn main() -> Result<()> {
                     }
                 }
             }
+            _ = waiting.tick(), if active && (renew_claims || !plan.withheld.is_empty()) => {
+                let Some((s, node, _)) = &store else { continue };
+                renew_claims = false;
+                let now = nodes::claim(s, node, &plan.drivers, claim_ttl, db_wait, &plan.withheld).await;
+                if now != plan.withheld {
+                    info!(waiting_for = ?now, "PLCs of this node changed hands, restarting drivers");
+                    stop_scripts(&mut host).await;
+                    mqtt.stop(&mut publisher).await;
+                    for (_, d) in &handles {
+                        d.shutdown().await;
+                    }
+                    plan.withheld = now;
+                    let scope = nodes::AlarmScope::new(&node_name, plan.share.as_ref(), &plan.tags, &plan.withheld);
+                    storage::restore_alarms(&live, &historian_conn, &scope).await;
+                    handles = start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await;
+                    live.install(plan.tags.clone(), &handles, plan.deployment);
+                    host = start_scripts(&plan, &cfg.scripts, true, &live, &script_tx);
+                    publisher = mqtt.start(&plan.mqtt);
+                }
+            }
             _ = poll.tick(), if store.is_some() => {
+                renew_claims = true;
                 let Some((s, node, _)) = &store else { continue };
                 let latest = match tokio::time::timeout(db_wait, s.latest_deployment(node)).await {
                     Ok(r) => r.map_err(|e| e.to_string()),
@@ -522,6 +605,19 @@ async fn main() -> Result<()> {
                 };
                 match latest {
                     Ok(id) if id != plan.deployment => match plan_from_db(s, node, live.simulation).await {
+                        // Something for another node only: nothing to restart here.
+                        Ok(mut p) if p.share.is_some() && p.runs_the_same(&plan) => {
+                            info!(from = ?plan.deployment, to = ?p.deployment, "new deployment, nothing changes on this node");
+                            p.withheld = std::mem::take(&mut plan.withheld);
+                            plan = p;
+                            live.install(plan.tags.clone(), &handles, plan.deployment);
+                            if let Ok(mut o) = live.objects.write() {
+                                *o = plan.objects.clone();
+                            }
+                            if let Err(e) = s.report_running(node, &plan.running).await {
+                                warn!(error = %e, "could not report running objects");
+                            }
+                        }
                         Ok(p) => {
                             info!(from = ?plan.deployment, to = ?p.deployment, "new deployment, restarting drivers");
                             stop_scripts(&mut host).await;
@@ -529,7 +625,14 @@ async fn main() -> Result<()> {
                             for (_, d) in &handles {
                                 d.shutdown().await;
                             }
-                            plan = p;
+                            let before = std::mem::replace(&mut plan, p).withheld;
+                            nodes::hand_over(&live, plan.share.as_ref());
+                            if active {
+                                // Also lets go of the PLCs that moved to another node.
+                                plan.withheld = nodes::claim(s, node, &plan.drivers, claim_ttl, db_wait, &before).await;
+                                let scope = nodes::AlarmScope::new(&node_name, plan.share.as_ref(), &plan.tags, &plan.withheld);
+                                storage::restore_alarms(&live, &historian_conn, &scope).await;
+                            }
                             handles = if active { start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await } else { Vec::new() };
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
@@ -591,7 +694,11 @@ async fn start(
     // Batch context tags of all drivers go to one tracker; it stops with the drivers.
     let (batch_tx, batch_rx) = tokio::sync::mpsc::channel(1024);
     let batch_tx = (!plan.batch.is_empty()).then_some(batch_tx);
-    for dcfg in &plan.drivers {
+    for dcfg in plan
+        .drivers
+        .iter()
+        .filter(|d| !plan.withheld.contains(&d.name))
+    {
         let name = dcfg.name.clone();
         let dcfg = match simulator {
             None => dcfg.clone(),

@@ -26,7 +26,7 @@ class Rolling(unittest.TestCase):
 
     def status(self, vm):
         n = vm["address"]
-        return {"role": VMS[n], "name": n, "down": ["ferrum-runtime"] if n in self.broken else [], "holder": self.active}
+        return {"role": self.list["vms"][n]["role"], "name": n, "down": ["ferrum-runtime"] if n in self.broken else [], "holder": self.active}
 
     def remote(self, address, command, **_):
         self.assertEqual((address, command), (self.active, "ferrum-node release"))
@@ -67,10 +67,24 @@ class Rolling(unittest.TestCase):
         self.roll(interrupts=lambda name: False)
         self.assertNotIn("switch", self.log)
 
-    def test_one_pair_only(self):
-        self.list["vms"]["plc-2a"] = {"role": "plc", "address": "x"}
-        with self.assertRaisesRegex(fleet.Failed, "één paar"):
-            fleet.check_list(self.list)
+    def test_pairs_one_after_the_other(self):
+        self.list["vms"] |= {n: {"role": "plc", "address": n} for n in ("plc-2a", "plc-2b")}
+        self.actives = {"plc-1": "plc-1a", "plc-2": "plc-2b"}
+        own = self.status
+        fleet.status = lambda vm: own(vm) | {"holder": self.actives.get(vm["address"][:-1])}
+
+        def release(address, command, **_):
+            pair = address[:-1]
+            self.assertEqual(self.actives[pair], address)
+            self.actives[pair] = pair + ("b" if address.endswith("a") else "a")
+            self.log.append(f"switch {pair}")
+
+        fleet.remote = release
+        self.roll()
+        self.assertEqual(
+            self.log,
+            ["conf-1", "hist-1", "plc-1b", "switch plc-1", "plc-1a", "plc-2a", "switch plc-2", "plc-2b", "dwh-1"],
+        )
 
 
 if __name__ == "__main__":

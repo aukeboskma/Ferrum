@@ -33,6 +33,13 @@ kunt schrijven) bewegen langzaam, tellers lopen op, de rest blijft staan. Kleppe
 fases en transfers reageren op hun commando's, zie [operating.md](operating.md). Na een herstart
 begint het geheugen weer op nul.
 
+### Zware belasting
+
+Op `/simulation` (de link *Belasting* naast de naam van de omgeving) laat een engineer alle
+waarden van alle gesimuleerde PLC's bij elke scan veranderen, desgewenst met een alarmstorm.
+Zo zie je wat de server, de database en de schermen aankunnen. De belasting stopt vanzelf en zet
+de simulatie daarna terug zoals ze was. Zie [performance.md](performance.md).
+
 ## Techniek
 
 - De runtime die systemd start is de eerste omgeving. Een bestaande installatie wordt dat

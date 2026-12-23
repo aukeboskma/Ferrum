@@ -32,7 +32,7 @@ async fn journal_roundtrip() {
     )]);
     let mut t = e.on_sample(&tag, &Sample::good(Value::Bool(true), chrono::Utc::now()));
     t.extend(e.ack("P101.Storing", "Storing", "auke"));
-    journal::write(&mut c, &t).await.expect("write");
+    journal::write(&mut c, &t, "plc-1").await.expect("write");
     let rows = journal::query(&c, None, None, Some("P101.Storing"), 10)
         .await
         .expect("query");
@@ -43,8 +43,11 @@ async fn journal_roundtrip() {
     // The alarm is still active and acknowledged: a node taking over sees exactly that.
     let open = journal::open_alarms(&c).await.expect("open");
     assert_eq!(open.len(), 1);
-    assert_eq!(open[0].phase, ferrum_alarms::Phase::ActiveAcked);
-    assert_eq!(open[0].acked_by.as_deref(), Some("auke"));
+    assert_eq!(open[0].0.phase, ferrum_alarms::Phase::ActiveAcked);
+    assert_eq!(open[0].0.acked_by.as_deref(), Some("auke"));
+
+    assert_eq!(open[0].1.as_deref(), Some("plc-1"));
+    let open = open.into_iter().map(|a| a.0);
 
     // A fresh engine (the new active node) restores it and does not raise it again.
     let mut e2 = AlarmEngine::new();
@@ -65,22 +68,24 @@ async fn journal_roundtrip() {
     // Clearing it ends the alarm and removes it from alarm_current.
     let cleared = e2.on_sample(&tag, &Sample::good(Value::Bool(false), chrono::Utc::now()));
     assert_eq!(cleared.len(), 2);
-    journal::write(&mut c, &cleared).await.expect("write");
+    journal::write(&mut c, &cleared, "plc-1")
+        .await
+        .expect("write");
     assert!(journal::open_alarms(&c).await.expect("open").is_empty());
 
     // Shelving survives a restart, and the end of it removes the row.
     let until = chrono::Utc::now() + chrono::Duration::hours(1);
     let shelved = e2.shelve("P101.Storing", "Storing", "auke", "100% known_issue", until);
-    journal::write(&mut c, shelved.as_slice())
+    journal::write(&mut c, shelved.as_slice(), "plc-1")
         .await
         .expect("write");
     let shelves = journal::shelves(&c).await.expect("shelves");
     assert_eq!(shelves.len(), 1);
-    assert_eq!(shelves[0].reason, "100% known_issue");
+    assert_eq!(shelves[0].0.reason, "100% known_issue");
     let mut e3 = AlarmEngine::new();
-    assert_eq!(e3.restore_shelves(shelves), 1);
+    assert_eq!(e3.restore_shelves(shelves.into_iter().map(|s| s.0)), 1);
     let over = e3.expire_shelves(until);
-    journal::write(&mut c, &over).await.expect("write");
+    journal::write(&mut c, &over, "plc-1").await.expect("write");
     assert!(journal::shelves(&c).await.expect("shelves").is_empty());
 
     // Filters of the history; `%` and `_` are ordinary characters.

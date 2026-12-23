@@ -21,6 +21,7 @@ install -d "$ROOT"/{DEBIAN,usr/bin,usr/lib/systemd/system,usr/share/ferrum}
 for b in ferrum ferrum-runtime ferrum-s7 ferrum-dwh; do install -m 755 "target/release/$b" "$ROOT/usr/bin/"; done
 install -m 755 target/release/examples/units_demo_plc "$ROOT/usr/bin/ferrum-demo-plc"
 install -m 755 deploy/fleet/ferrum-node deploy/fleet/ferrum-fleet "$ROOT/usr/bin/"
+install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/ferrum/"
 install -m 644 deploy/fleet/prepare-template.sh "$ROOT/usr/share/ferrum/"
 install -m 644 deploy/examples/redundancy-test.json "$ROOT/usr/share/ferrum/"
 for u in ferrum-runtime.service ferrum-dwh.service ferrum-test-plc@.service; do

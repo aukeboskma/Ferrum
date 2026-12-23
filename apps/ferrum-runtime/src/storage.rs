@@ -165,7 +165,12 @@ impl Audit {
 }
 
 /// Store alarm transitions in the journal (historian database), with store-and-forward.
-pub fn spawn_alarm_journal(live: &Arc<api::Live>, conn: String, spool: Option<Arc<Mutex<Spool>>>) {
+pub fn spawn_alarm_journal(
+    live: &Arc<api::Live>,
+    conn: String,
+    spool: Option<Arc<Mutex<Spool>>>,
+    node: String,
+) {
     let mut rx = live.alarm_tx.subscribe();
     tokio::spawn(async move {
         let mut client: Option<tokio_postgres::Client> = None;
@@ -197,13 +202,13 @@ pub fn spawn_alarm_journal(live: &Arc<api::Live>, conn: String, spool: Option<Ar
             // Older transitions first.
             if waiting {
                 if let (Some(c), Some(sp)) = (client.as_mut(), &spool) {
-                    drain_journal(c, sp).await;
+                    drain_journal(c, sp, &node).await;
                 }
             }
             let Some(batch) = batch else { continue };
             let direct = !spool_waiting(&spool);
             let stored = match client.as_mut() {
-                Some(c) if direct => match ferrum_alarms::journal::write(c, &batch).await {
+                Some(c) if direct => match ferrum_alarms::journal::write(c, &batch, &node).await {
                     Ok(()) => true,
                     Err(e) => {
                         warn!(error = %e, "could not store alarm transitions");
@@ -238,7 +243,7 @@ pub async fn connect_journal(conn: &str) -> Option<tokio_postgres::Client> {
     }
 }
 
-async fn drain_journal(c: &mut tokio_postgres::Client, sp: &Arc<Mutex<Spool>>) {
+async fn drain_journal(c: &mut tokio_postgres::Client, sp: &Arc<Mutex<Spool>>, node: &str) {
     let mut forwarded = 0usize;
     loop {
         let peeked = match sp.lock() {
@@ -253,7 +258,7 @@ async fn drain_journal(c: &mut tokio_postgres::Client, sp: &Arc<Mutex<Spool>>) {
             }
         };
         if !items.is_empty() {
-            if let Err(e) = ferrum_alarms::journal::write(c, &items).await {
+            if let Err(e) = ferrum_alarms::journal::write(c, &items, node).await {
                 warn!(error = %e, "could not forward spooled alarm transitions");
                 return;
             }
@@ -277,13 +282,17 @@ async fn drain_journal(c: &mut tokio_postgres::Client, sp: &Arc<Mutex<Spool>>) {
 /// Take over the alarm list from the journal before the drivers start, so
 /// alarms that are still active are not raised again and keep their
 /// acknowledgement. Best effort: without the database the list starts empty.
-pub async fn restore_alarms(live: &api::Live, conn: &str) {
+pub async fn restore_alarms(live: &api::Live, conn: &str, scope: &crate::nodes::AlarmScope<'_>) {
     let Some(c) = connect_journal(conn).await else {
         warn!("alarm list not restored: journal database unavailable");
         return;
     };
     match ferrum_alarms::journal::open_alarms(&c).await {
         Ok(states) => {
+            let states = states
+                .into_iter()
+                .filter(|(s, node)| scope.takes(&s.tag, node.as_deref()))
+                .map(|(s, _)| s);
             let n = live
                 .alarms
                 .lock()
@@ -295,6 +304,10 @@ pub async fn restore_alarms(live: &api::Live, conn: &str) {
     }
     match ferrum_alarms::journal::shelves(&c).await {
         Ok(shelves) => {
+            let shelves = shelves
+                .into_iter()
+                .filter(|(s, node)| scope.takes(&s.tag, node.as_deref()))
+                .map(|(s, _)| s);
             if let Ok(mut e) = live.alarms.lock() {
                 e.restore_shelves(shelves);
             }

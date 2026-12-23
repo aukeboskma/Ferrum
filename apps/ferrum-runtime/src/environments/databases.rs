@@ -15,11 +15,15 @@ const NOT_COPIED: &[&str] = &[
     "app_user",
     "deployment",
     "deployment_object",
+    "deployment_placement",
+    "device_node",
     "ferrum_schema",
     // Copied together with the accounts, see `fill`.
     "operate_function",
     "operate_right",
+    "runtime_device",
     "runtime_lease",
+    "runtime_node",
     "runtime_object",
 ];
 

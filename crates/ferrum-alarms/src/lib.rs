@@ -185,6 +185,14 @@ impl AlarmEngine {
         n
     }
 
+    /// Forget the alarms of tags that another node evaluates from now on. Without
+    /// transitions: the alarms are not over, the other node takes them over.
+    pub fn hand_over(&mut self, moved: impl Fn(&str) -> bool) {
+        self.epoch += 1;
+        self.states.retain(|(tag, _), _| !moved(tag));
+        self.shelves.retain(|(tag, _), _| !moved(tag));
+    }
+
     /// Forget the alarm list (a node that becomes standby no longer evaluates alarms).
     pub fn clear_states(&mut self) {
         self.epoch += 1;

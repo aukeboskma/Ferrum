@@ -551,8 +551,11 @@ function renderObjects() {
   const list = [...objects.values()].sort((a, b) => a.name.localeCompare(b.name, 'nl', { numeric: true }));
   if (!list.length) box.append(h('p', { class: 'hint' }, T('hmie.no_objects')));
   let n = 0;
+  // One pass over the tags; looking through all of them for each object takes minutes.
+  const own = new Map(list.map(o => [o.name, []]));
+  for (const t of tags.values()) for (let i = t.name.indexOf('.'); i > 0; i = t.name.indexOf('.', i + 1)) own.get(t.name.slice(0, i))?.push(t);
   for (const o of list) {
-    const attrs = [...tags.values()].filter(t => t.name.startsWith(o.name + '.'));
+    const attrs = own.get(o.name);
     const hit = !f || o.name.toLowerCase().includes(f) || (o.description || '').toLowerCase().includes(f) || attrs.some(t => t.name.toLowerCase().includes(f));
     if (!hit || n++ > 400) continue;
     const open = !!f && attrs.some(t => t.name.toLowerCase().includes(f));
@@ -989,8 +992,10 @@ function field(target, [key, label, type, extra], onChange, help) {
 function datalists() {
   let dl = $('#dl-obj');
   if (!dl) { document.body.append(h('datalist', { id: 'dl-obj' }), h('datalist', { id: 'dl-tag' }), h('datalist', { id: 'dl-disp' })); }
-  $('#dl-obj').replaceChildren(...[...objects.keys()].map(n => h('option', { value: n })));
-  $('#dl-tag').replaceChildren(...[...tags.keys()].map(n => h('option', { value: n })));
+  // As one fragment: a plant has more tags than a call can have arguments.
+  const options = names => { const f = document.createDocumentFragment(); for (const n of names) f.append(h('option', { value: n })); return f; };
+  $('#dl-obj').replaceChildren(options(objects.keys()));
+  $('#dl-tag').replaceChildren(options(tags.keys()));
   $('#dl-disp').replaceChildren(...docs.filter(d => d.kind === 'display').map(d => h('option', { value: d.name })));
 }
 function attrList(obj) {

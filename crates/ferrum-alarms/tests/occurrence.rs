@@ -63,7 +63,7 @@ async fn events_of_one_alarm_belong_together() {
     let mut t = set(&mut e, true, 0);
     t.extend(e.ack(TAG, "Fault", "anna"));
     t.extend(set(&mut e, false, 60));
-    journal::write(&mut c, &t).await.expect("write");
+    journal::write(&mut c, &t, "plc-1").await.expect("write");
     let l = rows(&c).await;
     assert_eq!(l.len(), 1);
     assert_eq!(l[0].cleared_at, Some(at(60)));
@@ -77,12 +77,12 @@ async fn events_of_one_alarm_belong_together() {
     for s in [100, 200, 300] {
         let mut t = set(&mut e, true, s);
         t.extend(set(&mut e, false, s + 10));
-        journal::write(&mut c, &t).await.expect("write");
+        journal::write(&mut c, &t, "plc-1").await.expect("write");
     }
     assert_eq!(e.list()[0].count, 3);
     let open = journal::open_alarms(&c).await.expect("open");
-    assert_eq!(open[0].count, 3, "also after a restart");
-    journal::write(&mut c, &e.ack(TAG, "Fault", "bert"))
+    assert_eq!(open[0].0.count, 3, "also after a restart");
+    journal::write(&mut c, &e.ack(TAG, "Fault", "bert"), "plc-1")
         .await
         .expect("write");
     let l = rows(&c).await;
@@ -96,13 +96,13 @@ async fn events_of_one_alarm_belong_together() {
     assert_eq!(names(ev), ["raised", "cleared", "acked"]);
 
     // A node takes over without the alarm list: the alarm keeps its number.
-    journal::write(&mut c, &set(&mut e, true, 400))
+    journal::write(&mut c, &set(&mut e, true, 400), "plc-1")
         .await
         .expect("write");
     let mut other = engine();
     let mut t = set(&mut other, true, 403);
     t.extend(set(&mut other, false, 410));
-    journal::write(&mut c, &t).await.expect("write");
+    journal::write(&mut c, &t, "plc-1").await.expect("write");
     let l = rows(&c).await;
     assert_eq!(l.len(), 5);
     assert_eq!((l[4].raised_at, l[4].cleared_at), (at(400), Some(at(410))));
@@ -122,6 +122,37 @@ async fn events_of_one_alarm_belong_together() {
         ..Default::default()
     };
     assert_eq!(occurrence::list(&c, &f).await.expect("list").len(), 1);
+}
+
+/// The PLC moves to another server pair: the alarm goes on there, with its numbers.
+#[tokio::test]
+async fn numbers_survive_a_move_to_another_pair() {
+    let Some(mut c) = database("occ_move").await else {
+        return;
+    };
+    let mut one = engine();
+    let mut t = set(&mut one, true, 0);
+    t.extend(set(&mut one, false, 10));
+    t.extend(set(&mut one, true, 20));
+    journal::write(&mut c, &t, "plc-1").await.expect("write");
+    one.hand_over(|tag| tag == TAG);
+    assert!(one.list().is_empty());
+
+    let open = journal::open_alarms(&c).await.expect("open");
+    assert_eq!(open[0].1.as_deref(), Some("plc-1"));
+    let mut two = engine();
+    assert_eq!(two.restore(open.into_iter().map(|a| a.0)), 1);
+    let mut t = set(&mut two, true, 25); // still active: not raised again
+    assert!(t.is_empty());
+    t.extend(set(&mut two, false, 30));
+    t.extend(set(&mut two, true, 40));
+    assert_eq!(two.list()[0].count, 3);
+    t.extend(two.ack(TAG, "Fault", "anna"));
+    journal::write(&mut c, &t, "plc-2").await.expect("write");
+    let l = rows(&c).await;
+    assert_eq!(l.len(), 3);
+    assert!(l.iter().all(|o| o.acked_by.as_deref() == Some("anna")));
+    assert!(l[1].ended_at.is_some() && l[2].ended_at.is_none());
 }
 
 #[tokio::test]

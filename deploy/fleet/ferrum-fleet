@@ -94,10 +94,6 @@ def check_list(fleet):
         raise Failed("er is nog geen historian; voeg een VM toe met de rol hist")
     if by_role(fleet, "plc") and not by_role(fleet, "db", "conf"):
         raise Failed("er is nog geen configuratiedatabase; voeg een VM toe met de rol conf")
-    if len({pair_of(n) for n in by_role(fleet, "plc")}) > 1:
-        raise Failed(
-            "er kan nog maar één paar PLC-servers zijn: elk paar zou nu alle PLC's lezen en alles dubbel loggen"
-        )
     return vms
 
 

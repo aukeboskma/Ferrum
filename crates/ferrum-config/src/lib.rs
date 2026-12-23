@@ -14,6 +14,7 @@
 //! change bumps every instance whose tags change because of it.
 
 pub mod io;
+pub mod nodes;
 mod reconnect;
 mod recreate;
 
@@ -556,6 +557,8 @@ impl ConfigStore {
     }
 
     /// Deploy the configured model to `node`. With `dry_run` only the plan is returned.
+    /// A node in the list of [`nodes`] shares the PLCs with the others there: then all of
+    /// them get the same deployment at once, and each runs its own part of it.
     pub async fn deploy(
         &self,
         node: &str,
@@ -566,30 +569,55 @@ impl ConfigStore {
         let deployed = self.deployed(node).await?;
         let configured = self.configured().await?;
         let p = plan(&deployed, &configured).map_err(ConfigError::Invalid)?;
-        if dry_run
-            || (p.is_empty()
-                && deployed.devices == configured.devices
-                && deployed.templates == configured.templates)
-        {
+        if dry_run {
+            return Ok(p);
+        }
+        let nodes = self.nodes().await?;
+        let placement = match nodes.iter().any(|n| n.name == node) {
+            true => self.placement().await?,
+            false => None,
+        };
+        let mut targets = vec![(node.to_string(), p.clone())];
+        let mut changed = !same(&deployed, &configured, &p)
+            || (placement.is_some() && placement != self.deployed_placement(node).await?);
+        if placement.is_some() {
+            for n in nodes.iter().filter(|n| n.name != node) {
+                let deployed = self.deployed(&n.name).await?;
+                let p = plan(&deployed, &configured).map_err(ConfigError::Invalid)?;
+                changed |= !same(&deployed, &configured, &p)
+                    || placement != self.deployed_placement(&n.name).await?;
+                targets.push((n.name.clone(), p));
+            }
+        }
+        if !changed {
             return Ok(p);
         }
         let mut c = self.client.lock().await;
         let tx = c.transaction().await?;
-        let id: i64 = tx
-            .query_one(
-                "INSERT INTO deployment (node, deployed_by, comment, plan) VALUES ($1, $2, $3, $4) RETURNING id",
-                &[&node, &user, &comment, &json(&p)],
+        for (node, p) in &targets {
+            let id: i64 = tx
+                .query_one(
+                    "INSERT INTO deployment (node, deployed_by, comment, plan) VALUES ($1, $2, $3, $4) RETURNING id",
+                    &[node, &user, &comment, &json(p)],
+                )
+                .await?
+                .get(0);
+            tx.execute(
+                "INSERT INTO deployment_object (deployment_id, kind, name, version)
+                 SELECT $1, kind, name, version FROM object_current",
+                &[&id],
             )
-            .await?
-            .get(0);
-        tx.execute(
-            "INSERT INTO deployment_object (deployment_id, kind, name, version)
-             SELECT $1, kind, name, version FROM object_current",
-            &[&id],
-        )
-        .await?;
+            .await?;
+            if let Some(pl) = &placement {
+                tx.execute(
+                    "INSERT INTO deployment_placement (deployment_id, placement) VALUES ($1, $2)",
+                    &[&id, &json(pl)],
+                )
+                .await?;
+            }
+            info!(node, id, steps = p.steps.len(), "deployed");
+        }
         tx.commit().await?;
-        info!(node, id, steps = p.steps.len(), "deployed");
         Ok(p)
     }
 
@@ -747,6 +775,13 @@ impl ConfigStore {
     }
 }
 
+/// Nothing to deploy: also no change that the plan does not list.
+fn same(deployed: &Model, configured: &Model, p: &DeployPlan) -> bool {
+    p.is_empty()
+        && deployed.devices == configured.devices
+        && deployed.templates == configured.templates
+}
+
 fn plan_from_json(j: Json) -> Result<DeployPlan, ConfigError> {
     serde_json::from_value(j).map_err(|e| ConfigError::Corrupt(e.to_string()))
 }
@@ -813,5 +848,6 @@ async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
     }
     priorities::migrate(&tx).await?;
     io::migrate(&tx).await?;
+    nodes::migrate(&tx).await?;
     tx.commit().await
 }

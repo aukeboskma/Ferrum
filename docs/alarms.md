@@ -15,8 +15,9 @@ seconds. The marks on symbols show the number of the class, 1 being the most urg
 
 Earlier versions had the priorities 1 to 4. They became 100, 300, 600 and 900: the first
 start converts the model and the alarm history once. An import file in which no alarm has a
-priority above 4 is converted while it is imported. With a server pair, update both servers
-before the next deploy: the old version cannot read priorities above 255.
+priority above 4 is converted while it is imported. With more than one
+server, update all of them, also those of other pairs, before the next deploy: the old version
+cannot read priorities above 255 and still writes the old numbers.
 
 ## Alarm line
 
@@ -95,7 +96,7 @@ SELECT tag, message, raised_at, acked_at, acked_by, cleared_at, active_for, unac
 |-------------------------------------------------|-----------------------------------------------|
 | Acknowledged after it was gone                  | Same number; `ended_at` is the acknowledgement |
 | Comes in again before anyone acknowledged it    | A new number each time. One acknowledgement fills `acked_at` and `acked_by` of all of them; `ack_event` points at it |
-| Restart or takeover while it is active          | Same number                                   |
+| Restart, takeover, or a PLC that moves to another pair while it is active | Same number |
 | Removed from the model while active             | `ended_at` is filled, `cleared_at` stays empty |
 
 `alarm_event.occurrence` holds the number of each event. The table `alarm_event` is otherwise

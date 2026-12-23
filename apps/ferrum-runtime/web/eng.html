@@ -683,7 +683,8 @@ async function renderDeploy() {
   let plan, deps;
   try { [plan, deps] = await Promise.all([api(`/api/eng/plan?node=${encodeURIComponent(S.node)}`), api(`/api/eng/deployments?node=${encodeURIComponent(S.node)}`)]); }
   catch (e) { body.innerHTML = `<p class="err" style="white-space:pre-wrap">${esc(e.message)}</p>`; return; }
-  const p = plan.plan;
+  const p = plan.plan, target = plan.nodes.join(', ');
+  $('#dep-node').textContent = target;
   const step = s => ({
     add: `<td><span class="pill new">${T('eng.op.add')}</span></td><td>${esc(s.instance)}</td><td>v${esc(s.version)}</td><td>${esc(T('eng.op_tags', { count: s.tags }))}</td>`,
     change: `<td><span class="pill chg">${T('eng.op.change')}</span></td><td>${esc(s.instance)}</td><td>v${esc(s.from)} → v${esc(s.to)}</td><td>${esc((s.details || []).join('; '))}</td>`,
@@ -704,7 +705,7 @@ async function renderDeploy() {
     <h3>${T('eng.last_deploys')}</h3>
     ${deps.length ? `<table><thead><tr><th>#</th><th>${T('eng.col.when')}</th><th>${T('eng.col.by')}</th><th>${T('eng.col.steps')}</th></tr></thead><tbody>${deps.map(d => `<tr><td>${d.id}</td><td>${I18n.dateTime(d.deployed_at)}</td><td>${esc(d.deployed_by)}</td><td>${d.plan.steps.length}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">${T('eng.never_deployed')}</p>`}`;
   $('#dep-go').onclick = async () => {
-    if (!confirm(T('eng.deploy_confirm', { node: S.node }))) return;
+    if (!confirm(T('eng.deploy_confirm', { node: target }))) return;
     $('#dep-go').disabled = true;
     try { const r = await post('/api/eng/deploy', { node: S.node, comment: $('#dep-comment').value }); toast(r.deployment ? T('eng.deploy_done', { id: String(r.deployment) }) : T('eng.deploy_nothing')); await load(); }
     catch (e) { $('#dep-msg').innerHTML = `<span class="err">${esc(e.message)}</span>`; $('#dep-go').disabled = false; }

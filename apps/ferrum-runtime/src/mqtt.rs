@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use tracing::{error, info};
 
 /// A tag that goes to MQTT (published, or only for its alarms).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TopicSource {
     pub tag: Arc<str>,
     /// Topic levels below the prefix: the ISA-95 path of the instance plus the attribute.
