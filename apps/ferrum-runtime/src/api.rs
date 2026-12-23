@@ -410,6 +410,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::operate::routes())
         .merge(crate::parameter_sets::routes())
         .merge(crate::parameters::routes())
+        .merge(crate::recipes::routes())
         .merge(crate::rights::routes())
         .merge(crate::screenshots::routes())
         .merge(crate::session::routes())

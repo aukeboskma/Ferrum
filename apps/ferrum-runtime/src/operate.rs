@@ -123,6 +123,17 @@ fn password(st: &ApiState, user: &str, password: &str) -> Result<Role, Refused> 
     }
 }
 
+/// The same check for other screens that ask for a password as a signature.
+pub(crate) async fn signature(
+    st: &ApiState,
+    user: &str,
+    pw: &str,
+) -> Result<(), (StatusCode, String)> {
+    password(st, user, pw)
+        .map(|_| ())
+        .map_err(|Refused(status, msg, _)| (status, msg))
+}
+
 /// Whether the confirmation `level` was given. Returns the second person, if any.
 fn confirmed(
     st: &ApiState,
