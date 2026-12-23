@@ -169,6 +169,10 @@ def apply_database(s):
     if write(listen, f"# {MARK}\nlisten_addresses = '*'\n", 0o644):
         run("systemctl", "restart", "postgresql")
     run("systemctl", "enable", "-q", "postgresql")
+    try:
+        run("bash", "/usr/share/ferrum/tune-postgres.sh", stdout=sys.stderr)
+    except Failed:
+        print("PostgreSQL keeps its own settings: storing many values is slower", file=sys.stderr)
 
 
 # --- Ferrum ------------------------------------------------------------------

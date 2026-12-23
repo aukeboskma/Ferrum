@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
+use tokio::task::JoinSet;
 use tokio_postgres::binary_copy::BinaryCopyInWriter;
 use tokio_postgres::types::Type;
 use tokio_postgres::Client;
@@ -38,6 +39,9 @@ pub struct HistorianConfig {
     /// is written counts as late: its time range is recorded in
     /// `backfill_range` so that consumers (the data warehouse) recompute it.
     pub late_after: Duration,
+    /// Batches written at the same time, each over its own connection: the database uses
+    /// one core per connection. More than one is only opened when a batch has to wait.
+    pub writers: usize,
 }
 
 impl HistorianConfig {
@@ -51,6 +55,7 @@ impl HistorianConfig {
             spool: SpoolConfig::default(),
             drain_batches_per_flush: 10,
             late_after: Duration::from_secs(300),
+            writers: std::thread::available_parallelism().map_or(1, |n| n.get().min(4)),
         }
     }
 }
@@ -58,6 +63,8 @@ impl HistorianConfig {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct HistorianStats {
     pub connected: bool,
+    /// Open database connections for writing.
+    pub writers: usize,
     pub timescale: bool,
     pub written: u64,
     pub buffered: usize,
@@ -140,11 +147,27 @@ impl Historian {
     }
 }
 
+/// A connection and the tag ids it has looked up.
+struct Writer {
+    client: Client,
+    ids: HashMap<Arc<str>, i32>,
+}
+
+/// A batch that was written, or came back.
+struct Done {
+    writer: Writer,
+    batch: Vec<Record>,
+    /// Number of late samples.
+    result: Result<u64, tokio_postgres::Error>,
+}
+
 struct State {
     cfg: HistorianConfig,
     buf: VecDeque<Record>,
-    ids: HashMap<Arc<str>, i32>,
-    client: Option<Client>,
+    /// Connections that are not writing.
+    idle: Vec<Writer>,
+    /// One task per batch that is being written, so the runtime spreads them over the cores.
+    busy: JoinSet<Done>,
     stats: HistorianStats,
     st_tx: watch::Sender<HistorianStats>,
     retry_at: tokio::time::Instant,
@@ -170,8 +193,8 @@ async fn run(
         cfg,
         spool,
         buf: VecDeque::new(),
-        ids: HashMap::new(),
-        client: None,
+        idle: Vec::new(),
+        busy: JoinSet::new(),
         stats: HistorianStats::default(),
         st_tx,
         retry_at: tokio::time::Instant::now(),
@@ -184,9 +207,7 @@ async fn run(
             m = rx.recv() => match m {
                 Some(Msg::Records(v)) => {
                     st.push(v);
-                    if st.buf.len() >= st.cfg.batch_size {
-                        st.flush().await;
-                    }
+                    st.dispatch(st.cfg.batch_size).await;
                 }
                 Some(Msg::Flush(done)) => {
                     st.flush().await;
@@ -200,7 +221,15 @@ async fn run(
                     return;
                 }
             },
-            _ = tick.tick() => st.flush().await,
+            Some(done) = st.busy.join_next() => {
+                st.finish(done);
+                st.dispatch(st.cfg.batch_size).await;
+            }
+            _ = tick.tick() => {
+                st.dispatch(1).await;
+                st.drain_spool().await;
+                st.publish();
+            }
         }
     }
 }
@@ -268,81 +297,142 @@ impl State {
         self.spill(n);
     }
 
-    async fn ensure_client(&mut self) -> bool {
-        if self.client.as_ref().is_some_and(|c| !c.is_closed()) {
-            return true;
+    /// A connection to write a batch of samples; `None` when all are in use, or when the
+    /// database is away.
+    async fn writer(&mut self) -> Option<Writer> {
+        while let Some(w) = self.idle.pop() {
+            if !w.client.is_closed() {
+                return Some(w);
+            }
         }
-        self.client = None;
-        self.stats.connected = false;
+        if self.busy.len() >= self.cfg.writers.max(1) {
+            return None;
+        }
         if tokio::time::Instant::now() < self.retry_at {
-            return false;
+            return None;
         }
-        match crate::connect(&self.cfg.conn).await {
-            Ok(mut c) => match schema::migrate(&mut c).await {
+        let first = self.busy.is_empty();
+        if first {
+            self.stats.connected = false;
+        }
+        let mut client = match crate::connect(&self.cfg.conn).await {
+            Ok(c) => c,
+            Err(e) => {
+                self.fail(format!("connect failed: {e}"));
+                return None;
+            }
+        };
+        if first {
+            match schema::migrate(&mut client).await {
                 Ok(storage) => {
                     info!(?storage, "historian connected");
-                    self.stats.connected = true;
                     self.stats.timescale = storage == schema::Storage::Timescale;
-                    self.stats.last_error = None;
-                    self.backoff = Duration::from_millis(500);
-                    self.ids.clear();
-                    self.client = Some(c);
-                    true
                 }
-                Err(e) => self.fail(format!("migration failed: {e}")),
-            },
-            Err(e) => self.fail(format!("connect failed: {e}")),
+                Err(e) => {
+                    self.fail(format!("migration failed: {e}"));
+                    return None;
+                }
+            }
         }
+        self.stats.connected = true;
+        self.stats.last_error = None;
+        self.backoff = Duration::from_millis(500);
+        Some(Writer {
+            client,
+            ids: HashMap::new(),
+        })
     }
 
-    fn fail(&mut self, msg: String) -> bool {
+    fn fail(&mut self, msg: String) {
         warn!(error = %msg, "historian database unavailable");
         self.stats.last_error = Some(msg);
         self.retry_at = tokio::time::Instant::now() + self.backoff;
         self.backoff = (self.backoff * 2).min(Duration::from_secs(30));
         self.publish();
-        false
     }
 
-    async fn flush(&mut self) {
-        let spool_waiting = self.spool.as_ref().is_some_and(|s| !s.is_empty());
-        if self.buf.is_empty() && !spool_waiting {
-            self.publish();
-            return;
-        }
-        if !self.ensure_client().await {
-            self.spill_all();
-            self.publish();
-            return;
-        }
-        while !self.buf.is_empty() {
-            let n = self.buf.len().min(self.cfg.batch_size.max(1));
-            let batch: Vec<Record> = self.buf.drain(..n).collect();
-            match self.write(&batch).await {
-                Ok(()) => {
-                    self.stats.written += n as u64;
-                    self.stats.flushes += 1;
-                    self.stats.buffered = self.buf.len();
-                    debug!(rows = n, "historian flush");
-                }
-                Err(e) => {
-                    for r in batch.into_iter().rev() {
-                        self.buf.push_front(r);
-                    }
-                    self.stats.buffered = self.buf.len();
-                    self.lost_connection(e);
-                    return;
-                }
+    /// Hand out batches to connections that are free, while at least `min` samples wait.
+    /// Without a database the samples go to the spool.
+    async fn dispatch(&mut self, min: usize) {
+        let size = self.cfg.batch_size.max(1);
+        while self.buf.len() >= min.max(1) {
+            // A connection that will be free soon is good enough for less than a batch.
+            if self.idle.is_empty() && !self.busy.is_empty() && self.buf.len() < size {
+                break;
             }
+            let Some(mut writer) = self.writer().await else {
+                if self.busy.is_empty() {
+                    self.spill_all();
+                    self.publish();
+                }
+                break;
+            };
+            let n = self.buf.len().min(size);
+            let batch: Vec<Record> = self.buf.drain(..n).collect();
+            let late_after = self.cfg.late_after;
+            self.busy.spawn(async move {
+                let result = writer.write(&batch, late_after).await;
+                Done {
+                    writer,
+                    batch,
+                    result,
+                }
+            });
         }
-        if spool_waiting {
-            self.drain_spool().await;
+        self.count();
+    }
+
+    /// Take back a connection and the outcome of its batch.
+    fn finish(&mut self, done: Result<Done, tokio::task::JoinError>) {
+        match done {
+            Ok(Done {
+                writer,
+                batch,
+                result: Ok(late),
+            }) => {
+                self.stats.written += batch.len() as u64;
+                self.stats.late += late;
+                self.stats.flushes += 1;
+                self.idle.push(writer);
+                debug!(rows = batch.len(), "historian flush");
+            }
+            Ok(Done {
+                batch,
+                result: Err(e),
+                ..
+            }) => {
+                for r in batch.into_iter().rev() {
+                    self.buf.push_front(r);
+                }
+                self.lost_connection(&e);
+            }
+            Err(e) => warn!(error = %e, "historian write ended unexpectedly; its samples are lost"),
         }
+        self.count();
         self.publish();
     }
 
-    fn lost_connection(&mut self, e: tokio_postgres::Error) {
-        self.client = None;
+    fn count(&mut self) {
+        self.stats.buffered = self.buf.len();
+        self.stats.writers = self.idle.len() + self.busy.len();
+    }
+
+    /// Write everything that waits; returns when that is done, or when it cannot be done now.
+    async fn flush(&mut self) {
+        loop {
+            self.dispatch(1).await;
+            let Some(done) = self.busy.join_next().await else {
+                break;
+            };
+            self.finish(done);
+        }
+        self.drain_spool().await;
+        self.publish();
+    }
+
+    fn lost_connection(&mut self, e: &tokio_postgres::Error) {
+        // The others are most likely gone as well; the next attempt waits for the back-off.
+        self.idle.clear();
         self.stats.connected = false;
         self.fail(format!("write failed: {e}"));
         self.spill_all();
@@ -351,16 +441,32 @@ impl State {
 
     /// Forward spooled samples, oldest first, a limited number of batches per call.
     async fn drain_spool(&mut self) {
+        // Live samples first.
+        if self.buf.len() >= self.cfg.batch_size || self.spool.as_ref().is_none_or(Spool::is_empty)
+        {
+            return;
+        }
+        let Some(mut writer) = self.writer().await else {
+            return;
+        };
+        if self.drain_with(&mut writer).await {
+            self.idle.push(writer);
+        }
+        self.count();
+    }
+
+    /// False when the connection cannot be used again.
+    async fn drain_with(&mut self, writer: &mut Writer) -> bool {
         let mut moved = 0usize;
         for _ in 0..self.cfg.drain_batches_per_flush.max(1) {
             let Some(sp) = self.spool.as_mut() else {
-                return;
+                return true;
             };
             let (items, pos) = match sp.peek::<Spooled>(self.cfg.batch_size.max(1)) {
                 Ok(v) => v,
                 Err(e) => {
                     warn!(error = %e, "could not read historian spool");
-                    return;
+                    return true;
                 }
             };
             let batch: Vec<Record> = items
@@ -372,23 +478,24 @@ impl State {
                 .collect();
             let n = batch.len();
             if n > 0 {
-                if let Err(e) = self.write(&batch).await {
-                    // Nothing committed: the spool keeps them.
-                    self.client = None;
-                    self.stats.connected = false;
-                    self.fail(format!("write failed: {e}"));
-                    return;
+                match writer.write(&batch, self.cfg.late_after).await {
+                    Ok(late) => self.stats.late += late,
+                    Err(e) => {
+                        // Nothing committed: the spool keeps them.
+                        self.lost_connection(&e);
+                        return false;
+                    }
                 }
                 self.stats.written += n as u64;
                 self.stats.forwarded += n as u64;
                 self.stats.flushes += 1;
             }
             let Some(sp) = self.spool.as_mut() else {
-                return;
+                return true;
             };
             if let Err(e) = sp.commit(pos) {
                 warn!(error = %e, "could not update historian spool cursor");
-                return;
+                return true;
             }
             moved += n;
             if n > 0 {
@@ -398,18 +505,23 @@ impl State {
                 if moved > 0 {
                     info!(forwarded = self.stats.forwarded, "historian spool drained");
                 }
-                return;
+                return true;
             }
         }
+        true
     }
+}
 
-    /// Write records with one COPY.
-    async fn write(&mut self, recs: &[Record]) -> Result<(), tokio_postgres::Error> {
-        let Some(client) = self.client.as_ref() else {
-            return Ok(());
-        };
+impl Writer {
+    /// Write records with one COPY. Returns how many were late.
+    async fn write(
+        &mut self,
+        recs: &[Record],
+        late_after: Duration,
+    ) -> Result<u64, tokio_postgres::Error> {
+        let client = &mut self.client;
         // Resolve tag ids, creating unknown tags.
-        let missing: Vec<String> = {
+        let mut missing: Vec<String> = {
             let mut seen = std::collections::HashSet::new();
             recs.iter()
                 .filter(|r| !self.ids.contains_key(&r.tag) && seen.insert(r.tag.clone()))
@@ -417,6 +529,8 @@ impl State {
                 .collect()
         };
         if !missing.is_empty() {
+            // In a fixed order, or two connections that add the same tags wait for each other.
+            missing.sort_unstable();
             client
                 .execute("INSERT INTO tag (name) SELECT unnest($1::text[]) ON CONFLICT (name) DO NOTHING", &[&missing])
                 .await?;
@@ -431,11 +545,11 @@ impl State {
 
         // Record late samples first: recomputing a range twice is harmless,
         // missing one is not.
-        let late_before = chrono::Duration::from_std(self.cfg.late_after)
+        let late_before = chrono::Duration::from_std(late_after)
             .ok()
             .and_then(|d| Utc::now().checked_sub_signed(d))
             .unwrap_or(DateTime::<Utc>::MIN_UTC);
-        let mut late: Option<(DateTime<Utc>, DateTime<Utc>, i64)> = None;
+        let mut late: Option<(DateTime<Utc>, DateTime<Utc>, u64)> = None;
         for r in recs {
             let ts = r.sample.timestamp;
             if ts < late_before {
@@ -445,17 +559,19 @@ impl State {
                 });
             }
         }
+        // PostgreSQL reports a COPY as done before it commits it. When the server stops at that
+        // moment the rows are gone, so only the answer to COMMIT counts.
+        let tx = client.transaction().await?;
+        let late_count = late.map_or(0, |l| l.2);
         if let Some((lo, hi, count)) = late {
-            client
-                .execute(
-                    "INSERT INTO backfill_range (ts_from, ts_to, samples) VALUES ($1, $2, $3)",
-                    &[&lo, &hi, &count],
-                )
-                .await?;
-            self.stats.late += count as u64;
+            tx.execute(
+                "INSERT INTO backfill_range (ts_from, ts_to, samples) VALUES ($1, $2, $3)",
+                &[&lo, &hi, &(count as i64)],
+            )
+            .await?;
         }
 
-        let sink = client
+        let sink = tx
             .copy_in("COPY sample (tag_id, ts, value_num, value_text, quality) FROM STDIN BINARY")
             .await?;
         let writer = BinaryCopyInWriter::new(
@@ -479,7 +595,8 @@ impl State {
             writer.as_mut().write(&[id, &ts, &num, &text, &q]).await?;
         }
         writer.finish().await?;
-        Ok(())
+        tx.commit().await?;
+        Ok(late_count)
     }
 }
 

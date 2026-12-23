@@ -44,6 +44,7 @@ mod parameters;
 mod rights;
 mod scripts;
 mod session;
+mod simload;
 mod simplc;
 mod stations;
 mod steptext;
@@ -360,8 +361,10 @@ async fn main() -> Result<()> {
     info!(plcs = plan.drivers.len(), tags = tag_count, deployment = ?plan.deployment, "ferrum-runtime starting");
 
     session::set_environment(environments.id());
-    let simulator = environments.simulation().then(simplc::Simulator::default);
     let live = api::Live::new(environments.simulation());
+    let simulator = environments
+        .simulation()
+        .then(|| simplc::Simulator::new(live.load.clone()));
     let _ = live.diagnostics.historian.set(historian.stats());
     storage::spawn_alarm_journal(
         &live,
