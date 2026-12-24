@@ -35,6 +35,12 @@ pub enum ModelError {
         attribute: String,
         msg: String,
     },
+    #[error("template `{template}`, attribute `{attribute}`: {msg}")]
+    Calc {
+        template: String,
+        attribute: String,
+        msg: String,
+    },
     #[error("{0}")]
     IoList(String),
     #[error("instance `{instance}` has I/O but no device")]
@@ -77,6 +83,9 @@ pub struct ResolvedTag {
     pub data_type: DataType,
     pub device: Option<String>,
     pub address: Option<TagAddress>,
+    /// Formula with full tag names, for a calculated tag.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calc: Option<crate::calc::Calc>,
     /// Name in the I/O list when the attribute is linked to it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub io_tag: Option<String>,
@@ -367,6 +376,29 @@ impl<'a> Resolver<'a> {
                 }
             }
         }
+        for t in self.templates.values() {
+            for a in t.attributes.iter().filter(|a| a.calc.is_some()) {
+                let (_, params) = self.effective(&t.name).map_err(|e| vec![e])?;
+                if let Some(Err(msg)) = a.calc.as_ref().map(|c| c.check_template(a, &params)) {
+                    errors.push(ModelError::Calc {
+                        template: t.name.clone(),
+                        attribute: a.name.clone(),
+                        msg,
+                    });
+                }
+            }
+        }
+        let calculates = self
+            .templates
+            .values()
+            .any(|t| t.attributes.iter().any(|a| a.calc.is_some()))
+            || self
+                .instances
+                .values()
+                .any(|i| i.overrides.values().any(|o| o.calc.is_some()));
+        if errors.is_empty() && calculates {
+            errors = crate::calc::check(&self.all_tags().map_err(|e| vec![e])?);
+        }
         if errors.is_empty() {
             Ok(())
         } else {
@@ -473,6 +505,7 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
         }
     }
     let mut out = Vec::with_capacity(attrs.len());
+    let names: HashSet<String> = attrs.iter().map(|a| a.name.clone()).collect();
     for a in attrs {
         let ov = inst.overrides.get(&a.name);
         let io = ov.and_then(|o| o.io.clone()).or(a.io.clone());
@@ -511,6 +544,13 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             }
             _ => None,
         };
+        let calc = match ov.and_then(|o| o.calc.as_ref()).or(a.calc.as_ref()) {
+            Some(c) => Some(
+                c.resolve(&a, address.is_some(), inst, |n| names.contains(n))
+                    .map_err(io_err)?,
+            ),
+            None => None,
+        };
         let check_deadband = |d: Option<f64>, what: &str| match d {
             Some(d) if d < 0.0 || !d.is_finite() => Err(ModelError::Io {
                 instance: inst.name.clone(),
@@ -540,12 +580,16 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             instance: inst.name.clone(),
             attribute: a.name.clone(),
             data_type: a.data_type,
-            device: link
-                .map(|l| l.device.clone())
-                .or_else(|| inst.device.clone()),
+            device: match (&calc, link) {
+                (Some(_), _) => Some(crate::calc::DEVICE.to_string()),
+                (None, Some(l)) => Some(l.device.clone()),
+                (None, None) => inst.device.clone(),
+            },
             io_tag: link.map(|l| l.tag.clone()),
             address,
-            historize: ov.and_then(|o| o.historize).unwrap_or(a.historize),
+            // A calculated value is there to be kept.
+            historize: calc.is_some() || ov.and_then(|o| o.historize).unwrap_or(a.historize),
+            calc,
             log_deadband: deadband,
             publish: ov.and_then(|o| o.publish).unwrap_or(a.publish),
             publish_deadband,

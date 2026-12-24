@@ -253,7 +253,7 @@ async fn tags(State(st): State<St>, headers: HeaderMap, Query(q): Query<InstQ>) 
                     });
                     json!({
                         "name": t.name, "attribute": t.attribute, "data_type": t.data_type.to_string(),
-                        "device": t.device, "address": t.address.as_ref().map(|a| a.to_string()), "io_tag": t.io_tag,
+                        "device": t.device, "address": t.address.as_ref().map(|a| a.to_string()), "io_tag": t.io_tag, "calc": t.calc,
                         "access": t.access, "historize": t.historize, "log_deadband": t.log_deadband,
                         "publish": t.publish, "publish_deadband": t.publish_deadband, "mqtt_topic": mqtt_topic,
                         "scan_group": t.scan_group, "unit": t.unit, "alarms": t.alarms.len(),

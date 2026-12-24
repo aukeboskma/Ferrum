@@ -125,6 +125,7 @@
       <strong data-i18n="trend.pens">Pens</strong>
       <span class="picker"><input id="tag-input" data-i18n-ph="trend.tag_search" autocomplete="off"><div id="suggest" hidden></div></span>
       <button class="btn" id="add-object" data-i18n-title="trend.whole_object_tip" data-i18n="trend.whole_object">Whole object</button>
+      <button class="btn" id="add-calc" data-i18n-title="trend.calc.tip" data-i18n="trend.calc.button">Formula…</button>
       <span class="grow"></span>
       <span class="small muted" id="pen-count"></span>
     </div>
@@ -168,6 +169,7 @@
 <script src="/export.js"></script>
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
+<script src="/trend-calc.js"></script>
 <script src="/trend-objects.js"></script>
 <script src="/trend-runs.js"></script>
 <script>
@@ -395,10 +397,12 @@ function draw() {
   }
 
   // value axes and horizontal grid (first group)
+  // Every group needs its scale, also the ones without room for an axis.
+  for (const g of L.groups) g.ys = v => g.top + g.h - (v - g.lo) / (g.hi - g.lo) * g.h;
   ctx.textAlign = 'right';
   (L.stacked ? L.groups : L.groups.slice(0, 3)).forEach((g, gi) => {
     const col = L.stacked ? 0 : gi;
-    const ax = L.left - 6 - col * M.axisW; const ys = v => g.top + g.h - (v - g.lo) / (g.hi - g.lo) * g.h;
+    const ax = L.left - 6 - col * M.axisW; const ys = g.ys;
     const nice = niceStep((g.hi - g.lo) / (L.stacked ? Math.max(3, Math.round(g.h / 28)) : 6));
     ctx.fillStyle = g.pens.length === 1 || col === 0 ? g.pens[0].color : cText;
     for (let v = Math.ceil(g.lo / nice) * nice; v <= g.hi + nice / 1000; v += nice) {
@@ -419,7 +423,7 @@ function draw() {
     }
     ctx.restore();
     ctx.strokeStyle = cLine; ctx.beginPath(); ctx.moveTo(ax + 3.5, g.top); ctx.lineTo(ax + 3.5, g.top + g.h); ctx.stroke();
-    g.ys = ys;
+   
   });
 
   // dimensions as background areas (step: which step were all these facts in)
@@ -768,8 +772,8 @@ function renderPens() {
       (p.kind === 'counter' ? '' : ` <select data-f="interp" title="${esc(T('trend.interp_tip'))}"><option value="step">${T('trend.interp_step')}</option><option value="linear"${p.interp === 'linear' ? ' selected' : ''}>${T('trend.interp_line')}</option></select>`);
     tr.innerHTML = `<td><input type="checkbox" data-f="visible" ${p.visible ? 'checked' : ''} title="${esc(T('trend.show'))}"></td>
       <td><input type="color" data-f="color" value="${p.color}"></td>
-      <td title="${esc(p.desc || '')}">${esc(penName(p))}${p.live ? '' : ` <span class="pill" title="${esc(T('trend.history_only_tip'))}">${T('trend.history_only')}</span>`}</td>
-      <td><select data-f="kind">${kindOptions(p.kind)}</select>${p.kindSource === 'model' ? '' : ` <span class="muted small" title="${esc(T('trend.kind_guess_tip'))}">?</span>`}</td>
+      <td title="${esc(p.desc || '')}">${esc(penName(p))}${TrendCalc.is(p.tag) ? ` <button class="btn small" data-f="formula">${T('trend.calc.edit')}</button>` : p.live ? '' : ` <span class="pill" title="${esc(T('trend.history_only_tip'))}">${T('trend.history_only')}</span>`}</td>
+      <td><select data-f="kind">${kindOptions(p.kind)}</select>${p.kindSource === 'model' || TrendCalc.is(p.tag) ? '' : ` <span class="muted small" title="${esc(T('trend.kind_guess_tip'))}">?</span>`}</td>
       <td>${scale}</td><td class="v" data-c="cur"></td><td class="v" data-c="min"></td><td class="v" data-c="avg"></td><td class="v" data-c="max"></td>
       <td class="muted">${esc(p.unit || '')}</td><td style="white-space:nowrap">${LANE_KINDS.has(p.kind) || p.shift ? '' : `<select data-f="shift" class="small" title="${esc(T('trend.shift.tip'))}"><option value="">${T('trend.shift.add')}</option>${SHIFTS.map(ms => `<option value="${ms}">−${esc(shiftLabel(ms))}</option>`).join('')}</select> `}<button class="btn small" data-f="remove" title="${esc(T('trend.remove'))}">✕</button></td>`;
     tr.onclick = e => { if (e.target.closest('input,select,button')) return; st.sel = st.sel === pk(p) ? null : pk(p); renderPens(); draw(); };
@@ -777,6 +781,7 @@ function renderPens() {
       const f = el.dataset.f;
       const apply = () => {
         if (f === 'texts') { openTexts(p); return; }
+        if (f === 'formula') { openCalc(p.tag); return; }
         if (f === 'shift') { const ms = +el.value; el.value = ''; if (ms) addPen(p.tag, { kind: p.kind, shift: ms, interp: p.interp, min: p.min, max: p.max }); return; }
         if (f === 'remove') { st.pens = st.pens.filter(q => q !== p); st.data.delete(pk(p)); if (st.sel === pk(p)) st.sel = null; }
         else if (f === 'visible') p.visible = el.checked;
@@ -786,7 +791,7 @@ function renderPens() {
         if (f === 'kind' || f === 'remove') renderPens();
         saveUrl(); draw(); if (f === 'remove') updateComparePenList();
       };
-      if (f === 'remove' || f === 'texts') el.onclick = apply; else el.onchange = apply;
+      if (f === 'remove' || f === 'texts' || f === 'formula') el.onclick = apply; else el.onchange = apply;
     });
     body.appendChild(tr); p._tr = tr;
   }
@@ -818,13 +823,13 @@ async function load() {
   try {
     setMsg(T('trend.loading'));
     if (st.mode === 'time') {
-      const tags = st.pens.map(p => p.tag);
+      const tags = st.pens.map(p => p.tag).filter(t => !TrendCalc.is(t));
       const shifts = [...new Set(st.pens.map(p => p.shift || 0))];
       const iso = t => new Date(t).toISOString();
       const [data, batches] = await Promise.all([
-        Promise.all(shifts.map(sh => api(`/api/trend/data?tags=${encodeURIComponent([...new Set(st.pens.filter(p => (p.shift || 0) === sh).map(p => p.tag))].join(','))}&from=${iso(from - sh)}&to=${iso(to - sh)}&width=${width}`)
+        Promise.all(shifts.map(sh => TrendCalc.data([...new Set(st.pens.filter(p => (p.shift || 0) === sh).map(p => p.tag))], from - sh, to - sh, width)
           .then(d => { for (const x of d.series) { x.key = sh ? `${x.tag}@${sh}` : x.tag; x.gaps = (d.gaps || []).map(([a, b]) => [a + sh, b + sh]); if (sh) { if (x.before) x.before.t += sh; for (const q of x.points) { q.t += sh; if (q.lt) q.lt += sh; } } } return d; })))
-          .then(list => ({ series: list.flatMap(d => d.series), bucket_ms: list[0]?.bucket_ms ?? 0, gaps: list[shifts.indexOf(0)]?.gaps ?? [] })),
+          .then(list => ({ series: list.flatMap(d => d.series), bucket_ms: list[0]?.bucket_ms ?? 0, gaps: list[shifts.indexOf(0)]?.gaps ?? [], errors: list.flatMap(d => d.errors) })),
         st.showBatches ? api(`/api/trend/batches?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`).catch(() => []) : [],
         tags.length ? api(`/api/trend/alarms?from=${iso(from)}&to=${iso(to)}`).catch(() => []) : [],
         tags.length ? api(`/api/trend/actions?tags=${encodeURIComponent([...new Set(tags)].join(','))}&from=${iso(from)}&to=${iso(to)}`).catch(() => []) : [],
@@ -836,9 +841,9 @@ async function load() {
       st.gaps = data.gaps;
       st.batches = batches;
       const n = data.series.reduce((a, s) => a + s.points.length, 0), env = data.series.filter(s => s.mode === 'envelope').length;
-      setMsg(tags.length ? `${T('trend.points', { count: n })} · ${env ? T('trend.summarized', { count: env, bucket: fmtDur(data.bucket_ms) }) : T('trend.raw')}${data.series.some(s => s.truncated) ? ' · ' + T('trend.truncated') : ''}` : '');
+      setMsg(data.errors.length ? data.errors.join(' · ') : st.pens.length ? `${T('trend.points', { count: n })} · ${env ? T('trend.summarized', { count: env, bucket: fmtDur(data.bucket_ms) }) : T('trend.raw')}${data.series.some(s => s.truncated) ? ' · ' + T('trend.truncated') : ''}` : '');
     } else if (st.comparePen && st.compare.length) {
-      const res = await Promise.all(st.compare.map(c => api(`/api/trend/data?tags=${encodeURIComponent(st.comparePen)}&from=${new Date(c.batch.start).toISOString()}&to=${new Date(c.batch.end ?? Date.now()).toISOString()}&width=${width}`)));
+      const res = await Promise.all(st.compare.map(c => TrendCalc.data([st.comparePen], c.batch.start, c.batch.end ?? Date.now(), width)));
       if (seq !== reqSeq) return;
       st.compareData.clear(); res.forEach((r, i) => { const s = r.series[0]; if (s) { s.from = st.compare[i].batch.start; st.compareData.set(st.compare[i].key, s); } });
       setMsg(T('trend.compare_msg', { count: st.compare.length, pen: st.comparePen }));
@@ -882,6 +887,17 @@ function addPen(tag, opts = {}) {
     display: opts.display || ((opts.kind || t.kind) === 'state' && !st.pens.some(q => q.kind === 'state' && q.display === 'background') ? 'background' : 'lane'),
     visible: opts.visible ?? true, min: opts.min ?? null, max: opts.max ?? null, interp: opts.interp || 'step', shift, unit: t.unit, limits: t.limits || [], desc: I18n.text(t, 'description'), live: t.live ?? false });
   if (!opts.silent) { renderPens(); updateComparePenList(); saveUrl(); load(); }
+}
+
+// ---------- formulas ----------
+function openCalc(tag) {
+  TrendCalc.open({ catalog, tag, tags: [...new Set(st.pens.map(p => p.tag))], engineer: ctxInfo.canEdit, window: windowRange, show: (name, old) => {
+    if (old && old !== name) {
+      const p = st.pens.find(p => p.tag === old);
+      if (p && !st.pens.some(q => q.tag === name)) { st.data.delete(pk(p)); p.tag = name; renderPens(); updateComparePenList(); saveUrl(); load(); return; }
+    }
+    addPen(name);
+  } });
 }
 
 // ---------- compare mode ----------
@@ -992,7 +1008,7 @@ function openNote(t, note) {
   $('#note-when').textContent = n ? `${fmtTime(n.t, true)}${n.t_end ? ' – ' + fmtTime(n.t_end, true) : ''} · ${n.user}` : `${fmtTime(noteCtx.t, true)}${noteCtx.end ? ' – ' + fmtTime(noteCtx.end, true) : ''}`;
   $('#note-view').innerHTML = n ? `<p style="white-space:pre-wrap">${esc(n.text)}</p>${n.tag ? `<p class="small muted">${esc(n.tag)}</p>` : ''}` : '';
   $('#note-edit').hidden = !!n; $('#note-save').hidden = !!n; $('#note-delete').hidden = !(n && n.can_delete); $('#note-err').textContent = '';
-  if (!n) { $('#note-text').value = ''; $('#note-tag').innerHTML = `<option value="">—</option>` + [...new Set(st.pens.map(p => p.tag))].map(tg => `<option>${esc(tg)}</option>`).join(''); }
+  if (!n) { $('#note-text').value = ''; $('#note-tag').innerHTML = `<option value="">—</option>` + [...new Set(st.pens.map(p => p.tag))].filter(t => !TrendCalc.is(t)).map(tg => `<option>${esc(tg)}</option>`).join(''); }
   $('#note-dlg').showModal(); if (!n) $('#note-text').focus();
 }
 async function saveNote() {
@@ -1169,6 +1185,7 @@ $('#add-object').onclick = () => TrendObjects.open({ catalog, query: $('#tag-inp
   for (const t of list) addPen(t, { silent: true });
   $('#tag-input').value = ''; $('#suggest').hidden = true; renderPens(); updateComparePenList(); saveUrl(); load();
 } });
+$('#add-calc').onclick = () => openCalc(null);
 $('#save-set').onclick = () => {
   $('#save-name').value = st.set?.name ?? ''; $('#save-folder').value = st.set?.folder ?? ''; $('#save-shared').checked = st.set?.shared ?? false; $('#save-err').textContent = '';
   $('#save-copy-row').hidden = !st.set?.can_edit; $('#save-copy').checked = false;
@@ -1185,7 +1202,7 @@ $('#note-save').onclick = saveNote;
 $('#note-delete').onclick = deleteNote;
 cv.addEventListener('contextmenu', e => { if (st.mode !== 'time') return; e.preventDefault(); const L = draw.L; if (e.offsetX < L.left || e.offsetX > L.right) return; openNote(tAt(e.offsetX), null); });
 $('#csv').onclick = exportCsv;
-$('#xlsx').onclick = () => { const tags = st.pens.filter(p => p.visible).map(p => p.tag); if (tags.length) SkipperExport.trend(tags, ...windowRange()); };
+$('#xlsx').onclick = () => { const shown = st.pens.filter(p => p.visible).map(p => p.tag), tags = shown.filter(t => !TrendCalc.is(t)); if (tags.length < shown.length) setMsg(T('trend.calc.no_excel')); if (tags.length) SkipperExport.trend(tags, ...windowRange()); };
 $('#missing').onclick = () => openTexts(null);
 $('#texts-save').onclick = saveTexts;
 $('#phase-save-unit').onclick = () => savePhaseView(st.phase.unit);

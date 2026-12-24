@@ -54,6 +54,9 @@ modules instead of loose tag lists.
   **deadband logging** per attribute (with a maximum interval).
 - **Audit trail** in a separate database: append-only and protected with a hash chain.
   Old and new value, user and comment for every operator action.
+- **Calculated values:** try a formula over tags as a line in the trend tool, such as
+  `avg(PA100100.Power, 1h)`, and keep it as a tag that is calculated and stored all the time,
+  with catch-up after a standstill ([docs](docs/calculations.md)).
 - **Data warehouse** with time-weighted hourly and minute values, batches, steps and a
   KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC. Kinds and
   units come from the deployed model; ISA-95 equipment with history, alarm KPIs after
@@ -198,6 +201,7 @@ The user interface is currently in Dutch; English and other languages are on the
 | `crates/skipper-opcua` | OPC UA client driver |
 | `crates/skipper-fetch` | Reads from other software over REST and SQL |
 | `crates/skipper-historian` | Process data to PostgreSQL/TimescaleDB |
+| `crates/skipper-analytics` | Formulas over tags and time, for calculated values |
 | `crates/skipper-audit` | Audit trail in a separate database with a hash chain |
 | `crates/skipper-model` | ISA-88/95 object model, templates, deploy plans, bulk import |
 | `crates/skipper-config` | Versioned configuration database and deployments |

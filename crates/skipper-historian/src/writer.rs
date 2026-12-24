@@ -54,7 +54,9 @@ impl HistorianConfig {
             spool_dir: None,
             spool: SpoolConfig::default(),
             drain_batches_per_flush: 10,
-            late_after: Duration::from_secs(300),
+            // Less than the lag of everything that reads the history as it comes in: the
+            // calculated tags are 5 s behind, the data warehouse 2 minutes.
+            late_after: Duration::from_secs(3),
             writers: std::thread::available_parallelism().map_or(1, |n| n.get().min(4)),
         }
     }
@@ -543,34 +545,9 @@ impl Writer {
             }
         }
 
-        // Record late samples first: recomputing a range twice is harmless,
-        // missing one is not.
-        let late_before = chrono::Duration::from_std(late_after)
-            .ok()
-            .and_then(|d| Utc::now().checked_sub_signed(d))
-            .unwrap_or(DateTime::<Utc>::MIN_UTC);
-        let mut late: Option<(DateTime<Utc>, DateTime<Utc>, u64)> = None;
-        for r in recs {
-            let ts = r.sample.timestamp;
-            if ts < late_before {
-                late = Some(match late {
-                    None => (ts, ts, 1),
-                    Some((lo, hi, c)) => (lo.min(ts), hi.max(ts), c + 1),
-                });
-            }
-        }
         // PostgreSQL reports a COPY as done before it commits it. When the server stops at that
         // moment the rows are gone, so only the answer to COMMIT counts.
         let tx = client.transaction().await?;
-        let late_count = late.map_or(0, |l| l.2);
-        if let Some((lo, hi, count)) = late {
-            tx.execute(
-                "INSERT INTO backfill_range (ts_from, ts_to, samples) VALUES ($1, $2, $3)",
-                &[&lo, &hi, &(count as i64)],
-            )
-            .await?;
-        }
-
         let sink = tx
             .copy_in("COPY sample (tag_id, ts, value_num, value_text, quality) FROM STDIN BINARY")
             .await?;
@@ -595,6 +572,29 @@ impl Writer {
             writer.as_mut().write(&[id, &ts, &num, &text, &q]).await?;
         }
         writer.finish().await?;
+        // Look at the clock when the rows are there: writing takes time too.
+        let late_before = chrono::Duration::from_std(late_after)
+            .ok()
+            .and_then(|d| Utc::now().checked_sub_signed(d))
+            .unwrap_or(DateTime::<Utc>::MIN_UTC);
+        let mut late: Option<(DateTime<Utc>, DateTime<Utc>, u64)> = None;
+        for r in recs {
+            let ts = r.sample.timestamp;
+            if ts < late_before {
+                late = Some(match late {
+                    None => (ts, ts, 1),
+                    Some((lo, hi, c)) => (lo.min(ts), hi.max(ts), c + 1),
+                });
+            }
+        }
+        let late_count = late.map_or(0, |l| l.2);
+        if let Some((lo, hi, count)) = late {
+            tx.execute(
+                "INSERT INTO backfill_range (ts_from, ts_to, samples) VALUES ($1, $2, $3)",
+                &[&lo, &hi, &(count as i64)],
+            )
+            .await?;
+        }
         tx.commit().await?;
         Ok(late_count)
     }

@@ -64,6 +64,7 @@ pub fn routes() -> Router<St> {
         .route("/api/trend/steptext", put(put_steptext))
         .route("/api/trend/phaseview", put(put_phaseview))
         .route("/api/trend/missing", get(missing))
+        .merge(crate::calc::api::routes())
         .merge(crate::trendlib::routes())
         .merge(crate::trendphases::routes())
 }

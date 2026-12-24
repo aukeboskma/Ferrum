@@ -31,7 +31,7 @@ struct Args {
     #[arg(long, env = "SKIPPER_DWH_DB", global = true, default_value = "")]
     dwh: String,
     /// Load an hour this many seconds after it ended. Must be longer than the
-    /// historian's late_after (300 s), or samples that arrive that late are missed.
+    /// historian's late_after, or samples that arrive that late are missed.
     #[arg(long, default_value_t = 360, global = true)]
     lag_s: i64,
     /// Seconds a logged value stays in effect without a newer sample; must be

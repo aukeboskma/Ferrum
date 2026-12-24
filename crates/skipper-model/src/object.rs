@@ -67,6 +67,9 @@ pub struct Attribute {
     /// `None` for attributes not connected to the PLC.
     #[serde(default)]
     pub io: Option<String>,
+    /// Calculated from other tags instead of read from a PLC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calc: Option<crate::calc::Calc>,
     /// Scan group (e.g. `fast`, `slow`) when connected.
     #[serde(default)]
     pub scan_group: Option<String>,
@@ -91,6 +94,7 @@ impl Attribute {
             role: None,
             parameter: false,
             io: None,
+            calc: None,
             scan_group: None,
             alarms: Vec::new(),
         }
@@ -335,6 +339,9 @@ impl Template {
 pub struct AttributeOverride {
     #[serde(default)]
     pub io: Option<String>,
+    /// Another formula for this one instance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calc: Option<crate::calc::Calc>,
     #[serde(default)]
     pub historize: Option<bool>,
     /// Per-instance historian deadband; `0` turns the template's deadband off.
