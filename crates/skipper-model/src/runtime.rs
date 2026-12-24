@@ -53,6 +53,7 @@ pub enum Link {
     Mqtt(crate::mqtt::MqttSettings),
     Dali(skipper_dali::LinkConfig),
     Modbus(skipper_modbus::LinkConfig),
+    Snmp(skipper_snmp::SnmpSettings),
     S7 { link: LinkConfig, max_gap: u32 },
     OpcUa(crate::opcua::OpcUaSettings),
     Fetch(crate::fetch::Source),
@@ -81,6 +82,7 @@ impl Link {
                 link.pause = Duration::from_millis(*pause_ms);
                 Link::Modbus(link)
             }
+            DeviceKind::Snmp(s) => Link::Snmp(s.clone()),
             DeviceKind::S7 {
                 address,
                 rack,
@@ -109,6 +111,7 @@ impl Link {
             Link::Mqtt(_) => AddressKind::Mqtt,
             Link::Dali(_) => AddressKind::Dali,
             Link::Modbus(_) => AddressKind::Modbus,
+            Link::Snmp(_) => AddressKind::Snmp,
             Link::S7 { .. } => AddressKind::S7,
             Link::OpcUa(_) => AddressKind::OpcUa,
             Link::Fetch(s) => s.address_kind(),
@@ -121,6 +124,7 @@ impl Link {
             Link::Mqtt(s) => s.address.clone(),
             Link::Dali(link) => link.host(),
             Link::Modbus(link) => link.host(),
+            Link::Snmp(s) => s.host(),
             Link::S7 { link, .. } => link.addr.to_string(),
             Link::OpcUa(s) => s.address.clone(),
             Link::Fetch(s) => s.address().to_string(),
@@ -193,6 +197,11 @@ pub fn driver_configs(
         if let Some(d) = &t.device {
             per_device.entry(d.as_str()).or_default().push(t);
         }
+    }
+    // The system monitoring wants the state of these, with or without tags.
+    let monitored = |d: &&Device| matches!(d.kind, DeviceKind::Snmp(_));
+    for d in model.devices.iter().filter(monitored) {
+        per_device.entry(d.name.as_str()).or_default();
     }
     let mut out = Vec::new();
     for (dev_name, dtags) in per_device {
@@ -331,5 +340,46 @@ mod tests {
         let e = driver_configs(&model).err().map(|e| e.to_string());
         assert!(e.is_some_and(|e| e.contains("METER1")));
         assert!(crate::deploy::plan(&Model::default(), &model).is_err());
+    }
+
+    /// A switch is read for its state, also without tags; a tag goes to the port it names.
+    #[test]
+    fn a_switch_needs_no_tags() {
+        use crate::{Attribute, EquipmentLevel, Instance, Template};
+        use skipper_core::DataType;
+        let device: Device = serde_json::from_value(serde_json::json!({
+            "name": "SW1", "kind": "snmp", "address": "192.0.2.40", "version": "2c", "ports": "1,3"
+        }))
+        .unwrap_or_else(|e| panic!("{e}"));
+        let mut model = Model {
+            devices: vec![device],
+            ..Default::default()
+        };
+        let (cfgs, tags) = driver_configs(&model).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!((cfgs.len(), cfgs[0].groups.len(), tags.len()), (1, 0, 0));
+        assert_eq!(cfgs[0].link.address(), "192.0.2.40:161");
+
+        model.templates = vec![Template::new("Port", EquipmentLevel::ControlModule)
+            .attr(Attribute::new("Up", DataType::Bool).io("snmp:ifOperStatus.{port}"))
+            .attr(Attribute::new("In", DataType::Real).io("snmp:ifHCInOctets.{port}(rate*8)"))];
+        model.instances = vec![Instance::new("NP100100", "Port")
+            .on_device("SW1")
+            .param("port", "3")];
+        let (cfgs, _) = driver_configs(&model).unwrap_or_else(|e| panic!("{e}"));
+        let found: Vec<String> = cfgs[0].groups[0]
+            .tags
+            .iter()
+            .map(|t| t.address.to_string())
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "snmp:ifHCInOctets.3(rate*8):REAL",
+                "snmp:ifOperStatus.3:BOOL"
+            ]
+        );
+        model.devices[0].enabled = false;
+        let (cfgs, _) = driver_configs(&model).unwrap_or_else(|e| panic!("{e}"));
+        assert!(cfgs.is_empty());
     }
 }

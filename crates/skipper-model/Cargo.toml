@@ -14,6 +14,7 @@ skipper-driver.workspace = true
 skipper-dali.workspace = true
 skipper-modbus.workspace = true
 skipper-s7.workspace = true
+skipper-snmp.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true

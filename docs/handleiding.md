@@ -29,6 +29,7 @@ bevat de code.
 | `crates/skipper-monitor` | Systeembewaking: gebeurtenissen met hun oorzaak, gezondheid per proces en machinecijfers in een aparte database `skipper_monitor` |
 | `crates/skipper-mqtt`   | MQTT-publisher: waarden en alarmen in een unified namespace met ISA-95-topics, TLS, alleen bij wijziging |
 | `crates/skipper-sim`    | Gesimuleerde zuivelinstallatie (pasteur, twee fermentatietanks) met batches, stappen en deadband |
+| `crates/skipper-snmp`   | Status en waarden van switches en UPS'en via SNMP ([snmp.md](snmp.md)) |
 | `apps/skipper-agent`    | Agent op elke VM: CPU per core, geheugen, schijven, netwerk en de services van de rol ([systeembewaking.md](systeembewaking.md)) |
 | `apps/skipper-cli`      | Engineering-CLI `skipper`: importeren, series aanmaken, valideren, deployen, historie |
 | `apps/skipper-s7-cli`   | Commandoregeltool `skipper-s7` om de driver tegen een PLC te testen      |

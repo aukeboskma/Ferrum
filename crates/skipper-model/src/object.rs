@@ -468,6 +468,8 @@ pub enum DeviceKind {
         #[serde(default)]
         pause_ms: u64,
     },
+    /// Switches, UPSes and other devices over SNMP; also read when no tag uses them.
+    Snmp(skipper_snmp::SnmpSettings),
     /// Siemens S7 over ISO-on-TCP.
     S7 {
         address: String,
@@ -493,6 +495,7 @@ impl DeviceKind {
             DeviceKind::Mqtt(_) => crate::AddressKind::Mqtt,
             DeviceKind::Dali(_) => crate::AddressKind::Dali,
             DeviceKind::Modbus { .. } => crate::AddressKind::Modbus,
+            DeviceKind::Snmp(_) => crate::AddressKind::Snmp,
             DeviceKind::S7 { .. } => crate::AddressKind::S7,
             DeviceKind::OpcUa(_) => crate::AddressKind::OpcUa,
             DeviceKind::Rest(_) => crate::AddressKind::Rest,

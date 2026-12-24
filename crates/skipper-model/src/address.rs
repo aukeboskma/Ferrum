@@ -11,6 +11,7 @@ use skipper_core::DataType;
 use skipper_dali::DaliAddress;
 use skipper_modbus::ModbusAddress;
 use skipper_s7::S7Address;
+use skipper_snmp::SnmpAddress;
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,6 +19,7 @@ pub enum AddressKind {
     Mqtt,
     Dali,
     Modbus,
+    Snmp,
     S7,
     OpcUa,
     Rest,
@@ -31,6 +33,7 @@ const KINDS: &[(AddressKind, Recognise)] = &[
     (AddressKind::Mqtt, crate::mqtt::is_address),
     (AddressKind::Dali, skipper_dali::address::recognise),
     (AddressKind::Modbus, skipper_modbus::address::recognise),
+    (AddressKind::Snmp, skipper_snmp::address::recognise),
     // The rest is S7, see `AddressKind::of`.
     (AddressKind::S7, |_| false),
     (AddressKind::OpcUa, crate::opcua::is_address),
@@ -53,6 +56,7 @@ impl AddressKind {
             AddressKind::Mqtt => split_last_type(text),
             AddressKind::Dali => split_last_type(text),
             AddressKind::Modbus => text.split_once(':'),
+            AddressKind::Snmp => return skipper_snmp::address::split(text),
             AddressKind::S7 => text.split_once(':'),
             AddressKind::OpcUa => split_last_type(text),
             AddressKind::Rest | AddressKind::Sql => split_last_type(text),
@@ -70,6 +74,7 @@ impl AddressKind {
             AddressKind::Mqtt => crate::mqtt::tidy(base),
             AddressKind::Dali => skipper_dali::address::tidy(base),
             AddressKind::Modbus => base.to_ascii_uppercase().replace(char::is_whitespace, ""),
+            AddressKind::Snmp => skipper_snmp::address::tidy(base),
             AddressKind::S7 => base.to_ascii_uppercase().replace(char::is_whitespace, ""),
             AddressKind::OpcUa => base.to_string(),
             AddressKind::Rest | AddressKind::Sql => base.to_string(),
@@ -83,6 +88,7 @@ impl fmt::Display for AddressKind {
             AddressKind::Mqtt => "MQTT",
             AddressKind::Dali => "DALI",
             AddressKind::Modbus => "Modbus",
+            AddressKind::Snmp => "SNMP",
             AddressKind::S7 => "S7",
             AddressKind::OpcUa => "OPC UA",
             AddressKind::Rest => "REST",
@@ -105,6 +111,7 @@ pub enum TagAddress {
     Mqtt(crate::mqtt::MqttAddress),
     Dali(DaliAddress),
     Modbus(ModbusAddress),
+    Snmp(SnmpAddress),
     S7(S7Address),
     OpcUa(OpcUaAddress),
     Fetch(FetchAddress),
@@ -132,6 +139,9 @@ impl TagAddress {
             }
             .map(TagAddress::Modbus)
             .map_err(|e: skipper_modbus::AddressError| e.to_string()),
+            AddressKind::Snmp => SnmpAddress::new(base, ty)
+                .map(TagAddress::Snmp)
+                .map_err(|e| e.to_string()),
             AddressKind::S7 => match ty {
                 Some(t) => format!("{base}:{t}").parse(),
                 None => base.parse(),
@@ -150,6 +160,7 @@ impl TagAddress {
             TagAddress::Mqtt(_) => AddressKind::Mqtt,
             TagAddress::Dali(_) => AddressKind::Dali,
             TagAddress::Modbus(_) => AddressKind::Modbus,
+            TagAddress::Snmp(_) => AddressKind::Snmp,
             TagAddress::S7(_) => AddressKind::S7,
             TagAddress::OpcUa(_) => AddressKind::OpcUa,
             TagAddress::Fetch(a) => a.kind(),
@@ -161,6 +172,7 @@ impl TagAddress {
             TagAddress::Mqtt(a) => a.data_type,
             TagAddress::Dali(a) => a.data_type,
             TagAddress::Modbus(a) => a.data_type,
+            TagAddress::Snmp(a) => a.data_type,
             TagAddress::S7(a) => a.data_type,
             TagAddress::OpcUa(a) => a.data_type,
             TagAddress::Fetch(a) => a.data_type,
@@ -173,6 +185,7 @@ impl TagAddress {
             TagAddress::Mqtt(a) => TagAddress::Mqtt(crate::mqtt::MqttAddress { data_type, ..a }),
             TagAddress::Dali(a) => TagAddress::Dali(a.with_data_type(data_type)),
             TagAddress::Modbus(a) => TagAddress::Modbus(a.with_data_type(data_type)),
+            TagAddress::Snmp(a) => TagAddress::Snmp(a.with_data_type(data_type)),
             TagAddress::S7(a) => TagAddress::S7(S7Address { data_type, ..a }),
             TagAddress::OpcUa(a) => TagAddress::OpcUa(OpcUaAddress { data_type, ..a }),
             TagAddress::Fetch(a) => TagAddress::Fetch(FetchAddress { data_type, ..a }),
@@ -185,6 +198,7 @@ impl TagAddress {
             TagAddress::Mqtt(a) => a.text(),
             TagAddress::Dali(a) => a.text(),
             TagAddress::Modbus(a) => a.text(),
+            TagAddress::Snmp(a) => a.text(),
             TagAddress::S7(a) => {
                 let s = a.to_string();
                 s.split(':').next().unwrap_or_default().to_string()
@@ -204,6 +218,13 @@ impl TagAddress {
     pub fn modbus(&self) -> Option<&ModbusAddress> {
         match self {
             TagAddress::Modbus(a) => Some(a),
+            _ => None,
+        }
+    }
+
+    pub fn snmp(&self) -> Option<&SnmpAddress> {
+        match self {
+            TagAddress::Snmp(a) => Some(a),
             _ => None,
         }
     }
@@ -230,6 +251,7 @@ impl fmt::Display for TagAddress {
             TagAddress::Mqtt(a) => a.fmt(f),
             TagAddress::Dali(a) => a.fmt(f),
             TagAddress::Modbus(a) => a.fmt(f),
+            TagAddress::Snmp(a) => a.fmt(f),
             TagAddress::S7(a) => a.fmt(f),
             TagAddress::OpcUa(a) => a.fmt(f),
             TagAddress::Fetch(a) => a.fmt(f),
@@ -284,5 +306,19 @@ mod tests {
         // The same register read as another type; the format in the device stays.
         let a = TagAddress::parse("HR4:DINT", None).map(|a| a.with_data_type(DataType::Real));
         assert_eq!(a.map(|a| a.to_string()).as_deref(), Ok("HR4(DINT):REAL"));
+    }
+
+    #[test]
+    fn snmp_addresses() {
+        let a = TagAddress::parse("snmp:ifOperStatus.3", Some(DataType::Bool));
+        let a = a.unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(a.to_string(), "snmp:ifOperStatus.3:BOOL");
+        assert_eq!(TagAddress::parse(&a.to_string(), None), Ok(a));
+        // Without a type the colon of `snmp:` is not taken for one.
+        assert_eq!(AddressKind::Snmp.tidy("SNMP: sysName.0"), "snmp:sysName.0");
+        assert_eq!(
+            AddressKind::Snmp.tidy("snmp:sysName.0:STRING"),
+            "snmp:sysName.0"
+        );
     }
 }
