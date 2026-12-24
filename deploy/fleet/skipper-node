@@ -156,7 +156,7 @@ def timescale(version, tune=True):
     """TimescaleDB from its own repository, when it has packages for this Ubuntu."""
     if output("dpkg-query", "-W", "-f=${Status}", f"timescaledb-2-postgresql-{version}").endswith("installed"):
         return True
-    repo = "https://packagecloud.io/timescale/timescaledb"
+    repo = part("skipper_updates").timescale()
     codename = output("lsb_release", "-c", "-s")
     key, source = Path("/etc/apt/trusted.gpg.d/timescaledb.gpg"), Path("/etc/apt/sources.list.d/timescaledb.list")
     try:
@@ -449,6 +449,11 @@ def apply():
             raise Failed(f"this VM is already {was['name']} ({was['role']}); use a new copy of the template")
     elif RUNTIME.exists() and MARK not in RUNTIME.read_text() or ENV.exists() and MARK not in ENV.read_text():
         raise Failed("Skipper was installed on this VM in another way; use a new copy of the template")
+    updates = part("skipper_updates")
+    try:
+        updates.apply(s.get("updates"))
+    except updates.Failed as e:
+        raise Failed(str(e)) from None
     if output("hostname") != s["name"]:
         run("hostnamectl", "set-hostname", s["name"])
         hosts = Path("/etc/hosts")

@@ -9,6 +9,8 @@
   skipper-fleet apply [naam ...]              VM's inrichten volgens de lijst
   skipper-fleet update                        het nieuwste pakket op alle VM's, reserve eerst
   skipper-fleet os-update [naam ...]          Ubuntu bijwerken, zo nodig herstarten, reserve eerst
+  skipper-fleet update-server <adres>         updates bij de updateserver halen, zonder internet;
+                                              terug naar internet met: update-server internet
   skipper-fleet demo                          de demofabriek met zijn beelden toevoegen (met plc-sim)
   skipper-fleet switch <paar>                 de reserve actief maken, bijvoorbeeld plc-1
   skipper-fleet backup                        back-up van configuratie en audit trail
@@ -174,6 +176,7 @@ def node_settings(fleet, name):
             "monitor": host_of(fleet, "db", "conf"),
         },
         "allow": allow.get(vm["role"], []),
+        "updates": part("skipper_updates").for_node(),
     }
     if votes := voters(fleet):
         members = {n: address_of(fleet, n) for n in votes}
@@ -379,7 +382,7 @@ def cmd_template(args):
     address = valid_address(args.address)
     if not re.fullmatch(r"[a-z_][a-z0-9_-]*", args.user):
         raise Failed("geen geldige gebruikersnaam")
-    script = (Path("/usr/share/skipper/prepare-template.sh")).read_text()
+    script = creator().prepare_script(sys.modules[__name__])
     key = Path(f"{KEY}.pub").read_text().strip()
     say(f"{address} klaarmaken als sjabloon")
     print(f"Je typt twee keer het wachtwoord van {args.user} op die VM: om in te loggen en voor sudo.")
@@ -692,6 +695,46 @@ def cmd_os_update(args):
     say("Klaar")
 
 
+def cmd_update_server(args):
+    """Where this VM gets its updates; `apply` passes it on to the others."""
+    load()
+    updates, page = part("skipper_updates"), part("skipper_manage")
+    was = updates.current() or {}
+    source = page.read(page.SOURCE)
+
+    def origin(*to):
+        r = page.as_owner(source["user"], "git", "-C", source["repo"], "remote", "set-url" if to else "get-url", "origin", *to)
+        return r.stdout.strip()
+
+    if args.address == "internet":
+        updates.stop()
+        if source:
+            origin(was.get("origin") or updates.GITHUB)
+        print("Deze VM haalt zijn updates weer van internet. Voor de andere VM's: sudo skipper-fleet apply")
+        return
+    address = valid_address(args.address)
+    try:
+        ca = updates.get(address, "ca.pem").decode()
+        code = updates.code(ca)
+    except (OSError, ValueError) as e:
+        raise Failed(f"kan updateserver {address} niet bereiken op poort 443 ({getattr(e, 'reason', e)})") from None
+    if args.code and args.code != code:
+        raise Failed("de code klopt niet: dit is een andere updateserver, of de code is niet helemaal overgenomen")
+    if not args.code:
+        print(f"Code van deze updateserver:\n\n  {code}\n")
+        if input("Staat dezelfde code op de updateserver zelf? Typ ja: ").strip().lower() != "ja":
+            raise Failed("niets gedaan")
+    # What it was before the first update server, for the way back.
+    before = was.get("origin") or (source and not was and origin()) or None
+    try:
+        updates.use(address, ca, origin=before)
+    except updates.Failed as e:
+        raise Failed(str(e)) from None
+    if source:
+        origin(f"https://{address}/skipper.git")
+    print("Deze VM haalt zijn updates nu bij de updateserver. Voor de andere VM's: sudo skipper-fleet apply")
+
+
 def cmd_demo(args):
     fleet = load()
     names = order(fleet, by_role(fleet, "plc"))
@@ -791,7 +834,7 @@ def main():
     commands = {}
     for name, f in [("init", cmd_init), ("list", cmd_list), ("create", cmd_create), ("template", cmd_template), ("add", cmd_add),
                     ("remove", cmd_remove), ("apply", cmd_apply), ("update", cmd_update), ("os-update", cmd_os_update),
-                    ("switch", cmd_switch), ("demo", cmd_demo), ("backup", cmd_backup), ("restore", cmd_restore), ("password", cmd_password)]:  # fmt: skip
+                    ("update-server", cmd_update_server), ("switch", cmd_switch), ("demo", cmd_demo), ("backup", cmd_backup), ("restore", cmd_restore), ("password", cmd_password)]:  # fmt: skip
         commands[name] = add(name, f)
     commands["list"][0].add_argument("--json", action="store_true")
     commands["create"][0].add_argument("host", nargs="?")
@@ -806,6 +849,8 @@ def main():
     commands["restore"][0].add_argument("file")
     commands["restore"][0].add_argument("--audit", action="store_true")
     commands["restore"][0].add_argument("--environment", metavar="omgeving")
+    commands["update-server"][0].add_argument("address")
+    commands["update-server"][0].add_argument("--code")
     commands["switch"][0].add_argument("pair")
     for c in ("apply", "os-update"):
         commands[c][0].add_argument("names", nargs="*")

@@ -463,7 +463,7 @@ Zelf testen met virtuele machines: [test-redundantie.md](test-redundantie.md).
 PLC's verdelen over meerdere paren: [plc-verdeling.md](plc-verdeling.md).
 Alle paren samen op één scherm: [schermserver.md](schermserver.md).
 Een eigen VM per functie, met inrichten en bijwerken vanaf één beheer-VM:
-[beheer-vm.md](beheer-vm.md).
+[beheer-vm.md](beheer-vm.md). Zonder internet: [updateserver.md](updateserver.md).
 
 ## Objecten maken en deployen (fase 2, eerste versie)
 

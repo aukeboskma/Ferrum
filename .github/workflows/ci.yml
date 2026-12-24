@@ -72,7 +72,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test scripts/tests/*.test.cjs
-      - run: python3 deploy/fleet/test_fleet.py && python3 deploy/fleet/test_pair.py && python3 deploy/fleet/test_manage.py
+      - run: python3 deploy/fleet/test_fleet.py && python3 deploy/fleet/test_pair.py && python3 deploy/fleet/test_manage.py && python3 deploy/fleet/test_updates.py
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

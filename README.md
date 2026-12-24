@@ -134,6 +134,8 @@ modules instead of loose tag lists.
   and compared with it all the time ([docs](docs/recipes.md)).
 - **Logs page:** the technical logs of all VMs together, with search and filters on machine,
   service, time and severity ([docs](docs/logs.md)).
+- **Updates without internet:** one update server passes on Ubuntu, TimescaleDB, Rust and Skipper
+  to virtual machines that have no internet ([docs](docs/updateserver.md)).
 - **Diagnostics page:** scan times per PLC, queues of the historian, MQTT and browser
   traffic ([docs](docs/diagnostics.md)).
 - **System monitoring:** CPU per core, memory, disks and services of every VM on one page,

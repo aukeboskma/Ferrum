@@ -7,9 +7,12 @@ OUT="$(realpath -m "$1")"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO"
 CARGO="${CARGO:-cargo}"
+# Set by setup-beheer.sh when the libraries come from an update server.
+FROM=()
+[[ -z "${CARGO_SOURCES:-}" ]] || FROM=(--config "$CARGO_SOURCES")
 if [[ -z "${SKIP_BUILD:-}" ]]; then
-    "$CARGO" build --locked --release -p skipper-agent -p skipper-cli -p skipper-runtime -p skipper-s7-cli -p skipper-dwh-cli
-    "$CARGO" build --locked --release -p skipper-runtime --example units_demo_plc
+    "$CARGO" "${FROM[@]}" build --locked --release -p skipper-agent -p skipper-cli -p skipper-runtime -p skipper-s7-cli -p skipper-dwh-cli
+    "$CARGO" "${FROM[@]}" build --locked --release -p skipper-runtime --example units_demo_plc
 fi
 # Higher for every commit, so an update is always newer: 0.1.0+r412.gabcdef0
 BASE="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
@@ -22,6 +25,7 @@ for b in skipper skipper-agent skipper-runtime skipper-s7 skipper-dwh; do instal
 install -m 755 target/release/examples/units_demo_plc "$ROOT/usr/bin/skipper-demo-plc"
 install -m 755 deploy/fleet/skipper-node deploy/fleet/skipper-fleet "$ROOT/usr/bin/"
 install -m 644 deploy/fleet/skipper_pair.py deploy/fleet/skipper_tls.py "$ROOT/usr/share/skipper/"
+install -m 644 deploy/fleet/skipper_updates.py "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_manage.py "$ROOT/usr/share/skipper/"
 install -d "$ROOT/usr/share/skipper/manage"
 install -m 644 deploy/fleet/manage/* assets/logo.svg "$ROOT/usr/share/skipper/manage/"

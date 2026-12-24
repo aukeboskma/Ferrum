@@ -189,6 +189,11 @@ class Updates(Lab):
             s = manage.look()
             self.assertEqual((s["error"], s["behind"], s["commit"]), (None, 1, self.git(self.d / "origin", "rev-parse", "HEAD")))
             self.assertEqual(s["changes"], [{"kind": "Opgelost", "text": "Een regel en de rest."}, {"kind": "Opgelost", "text": "Nog een."}])
+            # An update server that has lost GitHub looks up to date, and is not.
+            fresh, old = {"ok": True, "at": manage.now()}, {"ok": False, "at": "2026-01-02T03:04:05+01:00"}
+            for m, error in ((fresh, None), (old, "old-mirror"), ({"ok": False, "at": ""}, "old-mirror"), (None, None)):
+                with mock.patch.object(manage, "mirror", lambda m=m: m):
+                    self.assertEqual(manage.look()["error"], error)
             # Without a connection it still knows what it saw last.
             (self.d / "origin").rename(self.d / "away")
             s = manage.look()

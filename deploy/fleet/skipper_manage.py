@@ -49,6 +49,8 @@ FLEET = "/usr/bin/skipper-fleet"
 
 KEEP_JOBS = 50
 CHECK_EVERY = 6 * 3600
+# The update server looks every quarter of an hour.
+MIRROR_OLD = 3 * 3600
 SESSION = 8 * 3600
 # Like sudo: after this long a change asks for the password again.
 FRESH = 15 * 60
@@ -268,6 +270,20 @@ def changes(diff):
     return [{"kind": e["kind"], "text": e["text"][:600]} for e in out if e["first"] not in gone][:200]
 
 
+def mirror():
+    spec = importlib.util.spec_from_file_location("skipper_updates", HERE / "skipper_updates.py")
+    updates = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(updates)
+    return updates.mirror()
+
+
+def stale(at):
+    try:
+        return time.time() - datetime.datetime.fromisoformat(at).timestamp() > MIRROR_OLD
+    except (TypeError, ValueError):
+        return True
+
+
 def look(fetch=True):
     """Compares the clone with where it came from: GitHub, or another server when the
     address of `origin` says so. Without a connection the rest of the answer still holds."""
@@ -291,6 +307,9 @@ def look(fetch=True):
             try:
                 git("fetch", "-q", "origin")
                 out["checked"] = now()
+                # An update server answers, but may itself have lost GitHub.
+                if (m := mirror()) and stale(m.get("at")):
+                    out.update(error="old-mirror", mirrored=m.get("at") or None)
             except (RuntimeError, subprocess.TimeoutExpired) as e:
                 out.update(error="no-connection", message=str(e)[-400:])
         out["commit"] = git("rev-parse", "@{upstream}")
