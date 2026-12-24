@@ -155,6 +155,7 @@
 
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/devices.js"></script>
 <script src="/io-picker.js"></script>
 <script src="/io-grid.js"></script>
 <script>
@@ -186,6 +187,7 @@ const fits = (point, attr) => sizeOf(point) === sizeOf(attr);
 
 // Address in one spelling: English, without spaces or type. '' when it is not an address.
 function canon(a) {
+  const kind = SkipperDevices.ofAddress(a); if (kind) return kind.canon(a);
   a = String(a || '').toUpperCase().replace(/\s/g, '').split(':')[0];
   let m;
   if ((m = /^DB(\d+)\.DB([XBWD])?(\d+)(?:\.([0-7]))?$/.exec(a))) { if ((m[4] !== undefined) !== ((m[2] || 'X') === 'X')) return ''; return `DB${m[1]}.DB${m[2] || 'X'}${m[3]}${m[4] !== undefined ? '.' + m[4] : ''}`; }
@@ -197,6 +199,8 @@ function canon(a) {
 const letter = c => { const m = /^(?:DB\d+\.DB|P?[IQM])([XBWD])/.exec(c); return m ? m[1] : /^[TC]\d/.test(c) ? 'W' : ''; };
 // What people paste from System Platform: PLC01.Slow.DB10,X4.02 -> DB10.DBX4.2
 function cleanAddress(v) {
+  const kind = SkipperDevices.ofAddress(v);
+  if (kind) { const [address, type] = kind.split(v.trim()); return { address, type: type || undefined }; }
   const m = /(DB\d+),(X|B|W|D|INT|WORD|DINT|DWORD|REAL|BYTE)(\d+)(?:\.0?([0-7]))?$/i.exec(v.trim());
   if (!m) return { address: v.trim().toUpperCase() };
   const t = m[2].toUpperCase(), type = { X:'BOOL', B:'BYTE', W:'WORD', D:'DWORD' }[t] || t, s = SIZE[type];
@@ -212,6 +216,7 @@ function problem(p) {
   if (!p.device) return T('io.err.no_plc');
   if (!sizeOf(p.type)) return T('io.err.type');
   const c = canon(p.address); if (!c) return T('io.err.address');
+  if (SkipperDevices.ofAddress(p.address)) return ''; // the server checks the type
   const l = letter(c), s = sizeOf(p.type);
   if (!(l === s || (l === 'B' && (s === 'S' || s === '8')))) return T('io.err.size', { type: p.type });
   return '';
@@ -369,8 +374,9 @@ function editPoints(edits) {
     const set = sets.get(row);
     if (e.key === 'address') {
       const c = cleanAddress(e.value), t = c.type || DEFAULT_TYPE[letter(canon(c.address))];
-      set.address = c.address.split(':')[0];
-      const own = c.address.split(':')[1];
+      const other = SkipperDevices.ofAddress(c.address);
+      set.address = other ? c.address : c.address.split(':')[0];
+      const own = other ? c.type : c.address.split(':')[1];
       if (own) set.type = own; else if (t && !set.type && !(row.type && fitsAddress(row.type, set.address))) set.type = t;
     } else if (e.key === 'type') set.type = e.value.toUpperCase().replace(/^STRING$/, 'STRING[254]').replace(/^DT$/, 'DATE_AND_TIME').replace(/^TOD$/, 'TIME_OF_DAY') || set.type || '';
     else set[e.key] = e.value;
@@ -384,7 +390,7 @@ function editPoints(edits) {
   const added = out.filter(x => x.added).map(x => x.row);
   change(out); stay(added);
 }
-const fitsAddress = (type, address) => { const l = letter(canon(address)), s = sizeOf(type); return l === s || (l === 'B' && (s === 'S' || s === '8')); };
+const fitsAddress = (type, address) => { if (SkipperDevices.ofAddress(address)) return true; const l = letter(canon(address)), s = sizeOf(type); return l === s || (l === 'B' && (s === 'S' || s === '8')); };
 
 function editAttrs(edits) {
   const list = edits.filter(e => ga.rows[e.index]).map(e => {

@@ -10,7 +10,7 @@
   @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; } }
   * { box-sizing:border-box; }
   body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
-  form { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:28px; width:340px; max-width:92vw; }
+  form { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:28px; width:340px; max-width:92vw; box-shadow:0 12px 40px rgba(10,18,30,.18); }
   h1 { font-size:20px; margin:0 0 4px; }
   p.sub { color:var(--muted); margin:0 0 18px; font-size:13px; }
   label { display:block; margin:12px 0 4px; color:var(--muted); font-size:12px; }
@@ -34,6 +34,7 @@
   <p class="err" id="err"></p>
   <div class="lang" id="lang"></div>
 </form>
+<script src="/login-flow.js"></script>
 <script src="/i18n.js"></script>
 <script src="/environment.js"></script>
 <script>

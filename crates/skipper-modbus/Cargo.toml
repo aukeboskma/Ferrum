@@ -1,0 +1,21 @@
+[package]
+name = "skipper-modbus"
+description = "Skipper Modbus TCP driver for meters, drives and other devices"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+bytes.workspace = true
+chrono.workspace = true
+skipper-core.workspace = true
+skipper-driver.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

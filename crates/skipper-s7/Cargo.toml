@@ -11,6 +11,7 @@ repository.workspace = true
 bytes.workspace = true
 chrono.workspace = true
 skipper-core.workspace = true
+skipper-driver.workspace = true
 serde.workspace = true
 snap7-client.workspace = true
 thiserror.workspace = true

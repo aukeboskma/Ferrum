@@ -12,6 +12,7 @@ authors = ["Skipper contributors"]
 
 [workspace.dependencies]
 skipper-core = { path = "crates/skipper-core", version = "0.1.0" }
+skipper-driver = { path = "crates/skipper-driver", version = "0.1.0" }
 skipper-s7 = { path = "crates/skipper-s7", version = "0.1.0" }
 skipper-historian = { path = "crates/skipper-historian", version = "0.1.0" }
 skipper-audit = { path = "crates/skipper-audit", version = "0.1.0" }
@@ -22,6 +23,7 @@ skipper-dexpi = { path = "crates/skipper-dexpi", version = "0.1.0" }
 skipper-analytics = { path = "crates/skipper-analytics", version = "0.1.0" }
 skipper-aveva = { path = "crates/skipper-aveva", version = "0.1.0" }
 skipper-step7 = { path = "crates/skipper-step7", version = "0.1.0" }
+skipper-modbus = { path = "crates/skipper-modbus", version = "0.1.0" }
 skipper-monitor = { path = "crates/skipper-monitor", version = "0.1.0" }
 skipper-mqtt = { path = "crates/skipper-mqtt", version = "0.1.0" }
 skipper-events = { path = "crates/skipper-events", version = "0.1.0" }

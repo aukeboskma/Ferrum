@@ -443,6 +443,27 @@ impl Instance {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DeviceKind {
+    /// Meters, drives and other devices over Modbus TCP.
+    Modbus {
+        /// IP address or host name, optionally with `:port`.
+        address: String,
+        /// Unit (slave) for addresses that do not name one.
+        #[serde(default = "default_unit")]
+        unit: u8,
+        #[serde(default)]
+        order: skipper_modbus::WordOrder,
+        /// Most registers in one read.
+        #[serde(default = "default_registers")]
+        max_registers: u16,
+        /// Registers that nobody asked for but may be read along.
+        #[serde(default)]
+        max_gap: u16,
+        #[serde(default = "default_timeout")]
+        timeout_ms: u64,
+        /// Rest between two requests.
+        #[serde(default)]
+        pause_ms: u64,
+    },
     /// Siemens S7 over ISO-on-TCP.
     S7 {
         address: String,
@@ -453,6 +474,28 @@ pub enum DeviceKind {
         #[serde(default)]
         pdu_size: Option<u16>,
     },
+}
+
+impl DeviceKind {
+    /// What the addresses in this kind of device look like.
+    pub fn address_kind(&self) -> crate::AddressKind {
+        match self {
+            DeviceKind::Modbus { .. } => crate::AddressKind::Modbus,
+            DeviceKind::S7 { .. } => crate::AddressKind::S7,
+        }
+    }
+}
+
+fn default_unit() -> u8 {
+    1
+}
+
+fn default_registers() -> u16 {
+    skipper_modbus::address::MAX_READ
+}
+
+fn default_timeout() -> u64 {
+    1000
 }
 
 fn default_slot() -> u8 {

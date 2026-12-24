@@ -23,8 +23,8 @@ use skipper_config::{ConfigError, ConfigStore};
 use skipper_model::deploy::Model;
 use skipper_model::placement::{crossings, Placement};
 use skipper_model::runtime::BatchUnit;
+use skipper_model::runtime::DeviceConfig;
 use skipper_model::{ResolvedScript, ResolvedTag, Resolver};
-use skipper_s7::DriverConfig;
 use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 use tracing::warn;
@@ -46,7 +46,7 @@ impl Share {
         p: &Placement,
         node: &str,
         model: &Model,
-        drivers: &mut Vec<DriverConfig>,
+        drivers: &mut Vec<DeviceConfig>,
         tags: &mut Vec<ResolvedTag>,
         scripts: &mut Vec<ResolvedScript>,
         batch: &mut Vec<BatchUnit>,
@@ -205,7 +205,7 @@ async fn overview(store: &ConfigStore, node: &str) -> Result<serde_json::Value, 
     for n in &nodes {
         pending |= store.deployed_placement(&n.name).await?.as_ref() != Some(&placement);
     }
-    let devices: Vec<_> = model
+    let mut devices: Vec<_> = model
         .devices
         .iter()
         .map(|d| {
@@ -215,6 +215,15 @@ async fn overview(store: &ConfigStore, node: &str) -> Result<serde_json::Value, 
             })
         })
         .collect();
+    let calculated = tags.iter().filter(|t| t.calc.is_some()).count();
+    if calculated > 0 {
+        // Assigned like a PLC, so that a server can do nothing but calculate.
+        let name = skipper_model::calc::DEVICE;
+        devices.push(json!({
+            "name": name, "enabled": true, "calculated": true, "node": placement.owner(name),
+            "read_by": claims.get(name), "tags": calculated,
+        }));
+    }
     Ok(json!({
         "node": node,
         "nodes": nodes,

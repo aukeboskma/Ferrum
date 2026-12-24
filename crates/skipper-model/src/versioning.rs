@@ -158,7 +158,7 @@ pub fn instance_change(
             ),
             Some(b) => {
                 if a.address != b.address {
-                    let f = |x: &Option<skipper_s7::S7Address>| {
+                    let f = |x: &Option<crate::TagAddress>| {
                         x.as_ref().map_or("-".to_string(), ToString::to_string)
                     };
                     acc.add(

@@ -3,6 +3,7 @@
 //! A set never allows more than a single write ([`crate::operate`]): see [`permitted`].
 use crate::api::{plain, require, ApiState, TagInfo};
 use crate::auth::Role;
+use crate::drivers::Handle;
 use axum::{
     extract::{Query, State},
     http::{HeaderMap, StatusCode},
@@ -14,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use skipper_audit::{AuditEvent, Category};
 use skipper_core::Value;
+use skipper_model::TagAddress;
 use skipper_model::{operate::DEFAULT_FUNCTION, Confirm};
-use skipper_s7::{S7Address, S7Driver};
 use std::{collections::HashSet, sync::Arc, time::Duration};
 use tokio_postgres::Client;
 
@@ -210,7 +211,7 @@ fn deployment(st: &ApiState) -> anyhow::Result<Option<i64>> {
         .read()
         .map_err(|_| anyhow::anyhow!("deployment unavailable"))?)
 }
-fn driver(st: &ApiState, device: &str) -> anyhow::Result<S7Driver> {
+fn driver(st: &ApiState, device: &str) -> anyhow::Result<Handle> {
     st.live
         .drivers
         .read()
@@ -219,12 +220,10 @@ fn driver(st: &ApiState, device: &str) -> anyhow::Result<S7Driver> {
         .cloned()
         .ok_or_else(|| anyhow::anyhow!("device not running"))
 }
-fn address(t: &TagInfo) -> anyhow::Result<S7Address> {
-    let mut a: S7Address = t.address.parse()?;
-    a.data_type = t.data_type;
-    Ok(a)
+fn address(t: &TagInfo) -> anyhow::Result<TagAddress> {
+    TagAddress::parse(&t.address, Some(t.data_type)).map_err(anyhow::Error::msg)
 }
-async fn read(d: &S7Driver, a: &S7Address) -> anyhow::Result<Value> {
+async fn read(d: &Handle, a: &TagAddress) -> anyhow::Result<Value> {
     let mut rows = tokio::time::timeout(Duration::from_secs(5), d.read(vec![a.clone()])).await?;
     Ok(rows
         .pop()
@@ -357,7 +356,7 @@ async fn check_entry(
     user: &str,
     dep: Option<i64>,
     e: &Entry,
-) -> anyhow::Result<(S7Driver, S7Address)> {
+) -> anyhow::Result<(Handle, TagAddress)> {
     active(st)?;
     anyhow::ensure!(deployment(st)? == dep, "deployment changed");
     let role = st

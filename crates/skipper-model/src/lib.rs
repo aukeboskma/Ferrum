@@ -18,9 +18,11 @@
 //! * [`resolve`] turns instances into concrete tags (name + S7 address).
 //! * [`deploy`] compares what runs with what is configured and produces a
 //!   deploy plan with per-object version changes.
+//! * [`address`] says where a tag lives in its device, for every kind of device.
 //! * [`bulk`] creates many instances at once from CSV or JSON, so a script or
 //!   spreadsheet can generate them.
 
+pub mod address;
 pub mod bulk;
 pub mod calc;
 pub mod deploy;
@@ -33,6 +35,7 @@ pub mod resolve;
 pub mod runtime;
 pub mod versioning;
 
+pub use address::{AddressKind, TagAddress};
 pub use calc::Calc;
 pub use hierarchy::EquipmentLevel;
 pub use io::{IoLink, IoPoint};
