@@ -231,8 +231,10 @@ impl Link {
                 .map(|i| u16::from(data[i / 8] >> (i % 8) & 1))
                 .collect()
         } else {
-            data.chunks_exact(2)
-                .map(|c| u16::from_be_bytes([c[0], c[1]]))
+            data.as_chunks()
+                .0
+                .iter()
+                .map(|c| u16::from_be_bytes(*c))
                 .collect()
         })
     }
