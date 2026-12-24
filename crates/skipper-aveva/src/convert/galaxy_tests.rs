@@ -336,3 +336,41 @@ fn several_di_objects_for_one_plc() {
     );
     assert!(same_plc(&list, &mapped).is_empty());
 }
+
+#[test]
+fn locked_scripts_from_the_templates_file() {
+    let templates = br#"{ "format": "skipper-galaxy-templates", "version": 1, "galaxy": "Demo",
+      "templates": [
+        { "name": "$KettleBase", "derived_from": "$UserDefined", "instances": 0,
+          "scripts": [ { "name": "Init", "trigger_type": "Periodic", "execute": "me.Level = 0;" } ] },
+        { "name": "$Kettle", "derived_from": "$KettleBase", "instances": 1,
+          "scripts": [ { "name": "Init", "execute": "No Data" } ] }
+      ] }"#;
+    let (a, b) = (unit_file(), contained_file());
+    let dump = parse_many(&[&a, &b, templates]).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        dump.sections.len(),
+        4,
+        "the templates file is no dump section"
+    );
+    let c = convert(&dump, &Options::default());
+    let tr = c
+        .report
+        .templates
+        .iter()
+        .find(|t| t.skipper == "Kettle")
+        .expect("report");
+    assert!(
+        tr.scripts_without_code.is_empty(),
+        "{:?}",
+        tr.scripts_without_code
+    );
+    assert_eq!(tr.scripts_from_templates, 1);
+    let init = tr.scripts.iter().find(|s| s.name == "Init").expect("Init");
+    assert_eq!(init.text, "me.Level = 0;");
+    assert_eq!(init.trigger, "Periodic");
+    assert_eq!(
+        c.report.templates_without_instances,
+        vec!["$KettleBase".to_string()]
+    );
+}

@@ -106,6 +106,9 @@ pub struct Report {
     /// Step texts found in string arrays (`StepNum_Steps`); scope is a Skipper template
     /// or, where an instance has other texts, that instance.
     pub step_texts: Vec<StepTextHint>,
+    /// Templates in the export tool's templates file that have no instances: the dump
+    /// cannot rebuild them (create one instance in AVEVA, or build them in Skipper).
+    pub templates_without_instances: Vec<String>,
     pub warnings: Vec<String>,
 }
 
@@ -140,6 +143,8 @@ pub struct TemplateReport {
     pub scripts: Vec<ScriptInfo>,
     /// Scripts whose code the dump does not contain (locked in a parent template).
     pub scripts_without_code: Vec<String>,
+    /// Scripts whose code came from the templates file of the export tool.
+    pub scripts_from_templates: usize,
     /// String arrays that were read as step texts (see [`Report::step_texts`]).
     pub step_text_arrays: Vec<String>,
     /// Number of DBs in the address pattern (`db`/`base`, `db2`/`base2`, ...).
@@ -1168,8 +1173,23 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
             let trig = cols.get(first.row, sname, &["TriggerType"]).to_string();
             let expr = cols.get(first.row, sname, &["Expression"]);
             if text.is_empty() {
-                // Locked in the template: AVEVA does not export the code.
-                tr.scripts_without_code.push(sname.clone());
+                // Locked in the template: AVEVA does not export the code, but the export
+                // tool reads it from the template.
+                let from_template = dump
+                    .templates
+                    .as_ref()
+                    .and_then(|t| members.iter().find_map(|m| t.script(m, sname)));
+                match from_template {
+                    Some(s) => {
+                        tr.scripts_from_templates += 1;
+                        tr.scripts.push(ScriptInfo {
+                            name: sname.clone(),
+                            trigger: s.trigger(),
+                            text: s.text(),
+                        });
+                    }
+                    None => tr.scripts_without_code.push(sname.clone()),
+                }
                 continue;
             }
             tr.scripts.push(ScriptInfo {
@@ -1812,6 +1832,9 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
     }
     rep.di_objects = di.into_values().collect();
     rep.same_plc = same_plc(&rep.di_objects, &opts.devices);
+    if let Some(t) = &dump.templates {
+        rep.templates_without_instances = t.without_instances();
+    }
 
     // 6. Tag convention: equipment only, not areas or contained objects.
     let area_like: BTreeSet<&str> = conv

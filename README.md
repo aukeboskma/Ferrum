@@ -67,7 +67,8 @@ modules instead of loose tag lists.
   **AVEVA System Platform** Galaxy dumps: templates rebuilt from their instances (attributes,
   S7 addresses as `{db}`/`{base}` patterns, alarms, historisation), PLC mapping, preview of
   every version change, bulk creation of thousands of objects from the browser. See
-  [docs/aveva-import.md](docs/aveva-import.md).
+  [docs/aveva-import.md](docs/aveva-import.md); a read-only Windows tool exports a whole
+  galaxy with the code of locked scripts in one go ([docs/aveva-galaxy-export.md](docs/aveva-galaxy-export.md)).
 - **Central I/O list:** every PLC address once, under a tag name that attributes link to.
   Edited like a spreadsheet, filled from STEP 7, CSV or Excel, thousands of attributes
   linked in one go, with unused I/O and unlinked attributes in view

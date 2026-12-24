@@ -8,6 +8,11 @@ the AVEVA IDE.
 
 ## 1. Export from AVEVA
 
+To read a whole galaxy in one go, including the code of scripts that are locked in a parent
+template, use the read-only export tool: [aveva-galaxy-export.md](aveva-galaxy-export.md).
+It writes the same Galaxy dump plus `templates.json`; choose both files in the import.
+By hand:
+
 1. In the IDE, select one or more **templates** (all their instances are exported) or
    instances. Selecting the `$Area` template as well gives Skipper the area objects with
    their descriptions; otherwise Skipper creates the areas itself.

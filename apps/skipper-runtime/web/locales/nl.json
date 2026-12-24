@@ -508,6 +508,7 @@
       "missing_devices": "PLC's die nog niet bestaan: {list}. Vul een IP-adres in om ze aan te maken, of kies een bestaande PLC.",
       "sum_found": "{templates} templates, {objects} objecten in het bestand",
       "sum_new": "nieuw: {templates} templates, {objects} objecten, {devices} PLC's",
+      "sum_no_instances": { "one": "{count} template zonder objecten, niet overgenomen", "other": "{count} templates zonder objecten, niet overgenomen" },
       "sum_changed": "nieuwe versie: {templates} templates, {objects} objecten",
       "sum_skipped": {
         "one": "{count} bestaand object met rust gelaten",
