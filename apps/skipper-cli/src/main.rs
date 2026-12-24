@@ -121,7 +121,8 @@ enum Cmd {
     /// prints what could not be mapped one to one. Needs no database.
     Aveva {
         /// Galaxy dump file(s) (Galaxy > Export > Galaxy Dump in the AVEVA IDE); a unit and
-        /// its contained objects exported separately are read together.
+        /// its contained objects exported separately are read together. `templates.json`
+        /// of the Galaxy export tool adds the code of locked scripts.
         #[arg(required = true)]
         files: Vec<PathBuf>,
         /// Options (JSON): DI object -> PLC mapping, template names, levels, ...
@@ -1011,6 +1012,12 @@ fn aveva(
                 t.scripts_without_code.join(", ")
             );
         }
+        if t.scripts_from_templates > 0 {
+            println!(
+                "    code of {} locked script(s) taken from templates.json",
+                t.scripts_from_templates
+            );
+        }
         for s in &t.skipped_attributes {
             println!("    skipped: {s}");
         }
@@ -1035,6 +1042,12 @@ fn aveva(
             "  step texts: {} for {} templates/objects (in the report; /eng imports them)",
             r.step_texts.len(),
             scopes.len()
+        );
+    }
+    if !r.templates_without_instances.is_empty() {
+        println!(
+            "  templates without instances (not imported): {}",
+            r.templates_without_instances.join(", ")
         );
     }
     for m in &r.same_plc {

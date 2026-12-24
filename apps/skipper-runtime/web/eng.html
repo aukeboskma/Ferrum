@@ -169,7 +169,7 @@
   <div id="imp-aveva" hidden>
     <p class="muted" style="margin:8px 0 0" data-i18n="eng.imp.aveva_help"></p>
     <div class="imp-opts">
-      <input type="file" id="aveva-file" accept=".csv,.txt" multiple>
+      <input type="file" id="aveva-file" accept=".csv,.txt,.json" multiple>
       <label><input type="checkbox" id="aveva-normalize" checked> <span data-i18n="eng.imp.normalize">Plant tag names (YV_110311 → YV110311)</span></label>
       <label><input type="checkbox" id="aveva-areas" checked> <span data-i18n="eng.imp.create_areas">Create missing areas</span></label>
       <label><input type="checkbox" id="aveva-skip"> <span data-i18n="eng.imp.skip_existing">Leave existing objects alone</span></label>
@@ -843,6 +843,7 @@ function renderAveva() {
       ${sm.skipped_instances ? pill('', T('eng.imp.sum_skipped', { count: sm.skipped_instances })) : ''}
       ${pill(rep.tag_convention_other_count ? 'chg' : 'new', T('eng.imp.sum_names', { ok: rep.tag_convention_ok, other: rep.tag_convention_other_count }))}
       ${rep.contained ? pill('', T('eng.imp.sum_contained', { count: rep.contained })) : ''}
+      ${(rep.templates_without_instances || []).length ? pill('chg', T('eng.imp.sum_no_instances', { count: rep.templates_without_instances.length })) : ''}
       ${r.errors.length ? pill('del', T('eng.imp.sum_errors', { count: r.errors.length })) : ''}
     </div>
     ${r.errors.length ? `<h3 class="err">${T('eng.imp.errors')}</h3><ul class="err">${r.errors.slice(0, 30).map(e => `<li>${esc(e)}</li>`).join('')}${r.errors.length > 30 ? `<li>${T('eng.and_more', { count: r.errors.length - 30 })}</li>` : ''}</ul><p class="muted">${T('eng.imp.errors_help')}</p>` : ''}

@@ -20,6 +20,8 @@ pub enum DumpError {
     NoHeader { line: usize, template: String },
     #[error("line {line}: unclosed quote")]
     Quote { line: usize },
+    #[error("{0}")]
+    Templates(String),
 }
 
 /// One `:TEMPLATE=` block: the instances of one template.
@@ -68,6 +70,8 @@ impl Row {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Dump {
     pub sections: Vec<Section>,
+    /// Templates and scripts from the export tool (`templates.json`), when given.
+    pub templates: Option<crate::templates::GalaxyTemplates>,
 }
 
 impl Dump {
@@ -267,6 +271,15 @@ fn split_type(c: &str) -> (String, Option<String>) {
 pub fn parse_many(files: &[&[u8]]) -> Result<Dump, DumpError> {
     let mut all = Dump::default();
     for f in files {
+        // `templates.json` of the export tool can come with the dump files.
+        if crate::templates::GalaxyTemplates::looks_like(f) {
+            let t = crate::templates::GalaxyTemplates::parse(f).map_err(DumpError::Templates)?;
+            match all.templates.as_mut() {
+                Some(have) => have.templates.extend(t.templates),
+                None => all.templates = Some(t),
+            }
+            continue;
+        }
         all.sections.extend(parse(f)?.sections);
     }
     Ok(all)

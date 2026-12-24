@@ -511,6 +511,7 @@
       "missing_devices": "PLCs that do not exist yet: {list}. Fill in an IP address to create them, or pick an existing PLC.",
       "sum_found": "{templates} templates, {objects} objects in the file",
       "sum_new": "new: {templates} templates, {objects} objects, {devices} PLCs",
+      "sum_no_instances": { "one": "{count} template without instances, not imported", "other": "{count} templates without instances, not imported" },
       "sum_changed": "new version: {templates} templates, {objects} objects",
       "sum_skipped": {
         "one": "{count} existing object left alone",

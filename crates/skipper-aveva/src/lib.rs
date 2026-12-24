@@ -32,6 +32,7 @@
 pub mod convert;
 pub mod dump;
 pub mod item;
+pub mod templates;
 
 pub use convert::{convert, Conversion, DeviceMap, Options, Report, StepTextHint};
 pub use dump::{parse, parse_many, Dump, DumpError, Section};
