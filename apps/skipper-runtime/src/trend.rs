@@ -355,11 +355,13 @@ async fn data(State(st): State<St>, headers: HeaderMap, Query(q): Query<DataQ>) 
             }
         }
     }
+    let gaps = crate::collecting::gaps(&client, q.from, q.to).await;
     Json(json!({
         "from": ms(q.from),
         "to": ms(q.to),
         "bucket_ms": bucket.as_millis() as u64,
         "series": series,
+        "gaps": gaps.iter().map(|(a, b)| [ms(*a), ms(*b)]).collect::<Vec<_>>(),
     }))
     .into_response()
 }

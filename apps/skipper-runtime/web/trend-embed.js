@@ -51,7 +51,11 @@
     if (s.before) out.push([from, s.text ? s.before.s : s.before.v, s.before.g, null, null, null]);
     if (s.mode === 'raw') for (const p of s.points) out.push([p.t, s.text ? p.s : p.v, p.g, null, null, null]);
     else for (const p of s.points) out.push([p.t, p.l ?? p.f, p.bad === 0 || p.l !== null, p.lo, p.hi, p.f]);
-    return out;
+    if (!s.gaps?.length) return out;
+    // No server collected data: the line stops at the start of the gap.
+    const pts = out.filter((p, i) => !(i === 0 && s.before && s.gaps.some(([a, b]) => p[0] >= a && p[0] < b)));
+    for (const [a] of s.gaps) pts.push([a, null, false, null, null, null]);
+    return pts.sort((x, y) => x[0] - y[0]);
   }
   function at(pts, t) { let r = null; for (const p of pts) { if (p[0] <= t) r = p; else break; } return r; }
 
@@ -183,7 +187,7 @@
           let pen = false, prev = null;
           for (const [tt, v, good, lo, hi, first] of pts) {
             const x = X(Math.max(tt, from));
-            if (typeof v !== 'number' || !good) { pen = false; continue; }
+            if (typeof v !== 'number' || !good) { if (pen) g.lineTo(x, prev); pen = false; continue; }
             const yf = ys(first ?? v), yl = ys(v);
             if (!pen) { g.moveTo(x, yf); pen = true; } else { g.lineTo(x, prev); g.lineTo(x, yf); }
             if (lo !== null && lo !== undefined) { g.lineTo(x, ys(lo)); g.lineTo(x, ys(hi)); }
@@ -238,7 +242,7 @@
         try {
           const d = await getJson(`/api/trend/data?tags=${encodeURIComponent(list.join(','))}&from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}&width=${width}`);
           if (my !== seq) return;
-          data = new Map(d.series.map(s => [s.tag, s]));
+          data = new Map(d.series.map(s => [s.tag, Object.assign(s, { gaps: d.gaps })]));
         } catch (e) { head.textContent = tr('trend.embed.error', { msg: e.message }, 'Trend: ' + e.message); return; }
       }
       header(); draw();
