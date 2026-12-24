@@ -30,11 +30,14 @@
 //!   value per tag waits. After a reconnect everything is sent once again, so
 //!   retained values are correct even if the broker lost them.
 //!
+//! Receiving values from other devices is in [`receive`].
+//!
 //! Only the active node publishes; the runtime starts and stops the publisher
 //! together with the drivers.
 
 pub mod config;
 pub mod payload;
+pub mod receive;
 
 pub use config::{AlarmScope, MqttConfig};
 

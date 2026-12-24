@@ -440,10 +440,12 @@ function deviceForm(d) {
       ${SkipperDevices.get(d.kind)?.fields(d, { field, esc }) ?? ''}
       ${field(T('eng.f.enabled'), `<input id="f-enabled" type="checkbox" ${d.enabled !== false ? 'checked' : ''}>`, T('eng.hint.enabled'))}
     </div>
+    <div ${SkipperDevices.get(d.kind)?.noScan ? 'hidden' : ''}>
     <h3>${T('eng.scan_groups')} <button class="btn small sec" id="add-group">${T('eng.add_group')}</button></h3>
     <table id="groups" style="max-width:420px"><thead><tr><th>${T('eng.col.name')}</th><th>${T('eng.col.interval')}</th><th></th></tr></thead>
       <tbody>${groups.map(([n, ms]) => `<tr><td><input data-f="name" value="${esc(n)}"></td><td><input data-f="ms" type="number" min="50" value="${ms}"></td><td><button class="btn small danger" data-rmg>✕</button></td></tr>`).join('')}</tbody></table>
     <p class="muted">${T('eng.unknown_group')}</p>
+    </div>
     <h3>${T('eng.versions')}</h3><div id="history" class="muted">${S.isNew ? '–' : T('common.loading')}</div>`;
 }
 
@@ -981,6 +983,7 @@ document.addEventListener('click', ev => {
 })();
 </script>
 <script src="/eng/operate.js"></script>
+<script src="/eng/mqtt.js"></script>
 <script src="/ide/frame.js"></script>
 </body>
 </html>

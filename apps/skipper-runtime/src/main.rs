@@ -48,6 +48,7 @@ mod logfilter;
 mod mail;
 mod monitor;
 mod mqtt;
+mod mqtt_receive;
 mod nodes;
 mod notices;
 mod operate;
@@ -287,6 +288,9 @@ async fn main() -> Result<()> {
         )),
         None => None,
     };
+    if cfg.config_db.is_some() {
+        mqtt_receive::configure(secrets::Secrets::load(&cfg)?);
+    }
     let environments = environments::Environments::new(&cfg);
     if let (Some((s, node, _)), false) = (&store, cli.check) {
         s.register_node(node).await?;

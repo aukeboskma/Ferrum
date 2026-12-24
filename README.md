@@ -40,6 +40,8 @@ modules instead of loose tag lists.
 - **MQTT publishing** of values and alarms in a unified namespace that follows the object
   hierarchy, with per-attribute selection, deadband, retained messages and TLS.
   See [docs/mqtt.md](docs/mqtt.md).
+- **MQTT receiving** from smart sensors, cameras and gateways: listen to a broker, pick the
+  values you need, and use them as ordinary tags. See [docs/mqtt-receive.md](docs/mqtt-receive.md).
 
 ### Data and logging
 - **Historian** on PostgreSQL/TimescaleDB with binary bulk writes, compression and
@@ -193,7 +195,7 @@ The user interface is currently in Dutch; English and other languages are on the
 | `crates/skipper-model` | ISA-88/95 object model, templates, deploy plans, bulk import |
 | `crates/skipper-config` | Versioned configuration database and deployments |
 | `crates/skipper-alarms` | ISA-18.2 alarm engine and journal |
-| `crates/skipper-mqtt` | MQTT publisher (unified namespace) |
+| `crates/skipper-mqtt` | MQTT publisher (unified namespace) and receiver |
 | `crates/skipper-dexpi` | DEXPI 2.0 import |
 | `crates/skipper-step7` | STEP 7 Classic symbol table and AWL import, unit objects ([docs](docs/plc-units.md)) |
 | `crates/skipper-aveva` | AVEVA System Platform (Galaxy dump) import |
