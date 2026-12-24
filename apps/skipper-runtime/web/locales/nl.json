@@ -254,6 +254,10 @@
     "save": "Opslaan",
     "yes": "ja"
   },
+  "devices": {
+    "s7": "Siemens S7",
+    "kind": "Soort apparaat"
+  },
   "diag": {
     "title": "Diagnose",
     "summary": "{node} · {role} · draait {uptime} · {bad} van {known} waarden met slechte kwaliteit · bijgewerkt {time}",

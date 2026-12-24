@@ -3624,6 +3624,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "skipper-driver"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "skipper-core",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "skipper-dwh"
 version = "0.1.0"
 dependencies = [
@@ -3695,6 +3706,7 @@ dependencies = [
  "serde",
  "serde_json",
  "skipper-core",
+ "skipper-driver",
  "skipper-s7",
  "thiserror 2.0.21",
 ]
@@ -3775,6 +3787,7 @@ dependencies = [
  "skipper-aveva",
  "skipper-config",
  "skipper-core",
+ "skipper-driver",
  "skipper-events",
  "skipper-historian",
  "skipper-model",
@@ -3804,6 +3817,7 @@ dependencies = [
  "chrono",
  "serde",
  "skipper-core",
+ "skipper-driver",
  "snap7-client",
  "snap7-server",
  "thiserror 2.0.21",

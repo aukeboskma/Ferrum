@@ -71,3 +71,24 @@ pub async fn body(r: axum::response::Response) -> serde_json::Value {
     );
     serde_json::from_slice(&bytes).expect("json")
 }
+/// An S7 device `PLC1` with one scan group.
+pub fn device(
+    addr: std::net::SocketAddr,
+    interval: Duration,
+    tags: Vec<skipper_s7::TagDef>,
+) -> skipper_model::runtime::DeviceConfig {
+    use skipper_driver::{ScanGroup, TagDef};
+    use skipper_model::{runtime, TagAddress};
+    runtime::DeviceConfig {
+        name: "PLC1".into(),
+        link: runtime::Link::s7(skipper_s7::LinkConfig::new(addr, 0, 2)),
+        groups: vec![ScanGroup {
+            name: "default".into(),
+            interval,
+            tags: tags
+                .into_iter()
+                .map(|t| TagDef::new(t.name, TagAddress::S7(t.address)))
+                .collect(),
+        }],
+    }
+}

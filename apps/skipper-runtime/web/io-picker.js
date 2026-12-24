@@ -100,7 +100,7 @@
       at.classList.toggle('bad', !p);
     };
     suggest(inp, {
-      skip: v => ADDRESS.test(v) || v.includes('{'),
+      skip: v => ADDRESS.test(v) || window.SkipperDevices?.ofAddress(v) || v.includes('{'),
       search: async q => { const r = await fetch('/api/eng/io/search?limit=30&q=' + encodeURIComponent(q)); return r.ok ? r.json() : []; },
       pick: p => { inp.value = '@' + p.name; inp.dispatchEvent(new Event('change', { bubbles: true })); show(); },
     });

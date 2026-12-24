@@ -448,6 +448,15 @@ pub enum DeviceKind {
     },
 }
 
+impl DeviceKind {
+    /// What the addresses in this kind of device look like.
+    pub fn address_kind(&self) -> crate::AddressKind {
+        match self {
+            DeviceKind::S7 { .. } => crate::AddressKind::S7,
+        }
+    }
+}
+
 fn default_slot() -> u8 {
     2
 }

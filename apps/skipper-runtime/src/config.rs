@@ -6,7 +6,10 @@
 
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
-use skipper_s7::{DriverConfig, LinkConfig, S7Address, ScanGroup, TagDef};
+use skipper_driver::{ScanGroup, TagDef};
+use skipper_model::runtime::{DeviceConfig, Link};
+use skipper_model::TagAddress;
+use skipper_s7::{LinkConfig, S7Address};
 use std::collections::{BTreeMap, HashSet};
 use std::net::ToSocketAddrs;
 use std::path::{Path, PathBuf};
@@ -315,7 +318,7 @@ impl Config {
     }
 
     /// Validate and turn into driver configurations. Relative CSV paths are relative to `base`.
-    pub fn drivers(&self, base: &Path) -> Result<Vec<DriverConfig>> {
+    pub fn drivers(&self, base: &Path) -> Result<Vec<DeviceConfig>> {
         let mut out = Vec::new();
         let mut plc_names = HashSet::new();
         let mut tag_names = HashSet::new();
@@ -337,12 +340,17 @@ impl Config {
             if let Some(pdu) = p.pdu_size {
                 link.pdu_size = pdu;
             }
-            let mut d = DriverConfig::new(p.name.clone(), link);
-            if let Some(g) = p.max_gap {
-                d.max_gap = g;
+            let mut link = Link::s7(link);
+            if let (Some(g), Link::S7 { max_gap, .. }) = (p.max_gap, &mut link) {
+                *max_gap = g;
             }
+            let mut d = DeviceConfig {
+                name: p.name.clone(),
+                link,
+                groups: Vec::new(),
+            };
 
-            let mut groups: BTreeMap<String, (u64, Vec<TagDef>)> = BTreeMap::new();
+            let mut groups: BTreeMap<String, (u64, Vec<TagDef<TagAddress>>)> = BTreeMap::new();
             for g in &p.groups {
                 if g.interval_ms < 10 {
                     bail!(
@@ -396,14 +404,14 @@ impl Config {
     }
 }
 
-fn tag(plc: &str, name: &str, address: &str) -> Result<TagDef> {
+fn tag(plc: &str, name: &str, address: &str) -> Result<TagDef<TagAddress>> {
     if name.trim().is_empty() {
         bail!("PLC {plc}: tag without a name");
     }
     let a: S7Address = address
         .parse()
         .with_context(|| format!("PLC {plc}, tag {name}"))?;
-    Ok(TagDef::new(name.trim(), a))
+    Ok(TagDef::new(name.trim(), TagAddress::S7(a)))
 }
 
 /// Rows of `name;address;group`. Lines starting with `#` and a header row are skipped.
@@ -468,7 +476,7 @@ mod tests {
         assert_eq!(d.len(), 1);
         assert_eq!(d[0].groups.len(), 2);
         assert_eq!(d[0].groups[0].tags.len(), 2);
-        assert_eq!(d[0].link.addr.port(), 102);
+        assert!(d[0].link.address().ends_with(":102"));
     }
 
     #[test]

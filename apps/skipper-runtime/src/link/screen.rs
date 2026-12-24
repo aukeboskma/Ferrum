@@ -243,16 +243,8 @@ impl Screen {
         plcs.into_iter()
             .map(|name| {
                 known.remove(&name).unwrap_or_else(|| {
-                    let status = skipper_s7::DriverStatus {
-                        scan_groups: Vec::new(),
-                        state: skipper_s7::LinkState::Stopped,
-                        connects: 0,
-                        cycles: 0,
-                        overruns: 0,
-                        jobs: 0,
-                        item_errors: 0,
-                        last_cycle_us: Vec::new(),
-                    };
+                    let status =
+                        skipper_driver::DriverStatus::new(skipper_driver::LinkState::Stopped, []);
                     json!({ "name": name, "status": status })
                 })
             })

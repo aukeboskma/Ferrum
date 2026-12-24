@@ -10,11 +10,11 @@
 //! and deployed with the object, so a changed address in the list goes live by deploying,
 //! like every other change.
 
+use crate::address::{AddressKind, TagAddress};
 use crate::object::{Instance, Template};
 use crate::resolve::{expand, ModelError, Resolver};
 use serde::{Deserialize, Serialize};
 use skipper_core::DataType;
-use skipper_s7::S7Address;
 use std::collections::{BTreeMap, HashMap};
 
 /// Marks an `io` text as a link to the I/O list.
@@ -30,7 +30,7 @@ pub struct IoPoint {
     pub name: String,
     /// PLC the address is in.
     pub device: String,
-    /// STEP 7 address without a data type, e.g. `DB10.DBD4`.
+    /// Address without a data type, e.g. `DB10.DBD4`; the kind must fit the device.
     pub address: String,
     pub data_type: DataType,
     #[serde(default)]
@@ -55,13 +55,7 @@ impl IoPoint {
         if !crate::resolve::valid_name(&device) {
             return Err(format!("I/O tag `{name}`: `{device}` is not a PLC name"));
         }
-        let address = self
-            .address
-            .split(':')
-            .next()
-            .unwrap_or_default()
-            .to_ascii_uppercase()
-            .replace(char::is_whitespace, "");
+        let address = AddressKind::of(&self.address).tidy(&self.address);
         let p = IoPoint {
             name,
             device,
@@ -75,8 +69,8 @@ impl IoPoint {
     }
 
     /// The address together with the data type.
-    pub fn parsed(&self) -> Result<S7Address, skipper_s7::AddressError> {
-        format!("{}:{}", self.address, self.data_type).parse()
+    pub fn parsed(&self) -> Result<TagAddress, String> {
+        TagAddress::parse(&self.address, Some(self.data_type))
     }
 
     fn link(&self) -> IoLink {

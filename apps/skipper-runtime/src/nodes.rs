@@ -23,8 +23,8 @@ use skipper_config::{ConfigError, ConfigStore};
 use skipper_model::deploy::Model;
 use skipper_model::placement::{crossings, Placement};
 use skipper_model::runtime::BatchUnit;
+use skipper_model::runtime::DeviceConfig;
 use skipper_model::{ResolvedScript, ResolvedTag, Resolver};
-use skipper_s7::DriverConfig;
 use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 use tracing::warn;
@@ -46,7 +46,7 @@ impl Share {
         p: &Placement,
         node: &str,
         model: &Model,
-        drivers: &mut Vec<DriverConfig>,
+        drivers: &mut Vec<DeviceConfig>,
         tags: &mut Vec<ResolvedTag>,
         scripts: &mut Vec<ResolvedScript>,
         batch: &mut Vec<BatchUnit>,
@@ -131,7 +131,7 @@ pub fn hand_over(live: &Live, share: Option<&Share>) {
 pub async fn claim(
     store: &ConfigStore,
     node: &str,
-    drivers: &[DriverConfig],
+    drivers: &[DeviceConfig],
     ttl: Duration,
     wait: Duration,
     before: &[String],
