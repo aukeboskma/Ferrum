@@ -260,7 +260,7 @@ mod tests {
 
     #[test]
     fn a_tag_comes_after_the_ones_it_uses() {
-        let day = |d| DateTime::from_timestamp(d * 86_400, 0).unwrap_or_default();
+        let day = |d: i64| DateTime::from_timestamp(d * 86_400, 0).unwrap_or_default();
         let tag = |since, uses: &[&str]| Tag {
             id: 0,
             formula: String::new(),
