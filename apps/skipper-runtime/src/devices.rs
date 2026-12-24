@@ -12,8 +12,8 @@ use std::sync::Arc;
 pub const SCRIPTS: &[(&str, &str)] = &[
     ("devices.js", include_str!("../web/devices.js")),
     // S7 stays first: a new device starts as the first kind.
-    ("device-s7.js", include_str!("../web/device-s7.js")),
     ("device-snmp.js", include_str!("../web/device-snmp.js")),
+    ("device-s7.js", include_str!("../web/device-s7.js")),
     ("device-modbus.js", include_str!("../web/device-modbus.js")),
 ];
 
