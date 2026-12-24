@@ -13,7 +13,7 @@
     const r = await fetch(path, body === undefined ? undefined : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const text = await r.text();
     let j = null; try { j = JSON.parse(text); } catch { /* plain text */ }
-    if (!r.ok) throw new Error(j?.code && I18n.has('ide.err.' + j.code) ? T('ide.err.' + j.code) : j?.errors?.join('\n') || text || String(r.status));
+    if (!r.ok) throw new Error(j?.code && I18n.has('ide.err.' + j.code) ? T('ide.err.' + j.code, { ...j, names: (j.names || []).slice(0, 8).join(', ') + (j.names?.length > 8 ? ' …' : '') }) : j?.errors?.join('\n') || text || String(r.status));
     return j;
   }
   let toastTimer = null;
@@ -132,7 +132,7 @@
         kids: () => [
           ...D.model.devices.map(deviceNode),
           ...(onDevice.has('') ? [{ id: 'g:none', icon: 'group', label: T('ide.no_plc'), many: true, kids: () => onDevice.get('').map(o => instanceNode(o)) }] : []),
-          ...(gone.length ? [{ id: 'g:gone', icon: 'group', label: T('ide.gone'), many: true, open: true, kids: () => gone.map(n => ({ id: 'x:' + n, icon: 'instances', label: n, state: 'del' })) }] : []),
+          ...(gone.length ? [{ id: 'g:gone', icon: 'group', label: T('ide.gone'), many: true, open: true, kids: () => gone.map(n => ({ id: 'x:' + n, icon: 'instances', label: n, state: 'del', ref: { kind: 'gone', name: n } })) }] : []),
         ],
       }],
     },
@@ -186,9 +186,9 @@
       if (n.sub) row.append(el('span', { className: 'sub', textContent: n.sub }));
       const i = p.rows.length; p.rows.push({ n, row, open, toggle });
       row.onclick = ev => { activePane = p.name; choose(p, i, ev); };
-      row.ondblclick = () => { if (n.ref && !['folder', 'node'].includes(n.ref.kind)) openRef(n.ref); else if (n.many) toggle(); };
+      row.ondblclick = () => { if (n.ref && !['folder', 'node', 'gone'].includes(n.ref.kind)) openRef(n.ref); else if (n.many) toggle(); };
       row.oncontextmenu = ev => { ev.preventDefault(); ev.stopPropagation(); activePane = p.name; if (!n.ref || !picked.some(r => same(r, n.ref))) choose(p, i, {}); menu(ev.clientX, ev.clientY, actions()); };
-      if (n.ref && n.ref.kind !== 'node') {
+      if (n.ref && !['node', 'gone'].includes(n.ref.kind)) {
         row.draggable = true;
         row.ondragstart = ev => { if (!picked.some(r => same(r, n.ref))) choose(p, i, {}); dragged = [...picked]; ev.dataTransfer.effectAllowed = 'all'; ev.dataTransfer.setData('text/plain', n.ref.name); document.body.classList.add('dragging'); };
         row.ondragend = () => { dragged = null; document.body.classList.remove('dragging'); };
@@ -360,7 +360,7 @@
   }
 
   const ACT = {
-    open() { for (const r of picked) if (!['folder', 'node'].includes(r.kind)) openRef(r); },
+    open() { for (const r of picked) if (!['folder', 'node', 'gone'].includes(r.kind)) openRef(r); },
     async rename() {
       if (VISUALS.includes(one()?.kind)) return renameVisual(one());
       const f = one('folder'); if (!f) return;
@@ -373,7 +373,7 @@
       panes.top.open.add(f.tree + 'f:' + up + v.name); index(); pick([{ ...f, name: up + v.name }]); draw();
     },
     async duplicate() {
-      const r = one(); if (!r || ['folder', 'node'].includes(r.kind)) return;
+      const r = one(); if (!r || ['folder', 'node', 'gone'].includes(r.kind)) return;
       const visual = VISUALS.includes(r.kind);
       let n = 2; while (exists({ kind: r.kind, name: `${r.name}_${n}` })) n++;
       const v = await ask({
@@ -418,7 +418,7 @@
       picked = []; await load(); send(null, 'reload');
     },
     async export() {
-      const refs = picked.flatMap(r => r.kind === 'folder' ? inFolder(r) : [r]).filter(r => r.kind !== 'node');
+      const refs = picked.flatMap(r => r.kind === 'folder' ? inFolder(r) : [r]).filter(r => !['node', 'gone'].includes(r.kind));
       const out = { skipper: 'export', format: 1 };
       for (const k of ENG) { const l = refs.filter(r => r.kind === k).map(r => { const { version, ...o } = by[k].get(r.name); return o; }); if (l.length) out[k] = l; }
       const visuals = refs.filter(r => VISUALS.includes(r.kind));
@@ -431,10 +431,23 @@
     import() { $('#file').click(); },
     bulk() { openTab({ id: 'all', kind: 'all', name: '', title: T('ide.bulk'), url: '/eng?embed=1&kind=all' }); },
     io() { openTab({ id: 'io', kind: 'all', name: '', title: T('io.title'), url: '/io?embed=1' }); },
-    deploy() { openTab({ id: 'deploy', kind: 'deploy', name: '', title: T('ide.deploy'), url: '/eng?embed=1&kind=deploy' }); },
+    deploy: () => putLive('deploy'),
+    undeploy: () => putLive('undeploy'),
+    deploy_all() { openTab({ id: 'deploy', kind: 'deploy', name: '', title: T('ide.deploy_all'), url: '/eng?embed=1&kind=deploy' }); },
     async refresh() { await load(); send(null, 'reload'); },
     new(ev) { const b = ev.currentTarget.getBoundingClientRect(); menu(b.left, b.bottom + 2, newItems()); },
   };
+  const live = IdeDeploy({ api, ask, el, toast, model: () => D.model, deployed: () => D.deployed, kids: () => kids });
+  async function putLive(op) {
+    const refs = live.can(picked)[op], unsaved = op === 'deploy' && refs.find(r => tabs.some(t => t.dirty && same(t, r)));
+    if (unsaved) throw new Error(T('ide.dep.save_first', { name: unsaved.name }));
+    if (await live.run(op, refs)) { await load(); send(null, 'reload'); }
+  }
+  // Deploy and Undeploy, for the menu of what is selected.
+  function liveItems() {
+    const can = live.can(picked);
+    return ['deploy', 'undeploy'].filter(op => can[op].length).map(op => ({ icon: op === 'deploy' ? 'deploy' : '', label: T('ide.' + op) + '…', run: ACT[op] }));
+  }
   async function usedIn(r) {
     const { uses } = await api(`/api/hmi/uses?kind=${r.kind}&name=${encodeURIComponent(r.name)}`);
     return uses.length ? T('ide.used_in', { name: r.name, list: uses.slice(0, 8).map(u => u.name).join(', ') + (uses.length > 8 ? ' …' : '') }) : '';
@@ -500,10 +513,11 @@
     const r = one(), out = [], tree = activePane === 'top' ? panes.top.view : null;
     const open = { label: T('ide.open'), run: ACT.open }, dup = { label: T('ide.duplicate') + '…', run: ACT.duplicate }, rm = { label: T('ide.remove') + '…', run: ACT.remove }, exp = { label: T('ide.export'), run: ACT.export };
     if (!picked.length) return tree ? [...(tree === 'templates' ? [newItems()[1]] : newItems().filter(i => ['display', 'faceplate', 'symbol'].includes(i.icon))), { icon: 'folder', label: T('ide.new_folder'), run: () => newFolder(tree) }] : newItems().slice(0, 1);
-    if (!r) return [open, exp, ...(picked.every(x => ENG.includes(x.kind)) || picked.every(x => VISUALS.includes(x.kind)) ? ['-', rm] : [])];
-    if (r.kind === 'node') return [{ icon: 'deploy', label: T('ide.deploy'), run: ACT.deploy }, { icon: 'devices', label: T('ide.new_device'), run: newDevice }];
+    if (picked.some(x => x.kind === 'gone')) return liveItems();
+    if (!r) return [...liveItems(), open, exp, ...(picked.every(x => ENG.includes(x.kind)) || picked.every(x => VISUALS.includes(x.kind)) ? ['-', rm] : [])];
+    if (r.kind === 'node') return [{ icon: 'deploy', label: T('ide.deploy_all'), run: ACT.deploy_all }, { icon: 'devices', label: T('ide.new_device'), run: newDevice }];
     if (r.kind === 'folder') return [...(r.tree === 'templates' ? [newItems()[1]] : newItems().filter(i => ['display', 'faceplate', 'symbol'].includes(i.icon))), { icon: 'folder', label: T('ide.new_folder'), run: () => newFolder(r.tree) }, '-', { label: T('ide.rename') + '…', run: ACT.rename }, exp, rm];
-    out.push(open, '-');
+    out.push(open, ...liveItems(), '-');
     if (r.kind === 'templates') out.push({ icon: 'instances', label: T('ide.new_object'), run: () => newObject(r.name) }, { icon: 'templates', label: T('ide.derive', { name: r.name }), run: () => newTemplate(r.name) }, { icon: 'faceplate', label: T('hmie.new_faceplate'), run: () => newVisual('faceplate', r.name) }, { icon: 'display', label: T('hmie.new_display'), run: () => newVisual('display', r.name) }, '-');
     if (r.kind === 'instances') out.push({ icon: 'instances', label: T('ide.new_under'), run: () => newObject('', r.name) }, { icon: 'templates', label: T('ide.open_template'), run: () => { const ref = { kind: 'templates', name: by.instances.get(r.name).template }; reveal(ref); openRef(ref); } }, '-');
     if (r.kind === 'display') out.push({ icon: 'display', label: T('ide.show'), run: () => window.open(`/hmi?d=${encodeURIComponent(r.name)}&version=latest`, '_blank') }, '-');
@@ -511,8 +525,8 @@
     return out;
   }
   function buttons() {
-    const real = picked.filter(r => !['folder', 'node'].includes(r.kind));
-    const off = { open: !real.length, duplicate: real.length !== 1 || picked.length !== 1, remove: !picked.length || !(one('folder') || picked.every(r => ENG.includes(r.kind)) || picked.every(r => VISUALS.includes(r.kind))), export: !picked.length || !!one('node') };
+    const real = picked.filter(r => !['folder', 'node', 'gone'].includes(r.kind)), can = live.can(picked);
+    const off = { open: !real.length, duplicate: real.length !== 1 || picked.length !== 1, remove: !picked.length || !(one('folder') || picked.every(r => ENG.includes(r.kind)) || picked.every(r => VISUALS.includes(r.kind))), export: !picked.length || !!one('node') || !real.length && !one('folder'), deploy: !can.deploy.length, undeploy: !can.undeploy.length };
     document.querySelectorAll('#bar [data-do]').forEach(b => { b.disabled = !!off[b.dataset.do]; });
   }
   function describe() {
@@ -653,7 +667,7 @@
     } catch (e) { $('#start').replaceChildren(el('p', { className: 'err', textContent: e.message })); return; }
     const kept = store.get('tabs', { open: [] });
     for (const t of kept.open || []) {
-      if (t.id === 'io') ACT.io(); else if (t.id === 'deploy' || t.id === 'all') ACT[t.id === 'all' ? 'bulk' : 'deploy'](); else if (exists(t)) tabs.push({ ...t, title: t.name, url: url(t.kind, t.name) });
+      if (t.id === 'io') ACT.io(); else if (t.id === 'deploy' || t.id === 'all') ACT[t.id === 'all' ? 'bulk' : 'deploy_all'](); else if (exists(t)) tabs.push({ ...t, title: t.name, url: url(t.kind, t.name) });
     }
     show(tabs.find(t => t.id === kept.current) || null);
   }

@@ -407,6 +407,7 @@ mod tests {
             ("eng-mqtt.js", include_str!("../web/eng-mqtt.js")),
             ("ide.html", include_str!("../web/ide.html")),
             ("ide.js", include_str!("../web/ide.js")),
+            ("ide-deploy.js", include_str!("../web/ide-deploy.js")),
             ("ide-frame.js", include_str!("../web/ide-frame.js")),
             ("ide-visuals.js", include_str!("../web/ide-visuals.js")),
             ("eng-snmp.js", include_str!("../web/eng-snmp.js")),

@@ -18,6 +18,7 @@
 //! * [`resolve`] turns instances into concrete tags (name + S7 address).
 //! * [`deploy`] compares what runs with what is configured and produces a
 //!   deploy plan with per-object version changes.
+//! * [`partial`] composes what runs when only some objects are deployed or undeployed.
 //! * [`address`] says where a tag lives in its device, for every kind of device.
 //! * [`bulk`] creates many instances at once from CSV or JSON, so a script or
 //!   spreadsheet can generate them.
@@ -33,6 +34,7 @@ pub mod mqtt;
 pub mod object;
 pub mod opcua;
 pub mod operate;
+pub mod partial;
 pub mod placement;
 pub mod resolve;
 pub mod runtime;

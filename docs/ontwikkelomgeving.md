@@ -21,6 +21,8 @@ werkt, staat bovenaan.
 - **Dupliceren:** voor templates, objecten, PLC's en visualisaties. Een kopie van een
   faceplate hoort nog bij geen template.
 - **Opslaan:** per tabblad, ook met Ctrl+S (bij visualisaties opent dat het opslagvenster).
+- **Deployen:** rechtermuisknop op een object, of op meer geselecteerde objecten, en dan
+  *Deploy*. Zie [Deployen en undeployen](#deployen-en-undeployen).
 - **Exporteren en importeren:** wat je selecteert (ook een hele map) wordt één JSON-bestand.
   Bij importeren kies je per regel of hij meegaat; een visualisatie kan een andere naam
   krijgen. Er gaat niets draaien door te importeren.
@@ -28,11 +30,40 @@ werkt, staat bovenaan.
 - **IO-lijst:** alle PLC-adressen met een tagnaam, zie [io-list.md](io-list.md).
 
 De stip voor een object: groen draait, oranje heeft een nieuwere versie dan wat er draait,
-open draait nog niet, rood is verwijderd en stopt bij de volgende deploy. Bij een
+open draait niet, rood is verwijderd en stopt met *Undeploy* of *Alles deployen*. Bij een
 visualisatie gaat het om vrijgeven aan de operators.
 
 Een object dat onder een ander zit en met diens naam begint, toont ook zijn korte naam:
 `TA100100_CIP [CIP]`.
+
+## Deployen en undeployen
+
+Opslaan verandert nog niets aan wat er draait. Dat doet een deploy.
+
+| Knop | Wat |
+|---|---|
+| **Deploy** | Alleen wat je hebt geselecteerd: objecten, templates of PLC's |
+| **Undeploy** | Stopt wat je hebt geselecteerd. Er zijn geen waarden, logging en alarmen meer. De instellingen en de historie blijven bewaard |
+| **Alles deployen** | Overzicht van alles wat nog niet draait, om het in één keer te deployen. Start ook wat je met Undeploy had gestopt |
+
+*Deploy* en *Undeploy* staan ook onder de rechtermuisknop. Je ziet eerst wat er gaat gebeuren en
+bevestigt dat. Wijzigt iemand intussen iets, dan gebeurt er niets en zie je de nieuwe lijst.
+
+Soms gaat er meer mee dan je koos. Dat staat in de lijst met *gaat mee*:
+
+- het object waar het onder zit, en de PLC, als die nog niet draaien;
+- een gewijzigde template, met alle draaiende objecten van die template. Er draait altijd maar
+  één versie van een template;
+- wat eronder zit. Bij een deploy kun je dat uitzetten, bij een undeploy niet.
+
+Een PLC waarvan je de instellingen hebt gewijzigd, gaat alleen mee als je hem zelf kiest. Een PLC
+stoppen kan pas als geen enkel draaiend object hem nog gebruikt. Een object dat je hebt verwijderd
+en dat nog draait, staat bij *Deployment* onder *Verwijderd, draait nog*; daar kun je het stoppen.
+
+Het werkt ook vanaf een [schermserver](schermserver.md) en met meer PLC-servers. Een server waarvoor
+niets verandert, leest gewoon door. Een server waarvoor wel iets verandert, maakt de verbinding met
+al zijn PLC's kort opnieuw, net als bij *Alles deployen*. Een andere verdeling van PLC's over de
+servers gaat alleen mee met *Alles deployen*. Elke deploy en undeploy staat in de audit trail.
 
 ## Visualisaties bij een template
 

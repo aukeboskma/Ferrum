@@ -32,6 +32,7 @@ mod diagnostics;
 mod directory;
 mod drivers;
 mod eng;
+mod eng_partial;
 mod environments;
 mod export;
 mod fetch;
