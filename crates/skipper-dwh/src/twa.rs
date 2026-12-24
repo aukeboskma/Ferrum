@@ -67,7 +67,7 @@ pub struct Partial {
 impl Partial {
     /// Time-weighted average, if a good value was in effect at all.
     pub fn avg(&self) -> Option<f64> {
-        (self.good_secs > 0.0).then(|| self.tw_sum / self.good_secs)
+        (self.good_secs > 0.0).then_some(self.tw_sum / self.good_secs)
     }
 
     /// Share of `interval_secs` with a good value, 0..=100.

@@ -156,14 +156,14 @@ impl Client {
                 });
             }
             let mut row = Vec::with_capacity(r.len());
-            for i in 0..r.len() {
+            for (i, column) in s.columns().iter().enumerate() {
                 let cell = r.try_get::<_, Option<Cell>>(i).map_err(|_| Failed {
                     error: FetchError::new(
                         Fault::Answer,
                         format!(
                             "column `{}` is a {}: turn it into a text (::text)",
-                            out.columns[i],
-                            s.columns()[i].type_()
+                            column.name(),
+                            column.type_()
                         ),
                     ),
                     keep: false,
@@ -339,8 +339,10 @@ fn uuid(raw: &[u8]) -> String {
 /// and the number of decimals. `None` for NaN and infinity.
 fn numeric(raw: &[u8]) -> Option<String> {
     let mut words = raw
-        .chunks_exact(2)
-        .map(|b| i16::from_be_bytes([b[0], b[1]]));
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| i16::from_be_bytes(*b));
     let _ = words.next()?;
     let (weight, sign, scale) = (words.next()?, words.next()?, words.next()?);
     if !matches!(sign, 0 | 0x4000) {
