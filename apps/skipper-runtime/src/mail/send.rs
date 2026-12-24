@@ -1,6 +1,7 @@
 //! Hands mails to the mail server of the plant (SMTP).
 
 use super::{Security, Server};
+use lettre::message::header::ContentType;
 use lettre::message::{Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{Certificate, Tls, TlsParameters};
@@ -29,6 +30,13 @@ pub struct Failure {
     pub error: String,
     /// The mail server answered, so another mail can still go well.
     pub answered: bool,
+}
+
+/// A file that goes with a mail.
+pub struct Attachment {
+    pub name: String,
+    pub kind: &'static str,
+    pub data: Vec<u8>,
 }
 
 pub struct Sender {
@@ -78,11 +86,31 @@ impl Sender {
         text: &str,
         html: &str,
     ) -> Result<(), Failure> {
+        self.send_with(to, subject, text, html, None).await
+    }
+
+    pub async fn send_with(
+        &self,
+        to: &str,
+        subject: &str,
+        text: &str,
+        html: &str,
+        file: Option<&Attachment>,
+    ) -> Result<(), Failure> {
         let own = |error: String| Failure {
             error,
             answered: true,
         };
         let body = MultiPart::alternative_plain_html(text.to_string(), html.to_string());
+        let body = match file {
+            None => body,
+            Some(f) => {
+                let kind = ContentType::parse(f.kind).map_err(|e| own(chain(&e)))?;
+                MultiPart::mixed().multipart(body).singlepart(
+                    lettre::message::Attachment::new(f.name.clone()).body(f.data.clone(), kind),
+                )
+            }
+        };
         let m = Message::builder()
             .from(self.from.clone())
             .to(address(to).map_err(own)?)

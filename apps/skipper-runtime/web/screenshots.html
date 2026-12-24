@@ -67,6 +67,7 @@
   <div class="head">
     <button class="btn" id="newer" data-i18n-title="shot.newer">‹</button><button class="btn" id="older" data-i18n-title="shot.older">›</button>
     <div class="what"><b id="v-title"></b><span class="muted" id="v-meta"></span></div>
+    <button class="btn" id="v-mail" hidden data-i18n="shot.mail.button">E-mail</button>
     <button class="btn" id="v-copy" data-i18n="shot.copy">Copy</button>
     <button class="btn" id="v-down" data-i18n="shot.download">Download</button>
     <button class="btn" id="v-link" data-i18n="shot.copy_link">Copy link</button>
@@ -135,6 +136,7 @@ $('#v-note').onchange = async () => {
 };
 const said = t => { $('#v-state').textContent = t; };
 $('#v-copy').onclick = async () => { try { await SkipperShot.copy(fetch(`/api/screenshots/${cur.id}/image`).then(r => r.blob())); said(T('shot.copied')); } catch (e) { fail(e); } };
+$('#v-mail').onclick = () => SkipperShot.mail(cur).catch(fail);
 $('#v-link').onclick = async () => { try { await navigator.clipboard.writeText(`${location.origin}/screenshots?id=${cur.id}`); said(T('shot.link_copied')); } catch (e) { fail(e); } };
 $('#v-down').onclick = () => SkipperShot.save(`/api/screenshots/${cur.id}/image`, SkipperShot.fileName(cur.ts, cur.title));
 $('#v-del').onclick = async () => {
@@ -155,7 +157,7 @@ $('#back').hidden = history.length < 2; $('#back').onclick = () => history.back(
 (async () => {
   await I18n.init(); $('#lang').append(I18n.picker()); document.title = 'Skipper · ' + T('nav.screenshots');
   // session.js loads the sharing functions; the clipboard needs HTTPS.
-  const ready = () => { $('#v-copy').hidden = $('#v-link').hidden = !window.SkipperShot?.canCopy(); };
+  const ready = () => { $('#v-copy').hidden = $('#v-link').hidden = !window.SkipperShot?.canCopy(); window.SkipperShot?.canMail().then(ok => { $('#v-mail').hidden = !ok; }); };
   addEventListener('load', ready); ready();
   try {
     const info = await api('/api/info'); $('#who').textContent = info.user; $('#nav-eng').hidden = !info.can_engineer;

@@ -2042,6 +2042,8 @@
     "password_keep": "stored; leave empty to keep it",
     "from": "Sender",
     "url": "Address of the screens, for the link",
+    "share": "Screenshots may also go to these domains",
+    "share_help": "The domain of the sender is always allowed. Separate several with a comma; * allows every address.",
     "zone": "Time zone",
     "ca": "Extra certificate (PEM), only for a mail server with its own authority",
     "test_to": "Send a test mail to",
@@ -2513,6 +2515,22 @@
     "gone": "This screenshot no longer exists.",
     "help": "Make one with the camera button at the top of every screen, or with F8.",
     "link_copied": "Link copied.",
+    "mail": {
+      "button": "E-mail…",
+      "title": "Mail \"{title}\"",
+      "to": "To",
+      "to_help": "Several addresses: put a comma in between.",
+      "domains": "Allowed: {list}.",
+      "text": "Message",
+      "send": "Send",
+      "sending": "Sending…",
+      "sent": "Sent to {to}.",
+      "failed": "Not sent to {to}: {msg}",
+      "off": "No mail server is set up yet. An engineer does that on the E-mail page.",
+      "made": "Screenshot of {title}, made on {time} by {user}.",
+      "open": "Open in Skipper",
+      "foot": "Sent from Skipper by {user}."
+    },
     "mine": "Only mine",
     "more": "Older screenshots",
     "newer": "Newer",
@@ -3164,6 +3182,19 @@
       "batch": "{unit} batch",
       "events": "actions",
       "phase": "{unit} phase"
+    },
+    "run": {
+      "active": "active since {start} ({dur})",
+      "held": "held, active since {start} ({dur})",
+      "label": "Phases",
+      "result": {
+        "aborted": "aborted",
+        "complete": "complete",
+        "idle": "idle",
+        "stopped": "stopped"
+      },
+      "tip": "Timeline with a bar per phase of the units in the trend, from start to end; click a bar to zoom in",
+      "until": "until {end}, {result}"
     },
     "save_failed": "Saving failed: {msg}",
     "save_name": "Name, e.g. Pasteur temperatures",

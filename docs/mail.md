@@ -40,6 +40,11 @@ A rule says who gets which mails:
   or changed to other alarms.
 - Every address gets its own mail, so a wrong one does not stop the others.
 
+## Screenshots
+
+Operators and engineers mail [screenshots](screenshots.md) over the same mail server. *Screenshots
+may also go to these domains* says where to, next to the domain of the sender.
+
 ## When something is down
 
 - **Mail server:** Skipper keeps trying for 24 hours, first after half a minute and later every
