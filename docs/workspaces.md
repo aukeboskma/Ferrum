@@ -8,7 +8,7 @@ name of the workspace you are in, and next to it only the screens of that worksp
 | Workspace | Colour | Screens | For |
 |---|---|---|---|
 | Operation | grey | Process displays, Alarms, Objects, Messages | everybody |
-| Analysis | teal | Trend, Batches, Screenshots, Audit | everybody; Audit for engineers |
+| Analysis | teal | Trend, Batches, Events, Screenshots, Audit | everybody; Audit for engineers |
 | Recipes | plum | Recipes, Parameters, Change sets | everybody |
 | Engineering | blue | Objects and displays, I/O list, Calculated values, Packages, Screen layout, Live tags | engineers; Packages also with a right on packages |
 | Administration | black | Dashboard, System, Diagnostics, PLCs per server pair, Environments, Simulation load, Users, Rights, Windows accounts, Workstations, E-mail | engineers; Dashboard, System and Environments open for everybody with a link |

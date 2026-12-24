@@ -14,8 +14,6 @@
   header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:16px; margin:0; white-space:nowrap; }
   header .spacer { flex:1; }
-  header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; white-space:nowrap; }
-  header nav a.on { color:var(--text); background:var(--bg); }
   .meta, .muted { color:var(--muted); font-size:12px; }
   main { padding:12px; display:grid; gap:12px; grid-template-columns:minmax(0, 1fr) 360px; align-items:start; }
   @media (max-width: 1100px) { main { grid-template-columns:minmax(0, 1fr); } }
@@ -55,9 +53,9 @@
 <header>
   <h1><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
   <span class="spacer"></span>
-  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/batches" data-i18n="nav.batches">Batches</a><a href="/events" class="on" data-i18n="nav.events">Events</a><a href="/recipes" data-i18n="nav.recipes">Recipes</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/screenshots" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
-  <span id="lang"></span>
+  <span class="meta" id="who"></span><span id="lang"></span>
 </header>
+<script src="/workspaces.js"></script>
 <main>
   <section>
     <div class="bar">
@@ -202,7 +200,8 @@ $('#period').onchange = load;
 $('#xlsx').onclick = e => { const to = Date.now(); SkipperExport.get('occurrences', { from: new Date(to - $('#period').value * 864e5).toISOString(), to: new Date(to).toISOString() }, e.currentTarget); };
 (async () => {
   await I18n.init(); document.title = 'Skipper · ' + T('event.title'); $('#lang').append(I18n.picker());
-  await load(); if (D?.may_change) $('#nav-eng').hidden = false;
+  api('/api/info').then(i => { $('#who').textContent = i.user; }, () => {});
+  await load();
   setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) load(); }, 10e3);
 })();
 </script>

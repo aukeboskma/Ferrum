@@ -26,7 +26,7 @@ turns out to be false afterwards, it ended when they went missing.
 
 ## Choose the reason
 
-On **Events** (`/events`, also a button in the trend tool) an `operator` clicks **Choose a reason**, also while the event is still
+On **Events** (`/events`, in the workspace Analysis) an `operator` clicks **Choose a reason**, also while the event is still
 going on. A comment is optional. Who chose what, and what it was before, is in the audit trail.
 
 ![Choose a reason](images/event-reason.png)
