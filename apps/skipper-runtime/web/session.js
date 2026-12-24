@@ -19,6 +19,8 @@
 
   // Name and kind of the environment in the header (/environment.js).
   document.head.append(Object.assign(document.createElement('script'), { src: '/environment.js' }));
+  // Messages for the operators.
+  document.head.append(Object.assign(document.createElement('script'), { src: '/notices.js' }));
   // On a screen server: which servers do not answer.
   document.head.append(Object.assign(document.createElement('script'), { src: '/links.js' }));
 

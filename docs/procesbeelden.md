@@ -19,6 +19,9 @@ Opslaan maakt een nieuwe versie. De stap volgt uit de `id`'s in het document:
 | Iets toegevoegd                             | MINOR |
 | Alleen verplaatst of anders ingesteld       | PATCH |
 
+Meerdere beelden samen testen, laten goedkeuren en in één keer aan operators geven kan met een
+pakket, zie [packages.md](packages.md) (Engels).
+
 ## Procesbeeld (`kind = display`)
 
 ```json

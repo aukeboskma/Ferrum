@@ -186,6 +186,7 @@ async fn do_rename(tx: &Transaction<'_>, d: &Doc, to: &str) -> Result<Option<boo
     if taken.is_some() {
         return Ok(Some(false));
     }
+    crate::packages::renamed(tx, kind, &d.name, to).await?;
     let mut n = 0;
     for table in ["hmi_release", "hmi_doc"] {
         n = tx
@@ -207,6 +208,11 @@ async fn remove(State(st): State<St>, headers: HeaderMap, Json(d): Json<Doc>) ->
         Ok(c) => c,
         Err(r) => return r,
     };
+    match crate::packages::holding(&c, d.kind.as_str(), &d.name).await {
+        Ok(None) => {}
+        Ok(Some(p)) => return crate::packages::held(&d.name, &p),
+        Err(e) => return db_err(e),
+    }
     let done = async {
         let tx = c.transaction().await?;
         let found = do_remove(&tx, &d, &user).await?;

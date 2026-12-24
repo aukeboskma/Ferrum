@@ -391,6 +391,9 @@ tanks, L202 en L203 halen eruit; bij L203 is "klepfout" actief om een geblokkeer
 te laten zien). Zie [procesbeelden.md](procesbeelden.md)
 voor het documentformaat.
 
+Wijzigingen eerst testen en pas na goedkeuring in één keer aan operators geven, met een bericht
+erbij: zie [packages.md](packages.md) (Engels).
+
 ### Redundantie (actief/stand-by)
 
 Zet op twee servers dezelfde runtime-configuratie met een `[redundancy]`-blok:

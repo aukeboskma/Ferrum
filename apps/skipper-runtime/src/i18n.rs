@@ -367,6 +367,10 @@ mod tests {
                 include_str!("../web/hmi-edit-assist.js"),
             ),
             (
+                "hmi-edit-package.js",
+                include_str!("../web/hmi-edit-package.js"),
+            ),
+            (
                 "hmi-edit-script.js",
                 include_str!("../web/hmi-edit-script.js"),
             ),
@@ -377,6 +381,7 @@ mod tests {
             ),
             ("hmi-layout.html", include_str!("../web/hmi-layout.html")),
             ("hmi-layout.js", include_str!("../web/hmi-layout.js")),
+            ("hmi-package.js", include_str!("../web/hmi-package.js")),
             ("hmi-pipes.js", include_str!("../web/hmi-pipes.js")),
             ("hmi-unit.js", include_str!("../web/hmi-unit.js")),
             ("hmi-expr.js", include_str!("../web/hmi-expr.js")),
@@ -396,8 +401,11 @@ mod tests {
             ("ide-visuals.js", include_str!("../web/ide-visuals.js")),
             ("login.html", include_str!("../web/login.html")),
             ("mail.html", include_str!("../web/mail.html")),
+            ("notices.html", include_str!("../web/notices.html")),
+            ("notices.js", include_str!("../web/notices.js")),
             ("operate.js", include_str!("../web/operate.js")),
             ("eng-operate.js", include_str!("../web/eng-operate.js")),
+            ("packages.html", include_str!("../web/packages.html")),
             (
                 "parameter-sets.html",
                 include_str!("../web/parameter-sets.html"),

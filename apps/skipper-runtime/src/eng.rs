@@ -280,6 +280,9 @@ struct DeployReq {
     node: Option<String>,
     #[serde(default)]
     comment: Option<String>,
+    /// Message for the operators; the first line is its title.
+    #[serde(default)]
+    notice: Option<String>,
 }
 
 async fn deploy(State(st): State<St>, headers: HeaderMap, Json(req): Json<DeployReq>) -> Response {
@@ -298,6 +301,7 @@ async fn deploy(State(st): State<St>, headers: HeaderMap, Json(req): Json<Deploy
                 e = e.comment(c);
             }
             st.audit.record(e).await;
+            crate::notices::deployed(&st, &user, req.notice.as_deref(), &p).await;
             let id = store.latest_deployment(&node).await.ok().flatten();
             Json(json!({ "node": node, "deployment": id, "plan": p })).into_response()
         }

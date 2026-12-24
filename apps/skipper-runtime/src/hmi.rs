@@ -47,6 +47,8 @@
 //! | `POST /api/hmi/save`      | engineer | Save a new version; audited                   |
 //! | `POST /api/hmi/release`   | engineer | Release a version to operators; audited       |
 //!
+//! `list`, `doc` and `library` take `?package=` for whoever tests one ([`crate::packages`]).
+//!
 //! The tables have their own entry (`hmi`) in `skipper_schema`.
 
 use crate::api::{require, ApiState};
@@ -102,6 +104,8 @@ const MIGRATIONS: &[(i32, &str)] = &[
     ),
     (2, crate::hmi_manage::SCHEMA),
     (3, crate::hmi_layout::SCHEMA),
+    (4, crate::packages::SCHEMA),
+    (5, crate::notices::SCHEMA),
 ];
 
 pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
@@ -511,18 +515,20 @@ async fn latest(
     Ok(row.map(|r| (version_of(&r), r.get(3))))
 }
 
+/// What operators see, or with `package` what its testers see ([`crate::packages`]).
 async fn released(
     c: &Client,
     kind: DocKind,
     name: &str,
+    package: Option<i64>,
 ) -> Result<Option<(Version, Value)>, tokio_postgres::Error> {
     let row = c
         .query_opt(
-            "SELECT d.major, d.minor, d.patch, d.doc FROM hmi_release r
+            "SELECT d.major, d.minor, d.patch, d.doc FROM hmi_released($3) r
              JOIN hmi_doc d ON d.kind = r.kind AND d.name = r.name
               AND format('%s.%s.%s', d.major, d.minor, d.patch) = r.version
              WHERE r.kind = $1 AND r.name = $2",
-            &[&kind.as_str(), &name],
+            &[&kind.as_str(), &name, &package],
         )
         .await?;
     Ok(row.map(|r| (version_of(&r), r.get(3))))
@@ -793,13 +799,22 @@ struct ListEntry {
     templates: Vec<String>,
 }
 
-async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
+#[derive(Deserialize)]
+struct ListQ {
+    package: Option<i64>,
+}
+
+async fn list(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>) -> Response {
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
     let engineer = require(&st, &headers, Role::Engineer).is_ok();
     let c = match client(&st).await {
         Ok(c) => c,
+        Err(r) => return r,
+    };
+    let package = match crate::packages::testing(&st, &headers, &c, q.package).await {
+        Ok(p) => p,
         Err(r) => return r,
     };
     let rows = match c
@@ -809,11 +824,11 @@ async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
                     CASE WHEN d.kind = 'faceplate' THEN d.doc->'appliesTo'
                          ELSE jsonb_build_array(d.doc->'template') END
              FROM hmi_doc d
-             LEFT JOIN hmi_release r ON r.kind = d.kind AND r.name = d.name
+             LEFT JOIN hmi_released($1) r ON r.kind = d.kind AND r.name = d.name
              LEFT JOIN hmi_doc rd ON rd.kind = r.kind AND rd.name = r.name
               AND format('%s.%s.%s', rd.major, rd.minor, rd.patch) = r.version
              ORDER BY d.kind, d.name, d.major DESC, d.minor DESC, d.patch DESC",
-            &[],
+            &[&package],
         )
         .await
     {
@@ -866,6 +881,8 @@ struct DocQ {
     name: String,
     /// `released` (default), `latest` or an exact version; drafts need the engineer role.
     version: Option<String>,
+    /// Test this package: its versions count as released.
+    package: Option<i64>,
 }
 
 async fn doc(State(st): State<St>, headers: HeaderMap, Query(q): Query<DocQ>) -> Response {
@@ -877,6 +894,10 @@ async fn doc(State(st): State<St>, headers: HeaderMap, Query(q): Query<DocQ>) ->
         Ok(c) => c,
         Err(r) => return r,
     };
+    let package = match crate::packages::testing(&st, &headers, &c, q.package).await {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
     let want = q.version.as_deref().unwrap_or("released");
     if want != "released" && !engineer {
         return err(
@@ -885,7 +906,7 @@ async fn doc(State(st): State<St>, headers: HeaderMap, Query(q): Query<DocQ>) ->
         );
     }
     let found = match want {
-        "released" => released(&c, q.kind, &q.name).await,
+        "released" => released(&c, q.kind, &q.name, package).await,
         "latest" => latest(&c, q.kind, &q.name).await,
         v => match parse_version(v) {
             Some((ma, mi, pa)) => c
@@ -899,7 +920,7 @@ async fn doc(State(st): State<St>, headers: HeaderMap, Query(q): Query<DocQ>) ->
             None => return err(StatusCode::BAD_REQUEST, "ongeldige versie"),
         },
     };
-    let rel = match released(&c, q.kind, &q.name).await {
+    let rel = match released(&c, q.kind, &q.name, package).await {
         Ok(r) => r.map(|(v, _)| v.to_string()),
         Err(e) => return db_err(e),
     };
@@ -918,6 +939,7 @@ async fn doc(State(st): State<St>, headers: HeaderMap, Query(q): Query<DocQ>) ->
 #[derive(Deserialize)]
 struct LibQ {
     drafts: Option<u8>,
+    package: Option<i64>,
 }
 
 async fn library(State(st): State<St>, headers: HeaderMap, Query(q): Query<LibQ>) -> Response {
@@ -929,17 +951,23 @@ async fn library(State(st): State<St>, headers: HeaderMap, Query(q): Query<LibQ>
         Ok(c) => c,
         Err(r) => return r,
     };
+    let package = match crate::packages::testing(&st, &headers, &c, q.package).await {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
     let sql = if drafts {
         "SELECT DISTINCT ON (kind, name) kind, name, major, minor, patch, doc FROM hmi_doc
          WHERE kind IN ('symbol', 'faceplate')
          ORDER BY kind, name, major DESC, minor DESC, patch DESC"
     } else {
-        "SELECT d.kind, d.name, d.major, d.minor, d.patch, d.doc FROM hmi_release r
+        "SELECT d.kind, d.name, d.major, d.minor, d.patch, d.doc FROM hmi_released($1) r
          JOIN hmi_doc d ON d.kind = r.kind AND d.name = r.name
           AND format('%s.%s.%s', d.major, d.minor, d.patch) = r.version
          WHERE r.kind IN ('symbol', 'faceplate')"
     };
-    match c.query(sql, &[]).await {
+    let params: &[&(dyn tokio_postgres::types::ToSql + Sync)] =
+        if drafts { &[] } else { &[&package] };
+    match c.query(sql, params).await {
         Ok(rows) => {
             let (mut symbols, mut faceplates) = (serde_json::Map::new(), serde_json::Map::new());
             for r in &rows {
@@ -1099,6 +1127,11 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
         return db_err(e);
     }
     if req.release {
+        match crate::packages::holding(&tx, req.kind.as_str(), &req.name).await {
+            Ok(None) => {}
+            Ok(Some(p)) => return crate::packages::held(&req.name, &p),
+            Err(e) => return db_err(e),
+        }
         if let Err(e) = put_release(&tx, req.kind, &req.name, &version.to_string(), &user).await {
             return db_err(e);
         }
@@ -1210,6 +1243,11 @@ async fn release(
     {
         Ok(Some(_)) => {}
         Ok(None) => return err(StatusCode::NOT_FOUND, "deze versie bestaat niet"),
+        Err(e) => return db_err(e),
+    }
+    match crate::packages::holding(&tx, req.kind.as_str(), &req.name).await {
+        Ok(None) => {}
+        Ok(Some(p)) => return crate::packages::held(&req.name, &p),
         Err(e) => return db_err(e),
     }
     let version = Version::new(

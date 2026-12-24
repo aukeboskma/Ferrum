@@ -247,6 +247,7 @@
       ['new', 'Ctrl+N', () => $('#b-new').click()],
       ['save', 'Ctrl+S', openSave, () => !!doc],
       ['release', '', () => $('#b-release').click(), () => !!doc],
+      ['packages', '', () => open('/packages', '_blank')],
       ['versions', '', () => $('#b-versions').click(), () => !!doc],
       ['preview', '', () => $('#b-preview').click(), isDisp],
       null,
