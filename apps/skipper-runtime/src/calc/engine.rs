@@ -3,7 +3,10 @@
 //! Every tag has a result at every whole multiple of its interval. [`Engine::tick`] does the
 //! moments that have become due, for all tags together, and then a piece of the *repairs*:
 //! periods in which values arrived after they were used. A repair calculates the same moments
-//! again and only replaces results that come out differently.
+//! again and only replaces results that come out differently. When nothing else is left to do,
+//! it works on the fills of the past, see [`fill`].
+
+mod fill;
 
 use super::store::{self, Progress, Row};
 use super::{no_value, typed, CalcConfig};
@@ -97,6 +100,8 @@ struct Repair {
     filters: Vec<Filter>,
     /// Something of this tag was replaced.
     changed: Vec<bool>,
+    /// A fill met more values than fit in memory, and wrote nothing.
+    too_many: bool,
 }
 
 struct State {
@@ -108,6 +113,7 @@ struct State {
     looked: i64,
     filters: Vec<Filter>,
     repair: Option<Repair>,
+    fill: Option<fill::Fill>,
     /// Where the progress goes when the repair is done.
     backfill_id: i64,
 }
@@ -264,7 +270,11 @@ impl Engine {
             done.more = to < target;
         }
         if !done.more {
-            match self.repair(c, &mut st).await? {
+            let mut worked = self.repair(c, &mut st).await?;
+            if matches!(worked, Repaired::Nothing) {
+                worked = self.fill(c, &mut st).await?;
+            }
+            match worked {
                 Repaired::Nothing => {}
                 Repaired::More => done.more = true,
                 Repaired::Finished => {
@@ -335,6 +345,7 @@ impl Engine {
                 .collect(),
             ids,
             repair: None,
+            fill: None,
         })
     }
 
@@ -492,7 +503,7 @@ impl Engine {
             Some(r) => {
                 let to = r.end.min(r.at + CHUNK);
                 if !self
-                    .redo(c, &st.ids, &st.input_ids, st.progress, r, to)
+                    .redo(c, &st.ids, &st.input_ids, st.progress, r, to, None)
                     .await?
                 {
                     // Another server goes on with it.
@@ -584,6 +595,7 @@ impl Engine {
             at,
             end,
             changed: vec![false; tags.len()],
+            too_many: false,
             filters: Vec::new(),
             tags,
             inputs: None,
@@ -592,6 +604,7 @@ impl Engine {
 
     /// Calculate a period again and replace the results that are different. False when another
     /// server took over.
+    #[allow(clippy::too_many_arguments)]
     async fn redo(
         &self,
         c: &mut Client,
@@ -600,7 +613,21 @@ impl Engine {
         progress: Progress,
         r: &mut Repair,
         to: i64,
+        fill: Option<i64>,
     ) -> Result<bool, Error> {
+        // Only what these tags need, and the results of other formulas that they use.
+        let used: HashSet<&str> = self
+            .tags
+            .iter()
+            .zip(&r.tags)
+            .filter(|(_, range)| range.is_some())
+            .flat_map(|(t, _)| t.formula.tags().iter().map(String::as_str))
+            .collect();
+        let input_ids: HashMap<String, i32> = input_ids
+            .iter()
+            .filter(|(n, _)| used.contains(n.as_str()))
+            .map(|(n, id)| (n.clone(), *id))
+            .collect();
         let mut inputs = match r.inputs.take() {
             Some(i) => i,
             None => {
@@ -614,12 +641,21 @@ impl Engine {
                     .iter()
                     .map(|i| Filter(last.get(&i.0).copied().filter(|r| r.ts > i.1)))
                     .collect();
-                self.load(c, input_ids, r.at).await?
+                self.load(c, &input_ids, r.at).await?
             }
         };
-        self.extend(c, input_ids, &mut inputs, to).await?;
-        // What is stored now, of all calculated tags: some are only read here.
-        let from: Vec<(i32, i64)> = ids.iter().map(|i| (i.0, r.at)).collect();
+        self.extend(c, &input_ids, &mut inputs, to).await?;
+        if fill.is_some() && inputs.series.values().any(|s| s.len() > store::MAX_VALUES) {
+            r.too_many = true;
+            return Ok(true);
+        }
+        // What is stored now: some calculated tags are only read here.
+        let from: Vec<(i32, i64)> = ids
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| r.tags[*i].is_some() || used.contains(&*self.tags[*i].name))
+            .map(|(_, id)| (id.0, r.at))
+            .collect();
         let mut stored = store::read(c, &from, to, false).await?;
         let none = Series::default();
         let mut replace = Vec::new();
@@ -656,7 +692,7 @@ impl Engine {
                     }
                 }
             }
-            if self.back.contains_key(&*t.name) {
+            if used.contains(&*t.name) {
                 let s = inputs.series.entry(t.name.to_string()).or_default();
                 store::fill(s, &rows, &[]);
             }
@@ -677,6 +713,9 @@ impl Engine {
         ) {
             let n = replace.iter().map(|r| r.3.len() as i64).sum();
             store::note_late(&tx, a, b, n).await?;
+        }
+        if let Some(id) = fill {
+            super::jobs::moved(&tx, id, to).await?;
         }
         tx.commit().await?;
         r.inputs = Some(inputs);

@@ -239,6 +239,43 @@
     "pens_all": "Ook tags van andere units tonen",
     "making": "PDF wordt gemaakt…"
   },
+  "calc": {
+    "title": "Berekende waarden",
+    "intro": "Tags die Skipper met een formule berekent en bewaart. Een nieuwe heeft uitkomsten vanaf de deploy; hier kun je hem ook over het verleden laten berekenen.",
+    "none": "Er worden nog geen waarden berekend. Maak een formule in de trendtool, bewaar hem als tag en deploy.",
+    "count": "{n} berekende tags",
+    "col": {
+      "tag": "Tag",
+      "formula": "Formule",
+      "every": "Elke",
+      "since": "Uitkomsten sinds",
+      "past": "Over het verleden"
+    },
+    "seconds": "{s} s",
+    "fill": "Verleden berekenen…",
+    "fill_title": "{tag} over het verleden berekenen",
+    "fill_help": "Skipper berekent alles vanaf dit moment tot nu met de huidige formule. Nieuwe uitkomsten gaan intussen door. Gemeten waarden worden nooit vervangen.",
+    "from": "Vanaf",
+    "week": "Een week",
+    "month": "Een maand",
+    "year": "Een jaar",
+    "go": "Berekenen",
+    "with": "Doe eerst hetzelfde voor de berekende tags in de formule die niet zo ver teruggaan: {tags}",
+    "again": "Sinds {time} zijn er al uitkomsten van deze formule. Ze worden vanaf het gekozen moment opnieuw berekend.",
+    "waiting": "wacht op zijn beurt",
+    "at": "bij {time}",
+    "stopping": "stopt…",
+    "stop": "Stoppen",
+    "stop_confirm": "Stoppen met berekenen? De uitkomsten tot nu toe blijven bewaard.",
+    "done": "Klaar, vanaf {time}",
+    "stopped": "Gestopt bij {time}",
+    "not_begun": "Gestopt voor het begon",
+    "problem": {
+      "changed": "Niet gedaan: de formule is gewijzigd door een deploy",
+      "no_values": "Niet gedaan: van de tags in de formule zijn geen waarden bewaard",
+      "too_many": "Niet gedaan: te veel bewaarde waarden in de periode van de formule"
+    }
+  },
   "common": {
     "cancel": "Annuleren",
     "close": "Sluiten",
@@ -3765,6 +3802,7 @@
       "other": "{count} wissels"
     },
     "calc": {
+      "all": "Alle berekende waarden, ook om het verleden te vullen",
       "button": "Formule…",
       "tip": "Een lijn die uit andere tags wordt berekend",
       "title": "Formule",

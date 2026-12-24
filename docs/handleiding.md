@@ -316,7 +316,8 @@ per pen wijzigen.
 - **Formule…** tekent een berekening over tags als pen, bv.
   `avg(PA100100.Power, 1h) / avg(PA100100.Flow, 1h)`. Een engineer bewaart hem in hetzelfde
   venster als tag; na de volgende deploy berekent en bewaart Skipper de waarde doorlopend en
-  is hij te gebruiken in trends, beelden, alarmen en rapporten. Zie
+  is hij te gebruiken in trends, beelden, alarmen en rapporten. Op *Engineering > Berekende
+  waarden* (`/calc`) laat je hem ook over het verleden berekenen. Zie
   [calculations.md](calculations.md) (Engels).
 - **Trendbibliotheek** (*Trends…* en *Opslaan*): trends staan in de configuratiedatabase
   (`trend_set`) in mappen, dus op elke werkplek te vinden. Een operator of engineer kan

@@ -46,6 +46,7 @@ pub fn routes() -> Router<St> {
         .route("/trend-calc.js", get(script))
         .route("/api/trend/calc", post(calculate))
         .route("/api/trend/calc/save", post(save))
+        .merge(super::page::routes())
 }
 
 async fn script(State(st): State<St>, headers: HeaderMap) -> Response {
@@ -73,7 +74,7 @@ fn default_width() -> u32 {
     1200
 }
 
-fn refuse(msg: impl Into<String>) -> Response {
+pub(super) fn refuse(msg: impl Into<String>) -> Response {
     (
         StatusCode::UNPROCESSABLE_ENTITY,
         Json(json!({ "errors": [msg.into()] })),
@@ -81,7 +82,7 @@ fn refuse(msg: impl Into<String>) -> Response {
         .into_response()
 }
 
-fn away(e: tokio_postgres::Error) -> Response {
+pub(super) fn away(e: tokio_postgres::Error) -> Response {
     (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response()
 }
 
