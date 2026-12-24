@@ -24,6 +24,7 @@
 pub mod address;
 pub mod bulk;
 pub mod deploy;
+pub mod fetch;
 pub mod hierarchy;
 pub mod io;
 pub mod object;

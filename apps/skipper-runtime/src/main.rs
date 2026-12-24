@@ -32,6 +32,7 @@ mod drivers;
 mod eng;
 mod environments;
 mod export;
+mod fetch;
 mod hmi;
 mod hmi_layout;
 mod hmi_manage;
@@ -291,6 +292,7 @@ async fn main() -> Result<()> {
     let environments = environments::Environments::new(&cfg);
     if let Some(c) = &cfg.config_db {
         opcua::configure(config::expand_env(&c.conn)?, secrets::Secrets::load(&cfg)?);
+        fetch::configure(secrets::Secrets::load(&cfg)?);
     }
     if let (Some((s, node, _)), false) = (&store, cli.check) {
         s.register_node(node).await?;

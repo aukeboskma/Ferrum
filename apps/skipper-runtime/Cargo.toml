@@ -35,6 +35,7 @@ skipper-mqtt.workspace = true
 skipper-driver.workspace = true
 skipper-s7.workspace = true
 skipper-opcua.workspace = true
+skipper-fetch.workspace = true
 skipper-spool.workspace = true
 skipper-step7.workspace = true
 # Windows accounts (Active Directory).

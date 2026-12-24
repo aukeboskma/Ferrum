@@ -164,6 +164,11 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(mut req): Json<Save
         let body = Json(json!({ "errors": errors }));
         return (StatusCode::UNPROCESSABLE_ENTITY, body).into_response();
     }
+    let errors = crate::fetch::protect_all(&mut req.changes, &st.secrets);
+    if !errors.is_empty() {
+        let body = Json(json!({ "errors": errors }));
+        return (StatusCode::UNPROCESSABLE_ENTITY, body).into_response();
+    }
     let comment = req.comment.as_deref().filter(|c| !c.trim().is_empty());
     match store
         .save_with_io(&req.changes, &user, comment, false)

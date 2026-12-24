@@ -52,6 +52,7 @@ pub fn batch_units(model: &Model) -> Result<Vec<BatchUnit>, ModelError> {
 pub enum Link {
     S7 { link: LinkConfig, max_gap: u32 },
     OpcUa(crate::opcua::OpcUaSettings),
+    Fetch(crate::fetch::Source),
 }
 
 impl Link {
@@ -71,6 +72,8 @@ impl Link {
                 Link::s7(link)
             }
             DeviceKind::OpcUa(s) => Link::OpcUa(s.clone()),
+            DeviceKind::Rest(s) => Link::Fetch(crate::fetch::Source::Rest(s.clone())),
+            DeviceKind::Sql(s) => Link::Fetch(crate::fetch::Source::Sql(s.clone())),
         })
     }
 
@@ -82,6 +85,7 @@ impl Link {
         match self {
             Link::S7 { .. } => AddressKind::S7,
             Link::OpcUa(_) => AddressKind::OpcUa,
+            Link::Fetch(s) => s.address_kind(),
         }
     }
 
@@ -90,6 +94,7 @@ impl Link {
         match self {
             Link::S7 { link, .. } => link.addr.to_string(),
             Link::OpcUa(s) => s.address.clone(),
+            Link::Fetch(s) => s.address().to_string(),
         }
     }
 }
@@ -142,7 +147,7 @@ pub fn check_devices<'a>(
                     a.kind()
                 ),
             }),
-            _ => {}
+            _ => out.extend(crate::fetch::unknown_request(devices, t)),
         }
     }
     out

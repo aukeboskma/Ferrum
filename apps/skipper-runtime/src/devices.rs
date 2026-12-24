@@ -14,6 +14,7 @@ pub const SCRIPTS: &[(&str, &str)] = &[
     ("device-opcua.js", include_str!("../web/device-opcua.js")),
     // S7 stays first: a new device starts as the first kind.
     ("device-s7.js", include_str!("../web/device-s7.js")),
+    ("device-fetch.js", include_str!("../web/device-fetch.js")),
 ];
 
 pub fn routes() -> Router<Arc<ApiState>> {

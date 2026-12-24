@@ -4,6 +4,7 @@
 //! extra field for it. What no other kind recognises is a STEP 7 address. That the kind
 //! fits the device is checked by [`crate::runtime::check_devices`].
 
+use crate::fetch::{self, FetchAddress};
 use crate::opcua::OpcUaAddress;
 use serde::Serialize;
 use skipper_core::DataType;
@@ -14,6 +15,8 @@ use std::fmt;
 pub enum AddressKind {
     S7,
     OpcUa,
+    Rest,
+    Sql,
 }
 
 type Recognise = fn(&str) -> bool;
@@ -23,6 +26,8 @@ const KINDS: &[(AddressKind, Recognise)] = &[
     // The rest is S7, see `AddressKind::of`.
     (AddressKind::S7, |_| false),
     (AddressKind::OpcUa, crate::opcua::is_address),
+    (AddressKind::Rest, fetch::is_rest),
+    (AddressKind::Sql, fetch::is_sql),
 ];
 
 impl AddressKind {
@@ -39,6 +44,7 @@ impl AddressKind {
         let parts = match self {
             AddressKind::S7 => text.split_once(':'),
             AddressKind::OpcUa => split_last_type(text),
+            AddressKind::Rest | AddressKind::Sql => split_last_type(text),
         };
         match parts {
             Some((a, t)) => (a.trim(), Some(t)),
@@ -52,6 +58,7 @@ impl AddressKind {
         match self {
             AddressKind::S7 => base.to_ascii_uppercase().replace(char::is_whitespace, ""),
             AddressKind::OpcUa => base.to_string(),
+            AddressKind::Rest | AddressKind::Sql => base.to_string(),
         }
     }
 }
@@ -61,6 +68,8 @@ impl fmt::Display for AddressKind {
         f.write_str(match self {
             AddressKind::S7 => "S7",
             AddressKind::OpcUa => "OPC UA",
+            AddressKind::Rest => "REST",
+            AddressKind::Sql => "SQL",
         })
     }
 }
@@ -78,6 +87,7 @@ fn split_last_type(text: &str) -> Option<(&str, &str)> {
 pub enum TagAddress {
     S7(S7Address),
     OpcUa(OpcUaAddress),
+    Fetch(FetchAddress),
 }
 
 impl TagAddress {
@@ -101,6 +111,9 @@ impl TagAddress {
             .map(TagAddress::S7)
             .map_err(|e: skipper_s7::AddressError| e.to_string()),
             AddressKind::OpcUa => OpcUaAddress::new(base, ty).map(TagAddress::OpcUa),
+            AddressKind::Rest | AddressKind::Sql => {
+                FetchAddress::new(base, ty).map(TagAddress::Fetch)
+            }
         }
     }
 
@@ -108,6 +121,7 @@ impl TagAddress {
         match self {
             TagAddress::S7(_) => AddressKind::S7,
             TagAddress::OpcUa(_) => AddressKind::OpcUa,
+            TagAddress::Fetch(a) => a.kind(),
         }
     }
 
@@ -115,6 +129,7 @@ impl TagAddress {
         match self {
             TagAddress::S7(a) => a.data_type,
             TagAddress::OpcUa(a) => a.data_type,
+            TagAddress::Fetch(a) => a.data_type,
         }
     }
 
@@ -123,6 +138,7 @@ impl TagAddress {
         match self {
             TagAddress::S7(a) => TagAddress::S7(S7Address { data_type, ..a }),
             TagAddress::OpcUa(a) => TagAddress::OpcUa(OpcUaAddress { data_type, ..a }),
+            TagAddress::Fetch(a) => TagAddress::Fetch(FetchAddress { data_type, ..a }),
         }
     }
 
@@ -134,6 +150,7 @@ impl TagAddress {
                 s.split(':').next().unwrap_or_default().to_string()
             }
             TagAddress::OpcUa(a) => a.node.clone(),
+            TagAddress::Fetch(a) => a.text(),
         }
     }
 
@@ -144,6 +161,13 @@ impl TagAddress {
             _ => None,
         }
     }
+
+    pub fn fetch(&self) -> Option<&FetchAddress> {
+        match self {
+            TagAddress::Fetch(a) => Some(a),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for TagAddress {
@@ -151,6 +175,7 @@ impl fmt::Display for TagAddress {
         match self {
             TagAddress::S7(a) => a.fmt(f),
             TagAddress::OpcUa(a) => a.fmt(f),
+            TagAddress::Fetch(a) => a.fmt(f),
         }
     }
 }
