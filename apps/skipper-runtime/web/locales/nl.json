@@ -4295,7 +4295,24 @@
     "mode": {
       "compare": "Batches vergelijken",
       "compare_tip": "Batches over elkaar leggen, gelijk vanaf de start",
-      "time": "Tijd"
+      "time": "Tijd",
+      "xy": "X tegen Y",
+      "xy_tip": "Twee metingen tegen elkaar, zoals temperatuur tegen flow"
+    },
+    "xy": {
+      "swap": "X en Y omwisselen",
+      "lag": "Y later (s)",
+      "lag_tip": "Voor een meting die later reageert: neemt Y zoveel seconden na X",
+      "by": "Kleur per",
+      "by_time": "tijd",
+      "by_step": "stap",
+      "by_batch": "batch",
+      "two": "Voeg hieronder twee metingen toe om ze tegen elkaar uit te zetten.",
+      "none": "In deze periode is er geen moment waarop beide een waarde hebben.",
+      "no_batch": "geen batch",
+      "fit": "{formula} · verklaart {pct}%",
+      "fit_tip": "De rechte lijn die het best past, en welk deel van de spreiding in Y die verklaart. 100%: alle punten liggen op de lijn.",
+      "help": "Klik op een punt = dat moment in de tijd bekijken"
     },
     "no_batches": "Geen batches gevonden (wordt batch_event gevuld?).",
     "no_tag_found": "Geen gelogde tag gevonden",

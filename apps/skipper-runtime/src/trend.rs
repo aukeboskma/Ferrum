@@ -6,6 +6,7 @@
 //! | `GET /trend-embed.js`    | viewer | Compact trend for faceplates and process displays     |
 //! | `GET /trend-objects.js`  | viewer | Object picker of the trend tool                       |
 //! | `GET /trend-runs.js`     | viewer | Phase timeline of the trend tool                      |
+//! | `GET /trend-xy.js`       | viewer | Two pens against each other                           |
 //! | `GET /api/trend/tags`    | viewer | Every historised tag with its kind (how to draw it)   |
 //! | `GET /api/trend/data`    | viewer | Several pens in one call, sized to the screen width   |
 //! | `GET /api/trend/batches` | viewer | Batches and their steps from `batch_event`            |
@@ -56,6 +57,7 @@ pub fn routes() -> Router<St> {
         .route("/trend-embed.js", get(embed_js))
         .route("/trend-objects.js", get(objects_js))
         .route("/trend-runs.js", get(runs_js))
+        .route("/trend-xy.js", get(xy_js))
         .route("/api/trend/tags", get(tags))
         .route("/api/trend/data", get(data))
         .route("/api/trend/batches", get(batches))
@@ -108,6 +110,18 @@ async fn runs_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/trend-runs.js"),
+    )
+        .into_response()
+}
+
+/// XY chart of the trend tool (`window.TrendXY`).
+async fn xy_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/trend-xy.js"),
     )
         .into_response()
 }

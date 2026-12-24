@@ -149,7 +149,8 @@ modules instead of loose tag lists.
   strips and pens shifted back in time to compare with yesterday or last week. The same
   trend sits in faceplates (a *Graph* tab) and as an element in process displays.
 - **Trend tool** with step-line rendering, steps shown as background, batch and phase
-  bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
+  bands, alarms, batch comparison (up to 8 batches), two measurements against each other
+  ([docs](docs/trend-xy.md)) and a step-text catalogue. Min/max per
   pixel column keeps short peaks visible over long periods.
 - **Batch report** per batch: steps with times, holds, alarms, operator actions, notes and
   trends, on screen and as a PDF/A file for the archive. Pin a good batch as reference and the

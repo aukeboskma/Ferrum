@@ -4298,7 +4298,24 @@
     "mode": {
       "compare": "Compare batches",
       "compare_tip": "Overlay batches, aligned at their start",
-      "time": "Time"
+      "time": "Time",
+      "xy": "X against Y",
+      "xy_tip": "Two measurements against each other, such as temperature against flow"
+    },
+    "xy": {
+      "swap": "Swap X and Y",
+      "lag": "Y later (s)",
+      "lag_tip": "For a measurement that reacts later: takes Y this many seconds after X",
+      "by": "Colour by",
+      "by_time": "time",
+      "by_step": "step",
+      "by_batch": "batch",
+      "two": "Add two measurements below to set them against each other.",
+      "none": "No moment in this period at which both have a value.",
+      "no_batch": "no batch",
+      "fit": "{formula} · explains {pct}%",
+      "fit_tip": "The straight line that fits best, and how much of the spread in Y it explains. 100%: all points are on the line.",
+      "help": "Click a point = see that moment in time"
     },
     "no_batches": "No batches found (is batch_event being filled?).",
     "no_tag_found": "No logged tag found",

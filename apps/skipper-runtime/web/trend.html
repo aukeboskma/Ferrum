@@ -76,7 +76,7 @@
 <div class="wrap">
   <section>
     <div class="toolbar">
-      <span class="seg" id="mode"><button class="btn on" data-mode="time" data-i18n="trend.mode.time">Time</button><button class="btn" data-mode="compare" data-i18n-title="trend.mode.compare_tip" data-i18n="trend.mode.compare">Compare batches</button></span>
+      <span class="seg" id="mode"><button class="btn on" data-mode="time" data-i18n="trend.mode.time">Time</button><button class="btn" data-mode="xy" data-i18n-title="trend.mode.xy_tip" data-i18n="trend.mode.xy">X against Y</button><button class="btn" data-mode="compare" data-i18n-title="trend.mode.compare_tip" data-i18n="trend.mode.compare">Compare batches</button></span>
       <span class="seg" id="spans">
         <button class="btn" data-s="900" data-i18n="trend.span.15m">15 min</button><button class="btn" data-s="3600" data-i18n="trend.span.1h">1 h</button><button class="btn" data-s="28800" data-i18n="trend.span.8h">8 h</button><button class="btn" data-s="86400" data-i18n="trend.span.24h">24 h</button><button class="btn" data-s="604800" data-i18n="trend.span.7d">7 d</button><button class="btn" data-s="2592000" data-i18n="trend.span.30d">30 d</button>
       </span>
@@ -100,11 +100,12 @@
       <span id="phase-title"></span><span class="small muted" id="phase-src"></span><span class="grow"></span>
       <span id="phase-save"><button class="btn small" id="phase-save-unit" data-i18n="trend.save_pens_unit">Keep pens for this unit</button> <button class="btn small" id="phase-save-all" data-i18n="trend.save_pens_all">… for all units of this type</button></span>
     </div>
+    <div id="xy-panel" hidden></div>
     <div id="plotbox"><canvas id="plot"></canvas><div id="readout" hidden></div>
       <div class="empty" id="empty" data-i18n="trend.empty">Add a tag below, or pick a saved trend.</div></div>
     <div class="toolbar small muted" style="border-top:1px solid var(--line);border-bottom:0">
       <span id="msg"></span><span class="grow"></span>
-      <span data-i18n="trend.help"></span>
+      <span id="plot-help" data-i18n="trend.help"></span>
     </div>
   </section>
 
@@ -172,6 +173,7 @@
 <script src="/trend-events.js"></script>
 <script src="/trend-objects.js"></script>
 <script src="/trend-runs.js"></script>
+<script src="/trend-xy.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -202,6 +204,7 @@ const st = {
   compare: [],            // selected batches [{key, batch}]
   compareData: new Map(), // key -> series of the compare pen
   comparePen: null,
+  xy: null,               // {x, y, by, lag}: two pens against each other instead of in time
   alarms: [],             // folded alarm spans
   phase: null,            // {unit, name, start, end, batch} when opened from the phase timeline
   stacked: false,         // every fact pen in its own strip
@@ -364,6 +367,7 @@ const TSTEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 1
 
 // ---------- drawing ----------
 function draw() {
+  if (st.xy) { TrendXY.draw(); updatePenValues(); return; }
   const L = layout(); const dpr = window.devicePixelRatio || 1;
   const anyPen = st.mode === 'compare' ? st.compare.length > 0 && st.comparePen : st.pens.length > 0;
   $('#empty').hidden = anyPen; cv.style.visibility = anyPen ? 'visible' : 'hidden';
@@ -804,7 +808,7 @@ function kindOptions(cur) {
   return `<optgroup label="${esc(T('trend.kind_fact'))}">${['analog', 'flow', 'counter', 'digital'].map(o).join('')}</optgroup><optgroup label="${esc(T('trend.kind_dimension'))}">${['state', 'identity'].map(o).join('')}</optgroup>`;
 }
 function updatePenValues() {
-  const L = draw.L; if (!L) return;
+  const L = st.xy ? { from: st.to - st.span, to: st.to } : draw.L; if (!L) return;
   for (const p of st.pens) {
     if (!p._tr) continue; const s = st.data.get(pk(p)); const c = k => p._tr.querySelector(`[data-c=${k}]`);
     const t = st.hover ?? Math.min(Date.now(), L.to); const pt = st.mode === 'time' ? valueAt(s, t) : null;
@@ -942,17 +946,20 @@ function updateComparePenList() {
   for (const p of pens) sel.add(new Option(p.tag, p.tag));
   st.comparePen = pens.some(p => p.tag === cur) ? cur : pens[0]?.tag ?? null; sel.value = st.comparePen ?? '';
 }
+// The XY chart is another view of the same window, so the mode stays `time`.
+function showXY(o) { st.xy = o ? { x: null, y: null, by: 'time', lag: 0, ...o } : null; $('#xy-panel').hidden = !o; $('#plotbox').hidden = !!o; $('#plot-help').hidden = !!o; }
 function setMode(m) {
-  st.mode = m; document.querySelectorAll('#mode .btn').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  showXY(m === 'xy' ? st.xy || {} : null); st.mode = m === 'xy' ? 'time' : m; document.querySelectorAll('#mode .btn').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   $('#compare-panel').hidden = m !== 'compare'; $('#spans').style.opacity = m === 'compare' ? .4 : 1;
   st.hover = st.ref = null; updateComparePenList(); if (m === 'compare') loadBatchList(); saveUrl(); load();
 }
 
 // ---------- url, saved sets, csv ----------
-function stateObj() { return { pens: st.pens.map(p => ({ tag: p.tag, kind: p.kind, color: p.color, visible: p.visible, min: p.min, max: p.max, interp: p.interp, display: p.display, shift: p.shift || undefined })), stacked: st.stacked || undefined, span: st.span, to: st.live ? null : st.to, batches: st.showBatches, runs: st.showRuns ? undefined : false, phase: st.phase ? { unit: st.phase.unit, name: st.phase.name, start: st.phase.start, end: st.phase.end, batch: st.phase.batch } : undefined }; }
+function stateObj() { return { pens: st.pens.map(p => ({ tag: p.tag, kind: p.kind, color: p.color, visible: p.visible, min: p.min, max: p.max, interp: p.interp, display: p.display, shift: p.shift || undefined })), stacked: st.stacked || undefined, xy: st.xy || undefined, span: st.span, to: st.live ? null : st.to, batches: st.showBatches, runs: st.showRuns ? undefined : false, phase: st.phase ? { unit: st.phase.unit, name: st.phase.name, start: st.phase.start, end: st.phase.end, batch: st.phase.batch } : undefined }; }
 function saveUrl() { history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(stateObj()))); }
 function applyState(o) {
   st.pens = []; st.data.clear(); for (const p of o.pens || []) addPen(p.tag, { ...p, silent: true });
+  showXY(o.xy); if (st.mode === 'time') document.querySelectorAll('#mode .btn').forEach(b => b.classList.toggle('on', b.dataset.mode === (o.xy ? 'xy' : 'time')));
   st.phase = o.phase || null; showPhaseBar(); st.stacked = !!o.stacked; $('#stacked').classList.toggle('on', st.stacked);
   st.span = o.span || 3600000; st.live = !o.to; st.to = o.to || Date.now(); st.showBatches = o.batches !== false; $('#show-batches').checked = st.showBatches;
   st.showRuns = o.runs !== false; $('#show-runs').checked = st.showRuns;
@@ -1227,6 +1234,8 @@ setInterval(() => { if (st.live && st.mode === 'time' && !drag) { st.to = Date.n
 // ---------- start ----------
 (async function start() {
   await I18n.init(); $('#lang').appendChild(I18n.picker());
+  TrendXY.init({ st, pk, penName, valueAt, laneKinds: LANE_KINDS, colors: COLORS, fmtNum, fmtTime, esc, css, niceStep, batchAt, stepInfo, changed: saveUrl,
+    goTo: t => { const s = Math.max(600000, st.span / 10); setMode('time'); st.ref = t; setWindow(t + s / 2, s); } });
   try {
     const info = await api('/api/info');
     $('#meta').textContent = `${info.node ?? ''} · v${info.version ?? ''}`;
