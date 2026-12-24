@@ -204,6 +204,9 @@ pub struct ApiConfig {
     /// How screen servers reach this server, e.g. `https://192.0.2.10:8443`. Only needed
     /// when the address that the databases see is not the right one.
     pub url: Option<String>,
+    /// Answer clients that look for servers on their network, see [`crate::discovery`].
+    #[serde(default = "default_true")]
+    pub discovery: bool,
     /// Plain HTTP listener that only redirects to HTTPS, e.g. `0.0.0.0:8080`.
     pub http_redirect: Option<String>,
     /// A login session ends after this long without use.

@@ -15,6 +15,7 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 mod config;
+mod discovery;
 mod monitors;
 mod old_name;
 mod servers;

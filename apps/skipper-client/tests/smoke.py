@@ -3,15 +3,18 @@
     python smoke.py skipper-client.exe OUTPUT_DIR
 
 Checks what unit tests cannot: that WebView2 really refuses a certificate nobody approved and
-accepts the approved one, that every monitor gets its page, that sound needs no click, and that
-the client goes to the other server. Makes screenshots in OUTPUT_DIR.
+accepts the approved one, that every monitor gets its page, that sound needs no click, that
+the settings window finds a server on the network, and that the client goes to the other server. Makes screenshots in OUTPUT_DIR.
 """
 
 import hashlib
 import http.server
 import json
 import os
+import re
+import socket
 import ssl
+import struct
 import subprocess
 import sys
 import threading
@@ -95,6 +98,35 @@ class Server:
         self.http.server_close()
 
 
+class Announcer:
+    """Answers the question of the settings window, as a runtime does (mDNS)."""
+
+    SERVICE = b"\x08_skipper\x04_tcp\x05local\x00"
+
+    def __init__(self, port):
+        self.port, self.questions = port, []
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.socket.bind(("", 5353))
+        for ip in {i[4][0] for i in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}:
+            self.socket.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                                   socket.inet_aton("224.0.0.251") + socket.inet_aton(ip))
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def run(self):
+        me = b"\x08scherm-1" + self.SERVICE
+        txt = b"".join(bytes([len(t)]) + t for t in (b"name=scherm-1", b"env=Test plant", b"role=screen", b"tls=1"))
+        record = lambda name, kind, data: name + struct.pack(">HHIH", kind, 1, 10, len(data)) + data
+        reply = (struct.pack(">6H", 0, 0x8400, 0, 1, 0, 2) + record(self.SERVICE, 12, me)
+                 + record(me, 33, struct.pack(">3H", 0, 0, self.port) + b"\x08scherm-1\x05local\x00")
+                 + record(me, 16, txt))
+        while True:
+            question, sender = self.socket.recvfrom(9000)
+            if self.SERVICE in question and sender[1] != 5353:
+                self.questions.append(sender)
+                self.socket.sendto(reply, sender)
+
+
 def wait(what, test, seconds=40):
     end = time.time() + seconds
     while time.time() < end:
@@ -140,8 +172,11 @@ def main():
     a, b = Server("a", 8443), Server("b", 8444)
     base = {"servers": [a.url, b.url], "station": "TEST-1", "locked": False}
 
+    near = Announcer(a.port)
     p = client(base, "--setup")
     wait("settings window", lambda: "settings opened" in log())
+    wait("finds a server on the network", lambda: re.search(rf"found https://[0-9.]+:{a.port} \(scherm-1\)", log()))
+    assert 1 <= len(near.questions) <= 2 * len({q[0] for q in near.questions}), near.questions
     picture("1-settings")
     p.kill(); p.wait()
 

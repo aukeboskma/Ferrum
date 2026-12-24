@@ -150,6 +150,7 @@ impl Basis {
         let (api, db) = (cfg.api.as_ref()?, cfg.config_db.as_ref()?);
         let mut a = toml::Table::new();
         a.insert("tls".into(), api.tls.into());
+        a.insert("discovery".into(), api.discovery.into());
         let path = |p: &Path| toml::Value::from(p.to_string_lossy().into_owned());
         if let (Some(c), Some(k)) = (&api.tls_cert, &api.tls_key) {
             a.insert("tls_cert".into(), path(c));
@@ -329,7 +330,7 @@ impl Environments {
         self.name_kind().0
     }
 
-    fn name_kind(&self) -> (String, Option<EnvKind>) {
+    pub fn name_kind(&self) -> (String, Option<EnvKind>) {
         let m = self.main.read().map(|m| m.clone()).unwrap_or_default();
         (
             m.name

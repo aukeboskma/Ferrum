@@ -111,7 +111,7 @@ modules instead of loose tag lists.
 - **Screen layout:** a fixed header, footer or side strip of your own size for a menu and submenu that you draw in the display editor. Only the middle changes when an operator navigates ([docs](docs/screen-layout.md)).
 - **Packages for visuals:** change several displays, test them with live values while operators keep the old ones, have them approved and publish them all at once, with a message to the operators and a way back ([docs](docs/packages.md)).
 - **Screenshots:** a camera button on every screen saves what is on it, ready to mail, copy or download, and a page shows them all ([docs](docs/screenshots.md)).
-- **Workstations with several monitors:** a small Windows client shows the web screens full screen on every monitor, at any resolution. An engineer sets up in the browser what each monitor shows and where a chosen display opens ([docs](docs/workstations.md)).
+- **Workstations with several monitors:** a small Windows client shows the web screens full screen on every monitor, at any resolution. It finds the servers on its network by itself. An engineer sets up in the browser what each monitor shows and where a chosen display opens ([docs](docs/workstations.md)).
 - **Development environment** (`/ide`): templates and visuals in your own folders, objects by model, deployment and derivation, and every editor in a tab ([docs](docs/ontwikkelomgeving.md)).
 - **Daily parameter backup:** settings read from the PLC every day, with a table of what
   changed, from which value to which, and whether that was done through Skipper

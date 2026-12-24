@@ -10,8 +10,12 @@ repository.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+# Finding the servers: the network interfaces, and the DNS packets.
+if-addrs = "0.15"
 serde.workspace = true
 serde_json.workspace = true
+simple-dns = "0.13"
+socket2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 base64.workspace = true

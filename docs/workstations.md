@@ -14,8 +14,9 @@ and of most installations of Windows 10; the client says so when it is missing).
 1. Put `skipper-client.exe` in a fixed place, for example `C:\Skipper\`. It is one file, without
    an installer. It comes from the workflow *Windows client* on GitHub (artifact
    `skipper-client-windows`). It is not signed yet, so Windows warns the first time.
-2. Start it and enter the address of the server, such as `https://scada-a:8443`.
-   With two servers, enter both, one per line.
+2. Start it. Under *Found on this network* it lists the servers that answer; choose *Add* for the
+   screen server, or for both when there are two. Is it not there? Type in the address, such as
+   `https://scada-a:8443`, one per line. See [Finding the servers](#finding-the-servers).
 3. With a self-signed certificate the client shows its fingerprint. Compare it with the log of
    the server and approve it:
 
@@ -30,6 +31,29 @@ Windows, keep the monitors on, and *locked*. On a locked workstation only an eng
 *Close* and *Client settings* in the menu ☰. Without a server you get in with
 `skipper-client.exe --setup`. Locking prevents mistakes; it does not protect against somebody
 with access to Windows itself.
+
+## Finding the servers
+
+When the settings open, the client asks one question on the network of the PC: which Skipper
+servers are here? The servers answer by themselves (mDNS and DNS-SD, open standards; UDP port
+5353). The client does not try addresses or ports, because old PLCs on the same network may not
+withstand that. The question goes out twice, one second apart, and only when somebody opens the
+settings or presses *Search again*.
+
+- **Other VLANs.** The question does not cross a router. A server in another VLAN is not in the
+  list: type in its address. With an mDNS reflector on the router or switch it does show up.
+- **Trust.** Anybody on the network can answer, so the list is only a suggestion. The certificate
+  is checked and approved as for an address that was typed in.
+- **What a server tells**, without a login: host name, port, name and kind of the environment,
+  and whether it is a screen server. When it starts it also announces itself with a few of these
+  small packets. `discovery = false` under `[api]` in `runtime.toml` turns all of it off. A server
+  whose `bind` is one address only answers on that network.
+- **Address.** The list gives an IP address. With a certificate of your own CA that is only valid
+  for a name, set `url = "https://scada-a.example:8443"` under `[api]`: clients then get that.
+- **Firewall.** The server needs UDP 5353 open for the client. The firewall of Windows normally
+  lets the answers through; a company policy may block them.
+
+Both the server and the client need a version with this function.
 
 ## Setting up the monitors
 
