@@ -439,8 +439,10 @@ mod tests {
                 l.apply(b);
             }
         });
+        static BENCHES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = BENCHES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir =
-            std::env::temp_dir().join(format!("skipper-operate-{kind}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("skipper-operate-{kind}-{}-{n}", std::process::id()));
         let Some(spool) = crate::storage::open_spool(Some(&dir), "audit", 1) else {
             panic!("no spool")
         };
@@ -617,6 +619,45 @@ mod tests {
         assert_eq!(last["status"]["attribute"], "Fill_State");
         // No password in the audit trail.
         assert!(!json!(events).to_string().contains("geheim"));
+        b.done().await;
+    }
+
+    /// A value for manual entry goes to a real PLC, within its limits; the rest stays closed.
+    #[tokio::test]
+    async fn manual_entry_in_production() {
+        let b = bench("production").await;
+        if let Some(t) = ok(b.st.live.tags.write()).get_mut(PHASE) {
+            t.sim_only = false;
+            let mut o = Operate::new("value.write", Confirm::None);
+            o.entry = Some(skipper_model::Entry {
+                min: Some(4.0),
+                max: Some(9.0),
+            });
+            t.operate = Some(o);
+        }
+        let entry = |v: i32| json!({ "tag": PHASE, "value": v, "comment": "LAB-1" });
+        let (s, m) = b.post("kijker", entry(5)).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{m}");
+        let (s, m) = b.post("jan", entry(46)).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{m}");
+        assert!(m.contains("maximum"), "{m}");
+        let (s, m) = b.post("jan", entry(5)).await;
+        assert_eq!(s, StatusCode::OK, "{m}");
+        let (s, m) = b
+            .post("jan", json!({ "tag": COMMAND, "value": true }))
+            .await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{m}");
+        for _ in 0..100 {
+            if b.value(PHASE) == Some(Value::DInt(5)) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(b.value(PHASE), Some(Value::DInt(5)));
+        let events = b.audit();
+        assert_eq!(events.len(), 3, "{events:#?}");
+        assert_eq!(events[1]["comment"], "LAB-1");
+        assert_eq!(events[1]["new_value"], json!(5.0));
         b.done().await;
     }
 }

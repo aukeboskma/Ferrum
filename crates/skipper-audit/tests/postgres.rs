@@ -58,6 +58,45 @@ async fn records_queries_and_verifies() {
 }
 
 #[tokio::test]
+async fn latest_successful_event_per_object() {
+    let Some(conn) = test_db("latest").await else {
+        return;
+    };
+    let log = AuditLog::connect(&conn).await.expect("connect");
+    let event = |object: &str, action: &str, v: f64| {
+        AuditEvent::new(Category::OperatorAction, action, "op")
+            .object(object)
+            .change(None, Some(json!(v)))
+    };
+    for e in [
+        event("A", "write", 1.0),
+        event("A", "write", 2.0),
+        event("A", "note", 3.0),
+        event("A", "write", 4.0).failed("outside the limits"),
+        event("B", "write", 5.0),
+        event("C", "write", 6.0),
+    ] {
+        log.record(&e).await.expect("record");
+    }
+    let asked = ["A", "B", "D"].map(String::from);
+    let mut found: Vec<_> = log
+        .latest("write", &asked)
+        .await
+        .expect("latest")
+        .into_iter()
+        .map(|e| (e.event.object, e.event.new_value))
+        .collect();
+    found.sort_by_key(|x| x.0.clone());
+    assert_eq!(
+        found,
+        [
+            (Some("A".into()), Some(json!(2.0))),
+            (Some("B".into()), Some(json!(5.0)))
+        ]
+    );
+}
+
+#[tokio::test]
 async fn rejects_changes_and_detects_tampering() {
     let Some(conn) = test_db("tamper").await else {
         return;

@@ -50,8 +50,67 @@ impl Confirm {
     }
 }
 
+/// An operator fills this value in by hand, e.g. a result of the laboratory. The attribute is
+/// then in the list of `/entry` and can be clicked on every process display.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Entry {
+    /// Lowest and highest value that an operator may fill in; refused outside them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+}
+
+impl Entry {
+    fn check(&self, value: &Value) -> Result<(), String> {
+        let Some(v) = value.as_f64() else {
+            return Ok(());
+        };
+        if !v.is_finite() {
+            return Err(format!("{value} is not a number"));
+        }
+        // A REAL has 32 bits: 4.6 in the PLC is a little less than the limit 4.6.
+        let limit = |l: f64| match value {
+            Value::Real(_) => f64::from(l as f32),
+            _ => l,
+        };
+        if let Some(min) = self.min.filter(|m| v < limit(*m)) {
+            return Err(format!("{value} is below the minimum of {min}"));
+        }
+        if let Some(max) = self.max.filter(|m| v > limit(*m)) {
+            return Err(format!("{value} is above the maximum of {max}"));
+        }
+        Ok(())
+    }
+
+    fn validate(&self, data_type: DataType) -> Result<(), String> {
+        let limits = [self.min, self.max];
+        if limits.iter().flatten().any(|l| !l.is_finite()) {
+            return Err("a limit for manual entry is not a number".into());
+        }
+        let number = !matches!(
+            data_type,
+            DataType::Bool
+                | DataType::Char
+                | DataType::String(_)
+                | DataType::Date
+                | DataType::DateTime
+        );
+        if !number && limits.iter().any(Option::is_some) {
+            return Err("limits for manual entry need a number".into());
+        }
+        match limits {
+            [Some(min), Some(max)] if min > max => Err(format!(
+                "manual entry: minimum {min} is above maximum {max}"
+            )),
+            _ => Ok(()),
+        }
+    }
+}
+
 /// Security class of an attribute.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Operate {
     /// Right a user needs, e.g. `valve.operate`. Rights are given per function on `/rights`.
@@ -66,6 +125,9 @@ pub struct Operate {
     /// trail, because a command bit itself is reset by the PLC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
+    /// Filled in by hand by an operator, with limits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry: Option<Entry>,
 }
 
 /// One allowed value of a command attribute.
@@ -113,12 +175,16 @@ impl Operate {
     }
 
     /// Confirmation for `value`, and the entry of the list it matches.
-    /// `Err` when only listed values are allowed and this is not one of them.
+    /// `Err` when only listed values are allowed and this is not one of them, or when it is
+    /// outside the limits for manual entry.
     pub fn check(
         &self,
         value: &Value,
         data_type: DataType,
     ) -> Result<(Confirm, Option<&OperateValue>), String> {
+        if let Some(e) = &self.entry {
+            e.check(value)?;
+        }
         if self.values.is_empty() {
             return Ok((self.confirm, None));
         }
@@ -136,6 +202,9 @@ impl Operate {
                 "`{}` is not a valid function name (lower case letters, digits, . _ -)",
                 self.function
             ));
+        }
+        if let Some(e) = &self.entry {
+            e.validate(data_type)?;
         }
         for v in &self.values {
             Value::parse_as(&v.value, data_type)
@@ -178,5 +247,39 @@ mod tests {
         );
         assert!(Confirm::Second > Confirm::Password && Confirm::Password > Confirm::Confirm);
         assert_eq!(Confirm::parse("second"), Some(Confirm::Second));
+    }
+
+    #[test]
+    fn manual_entry_stays_within_its_limits() {
+        let mut o = Operate::new("value.write", Confirm::None);
+        o.entry = Some(Entry {
+            min: Some(4.6),
+            max: Some(9.0),
+        });
+        let real = |s: &str| {
+            let v = Value::parse_as(s, DataType::Real).map_err(|e| e.to_string())?;
+            o.check(&v, DataType::Real).map(|_| ())
+        };
+        assert_eq!(real("4.6"), Ok(()));
+        assert_eq!(real("4,6"), Ok(()));
+        assert_eq!(real("9"), Ok(()));
+        for wrong in ["4.59", "9.01", "46", "NaN", "inf"] {
+            assert!(real(wrong).is_err(), "{wrong}");
+        }
+        assert_eq!(o.validate(DataType::Real), Ok(()));
+        assert!(o.validate(DataType::String(20)).is_err());
+        o.entry = Some(Entry {
+            min: Some(9.0),
+            max: Some(4.6),
+        });
+        assert!(o.validate(DataType::Real).is_err());
+        // Without limits a text can be filled in too.
+        o.entry = Some(Entry::default());
+        assert_eq!(o.validate(DataType::String(20)), Ok(()));
+        let text = Value::String("LAB-1".into());
+        assert!(o.check(&text, DataType::String(20)).is_ok());
+        // Templates from before manual entry are still read.
+        let old = serde_json::from_str::<Operate>(r#"{"function":"value.write"}"#);
+        assert_eq!(old.ok(), Some(Operate::new("value.write", Confirm::None)));
     }
 }
