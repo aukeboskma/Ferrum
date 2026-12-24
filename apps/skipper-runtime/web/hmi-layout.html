@@ -63,7 +63,9 @@
       <label class="f"><span data-i18n="layout.height">Screen height</span><input id="height" type="number" min="300" max="20000"></label>
       <label class="c"><input type="checkbox" id="default"><span data-i18n="layout.default">Standard for all operator screens</span></label>
       <label class="c"><input type="checkbox" id="sidebar"><span data-i18n="layout.sidebar">Show the list of displays and layers on the left</span></label>
+      <label class="c"><input type="checkbox" id="alarm_line"><span data-i18n="layout.alarm_line">Fixed alarm line at the top</span></label>
     </div>
+    <p class="pad muted" id="alarm-help" hidden data-i18n="layout.alarm_line_help">Place the element Alarm line yourself, for example in the header. Without it operators see no alarm line on this screen.</p>
     <p class="pad muted" data-i18n="layout.size_help">Room below the bars of Skipper: on a 1920 × 1080 monitor about 1920 × 1000. Everything grows along on other monitors.</p>
     <div id="plan"></div>
     <div id="areas"></div>
@@ -127,6 +129,7 @@ function render() {
   $('#name').textContent = name;
   for (const k of ['width', 'height']) $('#' + k).value = draft[k];
   for (const k of ['default', 'sidebar']) $('#' + k).checked = !!draft[k];
+  $('#alarm_line').checked = draft.alarm_line !== false; $('#alarm-help').hidden = draft.alarm_line !== false;
   $('#areas').replaceChildren(...L.SIDES.map(areaRow));
   plan(); mark();
 }
@@ -203,6 +206,7 @@ async function save(release) {
 
 for (const k of ['width', 'height']) $('#' + k).onchange = () => { draft[k] = Math.round(+$('#' + k).value) || L.DESIGN[k]; render(); };
 for (const k of ['default', 'sidebar']) $('#' + k).onchange = () => { draft[k] = $('#' + k).checked; mark(); };
+$('#alarm_line').onchange = () => { if ($('#alarm_line').checked) delete draft.alarm_line; else draft.alarm_line = false; render(); };
 $('#save').onclick = () => fail(save(false));
 $('#release').onclick = () => fail(save(true));
 $('#del').onclick = () => fail((async () => {

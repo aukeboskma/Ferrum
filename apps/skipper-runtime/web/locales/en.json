@@ -2516,6 +2516,8 @@
     "height": "Screen height",
     "default": "Standard for all operator screens",
     "sidebar": "Show the list of displays and layers on the left",
+    "alarm_line": "Fixed alarm line at the top",
+    "alarm_line_help": "Place the element Alarm line yourself, for example in the header. Without it operators see no alarm line on this screen.",
     "size_help": "Room below the bars of Skipper: on a 1920 × 1080 monitor about 1920 × 1000. Everything grows along on other monitors.",
     "delete": "Delete",
     "delete_confirm": "Delete the layout {name}? The displays in it are kept.",

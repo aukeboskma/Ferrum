@@ -27,6 +27,7 @@ Open *Screen layout* (`/hmi/layout`, engineers) in the workspace *Engineering*, 
 | Screen width and height | room below the bars of Skipper; about 1920 × 1000 on a 1920 × 1080 monitor |
 | Standard for all operator screens | the layout that operators get; only one layout has this mark |
 | Show the list of displays and layers | the list on the left, off by default |
+| Fixed alarm line at the top | the alarm line of Skipper above the layout, on by default; see below |
 | Shows | the display in the area |
 | Process area | another display in the area while a display of that process area is open |
 
@@ -70,6 +71,22 @@ Texts in a fixed area may contain `{time}`, `{date}` and `{display}` (title of t
 Faceplates and popups open in the middle, so the menu stays within reach. If the display of an
 area is missing or not released, the tabs of Skipper come back.
 
+## The alarm line in the header
+
+To have the alarm line in your own header instead of in the bar at the top:
+
+1. Open the display of the header with *Draw* and place the element *Alarm line* on it. A width
+   of about 1000 and a height of 40 pixels suits all its parts. Save and release.
+2. That is enough: the bar at the top makes room for an alarm line of the whole plant.
+
+Switch *Fixed alarm line at the top* off when the bar must never be there, for example when the
+line shows one area only or stands on some of the displays. Without the element, operators then see
+no alarm line on this screen. Screens without the layout, such as *Batches*, keep the bar. When the
+display of an area is missing or not released, the bar comes back.
+
+On a workstation the bar belongs to the monitor: switch *Alarm line* off for that monitor on
+`/stations`.
+
 ## Format
 
 A layout is a document of kind `layout` in `hmi_doc`, with versions and a release like a display.
@@ -81,4 +98,4 @@ A layout is a document of kind `layout` in `hmi_doc`, with versions and a releas
     { "id": "bottom", "size": 60, "by_area": [{ "area": "Tanks", "display": "Menu Tanks" }] } ] }
 ```
 
-`id` is `top`, `bottom`, `left` or `right`. The header and footer take the full width.
+`"alarm_line": false` leaves out the fixed alarm line. `id` is `top`, `bottom`, `left` or `right`. The header and footer take the full width.

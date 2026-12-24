@@ -83,7 +83,11 @@ window.SkipperLayout = (() => {
       put(r, area.display || null);
     }
     // The tabs of Skipper stay as long as a menu is missing.
-    if (regions.length && regions.every(r => !r.area.display || r.doc)) document.head.append(Object.assign(document.createElement('style'), { textContent: '#navbar { display:none; }' }));
+    const complete = regions.every(r => !r.area.display || r.doc), hide = [];
+    if (regions.length && complete) hide.push('#navbar');
+    // Without the fixed alarm line; it also comes back when a menu is missing, as that may hold the other one.
+    if (layout.alarm_line === false && complete) hide.push('#alarm-line');
+    if (hide.length) document.head.append(Object.assign(document.createElement('style'), { textContent: `${hide} { display:none !important; }` }));
     new ResizeObserver(size).observe(box); size();
     setInterval(clock, 1000);
     document.addEventListener('click', links);
