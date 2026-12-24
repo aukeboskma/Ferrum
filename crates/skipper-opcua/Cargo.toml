@@ -1,0 +1,27 @@
+[package]
+name = "skipper-opcua"
+description = "Skipper OPC UA client driver for the S7-1500 and other OPC UA servers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-opcua = { version = "0.20.1", features = ["client"] }
+chrono.workspace = true
+serde.workspace = true
+sha2.workspace = true
+base64.workspace = true
+skipper-core.workspace = true
+skipper-driver.workspace = true
+skipper-s7.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+async-opcua = { version = "0.20.1", features = ["client", "server"] }
+
+[lints]
+workspace = true

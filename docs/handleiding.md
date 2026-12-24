@@ -14,6 +14,7 @@ bevat de code.
 |------------------------|------------------------------------------------------------------------|
 | `crates/skipper-core`   | Gedeelde typen: `Value`, `DataType`, `Quality`, `Sample`, SemVer-hulp  |
 | `crates/skipper-s7`     | S7Comm-driver voor S7-300/400 (en S7-1200/1500 met PUT/GET)            |
+| `crates/skipper-opcua`  | OPC UA-client voor de S7-1500 en andere OPC UA-servers, zie [opc-ua.md](opc-ua.md) |
 | `crates/skipper-historian` | Procesdata naar PostgreSQL/TimescaleDB, bulk-writes, queries        |
 | `crates/skipper-audit`  | Audit trail in een aparte database, append-only met hashketen          |
 | `crates/skipper-model`  | Objectmodel: templates, instanties, ISA-88/95-hiërarchie, SemVer per object, deployplan, bulk-import |

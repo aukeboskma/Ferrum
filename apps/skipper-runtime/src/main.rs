@@ -49,6 +49,7 @@ mod monitor;
 mod mqtt;
 mod nodes;
 mod notices;
+mod opcua;
 mod operate;
 mod packages;
 mod parameter_sets;
@@ -255,7 +256,7 @@ async fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info,tokio_postgres=warn".into()),
+                .unwrap_or_else(|_| "info,tokio_postgres=warn,opcua=error".into()),
         )
         .init();
     // For every TLS connection. Several libraries bring their own, so rustls cannot choose.
@@ -287,6 +288,9 @@ async fn main() -> Result<()> {
         None => None,
     };
     let environments = environments::Environments::new(&cfg);
+    if let Some(c) = &cfg.config_db {
+        opcua::configure(config::expand_env(&c.conn)?, secrets::Secrets::load(&cfg)?);
+    }
     if let (Some((s, node, _)), false) = (&store, cli.check) {
         s.register_node(node).await?;
     }

@@ -50,7 +50,12 @@ pub fn batch_units(model: &Model) -> Result<Vec<BatchUnit>, ModelError> {
 /// How to reach a device: one variant per kind.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Link {
-    S7 { link: LinkConfig, max_gap: u32 },
+    S7 {
+        link: LinkConfig,
+        max_gap: u32,
+    },
+    /// As configured: the password and the certificate are for the runtime.
+    OpcUa(crate::opcua::OpcUaSettings),
 }
 
 impl Link {
@@ -69,6 +74,7 @@ impl Link {
                 }
                 Link::s7(link)
             }
+            DeviceKind::OpcUa(s) => Link::OpcUa(s.clone()),
         })
     }
 
@@ -79,6 +85,7 @@ impl Link {
     pub fn address_kind(&self) -> AddressKind {
         match self {
             Link::S7 { .. } => AddressKind::S7,
+            Link::OpcUa(_) => AddressKind::OpcUa,
         }
     }
 
@@ -86,6 +93,7 @@ impl Link {
     pub fn address(&self) -> String {
         match self {
             Link::S7 { link, .. } => link.addr.to_string(),
+            Link::OpcUa(s) => s.address.clone(),
         }
     }
 }

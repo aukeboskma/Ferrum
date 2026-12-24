@@ -27,6 +27,7 @@ pub mod deploy;
 pub mod hierarchy;
 pub mod io;
 pub mod object;
+pub mod opcua;
 pub mod operate;
 pub mod placement;
 pub mod resolve;
