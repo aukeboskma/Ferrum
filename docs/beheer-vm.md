@@ -11,6 +11,8 @@ draait en werk je alles bij, met steeds de reserve eerst.
    conf-1    hist-1    plc-1a    plc-1b     dwh-1
 ```
 
+Bijwerken, back-ups en omschakelen kan ook in de browser: zie [De beheerpagina](beheer-pagina.md).
+
 Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even niets bijwerken.
 
 | Rol | Taak | Voorbeeld van een naam |
@@ -186,6 +188,8 @@ Dit laat de staat zien op het moment dat je het vraagt. Het bewaakt niets en waa
 
 ### Skipper bijwerken
 
+Met de knop **Bijwerken** op de [beheerpagina](beheer-pagina.md), of met de opdrachten:
+
 ```bash
 cd ~/Skipper && git pull
 sudo deploy/setup-beheer.sh
@@ -308,7 +312,8 @@ sudo skipper-fleet apply
 
 ## Veiligheid
 
-De beheer-VM kan op alle andere VM's alles. Geef dus weinig mensen toegang. De sleutel werkt
+De beheer-VM kan op alle andere VM's alles, en de [beheerpagina](beheer-pagina.md) dus ook veel. Geef
+weinig mensen een account op deze VM. De sleutel werkt
 alleen vanaf het adres van de beheer-VM, en de databases laten alleen de VM's binnen die ze nodig
 hebben.
 
