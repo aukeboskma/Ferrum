@@ -52,7 +52,8 @@ for more than hold) and the minimum of the function on `/rights`. Wrong password
 same lockout as logging in.
 
 In the engineering screen the button in the column Access opens these settings: function,
-confirmation, allowed values and the attribute that shows the result.
+confirmation, allowed values and the attribute that shows the result. A value that operators fill in themselves gets its limits there
+too, see [manual-entry.md](manual-entry.md).
 
 ## Audit trail
 

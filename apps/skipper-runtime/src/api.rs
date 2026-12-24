@@ -415,6 +415,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::closed::routes())
         .merge(crate::eng::routes())
         .merge(crate::eng_partial::routes())
+        .merge(crate::entry::routes())
         .merge(crate::environments::routes())
         .merge(crate::fetch::routes())
         .merge(crate::export::routes())

@@ -115,6 +115,7 @@ modules instead of loose tag lists.
 - **Workspaces:** operation, analysis, recipes, engineering and administration each have their own colour and menu, with one button to switch ([docs](docs/workspaces.md)).
 - **Heavy load in a simulation:** one switch makes every value of every simulated PLC change with each scan, and shows what the server, the database and each core do ([docs](docs/performance.md)).
 - **Operating with rights:** commands with a right per function, a confirmation, password or second person for critical ones, and simulation-only commands that the runtime refuses for a real PLC ([docs](docs/operating.md)).
+- **Manual entry:** operators fill in a value by hand, such as a laboratory result, and write it to the PLC, within limits and only where an engineer allows it ([docs](docs/manual-entry.md)).
 - **Screen layout:** a fixed header, footer or side strip of your own size for a menu and submenu that you draw in the display editor. Only the middle changes when an operator navigates ([docs](docs/screen-layout.md)).
 - **Packages for visuals:** change several displays, test them with live values while operators keep the old ones, have them approved and publish them all at once, with a message to the operators and a way back ([docs](docs/packages.md)).
 - **Screenshots:** a camera button on every screen saves what is on it, ready to mail, copy or download, and a page shows them all ([docs](docs/screenshots.md)).

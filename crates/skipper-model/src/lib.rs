@@ -52,5 +52,5 @@ pub use object::{
     Access, Attribute, AttributeOverride, BatchBinding, Device, DeviceKind, Instance, Script,
     TagRole, Template, Trigger,
 };
-pub use operate::{Confirm, Operate};
+pub use operate::{Confirm, Entry, Operate};
 pub use resolve::{resolve_instance, ResolvedScript, ResolvedTag, Resolver};

@@ -36,6 +36,7 @@ mod discovery;
 mod drivers;
 mod eng;
 mod eng_partial;
+mod entry;
 mod environments;
 mod export;
 mod fetch;

@@ -141,6 +141,7 @@
 <script src="/session.js"></script>
 <script src="/hmi/package.js"></script>
 <script src="/operate.js"></script>
+<script src="/entry.js"></script>
 <script src="/trend-embed.js"></script>
 <script src="/hmi/expr.js"></script>
 <script src="/hmi/render.js"></script>
@@ -202,6 +203,7 @@ const ctx = {
   stepText: (obj, step) => stepText(obj, step),
   can: (tag, value) => SkipperOperate.can(tags.get(tag), value),
   why: (tag, value) => SkipperOperate.why(tags.get(tag), value),
+  entry: tag => SkipperEntry.can(tags.get(tag)),
   layerVisible: l => layerOn.has(l.id) ? layerOn.get(l.id) : l.visible !== false,
 };
 
@@ -379,6 +381,8 @@ async function write(tag, value, o) {
     if (await SkipperOperate.send(t, value, { text: o.text, ask: o.confirm, still: o.still, via })) toast(T('hmi.sent', { what: o.text }));
   } catch (e) { toast(`${o.text}: ${e.message}`); }
 }
+
+SkipperEntry.init({ tags, values, allowed: () => !!info.can_write && info.role !== 'standby', say: text => toast(text), via: () => 'manual entry' + (docName ? ' · display ' + docName : '') });
 
 // ---- live data ----
 // `objs`: the objects whose alarms changed.
