@@ -372,6 +372,10 @@ mod tests {
             ),
             ("hmi-edit-test.js", include_str!("../web/hmi-edit-test.js")),
             (
+                "hmi-edit-period.js",
+                include_str!("../web/hmi-edit-period.js"),
+            ),
+            (
                 "hmi-faceplates-cm.js",
                 include_str!("../web/hmi-faceplates-cm.js"),
             ),
@@ -380,10 +384,12 @@ mod tests {
             ("hmi-pipes.js", include_str!("../web/hmi-pipes.js")),
             ("hmi-unit.js", include_str!("../web/hmi-unit.js")),
             ("hmi-expr.js", include_str!("../web/hmi-expr.js")),
+            ("hmi-period.js", include_str!("../web/hmi-period.js")),
             ("hmi-render.js", include_str!("../web/hmi-render.js")),
             ("hmi-script.js", include_str!("../web/hmi-script.js")),
             ("hmi-symbols.js", include_str!("../web/hmi-symbols.js")),
             ("hmi-tagnames.js", include_str!("../web/hmi-tagnames.js")),
+            ("hmi-web.js", include_str!("../web/hmi-web.js")),
             (
                 "hmi-symbols-pm.js",
                 include_str!("../web/hmi-symbols-pm.js"),

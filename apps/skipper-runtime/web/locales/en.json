@@ -880,6 +880,19 @@
     "object_trend": "Trend of this object",
     "open_faceplate": "Open faceplate",
     "preview_banner": "Preview of version {version} (released: {released}). Operators only see the released version.",
+    "period": {
+      "count": "{count} alarms from {from} to {to}",
+      "days": "{n} d",
+      "earlier": "Previous period",
+      "hours": "{n} h",
+      "label": "Period",
+      "later": "Next period",
+      "live": "Now",
+      "live_tip": "Follow the clock: the period ends now",
+      "minutes": "{n} min",
+      "more": "More",
+      "weeks": "{n} wk"
+    },
     "process_display": "process display",
     "script_close": "script on closing {name}",
     "script_failed": "Script {what} stopped: {msg}",
@@ -892,6 +905,14 @@
       "copied": "{name} copied",
       "copy": "{name} (click to copy)",
       "tip": "Show the object and tag names on the display (Alt+T)"
+    },
+    "web": {
+      "bad": "Not a web address: use https://, http:// or a path such as /trend.",
+      "empty": "Web page: no address yet",
+      "mixed": "The browser does not show an http:// page inside Skipper on https. Use https:// for this page.",
+      "open_tab": "Open in its own tab (for sites that refuse to be shown inside another page)",
+      "other_hint": "Page of another server, in a sandbox. Some sites refuse to be shown inside another page; check with Preview.",
+      "own_hint": "Page of this Skipper server."
     },
     "cip": {
       "activity": {
@@ -1222,6 +1243,21 @@
     "saved_group": "Saved",
     "saved_released": "Saved as v{version} and released",
     "saved_v": "v{version}",
+    "period": {
+      "alarm_history": "Alarm history",
+      "follows": "follows the time picker",
+      "object_help": "Only this object and everything below it. Empty = whole plant.",
+      "own_span": "Period without time picker",
+      "own_span_help": "With a time picker on the display the list shows its period.",
+      "presets": "Buttons",
+      "presets_help": "Spans as buttons, e.g. 15m,1h,8h,24h,7d,4w.",
+      "start_span": "Start with",
+      "start_span_help": "The period when the display opens: up to now.",
+      "time_range": "Time picker",
+      "time_range_help": "Sets the period for the whole display: alarm history, trends with \"Follow the time picker\" and web pages with {from}/{to}.",
+      "trend_follow": "Follow the time picker",
+      "trend_follow_help": "Show the period of the time picker on this display."
+    },
     "script": {
       "confirm_help": "Ask before each write. Off: writes that need no extra confirmation by their rights go at once.",
       "doc_title": "Scripts",
@@ -1319,6 +1355,20 @@
     "versions_of": "Versions of",
     "visible_help": "Empty = always. On a symbol with an object you may use attribute names.",
     "visible_when": "Only show when",
+    "web": {
+      "help": "Only engineers set the address; operators cannot change it. {from} and {to} are the period of the time picker.",
+      "kind_bad": "Not allowed: use https://, http:// or a path of this server (/…).",
+      "kind_empty": "Address of the page, e.g. /trend?tag=TA100100.Niveau or https://….",
+      "kind_mixed": "http:// does not work while Skipper runs on https: the browser blocks it. Use https://.",
+      "kind_other": "Other server: shown in a sandbox without your Skipper login. If the site refuses, operators get a ↗ to open it in its own tab.",
+      "kind_own": "Page of this Skipper server, with the operator's own rights.",
+      "object_help": "Fills {object} in the address.",
+      "refresh": "Reload every (s)",
+      "refresh_help": "For pages that do not update themselves, e.g. a camera image. 0 = never.",
+      "title": "Web page",
+      "url": "Address",
+      "zoom": "Zoom"
+    },
     "what_changed": "What changed? (goes into the version history and audit trail)",
     "when": "When",
     "width_px": "Width (px)",

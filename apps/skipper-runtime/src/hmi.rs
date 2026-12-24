@@ -27,6 +27,7 @@
 //! | `GET /hmi/nav.js`         | viewer   | Viewer navigation: area tabs, history, popups |
 //! | `GET /hmi/edit`           | engineer | Display, symbol and faceplate editor          |
 //! | `GET /hmi/edit-assist.js` | engineer | Editor guides while dragging, automatic draft |
+//! | `GET /hmi/edit-period.js` | engineer | Editor fields of time picker, history, web    |
 //! | `GET /hmi/edit-script.js` | engineer | Editor script fields with live check          |
 //! | `GET /hmi/edit-shell.js`  | engineer | Editor workbench: menus, toolbars, panels     |
 //! | `GET /hmi/edit-test.js`   | engineer | Editor test values (draw without a PLC)       |
@@ -38,7 +39,9 @@
 //! | `GET /hmi/unit.js`   | viewer    | Faceplate of production units and its controls   |
 //! | `GET /hmi/tagnames.js`    | viewer   | Viewer button that shows tag names            |
 //! | `GET /hmi/symbols.js`     | viewer   | Symbol library (valves, pumps, tanks, ...)    |
+//! | `GET /hmi/period.js`      | viewer   | Time picker and alarm history for a display   |
 //! | `GET /hmi/pipes.js`       | viewer   | Interrupted pipes at crossings      |
+//! | `GET /hmi/web.js`         | viewer   | Web page element in a display                 |
 //! | `GET /hmi/symbols-pm.js`  | viewer   | Symbols in block style              |
 //! | `GET /api/hmi/list`       | viewer   | Documents with released (and latest) version  |
 //! | `GET /api/hmi/doc`        | viewer   | One document; drafts only for engineers       |
@@ -171,10 +174,13 @@ const ELEMENT_TYPES: &[&str] = &[
     "card",
     "trend",
     "alarm_areas",
+    "alarm_history",
     "alarm_line",
     "alarm_list",
     "system_engines",
     "system_nodes",
+    "time_range",
+    "web",
 ];
 /// Element types allowed inside a symbol.
 const SYMBOL_SHAPES: &[&str] = &["rect", "ellipse", "line", "text"];
@@ -343,6 +349,11 @@ fn check_elements(
                 errs.push(format!(
                     "element '{id}': afbeelding moet een ingesloten PNG, JPEG of SVG zijn"
                 ));
+            }
+        }
+        if str_of(e, "type") == Some("web") {
+            if let Err(why) = crate::hmi_web::check_url(str_of(e, "url").unwrap_or("")) {
+                errs.push(format!("element '{id}': webpagina: {why}"));
             }
         }
     }
@@ -533,10 +544,12 @@ pub fn routes() -> Router<St> {
         .route("/hmi", get(viewer))
         .route("/hmi/nav.js", get(nav_js))
         .route("/hmi/edit-assist.js", get(editor_assist_js))
+        .route("/hmi/edit-period.js", get(editor_period_js))
         .route("/hmi/edit-script.js", get(editor_script_js))
         .route("/hmi/edit-shell.js", get(editor_shell_js))
         .route("/hmi/edit-test.js", get(editor_test_js))
         .route("/hmi/edit", get(editor))
+        .route("/hmi/period.js", get(period_js))
         .route("/hmi/pipes.js", get(pipes_js))
         .route("/hmi/expr.js", get(expr_js))
         .route("/hmi/script.js", get(script_js))
@@ -549,6 +562,7 @@ pub fn routes() -> Router<St> {
         .route("/hmi/symbols.js", get(symbols_js))
         .route("/hmi/tagnames.js", get(tagnames_js))
         .route("/hmi/symbols-pm.js", get(symbols_pm_js))
+        .route("/hmi/web.js", get(web_js))
         .route("/api/hmi/list", get(list))
         .route("/api/hmi/doc", get(doc))
         .route("/api/hmi/library", get(library))
@@ -611,6 +625,17 @@ async fn editor_assist_js(State(st): State<St>, headers: HeaderMap) -> Response 
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/hmi-edit-assist.js"),
+    )
+        .into_response()
+}
+
+async fn editor_period_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Engineer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-edit-period.js"),
     )
         .into_response()
 }
@@ -699,6 +724,28 @@ async fn tagnames_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/hmi-tagnames.js"),
+    )
+        .into_response()
+}
+
+async fn period_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-period.js"),
+    )
+        .into_response()
+}
+
+async fn web_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/hmi-web.js"),
     )
         .into_response()
 }
