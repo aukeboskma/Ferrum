@@ -30,6 +30,7 @@ mod dali;
 mod devices;
 mod diagnostics;
 mod directory;
+mod discovery;
 mod drivers;
 mod eng;
 mod environments;
@@ -879,6 +880,7 @@ async fn serve_api(s: Serve<'_>) -> Result<()> {
     }
     // After this one listens, so a shared self-signed certificate exists.
     environments.start_all().await;
+    discovery::spawn(cfg, a, environments);
     Ok(())
 }
 

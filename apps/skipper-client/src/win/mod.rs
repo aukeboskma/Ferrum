@@ -5,6 +5,7 @@ mod log;
 mod win32;
 
 use crate::config::{host_port, origin_of, Config};
+use crate::discovery::{self, Found};
 use crate::monitors::{order, Monitor};
 use crate::servers::{Action, Servers};
 use anyhow::{Context, Result};
@@ -34,6 +35,8 @@ enum Ev {
     Page(usize, PageMsg),
     /// From the settings window.
     Setup(SetupMsg),
+    /// Servers on this network; `None` when it was not possible to look.
+    Found(Option<Vec<Found>>),
     Certificate {
         monitor: usize,
         server: String,
@@ -56,8 +59,15 @@ enum PageMsg {
 #[derive(Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 enum SetupMsg {
-    Save { config: Config },
-    Trust { server: String, fingerprint: String },
+    Save {
+        config: Config,
+    },
+    Trust {
+        server: String,
+        fingerprint: String,
+    },
+    /// Look for servers on this network.
+    Search,
     Cancel,
 }
 
@@ -228,6 +238,24 @@ impl App {
         });
     }
 
+    /// Look for servers; the answer comes as [`Ev::Found`].
+    fn search(&self) {
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let found = discovery::search();
+            match &found {
+                Ok(f) => {
+                    log::line(format!("servers found on this network: {}", f.len()));
+                    for f in f {
+                        log::line(format!("found {} ({})", f.address, f.name));
+                    }
+                }
+                Err(e) => log::line(format!("cannot look for servers: {e:#}")),
+            }
+            let _ = proxy.send_event(Ev::Found(found.ok()));
+        });
+    }
+
     /// Start (again) with the current settings.
     fn connect(&mut self, target: &EventLoopWindowTarget<Ev>) -> Result<()> {
         let c = self.config();
@@ -328,6 +356,11 @@ impl App {
                 PageMsg::Quit => self.quit(flow),
             },
             Ev::Setup(msg) => self.setup_message(msg, target, flow)?,
+            Ev::Found(found) => {
+                if let Some((web, _)) = &self.setup {
+                    web.evaluate_script(&format!("found({})", json!(found)))?;
+                }
+            }
             Ev::Certificate {
                 monitor,
                 server,
@@ -388,6 +421,7 @@ impl App {
     ) -> Result<()> {
         match msg {
             SetupMsg::Cancel => self.close_setup(flow),
+            SetupMsg::Search => self.search(),
             SetupMsg::Trust {
                 server,
                 fingerprint,

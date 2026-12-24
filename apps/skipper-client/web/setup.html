@@ -12,6 +12,9 @@
   button { font:inherit; border:1px solid var(--line); border-radius:6px; padding:8px 16px; background:none; color:inherit; cursor:pointer; }
   button.pri { background:var(--accent); border-color:var(--accent); color:#fff; } button:disabled { opacity:.5; cursor:default; }
   .foot { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; } .err { color:var(--bad); min-height:1.4em; margin:10px 0 0; }
+  #near { margin:-4px 0 16px; } #near[hidden] { display:none; } .near-top { display:flex; justify-content:space-between; align-items:center; }
+  #near ul { list-style:none; margin:6px 0; padding:0; max-height:136px; overflow:auto; } #near li { display:flex; justify-content:space-between; align-items:center; gap:12px; border:1px solid var(--line); background:var(--panel); border-radius:6px; padding:6px 10px; margin-bottom:4px; }
+  #near li div { min-width:0; overflow-wrap:anywhere; } #near button { padding:4px 12px; flex:none; }
   #cert { border:1px solid var(--line); border-left:5px solid var(--bad); background:var(--panel); border-radius:8px; padding:12px 14px; margin-bottom:18px; }
   #cert h2 { font-size:15px; margin:0 0 4px; } #cert p { margin:4px 0; } code { font:14px Consolas, monospace; overflow-wrap:anywhere; }
 </style></head>
@@ -24,6 +27,10 @@
 </div>
 <form id="f">
   <label class="f"><span data-t="servers"></span><textarea id="servers" rows="2" required spellcheck="false" placeholder="https://scada-a:8443"></textarea><small data-t="servers_help"></small></label>
+  <section id="near" aria-labelledby="near-h">
+    <div class="near-top"><span id="near-h" data-t="near"></span><button type="button" id="again" data-t="near_again"></button></div>
+    <ul id="near-list"></ul><small id="near-msg" role="status"></small>
+  </section>
   <label class="f"><span data-t="station"></span><input id="station" maxlength="63" spellcheck="false"><small data-t="station_help"></small></label>
   <label class="f"><span data-t="language"></span><select id="language"><option value="" data-t="follow"></option><option value="en">English</option><option value="nl">Nederlands</option></select></label>
   <label class="c"><input type="checkbox" id="autostart"><span data-t="autostart"></span></label>
@@ -50,5 +57,33 @@ q('f').onsubmit = ev => {
   const station = q('station').value.trim().toUpperCase();
   send({ cmd: 'save', config: { servers: q('servers').value.split('\n'), station: station === D.computer.toUpperCase() ? '' : station, language: q('language').value, autostart: q('autostart').checked, keep_awake: q('keep_awake').checked, locked: q('locked').checked } });
 };
+// Servers that answered on this network. The names come from the network: only as text.
+const lines = () => q('servers').value.split('\n').map(s => s.trim()).filter(Boolean);
+const bare = s => s.toLowerCase().replace(/\/+$/, '').replace(/^(?!https?:)/, 'https://');
+let near = [];
+function showNear() {
+  const used = lines().map(bare);
+  q('near-list').replaceChildren(...near.map(f => {
+    const li = document.createElement('li'), t = document.createElement('div'), b = document.createElement('button');
+    const name = document.createElement('b'), more = document.createElement('small'), on = used.includes(bare(f.address));
+    name.textContent = f.name || f.address;
+    const env = f.environment + (['test', 'simulation'].includes(f.kind) ? ` (${T('near_' + f.kind)})` : '');
+    more.textContent = [T(f.role === 'screen' ? 'near_screen' : 'near_plc'), env, f.address].filter(Boolean).join(' · ');
+    t.append(name, more);
+    b.type = 'button'; b.textContent = T(on ? 'near_used' : 'near_use'); b.disabled = on;
+    b.setAttribute('aria-label', `${b.textContent}: ${name.textContent}`);
+    b.onclick = () => { q('servers').value = [...lines(), f.address].join('\n'); showNear(); };
+    li.append(t, b);
+    return li;
+  }));
+}
+function search() { q('again').disabled = true; q('near-msg').textContent = T('near_busy'); send({ cmd: 'search' }); }
+window.found = list => {
+  near = list || []; q('again').disabled = false; showNear();
+  q('near-msg').textContent = T(!list ? 'near_failed' : list.length ? 'near_help' : 'near_none');
+};
+q('servers').oninput = showNear; q('again').onclick = search;
+// Not while a certificate waits: then the address is already there.
+if (D.cert) q('near').hidden = true; else search();
 window.saveError = m => { q('err').textContent = m; };
 </script></body></html>
