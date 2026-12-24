@@ -6,7 +6,6 @@ use axum::extract::State;
 use serde_json::from_value;
 use skipper_core::{DataType, Value};
 use skipper_driver::TagUpdate;
-use skipper_model::ResolvedScript;
 use start::Starts;
 use tokio::sync::mpsc;
 
@@ -290,16 +289,19 @@ except ProcedureError as e:
     me.Error = str(e)
 run("ERP.log", object="PL100200", why="later", wait=False)
 "#;
-    let script = ResolvedScript {
-        id: "PL100100.Report".into(),
-        instance: "PL100100".into(),
-        code: code.into(),
-        interval_ms: None,
-        on_change: Some("PL100100.State".into()),
-        timeout_ms: 2000,
-    };
+    let templates: Vec<skipper_model::Template> = from_value(json!([{
+        "name": "Line", "level": "unit", "version": "0.1.0",
+        "attributes": [{ "name": "State", "data_type": "INT" }],
+        "scripts": [{ "name": "Report", "code": code, "timeout_ms": 2000,
+            "trigger": { "on": "change", "attribute": "State" } }],
+    }]))
+    .expect("template");
+    let instances: Vec<skipper_model::Instance> =
+        from_value(json!([{ "name": "PL100100", "template": "Line" }])).expect("instance");
+    let model = skipper_model::Resolver::new(&templates, &instances).expect("model");
+    let scripts = model.all_scripts().expect("scripts");
     let (tx, mut rx) = mpsc::channel(256);
-    let host = ScriptHost::spawn("python3".into(), vec![script], live.clone(), tx);
+    let host = ScriptHost::spawn("python3".into(), scripts, live.clone(), tx);
     let mut written = Vec::new();
     while written.len() < 2 {
         let e = tokio::time::timeout(Duration::from_secs(10), rx.recv()).await;
