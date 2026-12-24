@@ -33,6 +33,7 @@ mod directory;
 mod discovery;
 mod drivers;
 mod eng;
+mod eng_partial;
 mod environments;
 mod export;
 mod fetch;

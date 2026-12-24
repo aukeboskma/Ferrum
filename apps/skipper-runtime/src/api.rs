@@ -407,6 +407,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::devices::routes())
         .merge(crate::directory::routes())
         .merge(crate::eng::routes())
+        .merge(crate::eng_partial::routes())
         .merge(crate::environments::routes())
         .merge(crate::fetch::routes())
         .merge(crate::export::routes())

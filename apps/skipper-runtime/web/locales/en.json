@@ -2180,7 +2180,39 @@
       "other": "{count} objects"
     },
     "create": "Create",
+    "dep": {
+      "all_tip": "An overview of everything that is not running yet, to deploy it in one go",
+      "along": "goes along",
+      "below": {
+        "one": "Also the {count} object below it",
+        "other": "Also the {count} objects below it"
+      },
+      "comment": "Comment (optional)",
+      "deploy_done": "Deployed. The servers load it within about 10 seconds.",
+      "deploy_one": "Deploy {name}",
+      "deploy_text": "This is what starts running. Everything else stays as it is.",
+      "deploy_tip": "Let what you selected run as you saved it",
+      "deploy_title": "Deploy ({count})",
+      "device": "the connection is made again",
+      "more": "And {count} more.",
+      "nodes": "Goes to these servers: {list}",
+      "not_yet": "There is nothing to do with this selection.",
+      "nothing": "This already runs exactly as it was saved.",
+      "op": {
+        "add": "Starts",
+        "change": "Changes",
+        "remove": "Stops"
+      },
+      "save_first": "{name} has changes that are not saved. Save it first, then deploy.",
+      "template": "also applies to the other running objects of this template",
+      "undeploy_done": "Undeployed. The servers stop it within about 10 seconds.",
+      "undeploy_one": "Undeploy {name}",
+      "undeploy_text": "This stops running: no values, no logging and no alarms any more. The settings and the history stay. Deploy starts it again, and so does Deploy all.",
+      "undeploy_tip": "Stop what you selected, without deleting it",
+      "undeploy_title": "Undeploy ({count})"
+    },
     "deploy": "Deploy",
+    "deploy_all": "Deploy all",
     "derive": "Derive from {name}",
     "derive_title": "New template derived from {name}",
     "duplicate": "Duplicate",
@@ -2193,12 +2225,16 @@
       "visuals": "No visuals yet. Choose New, or import them."
     },
     "err": {
+      "changed": "Something was saved or deployed in the meantime. Look at the list again.",
+      "deleted_in_use": "A changed template has to go along, but these running objects were deleted and would change with it: {names}. Undeploy those first.",
+      "device_in_use": "{device} cannot stop: running objects still use it: {names}. Undeploy those first.",
       "folder_exists": "There already is a folder with this name.",
       "folder_gone": "This folder no longer exists. Choose Refresh.",
       "folder_in_itself": "A folder cannot be moved into itself.",
       "folder_name": "Give a name without / and without spaces around it.",
       "items": "Too many items at once.",
-      "no_config_db": "This Skipper has no configuration database ([config_db])."
+      "no_config_db": "This Skipper has no configuration database ([config_db]).",
+      "unknown": "No longer there, or not running: {names}. Choose Refresh."
     },
     "export": "Export",
     "export_tip": "What you selected, as a JSON file",
@@ -2275,6 +2311,7 @@
     },
     "summary": "{templates} templates · {instances} objects · {visuals} visuals",
     "to_deploy": "{count} to deploy",
+    "undeploy": "Undeploy",
     "under": "In {name}",
     "used_in": "{name} is used in: {list}. Change it there too.",
     "variant_of": "Variant of {name}",

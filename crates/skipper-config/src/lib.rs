@@ -15,6 +15,7 @@
 
 pub mod io;
 pub mod nodes;
+pub mod partial;
 mod reconnect;
 mod recreate;
 

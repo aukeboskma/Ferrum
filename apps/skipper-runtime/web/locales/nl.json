@@ -2177,7 +2177,39 @@
       "other": "{count} objecten"
     },
     "create": "Aanmaken",
+    "dep": {
+      "all_tip": "Overzicht van alles wat nog niet draait, om het in één keer te deployen",
+      "along": "gaat mee",
+      "below": {
+        "one": "Ook het {count} object dat eronder zit",
+        "other": "Ook de {count} objecten die eronder zitten"
+      },
+      "comment": "Opmerking (niet verplicht)",
+      "deploy_done": "Gedeployd. De servers laden het binnen ongeveer 10 seconden.",
+      "deploy_one": "{name} deployen",
+      "deploy_text": "Dit gaat draaien. Al het andere blijft zoals het is.",
+      "deploy_tip": "Laat draaien wat je hebt geselecteerd, zoals het is opgeslagen",
+      "deploy_title": "Deployen ({count})",
+      "device": "de verbinding wordt opnieuw gemaakt",
+      "more": "En nog {count}.",
+      "nodes": "Gaat naar deze servers: {list}",
+      "not_yet": "Met deze selectie valt niets te doen.",
+      "nothing": "Dit draait al precies zoals het is opgeslagen.",
+      "op": {
+        "add": "Start",
+        "change": "Wijzigt",
+        "remove": "Stopt"
+      },
+      "save_first": "{name} heeft wijzigingen die niet zijn opgeslagen. Sla eerst op en deploy daarna.",
+      "template": "geldt ook voor de andere draaiende objecten van deze template",
+      "undeploy_done": "Undeploy gedaan. De servers stoppen het binnen ongeveer 10 seconden.",
+      "undeploy_one": "{name} undeployen",
+      "undeploy_text": "Dit stopt met draaien: geen waarden, geen logging en geen alarmen meer. De instellingen en de historie blijven bewaard. Met Deploy start het weer, en ook met Alles deployen.",
+      "undeploy_tip": "Stop wat je hebt geselecteerd, zonder het te verwijderen",
+      "undeploy_title": "Undeployen ({count})"
+    },
     "deploy": "Deploy",
+    "deploy_all": "Alles deployen",
     "derive": "Afgeleide van {name}",
     "derive_title": "Nieuwe template, afgeleid van {name}",
     "duplicate": "Dupliceren",
@@ -2190,12 +2222,16 @@
       "visuals": "Nog geen visualisaties. Kies Nieuw of importeer ze."
     },
     "err": {
+      "changed": "Er is intussen iets opgeslagen of gedeployd. Bekijk de lijst opnieuw.",
+      "deleted_in_use": "Een gewijzigde template moet mee, maar deze draaiende objecten zijn verwijderd en zouden mee veranderen: {names}. Undeploy die eerst.",
+      "device_in_use": "{device} kan niet stoppen: draaiende objecten gebruiken hem nog: {names}. Undeploy die eerst.",
       "folder_exists": "Er is al een map met deze naam.",
       "folder_gone": "Deze map bestaat niet meer. Kies Verversen.",
       "folder_in_itself": "Een map kan niet in zichzelf.",
       "folder_name": "Geef een naam zonder / en zonder spaties eromheen.",
       "items": "Te veel tegelijk.",
-      "no_config_db": "Deze Skipper heeft geen configuratiedatabase ([config_db])."
+      "no_config_db": "Deze Skipper heeft geen configuratiedatabase ([config_db]).",
+      "unknown": "Bestaat niet meer of draait niet: {names}. Kies Verversen."
     },
     "export": "Exporteren",
     "export_tip": "Wat je hebt geselecteerd, als JSON-bestand",
@@ -2272,6 +2308,7 @@
     },
     "summary": "{templates} templates · {instances} objecten · {visuals} visualisaties",
     "to_deploy": "{count} te deployen",
+    "undeploy": "Undeploy",
     "under": "In {name}",
     "used_in": "{name} wordt gebruikt in: {list}. Pas het daar ook aan.",
     "variant_of": "Variant van {name}",

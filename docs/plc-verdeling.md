@@ -13,6 +13,7 @@ Een server of paar heet hier een *node*. Beide servers van een paar hebben dezel
 2. Open **Beheer > PLC's per serverpaar** (`/nodes`). Het nieuwe paar staat in de lijst.
 3. Kies per PLC bij welk paar hij hoort en klik op **Opslaan**.
 4. Klik op **Deploy**. Een deploy gaat altijd naar alle nodes tegelijk.
+   In de [ontwikkelomgeving](ontwikkelomgeving.md) is dat **Alles deployen**.
 
 De eerste node die ooit gestart is, krijgt elke PLC die je niet toewijst.
 

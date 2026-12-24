@@ -88,6 +88,7 @@ pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
 pub fn routes() -> Router<St> {
     Router::new()
         .route("/ide", get(page))
+        .route("/ide/deploy.js", get(deploy_js))
         .route("/ide/ide.js", get(ide_js))
         .route("/ide/frame.js", get(frame_js))
         .route("/ide/visuals.js", get(visuals_js))
@@ -405,6 +406,10 @@ fn script(st: &ApiState, headers: &HeaderMap, body: &'static str) -> Response {
 
 async fn ide_js(State(st): State<St>, headers: HeaderMap) -> Response {
     script(&st, &headers, include_str!("../web/ide.js"))
+}
+
+async fn deploy_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    script(&st, &headers, include_str!("../web/ide-deploy.js"))
 }
 
 async fn frame_js(State(st): State<St>, headers: HeaderMap) -> Response {
