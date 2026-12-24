@@ -113,7 +113,29 @@ sudo skipper-fleet apply
 ```
 
 Staat er een `plc-sim` in de lijst en is de configuratie nog leeg, dan komen er
-voorbeeldtanks in. Laat `plc-sim` weg als je met een lege Skipper wilt beginnen.
+demofabriek in: zes tanks, een pasteur, kleppen en pompen, met een menu, een overzicht en drie
+P&ID-beelden. Laat `plc-sim` weg als je met een lege Skipper wilt beginnen.
+
+### De demofabriek op een bestaande installatie
+
+Heb je de VM's al ingericht met een versie zonder deze beelden, werk Skipper dan eerst bij (zie
+[Onderhoud](#6-onderhoud)) en geef daarna:
+
+```bash
+sudo skipper-fleet demo
+```
+
+- Alleen wat er nog niet is, komt erbij. Wat al bestaat, blijft zoals het is, ook als je het hebt
+  aangepast. Je kunt de opdracht dus herhalen.
+- Staan er wijzigingen klaar die nog niet gedeployd zijn, dan stopt de opdracht zonder iets te
+  doen. Deploy die eerst.
+- Heb je zelf al beelden of een schermindeling, dan blijven je eigen indeling en
+  startscherm gelden. Je opent de demo met het menu dan op `/hmi?layout=Demo&d=Demo%20overview`. Wil je hem voor iedereen, zet dan in
+  **Schermindeling** (`/hmi/layout`) de indeling *Demo* als standaard.
+- De opdracht werkt alleen als `PLC1` en `PLC2` de gesimuleerde PLC's op `plc-sim` zijn.
+
+De twee gesimuleerde PLC's rekenen elk voor zich. Een klep die je in de ontvangst dichtzet, houdt
+de pasteur dus niet tegen.
 
 Gaat er iets mis, los het op en geef `sudo skipper-fleet apply` opnieuw. Wat al goed staat, blijft
 ongemoeid.

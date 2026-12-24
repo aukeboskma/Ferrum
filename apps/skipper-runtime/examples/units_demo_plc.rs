@@ -25,6 +25,7 @@
 //! * Unit timers: the cleaned time left counts down (hours), the product time counts
 //!   up in minutes while the tank holds product.
 //! * Control modules (valves, motors, I/O, controllers): see `demo_plc/control_modules.rs`.
+//! * The demo plant with its P&ID displays: see `demo_plc/plant.rs`.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -36,6 +37,8 @@ use snap7_server::{DataStore, S7Server, ServerConfig};
 
 #[path = "demo_plc/control_modules.rs"]
 mod control_modules;
+#[path = "demo_plc/plant.rs"]
+mod plant;
 #[path = "demo_plc/unit_phases.rs"]
 mod unit_phases;
 
@@ -304,6 +307,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut units = unit_phases::start(&p, &instances, &v["step_texts"], &mut phases);
     let mut cms = control_modules::start(&p, &instances);
+    let mut plant = plant::start(&p, &instances, &mut phases);
 
     let server = S7Server::bind(ServerConfig {
         bind_addr: bind.parse()?,
@@ -470,6 +474,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
             }
+        }
+        if let Some(plant) = &mut plant {
+            plant.tick(&p, dt, clock);
         }
     }
 }

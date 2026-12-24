@@ -848,6 +848,8 @@ struct ListEntry {
     saved_at: chrono::DateTime<chrono::Utc>,
     /// Templates it belongs to.
     templates: Vec<String>,
+    /// The start screen.
+    home: bool,
 }
 
 #[derive(Deserialize)]
@@ -873,7 +875,8 @@ async fn list(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>) 
             "SELECT DISTINCT ON (d.kind, d.name) d.kind, d.name, d.major, d.minor, d.patch,
                     coalesce(rd.doc->>'title', d.doc->>'title', d.name), r.version, d.saved_by, d.saved_at,
                     CASE WHEN d.kind = 'faceplate' THEN d.doc->'appliesTo'
-                         ELSE jsonb_build_array(d.doc->'template') END
+                         ELSE jsonb_build_array(d.doc->'template') END,
+                    coalesce(rd.doc->'home' = 'true', false)
              FROM hmi_doc d
              LEFT JOIN hmi_released($1) r ON r.kind = d.kind AND r.name = d.name
              LEFT JOIN hmi_doc rd ON rd.kind = r.kind AND rd.name = r.name
@@ -920,6 +923,7 @@ async fn list(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>) 
                     .flatten()
                     .filter_map(|t| t.as_str().map(String::from))
                     .collect(),
+                home: r.get(10),
             })
         })
         .collect();
@@ -1214,7 +1218,7 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
     Json(json!({ "version": version.to_string(), "released": req.release })).into_response()
 }
 
-async fn put_release(
+pub async fn put_release(
     c: &tokio_postgres::Transaction<'_>,
     kind: DocKind,
     name: &str,

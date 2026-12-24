@@ -5,6 +5,7 @@ import contextlib
 import importlib.machinery
 import importlib.util
 import io
+import json
 import sys
 import tempfile
 import tarfile
@@ -99,6 +100,36 @@ class Backup(unittest.TestCase):
     def test_an_incomplete_backup_is_refused(self):
         with self.assertRaises(fleet.Failed):
             self.backup("skipper_config")
+
+
+class Demo(unittest.TestCase):
+    EXAMPLES = Path(__file__).parent.parent / "examples"
+
+    def setUp(self):
+        self.demo = json.loads((self.EXAMPLES / "demo-plant" / "demo-plant.json").read_text())
+        self.old = json.loads((self.EXAMPLES / "redundancy-test.json").read_text())
+
+    def test_adds_only_what_is_missing(self):
+        new = node.demo_changes(self.old, self.demo)
+        self.assertEqual(new["devices"], [])
+        self.assertNotIn("TP_Tank", [t["name"] for t in new["templates"]])
+        self.assertNotIn("TA100100", [i["name"] for i in new["instances"]])
+        self.assertIn("PV100101", [i["name"] for i in new["instances"]])
+        self.assertFalse(any(node.demo_changes(self.demo, self.demo).values()))
+
+    def test_empty_configuration(self):
+        new = node.demo_changes({"devices": [], "templates": [], "instances": []}, self.demo)
+        self.assertEqual(new, {k: self.demo[k] for k in new})
+
+    def test_never_on_a_real_plc(self):
+        self.old["devices"][0]["address"] = "192.0.2.10:102"
+        with self.assertRaisesRegex(node.Failed, "PLC1"):
+            node.demo_changes(self.old, self.demo)
+
+    def test_another_template_with_the_same_name(self):
+        self.old["templates"][0]["attributes"].pop()
+        with self.assertRaisesRegex(node.Failed, "TP_Tank"):
+            node.demo_changes(self.old, self.demo)
 
 
 class Encryption(unittest.TestCase):

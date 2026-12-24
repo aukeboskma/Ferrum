@@ -37,6 +37,7 @@ mod export;
 mod fetch;
 mod hmi;
 mod hmi_layout;
+mod hmi_load;
 mod hmi_manage;
 mod hmi_menu;
 mod hmi_object;
@@ -115,6 +116,10 @@ struct Cli {
     /// Validate the configuration and exit.
     #[arg(long)]
     check: bool,
+    /// Add the displays, faceplates and layouts of this file to the configuration database and
+    /// exit. What already exists stays as it is.
+    #[arg(long, value_name = "FILE")]
+    load_displays: Option<PathBuf>,
     /// Seconds between status lines in the log.
     #[arg(long, default_value_t = 60)]
     status_every: u64,
@@ -292,6 +297,9 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     let cfg = config::Config::load(&cli.config)?;
+    if let Some(file) = &cli.load_displays {
+        return hmi_load::run(&cfg, file).await;
+    }
     calc::set_zone(&cfg.calc);
     if !cli.check {
         monitor::start(&cfg)?;

@@ -25,9 +25,9 @@ install -m 644 deploy/fleet/skipper_pair.py deploy/fleet/skipper_tls.py "$ROOT/u
 install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/prepare-template.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_create.py deploy/proxmox/skipper-vm.sh "$ROOT/usr/share/skipper/"
-install -m 644 deploy/examples/redundancy-test.json "$ROOT/usr/share/skipper/"
+install -m 644 deploy/examples/demo-plant/demo-{plant,displays}.json "$ROOT/usr/share/skipper/"
 for u in skipper-agent.service skipper-runtime.service skipper-dwh.service skipper-test-plc@.service; do
-    sed -e 's|/usr/local/bin/|/usr/bin/|' -e 's|/etc/skipper/test-plc.json|/usr/share/skipper/redundancy-test.json|' \
+    sed -e 's|/usr/local/bin/|/usr/bin/|' -e 's|/etc/skipper/test-plc.json|/usr/share/skipper/demo-plant.json|' \
         -e 's|/etc/skipper/runtime.env|/etc/skipper/skipper.env|' "deploy/$u" > "$ROOT/usr/lib/systemd/system/$u"
     chmod 644 "$ROOT/usr/lib/systemd/system/$u"
 done
