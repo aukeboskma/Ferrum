@@ -35,6 +35,8 @@ use skipper_model::{Instance, Resolver, Template};
 use skipper_s7::S7Address;
 use snap7_server::{DataStore, S7Server, ServerConfig};
 
+#[path = "demo_plc/batches.rs"]
+mod batches;
 #[path = "demo_plc/control_modules.rs"]
 mod control_modules;
 #[path = "demo_plc/plant.rs"]
@@ -108,6 +110,18 @@ impl Plc {
                 self.s.write_bytes(a.db, a.start, &(v as f32).to_be_bytes());
             }
             _ => {}
+        }
+    }
+    /// A STRING: its size, the length and the characters.
+    fn text(&self, obj: &str, attr: &str, v: &str) {
+        let Some(a) = self.addr(obj, attr) else {
+            return;
+        };
+        if let DataType::String(size) = a.data_type {
+            let n = v.len().min(usize::from(size));
+            let mut b = vec![size, u8::try_from(n).unwrap_or(size)];
+            b.extend(&v.as_bytes()[..n]);
+            self.s.write_bytes(a.db, a.start, &b);
         }
     }
     fn flag(&self, obj: &str, attr: &str, on: bool) {

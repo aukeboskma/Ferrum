@@ -47,6 +47,32 @@ def modes(byte):
     return [bit("Hand", byte, 4, historize=True), bit("Simulatie", byte, 5), bit("Onderdrukt", byte, 6), bit("UnAck_Fault", byte, 7)]
 
 
+def batch(byte):
+    """What a unit tells about its batch, from this even byte on; see demo_plc/batches.rs."""
+    return [
+        attr("BatchID", "D_INT", f"DBD{byte}", historize=True, role="identity", description="Number of the batch, 0 without one"),
+        attr("WorkID", "D_INT", f"DBD{byte + 4}", role="identity", description="Number of the work order"),
+        attr("StepNo", "INT", f"DBW{byte + 8}", historize=True, role="state", description="Step of the batch"),
+        attr("Product", {"STRING": 20}, f"DBB{byte + 10}", role="identity"),
+        attr("Recipe", {"STRING": 20}, f"DBB{byte + 32}", role="identity"),
+    ]
+
+
+BATCH = {"batch_id": "BatchID", "step": "StepNo", "work_id": "WorkID", "product": "Product", "recipe": "Recipe", "held": "AnyPhaseHeld"}
+
+# Steps of the batches: number, text and phase, in English and Dutch. Loaded with the displays.
+STEP_TEXTS = [
+    {"scope": scope, "step_no": no, "lang": lang, "text": text, "phase": phase}
+    for scope, steps in {
+        "Demo_Line": [(10, ("Start-up", "Opstarten")), (20, ("Production", "Productie")), (30, ("Push out product", "Product uitduwen")), (40, ("Rinse", "Naspoelen"))],
+        "TP_Tank": [(10, ("Fill", "Vullen")), (20, ("Store", "Bewaren")), (30, ("Empty", "Legen"))],
+    }.items()
+    for no, texts in steps
+    for lang, text in zip(("en", "nl"), texts)
+    for phase in [text]
+]  # fmt: skip
+
+
 TEMPLATES = [
     {"name": "Demo_Valve", "level": "control_module", "parameters": ["db", "base"],
      "description": "Valve of the demo plant", "attributes": [
@@ -68,7 +94,7 @@ TEMPLATES = [
         real("PV", 4, historize=True, unit="°C", log_deadband=0.05),
         real("CV", 8, historize=True, unit="%", log_deadband=0.2), bit("Actief", 12, 0, historize=True)]},
     {"name": "Demo_Line", "level": "unit", "parameters": ["db"],
-     "description": "Pasteuriser of the demo plant", "attributes": [
+     "description": "Pasteuriser of the demo plant", "batch": BATCH, "attributes": [
         attr("Prod_State", "INT", "DBW0", historize=True, description="State of the production phase"),
         attr("Prod_C", "D_INT", "DBD2", access="read_write", description="Command to the production phase"),
         attr("Prod_StepNo", "INT", "DBW6"),
@@ -76,7 +102,7 @@ TEMPLATES = [
         attr("Diverted", "BOOL", "DBX8.2", historize=True,
              alarms=fault("Temperature too low: product goes back to the balance tank",
                           "Temperatuur te laag: product gaat terug naar de voorloopbak", 200)),
-        attr("Total", "REAL", "DBD10", unit="m³", historize=True, log_deadband=0.1, role="analog")]},
+        attr("Total", "REAL", "DBD10", unit="m³", historize=True, log_deadband=0.1, role="analog"), *batch(14)]},
 ]  # fmt: skip
 
 INSTANCES = []
@@ -139,6 +165,9 @@ def model():
     for a in m["templates"][0]["attributes"]:
         for alarm in a.get("alarms", []):
             alarm["condition"]["limit"] = 90  # that test wants an alarm sooner
+    tank = m["templates"][0]
+    tank["attributes"] += [*batch(28), attr("AnyPhaseHeld", "BOOL", "DBX82.0", historize=True)]
+    tank["batch"] = BATCH
     m["templates"] += TEMPLATES
     m["instances"] += INSTANCES
     return m
