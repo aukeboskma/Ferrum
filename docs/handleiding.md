@@ -641,12 +641,13 @@ Een script start op een interval of als een attribuut van de eigen instantie ver
   `tag("X.Y")` en `write("X.Y", waarde)` werken op elke tag. `state` is een dict dat
   tussen runs bewaard blijft, `log(...)` schrijft naar het runtime-log. `warn(...)` en
   `error(...)` geven een melding op de pagina *Systeem* met de naam van het script. `math`
-  en `time` zijn al geïmporteerd. `run("ERP.melding", batch=me.BatchId)` voert een
-  procedure in een database uit, zie [stored-procedures.md](stored-procedures.md).
+  en `time` zijn al geïmporteerd.
 - De scripts draaien in een apart Python-proces (de *script host*) dat de runtime beheert.
   Een script dat crasht of vastloopt kan de runtime dus niet meenemen. Overschrijdt een
   run zijn `timeout_ms` (standaard 1000), dan wordt het proces herstart en dat script
   uitgezet tot de volgende deploy. De andere scripts lopen door.
+- `run("ERP.melding", batch=me.BatchId)` voert een procedure in een database uit, zie
+  [stored-procedures.md](stored-procedures.md).
 - Schrijven gaat via dezelfde weg als het bedienscherm. Mislukte writes, scriptfouten
   en herstarts komen in de audit trail (categorie `script`). Op de pagina *Systeem* staat
   elke scriptfout met de tekst van de foute regel, wat de run startte en de templateversie;
