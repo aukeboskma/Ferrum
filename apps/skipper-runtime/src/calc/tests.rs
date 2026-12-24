@@ -1,0 +1,359 @@
+use super::engine::Engine;
+use super::store::{self, MAX_VALUES};
+use super::CalcConfig;
+use chrono::DateTime;
+use skipper_analytics::time::SECOND;
+use skipper_core::DataType;
+use skipper_model::{Attribute, Calc, EquipmentLevel, Instance, ResolvedTag, Resolver, Template};
+use std::collections::BTreeMap;
+use std::time::Duration;
+use tokio_postgres::Client;
+
+const LAG: i64 = 5;
+/// The clock in these tests, seconds: 2026-03-02 09:00 UTC.
+const T0: i64 = 1_772_442_000;
+
+/// A history database in a schema of its own; `None` without SKIPPER_TEST_PG.
+async fn db(schema: &str) -> Option<(Client, String)> {
+    let Ok(conn) = std::env::var("SKIPPER_TEST_PG") else {
+        eprintln!("SKIPPER_TEST_PG not set, skipping");
+        return None;
+    };
+    let conn = format!("{conn} options='-csearch_path={schema}'");
+    let mut c = skipper_historian::connect(&conn).await.expect("connect");
+    c.batch_execute(&format!(
+        "DROP SCHEMA IF EXISTS {schema} CASCADE; CREATE SCHEMA {schema}"
+    ))
+    .await
+    .expect("schema");
+    store::migrate(&mut c).await.expect("migrate");
+    Some((c, conn))
+}
+
+/// Calculated tags `C.<name>`, each with its formula and interval, over tags `P.<name>`.
+fn tags(calc: &[(&str, &str, u32)]) -> Vec<ResolvedTag> {
+    let mut t = Template::new("C", EquipmentLevel::Unit);
+    for (n, f, every_s) in calc {
+        let mut a = Attribute::new(*n, DataType::Real);
+        a.calc = Some(Calc {
+            every_s: *every_s,
+            ..Calc::new(*f)
+        });
+        t = t.attr(a);
+    }
+    let (t, i) = ([t], [Instance::new("C", "C")]);
+    Resolver::new(&t, &i)
+        .and_then(|r| r.all_tags())
+        .expect("tags")
+}
+
+fn engine(calc: &[(&str, &str, u32)]) -> Engine {
+    let cfg = CalcConfig {
+        lag_s: LAG as u32,
+        ..Default::default()
+    };
+    Engine::new(&cfg, &tags(calc), Duration::from_secs(900))
+}
+
+/// Store measured values: seconds after T0 and value, `None` for a bad one.
+async fn measure(c: &Client, tag: &str, values: &[(i64, Option<f64>)]) {
+    c.execute(
+        "INSERT INTO tag (name) VALUES ($1) ON CONFLICT DO NOTHING",
+        &[&tag],
+    )
+    .await
+    .expect("tag");
+    for (t, v) in values {
+        let ts = DateTime::from_timestamp(T0 + t, 0).expect("time");
+        let q: i16 = if v.is_some() { 0 } else { 11 };
+        c.execute(
+            "INSERT INTO sample (tag_id, ts, value_num, quality) SELECT id, $2, $3, $4 FROM tag WHERE name = $1",
+            &[&tag, &ts, v, &q],
+        )
+        .await
+        .expect("sample");
+    }
+}
+
+/// What the historian notes about values that came late.
+async fn note(c: &Client, from: i64, to: i64) {
+    let t = |s| DateTime::from_timestamp(T0 + s, 0).expect("time");
+    c.execute(
+        "INSERT INTO backfill_range (ts_from, ts_to, samples, written_at) VALUES ($1, $2, 1, now() - interval '1 minute')",
+        &[&t(from), &t(to)],
+    )
+    .await
+    .expect("range");
+}
+
+/// Let the engine do everything up to `t`.
+async fn run(e: &mut Engine, c: &mut Client, t: i64) {
+    for _ in 0..500 {
+        // Rows of the last seconds are left for later, and here seconds take no time.
+        c.execute(
+            "UPDATE backfill_range SET written_at = now() - interval '1 minute'",
+            &[],
+        )
+        .await
+        .expect("age");
+        let d = e.tick(c, (T0 + t) * SECOND).await.expect("tick");
+        assert!(d.problems.is_empty(), "{:?}", d.problems);
+        if !d.more {
+            return;
+        }
+    }
+    panic!("never finished");
+}
+
+/// Stored results: seconds after T0 and value.
+async fn stored(c: &Client, tag: &str) -> Vec<(i64, Option<f64>)> {
+    c.query(
+        "SELECT extract(epoch FROM s.ts)::bigint - $2, s.value_num
+           FROM sample s JOIN tag t ON t.id = s.tag_id WHERE t.name = $1 ORDER BY s.ts",
+        &[&tag, &T0],
+    )
+    .await
+    .expect("read")
+    .iter()
+    .map(|r| (r.get(0), r.get(1)))
+    .collect()
+}
+
+#[tokio::test]
+async fn calculates_stores_changes_and_goes_on_after_a_stop() {
+    let Some((mut c, _)) = db("t_calc_basic").await else {
+        return;
+    };
+    let calc = [("Use", "P.Energy / P.Volume", 10), ("Twice", "Use * 2", 10)];
+    measure(&c, "P.Energy", &[(-100, Some(10.0)), (21, Some(20.0))]).await;
+    measure(
+        &c,
+        "P.Volume",
+        &[(-100, Some(5.0)), (50, None), (75, Some(4.0))],
+    )
+    .await;
+    let mut e = engine(&calc);
+    run(&mut e, &mut c, LAG).await;
+    for t in 1..=60 {
+        run(&mut e, &mut c, t + LAG).await;
+    }
+    let use_ = [(10, Some(2.0)), (30, Some(4.0)), (50, None)];
+    assert_eq!(stored(&c, "C.Use").await, use_);
+    // Another server takes over later and catches up.
+    let mut e = engine(&calc);
+    let d = e
+        .tick(&mut c, (T0 + 100 + LAG) * SECOND)
+        .await
+        .expect("tick");
+    let newest = d.updates.last().expect("a live value");
+    assert_eq!(&*newest.0, "C.Twice");
+    assert_eq!(newest.1.timestamp.timestamp(), T0 + 100);
+    let after: Vec<_> = stored(&c, "C.Twice").await;
+    assert_eq!(
+        after,
+        [
+            (10, Some(4.0)),
+            (30, Some(8.0)),
+            (50, None),
+            (80, Some(10.0))
+        ]
+    );
+    // The first one is still running: it notices, and nothing is written twice.
+    let mut old = engine(&calc);
+    run(&mut old, &mut c, 100 + LAG).await;
+    for t in 101..=130 {
+        measure(&c, "P.Energy", &[(t, Some(t as f64))]).await;
+        run(&mut old, &mut c, t + LAG).await;
+        run(&mut e, &mut c, t + LAG).await;
+    }
+    assert_eq!(
+        stored(&c, "C.Use").await[4..],
+        [(110, Some(27.5)), (120, Some(30.0)), (130, Some(32.5))]
+    );
+}
+
+#[tokio::test]
+async fn another_formula_counts_from_then_on() {
+    let Some((mut c, _)) = db("t_calc_formula").await else {
+        return;
+    };
+    measure(&c, "P.A", &[(-10, Some(1.0))]).await;
+    let mut e = engine(&[("X", "P.A", 1)]);
+    run(&mut e, &mut c, LAG).await;
+    run(&mut e, &mut c, 100 + LAG).await;
+    let mut e = engine(&[("X", "P.A + 10", 1)]);
+    run(&mut e, &mut c, 200 + LAG).await;
+    // A value from the time of the first formula comes in late: that formula is gone, so
+    // those results stay.
+    measure(&c, "P.A", &[(50, Some(5.0))]).await;
+    note(&c, 50, 50).await;
+    run(&mut e, &mut c, 201 + LAG).await;
+    let x = stored(&c, "C.X").await;
+    assert_eq!(x, [(1, Some(1.0)), (101, Some(15.0))]);
+}
+
+#[tokio::test]
+async fn a_silence_of_the_servers_gives_no_result() {
+    let Some((mut c, _)) = db("t_calc_silence").await else {
+        return;
+    };
+    c.batch_execute(
+        "CREATE TABLE collect_span (id text, source text, started timestamptz, last_seen timestamptz)",
+    )
+    .await
+    .expect("table");
+    for (a, b) in [(-1000, 100), (400, 2000)] {
+        let t = |s| DateTime::from_timestamp(T0 + s, 0).expect("time");
+        c.execute(
+            "INSERT INTO collect_span VALUES ('x', 'x', $1, $2)",
+            &[&t(a), &t(b)],
+        )
+        .await
+        .expect("span");
+    }
+    measure(&c, "P.A", &[(-10, Some(1.0)), (400, Some(1.0))]).await;
+    let mut e = engine(&[("X", "P.A", 10)]);
+    run(&mut e, &mut c, LAG).await;
+    run(&mut e, &mut c, 600 + LAG).await;
+    let x = stored(&c, "C.X").await;
+    assert_eq!(x.len(), 3, "{x:?}");
+    assert_eq!(x[1].1, None);
+    assert!((100..=160).contains(&x[1].0), "{x:?}");
+    assert_eq!(x[2], (400, Some(1.0)));
+}
+
+/// The result that holds at every moment.
+fn holds(rows: &[(i64, Option<f64>)], t: i64) -> Option<f64> {
+    rows.iter()
+        .rev()
+        .find(|r| r.0 <= t)
+        .and_then(|r| r.1)
+        .map(|v| (v * 1e6).round() / 1e6)
+}
+
+#[tokio::test]
+async fn late_values_give_the_results_they_would_have_given_in_time() {
+    // The same values, once all in time and once with holes that are filled later.
+    let calc = [
+        ("Hour", "total(P.Flow, 10m) + P.Extra", 10),
+        ("Peak", "max(Hour, 5m) - min(P.Flow, 3m)", 30),
+        ("Runs", "count(P.On, 20m) + hours(P.On, hour)", 60),
+        ("Alone", "P.Other * 2", 10),
+    ];
+    let end = 3 * 3600;
+    // A small generator, so that every run has the same values.
+    let mut seed = 42u64;
+    let mut random = move |n: u64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (seed >> 33) % n
+    };
+    let mut values: BTreeMap<&str, Vec<(i64, Option<f64>)>> = BTreeMap::new();
+    for (tag, every) in [
+        ("P.Flow", 7),
+        ("P.Extra", 900),
+        ("P.On", 300),
+        ("P.Other", 60),
+    ] {
+        let mut t = -4000;
+        while t < end {
+            let v = match tag {
+                "P.On" => random(2) as f64,
+                _ => random(1000) as f64 / 8.0,
+            };
+            let bad = random(40) == 0;
+            values
+                .entry(tag)
+                .or_default()
+                .push((t, (!bad).then_some(v)));
+            t += 1 + random(every * 2) as i64;
+        }
+    }
+    let late = [(1000, 1300), (4000, 4010), (5000, 9100)];
+    let is_late =
+        |tag: &str, t: i64| tag != "P.Other" && late.iter().any(|(a, b)| (*a..=*b).contains(&t));
+    let mut results = Vec::new();
+    for (schema, in_time) in [("t_calc_time", true), ("t_calc_late", false)] {
+        let Some((mut c, _)) = db(schema).await else {
+            return;
+        };
+        for (tag, v) in &values {
+            let now: Vec<_> = v
+                .iter()
+                .copied()
+                .filter(|v| in_time || !is_late(tag, v.0))
+                .collect();
+            measure(&c, tag, &now).await;
+        }
+        let mut e = engine(&calc);
+        run(&mut e, &mut c, LAG).await;
+        if in_time {
+            run(&mut e, &mut c, end).await;
+        } else {
+            // They come while the calculations go on.
+            for (n, (a, b)) in late.iter().enumerate() {
+                run(&mut e, &mut c, b + 500 + n as i64 * 13).await;
+                for (tag, v) in &values {
+                    let v: Vec<_> = v
+                        .iter()
+                        .copied()
+                        .filter(|v| is_late(tag, v.0) && (*a..=*b).contains(&v.0))
+                        .collect();
+                    measure(&c, tag, &v).await;
+                }
+                note(&c, *a, *b).await;
+            }
+            run(&mut e, &mut c, end).await;
+            // For the data warehouse; the calculations themselves do not start again.
+            let own: i64 = c
+                .query_one(
+                    "SELECT count(*) FROM backfill_range WHERE source = 'calc'",
+                    &[],
+                )
+                .await
+                .expect("ranges")
+                .get(0);
+            assert!(own > 0);
+        }
+        let mut r = Vec::new();
+        for (n, _, every) in calc {
+            r.push((n, i64::from(every), stored(&c, &format!("C.{n}")).await));
+        }
+        results.push(r);
+    }
+    for (a, b) in results[0].iter().zip(&results[1]) {
+        assert!(a.2.len() > 20, "{}: {} results", a.0, a.2.len());
+        let moments = (1..(end - LAG) / a.1).map(|k| k * a.1);
+        for t in moments {
+            assert_eq!(holds(&a.2, t), holds(&b.2, t), "{} at {t}", a.0);
+        }
+        let mut times: Vec<i64> = b.2.iter().map(|r| r.0).collect();
+        times.dedup();
+        assert_eq!(times.len(), b.2.len(), "{}: two results at one moment", a.0);
+    }
+    // What did not depend on the late values was left alone.
+    assert_eq!(results[0][3], results[1][3]);
+}
+
+#[tokio::test]
+async fn too_many_values_are_refused() {
+    let Some((mut c, _)) = db("t_calc_large").await else {
+        return;
+    };
+    measure(&c, "P.A", &[(-1, Some(1.0))]).await;
+    measure(&c, "P.B", &[(-1, Some(1.0))]).await;
+    c.execute(
+        "INSERT INTO sample (tag_id, ts, value_num, quality)
+         SELECT (SELECT id FROM tag WHERE name = 'P.A'), to_timestamp($1::float8) - n * interval '0.1 second', 1, 0
+           FROM generate_series(1, $2::int) n",
+        &[&(T0 as f64), &(MAX_VALUES as i32 + 10)],
+    )
+    .await
+    .expect("values");
+    let mut e = engine(&[("X", "avg(P.A, 7d)", 10), ("Y", "P.B", 10)]);
+    let d = e.tick(&mut c, (T0 + LAG) * SECOND).await.expect("tick");
+    assert_eq!(d.problems.len(), 1);
+    assert_eq!(d.problems[0].0, "C.X");
+    run(&mut e, &mut c, 30 + LAG).await;
+    assert!(stored(&c, "C.X").await.is_empty());
+    assert_eq!(stored(&c, "C.Y").await, [(10, Some(1.0))]);
+}

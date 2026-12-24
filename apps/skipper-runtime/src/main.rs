@@ -23,6 +23,7 @@ mod auth;
 mod batch;
 mod batchreport;
 mod brand;
+mod calc;
 mod collecting;
 mod config;
 mod diagnostics;
@@ -124,6 +125,8 @@ struct Plan {
     mqtt: Vec<mqtt::TopicSource>,
     /// Units with a batch binding and their context tags.
     batch: Vec<skipper_model::runtime::BatchUnit>,
+    /// Tags of this node that are calculated.
+    calc: Vec<skipper_model::ResolvedTag>,
     /// With several nodes: what the others do.
     share: Option<nodes::Share>,
     /// PLCs of this node that another node still reads: no driver for them yet.
@@ -131,9 +134,21 @@ struct Plan {
 }
 
 impl Plan {
+    /// What this node claims: its PLCs, and the calculated tags as one more.
+    fn devices(&self) -> Vec<String> {
+        let calc = (!self.calc.is_empty()).then_some(skipper_model::calc::DEVICE);
+        self.drivers
+            .iter()
+            .map(|d| d.name.as_str())
+            .chain(calc)
+            .map(str::to_string)
+            .collect()
+    }
+
     /// The drivers, scripts and logging of `other` would do exactly the same.
     fn runs_the_same(&self, other: &Plan) -> bool {
         self.drivers == other.drivers
+            && self.calc == other.calc
             && self.tags == other.tags
             && self.historize == other.historize
             && self.scripts == other.scripts
@@ -213,7 +228,11 @@ async fn plan_from_db(
             Some(api::TagInfo {
                 name: t.name.clone(),
                 device: t.device.clone()?,
-                address: t.address.as_ref()?.to_string(),
+                address: match (&t.address, &t.calc) {
+                    (Some(a), _) => a.to_string(),
+                    (None, Some(_)) => String::new(),
+                    (None, None) => return None,
+                },
                 data_type: t.data_type,
                 writable: match t.access {
                     skipper_model::Access::Read => false,
@@ -243,6 +262,7 @@ async fn plan_from_db(
         objects,
         mqtt,
         batch,
+        calc: tags.into_iter().filter(|t| t.calc.is_some()).collect(),
         share,
         withheld: Vec::new(),
     })
@@ -264,6 +284,7 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     let cfg = config::Config::load(&cli.config)?;
+    calc::set_zone(&cfg.calc);
     if !cli.check {
         monitor::start(&cfg)?;
     }
@@ -328,6 +349,7 @@ async fn main() -> Result<()> {
                 objects: Vec::new(),
                 mqtt,
                 batch: Vec::new(),
+                calc: Vec::new(),
                 share: None,
                 withheld: Vec::new(),
             }
@@ -449,7 +471,7 @@ async fn main() -> Result<()> {
     let mut handles = if active {
         if let Some((s, node, _)) = &store {
             let wait = Duration::from_secs(5);
-            plan.withheld = nodes::claim(s, node, &plan.drivers, claim_ttl, wait, &[]).await;
+            plan.withheld = nodes::claim(s, node, &plan.devices(), claim_ttl, wait, &[]).await;
         }
         let scope =
             nodes::AlarmScope::new(&node_name, plan.share.as_ref(), &plan.tags, &plan.withheld);
@@ -471,7 +493,7 @@ async fn main() -> Result<()> {
     set_role(&live, redundancy.is_some(), active);
     let (script_tx, script_rx) = tokio::sync::mpsc::channel(1024);
     spawn_script_events(&live, &audit, script_rx);
-    let mut host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
+    let mut host = start_workers(&plan, &cfg, active, &live, &script_tx);
     let mut publisher = if active { mqtt.start(&plan.mqtt) } else { None };
     parameters::spawn(
         live.clone(),
@@ -590,13 +612,13 @@ async fn main() -> Result<()> {
                                 lw.became_active(d);
                             }
                             active = true;
-                            plan.withheld = nodes::claim(s, &node_name, &plan.drivers, claim_ttl, db_wait, &plan.withheld).await;
+                            plan.withheld = nodes::claim(s, &node_name, &plan.devices(), claim_ttl, db_wait, &plan.withheld).await;
                             let scope = nodes::AlarmScope::new(&node_name, plan.share.as_ref(), &plan.tags, &plan.withheld);
                             storage::take_over_alarms(&live, &historian_conn, &scope, alarm_copy.as_deref()).await;
                             handles = start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await;
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             set_role(&live, true, true);
-                            host = start_scripts(&plan, &cfg.scripts, true, &live, &script_tx);
+                            host = start_workers(&plan, &cfg, true, &live, &script_tx);
                             publisher = mqtt.start(&plan.mqtt);
                             record_later(&audit, AuditEvent::new(Category::System, "became_active", "skipper-runtime").object(group.clone()));
                         }
@@ -604,7 +626,7 @@ async fn main() -> Result<()> {
                     Ok(false) => {
                         if active {
                             lw.became_standby(detail.as_ref().and_then(|d| d.holder.as_deref()));
-                            stop_scripts(&mut host).await;
+                            stop_workers(&mut host).await;
                             mqtt.stop(&mut publisher).await;
                             demote(&mut handles, &live, &plan).await;
                             active = false;
@@ -621,7 +643,7 @@ async fn main() -> Result<()> {
                             demote(&mut handles, &live, &plan).await;
                             active = false;
                             stands_by(votes.as_deref(), alarm_copy.as_deref());
-                            stop_scripts(&mut host).await;
+                            stop_workers(&mut host).await;
                             mqtt.stop(&mut publisher).await;
                             set_role(&live, true, false);
                         } else if e != lease_error {
@@ -634,10 +656,10 @@ async fn main() -> Result<()> {
             _ = waiting.tick(), if active && (renew_claims || !plan.withheld.is_empty()) => {
                 let Some((s, node, _)) = &store else { continue };
                 renew_claims = false;
-                let now = nodes::claim(s, node, &plan.drivers, claim_ttl, db_wait, &plan.withheld).await;
+                let now = nodes::claim(s, node, &plan.devices(), claim_ttl, db_wait, &plan.withheld).await;
                 if now != plan.withheld {
                     info!(waiting_for = ?now, "PLCs of this node changed hands, restarting drivers");
-                    stop_scripts(&mut host).await;
+                    stop_workers(&mut host).await;
                     mqtt.stop(&mut publisher).await;
                     for (_, d) in &handles {
                         d.shutdown().await;
@@ -647,7 +669,7 @@ async fn main() -> Result<()> {
                     storage::restore_alarms(&live, &historian_conn, &scope).await;
                     handles = start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await;
                     live.install(plan.tags.clone(), &handles, plan.deployment);
-                    host = start_scripts(&plan, &cfg.scripts, true, &live, &script_tx);
+                    host = start_workers(&plan, &cfg, true, &live, &script_tx);
                     publisher = mqtt.start(&plan.mqtt);
                 }
             }
@@ -679,7 +701,7 @@ async fn main() -> Result<()> {
                         }
                         Ok(p) => {
                             info!(from = ?plan.deployment, to = ?p.deployment, "new deployment, restarting drivers");
-                            stop_scripts(&mut host).await;
+                            stop_workers(&mut host).await;
                             mqtt.stop(&mut publisher).await;
                             for (_, d) in &handles {
                                 d.shutdown().await;
@@ -689,13 +711,13 @@ async fn main() -> Result<()> {
                             nodes::hand_over(&live, plan.share.as_ref());
                             if active {
                                 // Also lets go of the PLCs that moved to another node.
-                                plan.withheld = nodes::claim(s, node, &plan.drivers, claim_ttl, db_wait, &before).await;
+                                plan.withheld = nodes::claim(s, node, &plan.devices(), claim_ttl, db_wait, &before).await;
                                 let scope = nodes::AlarmScope::new(&node_name, plan.share.as_ref(), &plan.tags, &plan.withheld);
                                 storage::restore_alarms(&live, &historian_conn, &scope).await;
                             }
                             handles = if active { start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await } else { Vec::new() };
                             live.install(plan.tags.clone(), &handles, plan.deployment);
-                            host = start_scripts(&plan, &cfg.scripts, active, &live, &script_tx);
+                            host = start_workers(&plan, &cfg, active, &live, &script_tx);
                             publisher = if active { mqtt.start(&plan.mqtt) } else { None };
                             if let Err(e) = s.report_running(node, &plan.running).await {
                                 warn!(error = %e, "could not report running objects");
@@ -722,7 +744,7 @@ async fn main() -> Result<()> {
 
     info!("stopping");
     environments.stop_all().await;
-    stop_scripts(&mut host).await;
+    stop_workers(&mut host).await;
     for (_, d) in &handles {
         d.shutdown().await;
     }
@@ -1028,6 +1050,45 @@ async fn demote(handles: &mut Vec<(String, S7Driver)>, live: &api::Live, plan: &
     live.install(plan.tags.clone(), handles, plan.deployment);
 }
 
+/// What works with the values of the drivers.
+#[derive(Default)]
+struct Workers {
+    scripts: Option<scripts::ScriptHost>,
+    calc: Option<calc::Calculator>,
+}
+
+/// Start what the deployment has of it, when this node is active.
+fn start_workers(
+    plan: &Plan,
+    cfg: &config::Config,
+    active: bool,
+    live: &Arc<api::Live>,
+    events: &tokio::sync::mpsc::Sender<scripts::ScriptEvent>,
+) -> Workers {
+    let withheld = plan
+        .withheld
+        .iter()
+        .any(|d| d == skipper_model::calc::DEVICE);
+    let conn = config::expand_env(&cfg.historian.conn).ok();
+    let calc = conn.filter(|_| active && !withheld).and_then(|conn| {
+        let max_interval = Duration::from_secs(cfg.historian.max_interval_s.max(1));
+        calc::Calculator::start(&cfg.calc, &plan.calc, conn, max_interval, live.clone())
+    });
+    Workers {
+        scripts: start_scripts(plan, &cfg.scripts, active, live, events),
+        calc,
+    }
+}
+
+async fn stop_workers(w: &mut Workers) {
+    if let Some(c) = w.calc.take() {
+        c.stop().await;
+    }
+    if let Some(h) = w.scripts.take() {
+        h.shutdown().await;
+    }
+}
+
 /// Start the script host when this node is active and the deployment has scripts.
 fn start_scripts(
     plan: &Plan,
@@ -1052,12 +1113,6 @@ fn start_scripts(
         live.clone(),
         events.clone(),
     ))
-}
-
-async fn stop_scripts(host: &mut Option<scripts::ScriptHost>) {
-    if let Some(h) = host.take() {
-        h.shutdown().await;
-    }
 }
 
 /// Apply what the script host reports: writes go to the PLC, errors to log and audit.

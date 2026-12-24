@@ -131,13 +131,12 @@ pub fn hand_over(live: &Live, share: Option<&Share>) {
 pub async fn claim(
     store: &ConfigStore,
     node: &str,
-    drivers: &[DriverConfig],
+    names: &[String],
     ttl: Duration,
     wait: Duration,
     before: &[String],
 ) -> Vec<String> {
-    let names: Vec<String> = drivers.iter().map(|d| d.name.clone()).collect();
-    let error = match tokio::time::timeout(wait, store.claim_devices(node, &names, ttl)).await {
+    let error = match tokio::time::timeout(wait, store.claim_devices(node, names, ttl)).await {
         Ok(Ok(taken)) => {
             for t in taken.iter().filter(|t| !before.contains(&t.device)) {
                 warn!(plc = %t.device, node = %t.node, "another node still reads this PLC: waiting for it");

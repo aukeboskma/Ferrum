@@ -19,6 +19,9 @@ pub struct Config {
     pub audit: Option<DbConfig>,
     /// Take PLCs and tags from what is deployed to `node` in the configuration database.
     pub config_db: Option<ConfigDb>,
+    /// Calculated tags.
+    #[serde(default)]
+    pub calc: crate::calc::CalcConfig,
     /// Operator API and HTML5 screens.
     pub api: Option<ApiConfig>,
     /// Active/standby with another runtime node (needs `[config_db]`).

@@ -19,6 +19,7 @@ skipper-model = { path = "crates/skipper-model", version = "0.1.0" }
 skipper-alarms = { path = "crates/skipper-alarms", version = "0.1.0" }
 skipper-config = { path = "crates/skipper-config", version = "0.1.0" }
 skipper-dexpi = { path = "crates/skipper-dexpi", version = "0.1.0" }
+skipper-analytics = { path = "crates/skipper-analytics", version = "0.1.0" }
 skipper-aveva = { path = "crates/skipper-aveva", version = "0.1.0" }
 skipper-step7 = { path = "crates/skipper-step7", version = "0.1.0" }
 skipper-monitor = { path = "crates/skipper-monitor", version = "0.1.0" }
