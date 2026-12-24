@@ -109,6 +109,8 @@ pub struct Report {
     /// Templates in the export tool's templates file that have no instances: the dump
     /// cannot rebuild them (create one instance in AVEVA, or build them in Skipper).
     pub templates_without_instances: Vec<String>,
+    /// Tables that SQL data objects write to (see [`connections`]).
+    pub sql_tables: Vec<connections::SqlTable>,
     pub warnings: Vec<String>,
 }
 
@@ -178,6 +180,15 @@ pub struct DiObject {
     pub scan_groups: Vec<String>,
     pub instances: usize,
     pub tags: usize,
+    /// The DI object itself is in the dump (see [`connections`]).
+    pub in_dump: bool,
+    /// Redundant DI object: its primary and backup source.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub primary: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup: Option<String>,
+    /// Scan group -> update rate in ms, from the DI object in the dump.
+    pub scan_rates: BTreeMap<String, u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -864,7 +875,7 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
     // 1. Names of all instances (also used for parents).
     let mut raw: Vec<RawInst> = Vec::new();
     for (si, sec) in dump.sections.iter().enumerate() {
-        if opts.skip.contains(&sec.template) {
+        if opts.skip.contains(&sec.template) || connections::is_di(sec) {
             continue;
         }
         let (i_tag, i_area, i_cont, i_desc) = (
@@ -1054,10 +1065,12 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
         EquipmentLevel::ProcessCell,
     ];
     let mut di: BTreeMap<String, DiObject> = BTreeMap::new();
+    let di_defs = connections::di_objects(dump, opts);
+    let mut group_names = connections::GroupNames::new(dump, &di_defs);
     let mut di_insts: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
     for (si, sec) in dump.sections.iter().enumerate() {
-        if opts.skip.contains(&sec.template) {
+        if opts.skip.contains(&sec.template) || connections::is_di(sec) {
             continue;
         }
         let tname = opts
@@ -1149,6 +1162,10 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                 }
             }
         }
+        let sql = secs.iter().any(|s| connections::is_sql(s));
+        if sql {
+            attr_names.retain(|n| !connections::is_sql_column(n));
+        }
         // Scripts: `<name>.ExecuteText` etc.
         for s in &secs {
             for c in &s.columns {
@@ -1169,7 +1186,7 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                 break;
             };
             let cols = &all_cols[*k];
-            let text = cols.get(first.row, sname, &["ExecuteText"]).to_string();
+            let text = connections::script_text(cols.get(first.row, sname, &["ExecuteText"]));
             let trig = cols.get(first.row, sname, &["TriggerType"]).to_string();
             let expr = cols.get(first.row, sname, &["Expression"]);
             if text.is_empty() {
@@ -1211,6 +1228,7 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                     || c.starts_with("_AA_")
                     || lc.ends_with(".aliasreferences")
                     || lc.ends_with(".aliases")
+                    || (sql && connections::is_sql_column(c))
                     || script_names
                         .iter()
                         .any(|n| lc.starts_with(&format!("{}.", n.to_ascii_lowercase())))
@@ -1308,6 +1326,9 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
                             .scan_group
                             .take()
                             .or_else(|| parts.next().map(String::from));
+                    }
+                    if let Some(d) = io.di_object.clone() {
+                        group_names.canonical(&d, &mut io.scan_group);
                     }
                 }
                 let ext_hist = def
@@ -1808,13 +1829,14 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
     rep.merge_suggestions = merge_suggestions(&signatures);
 
     // 5. PLCs.
+    connections::merge_di(&mut di, &di_defs, opts);
     for (k, d) in di.iter_mut() {
         d.instances = di_insts.get(k).map(|s| s.len()).unwrap_or(0);
         if let Some(m) = opts.devices.get(k) {
             if let Some(addr) = m.address.as_deref().filter(|a| !a.trim().is_empty()) {
                 let mut groups: BTreeMap<String, u64> = [("default".to_string(), 1000)].into();
                 for g in &d.scan_groups {
-                    groups.insert(g.clone(), 1000);
+                    groups.insert(g.clone(), d.scan_rates.get(g).copied().unwrap_or(1000));
                 }
                 conv.devices.push(Device {
                     name: m.name.clone(),
@@ -1832,6 +1854,11 @@ pub fn convert(dump: &Dump, opts: &Options) -> Conversion {
     }
     rep.di_objects = di.into_values().collect();
     rep.same_plc = same_plc(&rep.di_objects, &opts.devices);
+    let aveva_names: HashMap<String, String> = raw
+        .iter()
+        .map(|r| (r.aveva_name.clone(), r.name.clone()))
+        .collect();
+    rep.sql_tables = connections::sql_tables(dump, &aveva_names, opts);
     if let Some(t) = &dump.templates {
         rep.templates_without_instances = t.without_instances();
     }
@@ -1989,6 +2016,9 @@ fn mark_prefix(cols: &Cols, attr: &str) {
         }
     }
 }
+
+mod connections;
+pub use connections::SqlTable;
 
 #[cfg(test)]
 mod galaxy_tests;
