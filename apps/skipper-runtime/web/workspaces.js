@@ -14,7 +14,7 @@
     { id: 'operation', color: '#4d5965', icon: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4M7 11h3l2-3 2 5 1-2h2"/>',
       items: [['/hmi', 'nav.displays'], ['/alarms', 'nav.alarms'], ['/#objects', 'nav.objects'], ['/notices', 'nav.notices']] },
     { id: 'analysis', color: '#0f6f80', icon: '<path d="M4 4v16h16M7 15l4-5 3 3 5-7"/>',
-      items: [['/trend', 'nav.trend'], ['/batches', 'nav.batches'], ['/screenshots', 'nav.screenshots'], ['/#audit', 'nav.audit', { audit: true }]] },
+      items: [['/trend', 'nav.trend'], ['/batches', 'nav.batches'], ['/events', 'nav.events'], ['/screenshots', 'nav.screenshots'], ['/#audit', 'nav.audit', { audit: true }]] },
     { id: 'recipes', color: '#8b3a68', icon: '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3"/>',
       items: [['/recipes', 'nav.recipes'], ['/parameters', 'nav.parameters'], ['/parameter-sets', 'nav.parameter_sets']] },
     { id: 'engineering', color: '#2457c5', engineer: true, icon: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
