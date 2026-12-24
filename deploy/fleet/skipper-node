@@ -4,6 +4,7 @@ on the management VM; you do not need to run it by hand.
 
   skipper-node apply < settings.json    make this VM what the settings say (safe to repeat)
   skipper-node changes < settings.json  whether `apply` would restart Skipper: yes or no
+  skipper-node demo                     add what is missing of the demo plant and its displays
   skipper-node status                   role, version and health as JSON
   skipper-node check                    wait until Skipper on this VM is healthy
   skipper-node release                  hand over to the other server of the pair
@@ -302,18 +303,48 @@ def runtime_env():
     return env
 
 
-def apply_demo(s):
-    """Example tanks on the simulated PLCs, only in an empty configuration."""
+def demo_changes(model, demo):
+    """What the configuration lacks of the demo plant. Never anything that is there already."""
+    have = {d["name"]: d for d in model["devices"]}
+    for d in demo["devices"]:
+        # A real PLC would get addresses that mean something else there.
+        if model["devices"] and have.get(d["name"], {}).get("address") != d["address"]:
+            raise Failed(f"{d['name']} in this Skipper is not the simulated PLC at {d['address']}; nothing added")
+    old = {t["name"]: t for t in model["templates"]}
+    for t in demo["templates"]:
+        own = {a["name"] for a in old.get(t["name"], t)["attributes"]}
+        if missing := [a["name"] for a in t["attributes"] if a["name"] not in own]:
+            raise Failed(f"template {t['name']} is different here (without {', '.join(missing)}); nothing added")
+    return {k: [x for x in demo[k] if x["name"] not in {y["name"] for y in model[k]}] for k in ("devices", "templates", "instances")}
+
+
+def apply_demo(s, only_empty=True):
+    """The demo plant on the simulated PLCs, with its displays."""
     env = {**runtime_env(), "SKIPPER_USER": "skipper-fleet"}
     model = json.loads(run("skipper", "export", env=env, stdout=subprocess.PIPE).stdout)
-    if model["instances"] or model["devices"]:
+    if only_empty and (model["instances"] or model["devices"]):
         return
-    text = (SHARE / "redundancy-test.json").read_text().replace("127.0.0.1:", s["demo_plc"] + ":")
-    with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
-        f.write(text)
-        f.flush()
-        run("skipper", "import", f.name, "--comment", "Demo", env=env, quiet=True)
+    demo = json.loads((SHARE / "demo-plant.json").read_text().replace("127.0.0.1:", s["demo_plc"] + ":"))
+    new = demo_changes(model, demo)
+    if any(new.values()):
+        plan = run("skipper", "deploy", "--node", s["pair"], "--dry-run", env=env, stdout=subprocess.PIPE).stdout
+        if not only_empty and "(dry run: 0 change(s)" not in plan:
+            # A deploy takes everything along, so also what somebody is still working on.
+            raise Failed("there are changes that are not deployed yet; deploy those first in Engineering, nothing added")
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+            json.dump(new, f)
+            f.flush()
+            run("skipper", "import", f.name, "--comment", "Demo", env=env, quiet=True)
         run("skipper", "deploy", "--node", s["pair"], "--comment", "Demo", env=env, quiet=True)
+    print(f"demo: {len(new['instances'])} objects added")
+    run("skipper-runtime", "--load-displays", str(SHARE / "demo-displays.json"), env=env, quiet=True)
+
+
+def demo():
+    s = settings()
+    if not s.get("demo_plc") or not s.get("pair"):
+        raise Failed("this server does not know the plc-sim yet; first run: sudo skipper-fleet apply")
+    apply_demo(s, only_empty=False)
 
 
 def apply_runtime(s):
@@ -560,7 +591,7 @@ def main():
     commands = {
         "apply": apply, "changes": changes, "status": status, "check": lambda: check(settings()), "release": release,
         "votes": votes, "votes-check": lambda: pair().check_votes(sys.modules[__name__]),
-        "install": install, "rollback": rollback, "backup": backup,
+        "install": install, "rollback": rollback, "backup": backup, "demo": demo,
         "restore": restore,
     }
     if len(sys.argv) < 2 or sys.argv[1] not in commands:

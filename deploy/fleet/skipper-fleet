@@ -9,6 +9,7 @@
   skipper-fleet apply [naam ...]              VM's inrichten volgens de lijst
   skipper-fleet update                        het nieuwste pakket op alle VM's, reserve eerst
   skipper-fleet os-update [naam ...]          Ubuntu bijwerken, zo nodig herstarten, reserve eerst
+  skipper-fleet demo                          de demofabriek met zijn beelden toevoegen (met plc-sim)
   skipper-fleet switch <paar>                 de reserve actief maken, bijvoorbeeld plc-1
   skipper-fleet backup                        back-up van configuratie en audit trail
   skipper-fleet restore <bestand>             configuratie terugzetten; met --audit ook de audit trail
@@ -664,6 +665,20 @@ def cmd_os_update(args):
     say("Klaar")
 
 
+def cmd_demo(args):
+    fleet = load()
+    names = order(fleet, by_role(fleet, "plc"))
+    if not by_role(fleet, "plc-sim") or not names:
+        raise Failed("de demo heeft een VM met de rol plc-sim nodig en een PLC-server")
+    newest = package_version()
+    if old := [n for n in [*by_role(fleet, "plc-sim"), *names] if status(fleet["vms"][n]).get("version") != newest]:
+        raise Failed(f"nog niet bijgewerkt of niet bereikbaar: {', '.join(old)}. Geef eerst: sudo skipper-fleet update")
+    # One server is enough: the configuration is in the database that they share.
+    remote(fleet["vms"][names[0]]["address"], "skipper-node demo")
+    print("De demofabriek staat erin. Open Procesbeelden en ververs de pagina.\n"
+          "Had je zelf al beelden, dan blijft je eigen scherm staan. Open de demo dan met /hmi?layout=Demo&d=Demo%20overview")
+
+
 def cmd_switch(args):
     switch(load(), args.pair)
 
@@ -738,7 +753,7 @@ def main():
     commands = {}
     for name, f in [("init", cmd_init), ("list", cmd_list), ("create", cmd_create), ("template", cmd_template), ("add", cmd_add),
                     ("remove", cmd_remove), ("apply", cmd_apply), ("update", cmd_update), ("os-update", cmd_os_update),
-                    ("switch", cmd_switch), ("backup", cmd_backup), ("restore", cmd_restore), ("password", cmd_password)]:  # fmt: skip
+                    ("switch", cmd_switch), ("demo", cmd_demo), ("backup", cmd_backup), ("restore", cmd_restore), ("password", cmd_password)]:  # fmt: skip
         commands[name] = add(name, f)
     commands["create"][0].add_argument("host", nargs="?")
     commands["create"][0].add_argument("names", nargs="*")

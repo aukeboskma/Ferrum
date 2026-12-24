@@ -1,0 +1,6537 @@
+{
+ "documents": [
+  {
+   "kind": "faceplate",
+   "name": "Demo tank",
+   "doc": {
+    "title": "{object}",
+    "appliesTo": [],
+    "tabs": true,
+    "width": 520,
+    "sections": [
+     {
+      "title": "Values",
+      "title_i18n": {
+       "nl": "Waarden"
+      },
+      "controls": [
+       {
+        "label": "Level",
+        "label_i18n": {
+         "nl": "Niveau"
+        },
+        "id": "c1",
+        "type": "value",
+        "attr": "Level",
+        "decimals": 1,
+        "big": true
+       },
+       {
+        "label": "Volume",
+        "label_i18n": {
+         "nl": "Volume"
+        },
+        "id": "c2",
+        "type": "value",
+        "attr": "Volume",
+        "decimals": 0
+       },
+       {
+        "label": "Temperature",
+        "label_i18n": {
+         "nl": "Temperatuur"
+        },
+        "id": "c3",
+        "type": "value",
+        "attr": "Temp",
+        "decimals": 1
+       }
+      ]
+     },
+     {
+      "title": "Phases",
+      "title_i18n": {
+       "nl": "Fasen"
+      },
+      "controls": [
+       {
+        "label": "Fill",
+        "label_i18n": {
+         "nl": "Vullen"
+        },
+        "id": "c4",
+        "type": "phase",
+        "stateAttr": "Fill_State",
+        "commandAttr": "Fill_C",
+        "states": [
+         {
+          "value": 512,
+          "text": "Idle",
+          "text_i18n": {
+           "nl": "Rust"
+          }
+         },
+         {
+          "value": 1152,
+          "text": "Running",
+          "text_i18n": {
+           "nl": "Loopt"
+          }
+         },
+         {
+          "value": 2048,
+          "text": "Complete",
+          "text_i18n": {
+           "nl": "Klaar"
+          }
+         },
+         {
+          "value": 4224,
+          "text": "Held",
+          "text_i18n": {
+           "nl": "Held"
+          }
+         },
+         {
+          "value": 8192,
+          "text": "Aborted",
+          "text_i18n": {
+           "nl": "Afgebroken"
+          }
+         },
+         {
+          "value": 16384,
+          "text": "Stopped",
+          "text_i18n": {
+           "nl": "Gestopt"
+          }
+         }
+        ],
+        "commands": [
+         {
+          "text": "Start",
+          "value": 65536,
+          "allowedIn": [
+           512
+          ],
+          "confirm": true
+         },
+         {
+          "text": "Hold",
+          "value": 262144,
+          "allowedIn": [
+           1152
+          ]
+         },
+         {
+          "text": "Restart",
+          "value": 524288,
+          "allowedIn": [
+           4224
+          ]
+         },
+         {
+          "text": "Stop",
+          "value": 4194304,
+          "allowedIn": [
+           1152,
+           4224
+          ],
+          "confirm": true
+         },
+         {
+          "text": "Reset",
+          "value": 131072,
+          "allowedIn": [
+           2048,
+           8192,
+           16384
+          ]
+         }
+        ]
+       },
+       {
+        "label": "Empty",
+        "label_i18n": {
+         "nl": "Legen"
+        },
+        "id": "c5",
+        "type": "phase",
+        "stateAttr": "Empt_State",
+        "commandAttr": "Empt_C",
+        "states": [
+         {
+          "value": 512,
+          "text": "Idle",
+          "text_i18n": {
+           "nl": "Rust"
+          }
+         },
+         {
+          "value": 1152,
+          "text": "Running",
+          "text_i18n": {
+           "nl": "Loopt"
+          }
+         },
+         {
+          "value": 2048,
+          "text": "Complete",
+          "text_i18n": {
+           "nl": "Klaar"
+          }
+         },
+         {
+          "value": 4224,
+          "text": "Held",
+          "text_i18n": {
+           "nl": "Held"
+          }
+         },
+         {
+          "value": 8192,
+          "text": "Aborted",
+          "text_i18n": {
+           "nl": "Afgebroken"
+          }
+         },
+         {
+          "value": 16384,
+          "text": "Stopped",
+          "text_i18n": {
+           "nl": "Gestopt"
+          }
+         }
+        ],
+        "commands": [
+         {
+          "text": "Start",
+          "value": 65536,
+          "allowedIn": [
+           512
+          ],
+          "confirm": true
+         },
+         {
+          "text": "Hold",
+          "value": 262144,
+          "allowedIn": [
+           1152
+          ]
+         },
+         {
+          "text": "Restart",
+          "value": 524288,
+          "allowedIn": [
+           4224
+          ]
+         },
+         {
+          "text": "Stop",
+          "value": 4194304,
+          "allowedIn": [
+           1152,
+           4224
+          ],
+          "confirm": true
+         },
+         {
+          "text": "Reset",
+          "value": 131072,
+          "allowedIn": [
+           2048,
+           8192,
+           16384
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "Graph",
+      "title_i18n": {
+       "nl": "Grafiek"
+      },
+      "controls": [
+       {
+        "id": "c6",
+        "type": "trend",
+        "inline": true,
+        "attrs": [
+         "Level",
+         "Temp"
+        ],
+        "span_s": 3600
+       }
+      ]
+     },
+     {
+      "title": "Alarms",
+      "title_i18n": {
+       "nl": "Alarmen"
+      },
+      "controls": [
+       {
+        "id": "a1",
+        "type": "alarms"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "kind": "faceplate",
+   "name": "Demo line",
+   "doc": {
+    "title": "{object}",
+    "appliesTo": [
+     "Demo_Line"
+    ],
+    "tabs": true,
+    "width": 560,
+    "sections": [
+     {
+      "title": "Production",
+      "title_i18n": {
+       "nl": "Productie"
+      },
+      "controls": [
+       {
+        "label": "Production",
+        "label_i18n": {
+         "nl": "Productie"
+        },
+        "id": "c1",
+        "type": "phase",
+        "stateAttr": "Prod_State",
+        "commandAttr": "Prod_C",
+        "states": [
+         {
+          "value": 512,
+          "text": "Idle",
+          "text_i18n": {
+           "nl": "Rust"
+          }
+         },
+         {
+          "value": 1152,
+          "text": "Running",
+          "text_i18n": {
+           "nl": "Loopt"
+          }
+         },
+         {
+          "value": 2048,
+          "text": "Complete",
+          "text_i18n": {
+           "nl": "Klaar"
+          }
+         },
+         {
+          "value": 4224,
+          "text": "Held",
+          "text_i18n": {
+           "nl": "Held"
+          }
+         },
+         {
+          "value": 8192,
+          "text": "Aborted",
+          "text_i18n": {
+           "nl": "Afgebroken"
+          }
+         },
+         {
+          "value": 16384,
+          "text": "Stopped",
+          "text_i18n": {
+           "nl": "Gestopt"
+          }
+         }
+        ],
+        "commands": [
+         {
+          "text": "Start",
+          "value": 65536,
+          "allowedIn": [
+           512
+          ],
+          "confirm": true
+         },
+         {
+          "text": "Hold",
+          "value": 262144,
+          "allowedIn": [
+           1152
+          ]
+         },
+         {
+          "text": "Restart",
+          "value": 524288,
+          "allowedIn": [
+           4224
+          ]
+         },
+         {
+          "text": "Stop",
+          "value": 4194304,
+          "allowedIn": [
+           1152,
+           4224
+          ],
+          "confirm": true
+         },
+         {
+          "text": "Reset",
+          "value": 131072,
+          "allowedIn": [
+           2048,
+           8192,
+           16384
+          ]
+         }
+        ]
+       },
+       {
+        "label": "Total",
+        "label_i18n": {
+         "nl": "Totaal"
+        },
+        "id": "c2",
+        "type": "value",
+        "attr": "Total",
+        "decimals": 1
+       }
+      ]
+     },
+     {
+      "title": "Graph",
+      "title_i18n": {
+       "nl": "Grafiek"
+      },
+      "controls": [
+       {
+        "id": "c3",
+        "type": "trend",
+        "inline": true,
+        "attrs": [
+         "Total",
+         "Diverted"
+        ],
+        "span_s": 3600
+       }
+      ]
+     },
+     {
+      "title": "Alarms",
+      "title_i18n": {
+       "nl": "Alarmen"
+      },
+      "controls": [
+       {
+        "id": "a1",
+        "type": "alarms"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "kind": "faceplate",
+   "name": "Demo controller",
+   "doc": {
+    "title": "{object}",
+    "appliesTo": [
+     "Demo_Controller"
+    ],
+    "tabs": true,
+    "width": 460,
+    "sections": [
+     {
+      "title": "Control",
+      "title_i18n": {
+       "nl": "Regeling"
+      },
+      "controls": [
+       {
+        "label": "Setpoint",
+        "label_i18n": {
+         "nl": "Setpunt"
+        },
+        "id": "c1",
+        "type": "setpoint",
+        "attr": "SP",
+        "min": 60,
+        "max": 80,
+        "decimals": 1
+       },
+       {
+        "label": "Process value",
+        "label_i18n": {
+         "nl": "Proceswaarde"
+        },
+        "id": "c2",
+        "type": "value",
+        "attr": "PV",
+        "decimals": 1,
+        "big": true
+       },
+       {
+        "label": "Output",
+        "label_i18n": {
+         "nl": "Uitsturing"
+        },
+        "id": "c3",
+        "type": "value",
+        "attr": "CV",
+        "decimals": 0
+       }
+      ]
+     },
+     {
+      "title": "Graph",
+      "title_i18n": {
+       "nl": "Grafiek"
+      },
+      "controls": [
+       {
+        "id": "c4",
+        "type": "trend",
+        "inline": true,
+        "attrs": [
+         "SP",
+         "PV",
+         "CV"
+        ],
+        "span_s": 3600
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "kind": "display",
+   "name": "Demo overview",
+   "doc": {
+    "title": "Overview",
+    "title_i18n": {
+     "nl": "Overzicht"
+    },
+    "area": "Demo",
+    "order": 1,
+    "width": 1920,
+    "height": 856,
+    "background": "#eef0f2",
+    "crossings": "gap",
+    "home": true,
+    "layers": [
+     {
+      "id": "back",
+      "name": "Background"
+     },
+     {
+      "id": "pipes",
+      "name": "Pipes"
+     },
+     {
+      "id": "eq",
+      "name": "Equipment"
+     },
+     {
+      "id": "val",
+      "name": "Values",
+      "operator": true
+     },
+     {
+      "id": "tags",
+      "name": "Tag names",
+      "name_i18n": {
+       "nl": "Tagnamen"
+      },
+      "operator": true
+     }
+    ],
+    "elements": [
+     {
+      "id": "e1",
+      "type": "rect",
+      "layer": "back",
+      "x": 16,
+      "y": 16,
+      "w": 610,
+      "h": 496,
+      "fill": "#ffffff",
+      "stroke": "#c4c9ce",
+      "sw": 1,
+      "rx": 4
+     },
+     {
+      "id": "e2",
+      "type": "text",
+      "layer": "val",
+      "x": 36,
+      "y": 50,
+      "text": "1  Intake",
+      "text_i18n": {
+       "nl": "1  Ontvangst"
+      },
+      "size": 20,
+      "color": "#1d2329",
+      "bold": true
+     },
+     {
+      "id": "e3",
+      "type": "button",
+      "layer": "eq",
+      "x": 490,
+      "y": 28,
+      "w": 120,
+      "h": 32,
+      "text": "Open P&ID",
+      "text_i18n": {
+       "nl": "Naar P&ID"
+      },
+      "size": 14,
+      "action": {
+       "type": "display",
+       "target": "Demo intake"
+      }
+     },
+     {
+      "id": "e4",
+      "type": "rect",
+      "layer": "back",
+      "x": 655,
+      "y": 16,
+      "w": 610,
+      "h": 496,
+      "fill": "#ffffff",
+      "stroke": "#c4c9ce",
+      "sw": 1,
+      "rx": 4
+     },
+     {
+      "id": "e5",
+      "type": "text",
+      "layer": "val",
+      "x": 675,
+      "y": 50,
+      "text": "2  Pasteuriser",
+      "text_i18n": {
+       "nl": "2  Pasteur"
+      },
+      "size": 20,
+      "color": "#1d2329",
+      "bold": true
+     },
+     {
+      "id": "e6",
+      "type": "button",
+      "layer": "eq",
+      "x": 1129,
+      "y": 28,
+      "w": 120,
+      "h": 32,
+      "text": "Open P&ID",
+      "text_i18n": {
+       "nl": "Naar P&ID"
+      },
+      "size": 14,
+      "action": {
+       "type": "display",
+       "target": "Demo pasteuriser"
+      }
+     },
+     {
+      "id": "e7",
+      "type": "rect",
+      "layer": "back",
+      "x": 1294,
+      "y": 16,
+      "w": 610,
+      "h": 496,
+      "fill": "#ffffff",
+      "stroke": "#c4c9ce",
+      "sw": 1,
+      "rx": 4
+     },
+     {
+      "id": "e8",
+      "type": "text",
+      "layer": "val",
+      "x": 1314,
+      "y": 50,
+      "text": "3  Storage",
+      "text_i18n": {
+       "nl": "3  Opslag"
+      },
+      "size": 20,
+      "color": "#1d2329",
+      "bold": true
+     },
+     {
+      "id": "e9",
+      "type": "button",
+      "layer": "eq",
+      "x": 1768,
+      "y": 28,
+      "w": 120,
+      "h": 32,
+      "text": "Open P&ID",
+      "text_i18n": {
+       "nl": "Naar P&ID"
+      },
+      "size": 14,
+      "action": {
+       "type": "display",
+       "target": "Demo storage"
+      }
+     },
+     {
+      "id": "e10",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA100100",
+      "x": 71,
+      "y": 110,
+      "w": 120,
+      "h": 230,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 14,
+       "pos": "above",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e11",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100100.Level",
+      "x": 83,
+      "y": 190,
+      "w": 96,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e12",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100100.Temp",
+      "x": 83,
+      "y": 226,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e13",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA100200",
+      "x": 261,
+      "y": 110,
+      "w": 120,
+      "h": 230,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 14,
+       "pos": "above",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e14",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100200.Level",
+      "x": 273,
+      "y": 190,
+      "w": 96,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e15",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100200.Temp",
+      "x": 273,
+      "y": 226,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e16",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA100300",
+      "x": 451,
+      "y": 110,
+      "w": 120,
+      "h": 230,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 14,
+       "pos": "above",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e17",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100300.Level",
+      "x": 463,
+      "y": 190,
+      "w": 96,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e18",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100300.Temp",
+      "x": 463,
+      "y": 226,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e19",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        131,
+        322
+       ],
+       [
+        131,
+        440
+       ],
+       [
+        560,
+        440
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e20",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        321,
+        322
+       ],
+       [
+        321,
+        440
+       ],
+       [
+        560,
+        440
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e21",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        511,
+        322
+       ],
+       [
+        511,
+        440
+       ],
+       [
+        560,
+        440
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e22",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        131,
+        322
+       ],
+       [
+        131,
+        440
+       ],
+       [
+        560,
+        440
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV100102.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV100102.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e23",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        321,
+        322
+       ],
+       [
+        321,
+        440
+       ],
+       [
+        560,
+        440
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV100202.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV100202.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e24",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        511,
+        322
+       ],
+       [
+        511,
+        440
+       ],
+       [
+        560,
+        440
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV100302.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV100302.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e25",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA200100",
+      "x": 1349,
+      "y": 110,
+      "w": 120,
+      "h": 230,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 14,
+       "pos": "above",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e26",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200100.Level",
+      "x": 1361,
+      "y": 190,
+      "w": 96,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e27",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200100.Temp",
+      "x": 1361,
+      "y": 226,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e28",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA200200",
+      "x": 1539,
+      "y": 110,
+      "w": 120,
+      "h": 230,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 14,
+       "pos": "above",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e29",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200200.Level",
+      "x": 1551,
+      "y": 190,
+      "w": 96,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e30",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200200.Temp",
+      "x": 1551,
+      "y": 226,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e31",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA200300",
+      "x": 1729,
+      "y": 110,
+      "w": 120,
+      "h": 230,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 14,
+       "pos": "above",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e32",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200300.Level",
+      "x": 1741,
+      "y": 190,
+      "w": 96,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e33",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200300.Temp",
+      "x": 1741,
+      "y": 226,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e34",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1409,
+        322
+       ],
+       [
+        1409,
+        440
+       ],
+       [
+        1300,
+        440
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e35",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1599,
+        322
+       ],
+       [
+        1599,
+        440
+       ],
+       [
+        1300,
+        440
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e36",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1789,
+        322
+       ],
+       [
+        1789,
+        440
+       ],
+       [
+        1300,
+        440
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e37",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1409,
+        322
+       ],
+       [
+        1409,
+        440
+       ],
+       [
+        1300,
+        440
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV200101.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV200101.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e38",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1599,
+        322
+       ],
+       [
+        1599,
+        440
+       ],
+       [
+        1300,
+        440
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV200201.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV200201.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e39",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1789,
+        322
+       ],
+       [
+        1789,
+        440
+       ],
+       [
+        1300,
+        440
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV200301.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV200301.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e40",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Centrifugaalpomp",
+      "object": "PU100050",
+      "x": 554,
+      "y": 414,
+      "w": 48,
+      "h": 50,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e41",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        602,
+        426.5
+       ],
+       [
+        810,
+        426.5
+       ],
+       [
+        810,
+        330
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU100050.Draait"
+     },
+     {
+      "id": "e42",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Pasteur",
+      "x": 760,
+      "y": 190,
+      "w": 400,
+      "h": 140,
+      "label": {
+       "show": false
+      },
+      "action": {
+       "type": "faceplate",
+       "object": "WW150100",
+       "faceplate": "Demo line"
+      }
+     },
+     {
+      "id": "e43",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1110,
+        330
+       ],
+       [
+        1110,
+        440
+       ],
+       [
+        1300,
+        440
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV150190.IsOpen"
+     },
+     {
+      "id": "e44",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV150190",
+      "x": 1180,
+      "y": 409,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e45",
+      "type": "value",
+      "layer": "val",
+      "tag": "WW150100.Prod_State",
+      "x": 675,
+      "y": 84,
+      "w": 180,
+      "h": 40,
+      "size": 19,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "bold": true,
+      "unit": "",
+      "anim": [
+       {
+        "type": "color",
+        "target": "fill",
+        "rules": [
+         {
+          "when": [
+           {
+            "attr": "Prod_State",
+            "op": "==",
+            "value": 1152
+           }
+          ],
+          "color": "#cfe8cf"
+         },
+         {
+          "when": [
+           {
+            "attr": "Prod_State",
+            "op": "==",
+            "value": 4224
+           }
+          ],
+          "color": "#ffe98a"
+         }
+        ],
+        "else": "#e3e6e9"
+       }
+      ],
+      "object": "WW150100"
+     },
+     {
+      "id": "e46",
+      "type": "text",
+      "layer": "val",
+      "x": 875,
+      "y": 90,
+      "text": "Temperature",
+      "text_i18n": {
+       "nl": "Temperatuur"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e47",
+      "type": "value",
+      "layer": "val",
+      "tag": "TT150160.PV",
+      "x": 875,
+      "y": 98,
+      "w": 112,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e48",
+      "type": "text",
+      "layer": "val",
+      "x": 1010,
+      "y": 90,
+      "text": "Flow",
+      "text_i18n": {
+       "nl": "Debiet"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e49",
+      "type": "value",
+      "layer": "val",
+      "tag": "FT150130.PV",
+      "x": 1010,
+      "y": 98,
+      "w": 112,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e50",
+      "type": "text",
+      "layer": "val",
+      "x": 1140,
+      "y": 90,
+      "text": "Total",
+      "text_i18n": {
+       "nl": "Totaal"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e51",
+      "type": "value",
+      "layer": "val",
+      "tag": "WW150100.Total",
+      "x": 1140,
+      "y": 98,
+      "w": 112,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e52",
+      "type": "text",
+      "layer": "val",
+      "x": 1185,
+      "y": 300,
+      "text": "Too cold",
+      "text_i18n": {
+       "nl": "Te koud"
+      },
+      "size": 15,
+      "color": "#d4202a",
+      "bold": true,
+      "visibleWhen": [
+       {
+        "tag": "WW150100.Diverted",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e53",
+      "type": "alarm_list",
+      "layer": "val",
+      "x": 16,
+      "y": 528,
+      "w": 932,
+      "h": 276,
+      "size": 13,
+      "columns": "short"
+     },
+     {
+      "id": "e54",
+      "type": "trend",
+      "layer": "val",
+      "x": 964,
+      "y": 528,
+      "w": 940,
+      "h": 276,
+      "span_s": 3600,
+      "tags": [
+       "TA100100.Level",
+       "TA100200.Level",
+       "TA200100.Level",
+       "TA200200.Level",
+       "TT150160.PV"
+      ]
+     },
+     {
+      "id": "e55",
+      "type": "text",
+      "layer": "val",
+      "x": 20,
+      "y": 832,
+      "text": "Click a tank, valve, pump or the pasteuriser to operate it. Right-click for more.",
+      "text_i18n": {
+       "nl": "Klik op een tank, klep, pomp of de pasteur om hem te bedienen. Klik rechts voor meer."
+      },
+      "size": 14,
+      "color": "#46525f"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "display",
+   "name": "Demo intake",
+   "doc": {
+    "title": "P&ID intake",
+    "title_i18n": {
+     "nl": "P&ID ontvangst"
+    },
+    "area": "Demo",
+    "order": 2,
+    "width": 1920,
+    "height": 856,
+    "background": "#eef0f2",
+    "crossings": "gap",
+    "layers": [
+     {
+      "id": "back",
+      "name": "Background"
+     },
+     {
+      "id": "pipes",
+      "name": "Pipes"
+     },
+     {
+      "id": "eq",
+      "name": "Equipment"
+     },
+     {
+      "id": "val",
+      "name": "Values",
+      "operator": true
+     },
+     {
+      "id": "tags",
+      "name": "Tag names",
+      "name_i18n": {
+       "nl": "Tagnamen"
+      },
+      "operator": true
+     }
+    ],
+    "elements": [
+     {
+      "id": "e1",
+      "type": "rect",
+      "layer": "back",
+      "x": 10,
+      "y": 10,
+      "w": 1900,
+      "h": 836,
+      "fill": "#f8f9fa",
+      "stroke": "#1d2329",
+      "sw": 1.5,
+      "rx": 0
+     },
+     {
+      "id": "e2",
+      "type": "rect",
+      "layer": "back",
+      "x": 1490,
+      "y": 10,
+      "w": 420,
+      "h": 80,
+      "fill": "#ffffff",
+      "stroke": "#1d2329",
+      "sw": 1.5,
+      "rx": 0
+     },
+     {
+      "id": "e3",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1490,
+        58
+       ],
+       [
+        1910,
+        58
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1
+     },
+     {
+      "id": "e4",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1790,
+        58
+       ],
+       [
+        1790,
+        90
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1
+     },
+     {
+      "id": "e5",
+      "type": "text",
+      "layer": "val",
+      "x": 1504,
+      "y": 41,
+      "text": "Intake",
+      "text_i18n": {
+       "nl": "Ontvangst"
+      },
+      "size": 19,
+      "color": "#1d2329",
+      "bold": true
+     },
+     {
+      "id": "e6",
+      "type": "text",
+      "layer": "val",
+      "x": 1504,
+      "y": 79,
+      "text": "Demo plant, simulated PLC",
+      "text_i18n": {
+       "nl": "Demofabriek, gesimuleerde PLC"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e7",
+      "type": "text",
+      "layer": "val",
+      "x": 1804,
+      "y": 79,
+      "text": "Sheet 1 / 3",
+      "text_i18n": {
+       "nl": "Blad 1 / 3"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e8",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        40,
+        822
+       ],
+       [
+        84,
+        822
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5
+     },
+     {
+      "id": "e9",
+      "type": "text",
+      "layer": "val",
+      "x": 94,
+      "y": 827,
+      "text": "Raw milk",
+      "text_i18n": {
+       "nl": "Rauwe melk"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e10",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        480,
+        80
+       ],
+       [
+        640,
+        80
+       ],
+       [
+        640,
+        200
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e11",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        480,
+        80
+       ],
+       [
+        1060,
+        80
+       ],
+       [
+        1060,
+        200
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e12",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        480,
+        80
+       ],
+       [
+        1480,
+        80
+       ],
+       [
+        1480,
+        200
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e13",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        480,
+        80
+       ],
+       [
+        640,
+        80
+       ],
+       [
+        640,
+        200
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV100101.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV100101.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e14",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        480,
+        80
+       ],
+       [
+        1060,
+        80
+       ],
+       [
+        1060,
+        200
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV100201.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV100201.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e15",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        480,
+        80
+       ],
+       [
+        1480,
+        80
+       ],
+       [
+        1480,
+        200
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV100301.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV100301.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e16",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        640,
+        467
+       ],
+       [
+        640,
+        600
+       ],
+       [
+        1550,
+        600
+       ],
+       [
+        1550,
+        660
+       ],
+       [
+        1600,
+        660
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e17",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1060,
+        467
+       ],
+       [
+        1060,
+        600
+       ],
+       [
+        1550,
+        600
+       ],
+       [
+        1550,
+        660
+       ],
+       [
+        1600,
+        660
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e18",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1480,
+        467
+       ],
+       [
+        1480,
+        600
+       ],
+       [
+        1550,
+        600
+       ],
+       [
+        1550,
+        660
+       ],
+       [
+        1600,
+        660
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e19",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        640,
+        467
+       ],
+       [
+        640,
+        600
+       ],
+       [
+        1550,
+        600
+       ],
+       [
+        1550,
+        660
+       ],
+       [
+        1600,
+        660
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV100102.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV100102.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e20",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1060,
+        467
+       ],
+       [
+        1060,
+        600
+       ],
+       [
+        1550,
+        600
+       ],
+       [
+        1550,
+        660
+       ],
+       [
+        1600,
+        660
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV100202.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV100202.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e21",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1480,
+        467
+       ],
+       [
+        1480,
+        600
+       ],
+       [
+        1550,
+        600
+       ],
+       [
+        1550,
+        660
+       ],
+       [
+        1600,
+        660
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV100302.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV100302.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e22",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV100101",
+      "x": 629,
+      "y": 113,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e23",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV100102",
+      "x": 629,
+      "y": 528,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e24",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA100100",
+      "x": 565.0,
+      "y": 200,
+      "w": 150,
+      "h": 290,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 16,
+       "pos": "custom",
+       "dx": 164,
+       "dy": 48,
+       "anchor": "start",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e25",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Propellerroerwerk",
+      "object": "RW100103",
+      "x": 579.0,
+      "y": 174,
+      "w": 44,
+      "h": 150,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": -4,
+       "dy": 14,
+       "anchor": "end"
+      }
+     },
+     {
+      "id": "e26",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100100.Level",
+      "x": 729.0,
+      "y": 260,
+      "w": 110,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e27",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100100.Temp",
+      "x": 729.0,
+      "y": 298,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e28",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100100.Volume",
+      "x": 729.0,
+      "y": 330,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 0
+     },
+     {
+      "id": "e29",
+      "type": "text",
+      "layer": "val",
+      "x": 729.0,
+      "y": 384,
+      "text": "Filling",
+      "text_i18n": {
+       "nl": "Vullen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e30",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100100.Fill_State",
+      "x": 791.0,
+      "y": 368,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e31",
+      "type": "text",
+      "layer": "val",
+      "x": 729.0,
+      "y": 410,
+      "text": "Emptying",
+      "text_i18n": {
+       "nl": "Legen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e32",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100100.Empt_State",
+      "x": 791.0,
+      "y": 394,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e33",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV100201",
+      "x": 1049,
+      "y": 113,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e34",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV100202",
+      "x": 1049,
+      "y": 528,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e35",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA100200",
+      "x": 985.0,
+      "y": 200,
+      "w": 150,
+      "h": 290,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 16,
+       "pos": "custom",
+       "dx": 164,
+       "dy": 48,
+       "anchor": "start",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e36",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Propellerroerwerk",
+      "object": "RW100203",
+      "x": 999.0,
+      "y": 174,
+      "w": 44,
+      "h": 150,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": -4,
+       "dy": 14,
+       "anchor": "end"
+      }
+     },
+     {
+      "id": "e37",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100200.Level",
+      "x": 1149.0,
+      "y": 260,
+      "w": 110,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e38",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100200.Temp",
+      "x": 1149.0,
+      "y": 298,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e39",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100200.Volume",
+      "x": 1149.0,
+      "y": 330,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 0
+     },
+     {
+      "id": "e40",
+      "type": "text",
+      "layer": "val",
+      "x": 1149.0,
+      "y": 384,
+      "text": "Filling",
+      "text_i18n": {
+       "nl": "Vullen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e41",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100200.Fill_State",
+      "x": 1211.0,
+      "y": 368,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e42",
+      "type": "text",
+      "layer": "val",
+      "x": 1149.0,
+      "y": 410,
+      "text": "Emptying",
+      "text_i18n": {
+       "nl": "Legen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e43",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100200.Empt_State",
+      "x": 1211.0,
+      "y": 394,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e44",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV100301",
+      "x": 1469,
+      "y": 113,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e45",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV100302",
+      "x": 1469,
+      "y": 528,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e46",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA100300",
+      "x": 1405.0,
+      "y": 200,
+      "w": 150,
+      "h": 290,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 16,
+       "pos": "custom",
+       "dx": 164,
+       "dy": 48,
+       "anchor": "start",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e47",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Propellerroerwerk",
+      "object": "RW100303",
+      "x": 1419.0,
+      "y": 174,
+      "w": 44,
+      "h": 150,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": -4,
+       "dy": 14,
+       "anchor": "end"
+      }
+     },
+     {
+      "id": "e48",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100300.Level",
+      "x": 1569.0,
+      "y": 260,
+      "w": 110,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e49",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100300.Temp",
+      "x": 1569.0,
+      "y": 298,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e50",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100300.Volume",
+      "x": 1569.0,
+      "y": 330,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 0
+     },
+     {
+      "id": "e51",
+      "type": "text",
+      "layer": "val",
+      "x": 1569.0,
+      "y": 384,
+      "text": "Filling",
+      "text_i18n": {
+       "nl": "Vullen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e52",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100300.Fill_State",
+      "x": 1631.0,
+      "y": 368,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e53",
+      "type": "text",
+      "layer": "val",
+      "x": 1569.0,
+      "y": 410,
+      "text": "Emptying",
+      "text_i18n": {
+       "nl": "Legen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e54",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA100300.Empt_State",
+      "x": 1631.0,
+      "y": 394,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e55",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tankwagen",
+      "x": 40,
+      "y": 612,
+      "w": 180,
+      "h": 74,
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e56",
+      "type": "text",
+      "layer": "val",
+      "x": 130,
+      "y": 706,
+      "text": "Road tanker",
+      "text_i18n": {
+       "nl": "Tankwagen"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "middle"
+     },
+     {
+      "id": "e57",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        216,
+        660
+       ],
+       [
+        266,
+        660
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU100010.Draait"
+     },
+     {
+      "id": "e58",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Centrifugaalpomp",
+      "object": "PU100010",
+      "x": 260,
+      "y": 634,
+      "w": 48,
+      "h": 50,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e59",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        308,
+        646.5
+       ],
+       [
+        480,
+        646.5
+       ],
+       [
+        480,
+        80
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU100010.Draait"
+     },
+     {
+      "id": "e60",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Flowmeter magnetisch",
+      "object": "FT100020",
+      "x": 368,
+      "y": 629.5,
+      "w": 44,
+      "h": 34,
+      "faceplate": "TP Meting",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e61",
+      "type": "value",
+      "layer": "val",
+      "tag": "FT100020.PV",
+      "x": 342,
+      "y": 596.5,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e62",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        420,
+        330
+       ],
+       [
+        420,
+        330
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1.2
+     },
+     {
+      "id": "e63",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Instrument veld",
+      "object": "TT100030",
+      "x": 398,
+      "y": 308,
+      "w": 44,
+      "h": 44,
+      "faceplate": "TP Meting",
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e64",
+      "type": "value",
+      "layer": "val",
+      "tag": "TT100030.PV",
+      "x": 372,
+      "y": 356,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e65",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        442,
+        330
+       ],
+       [
+        480,
+        330
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1.2
+     },
+     {
+      "id": "e66",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Centrifugaalpomp",
+      "object": "PU100050",
+      "x": 1594,
+      "y": 634,
+      "w": 48,
+      "h": 50,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e67",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1642,
+        646.5
+       ],
+       [
+        1690,
+        646.5
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU100050.Draait"
+     },
+     {
+      "id": "e68",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Naar ander beeld",
+      "x": 1690,
+      "y": 628.5,
+      "w": 190,
+      "h": 36,
+      "label": {
+       "show": false
+      },
+      "action": {
+       "type": "display",
+       "target": "Demo pasteuriser"
+      }
+     },
+     {
+      "id": "e69",
+      "type": "text",
+      "layer": "val",
+      "x": 1785.0,
+      "y": 651.5,
+      "text": "Pasteuriser",
+      "text_i18n": {
+       "nl": "Pasteur"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "middle",
+      "action": {
+       "type": "display",
+       "target": "Demo pasteuriser"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "kind": "display",
+   "name": "Demo pasteuriser",
+   "doc": {
+    "title": "P&ID pasteuriser",
+    "title_i18n": {
+     "nl": "P&ID pasteur"
+    },
+    "area": "Demo",
+    "order": 3,
+    "width": 1920,
+    "height": 856,
+    "background": "#eef0f2",
+    "crossings": "gap",
+    "layers": [
+     {
+      "id": "back",
+      "name": "Background"
+     },
+     {
+      "id": "pipes",
+      "name": "Pipes"
+     },
+     {
+      "id": "eq",
+      "name": "Equipment"
+     },
+     {
+      "id": "val",
+      "name": "Values",
+      "operator": true
+     },
+     {
+      "id": "tags",
+      "name": "Tag names",
+      "name_i18n": {
+       "nl": "Tagnamen"
+      },
+      "operator": true
+     }
+    ],
+    "elements": [
+     {
+      "id": "e1",
+      "type": "rect",
+      "layer": "back",
+      "x": 10,
+      "y": 10,
+      "w": 1900,
+      "h": 836,
+      "fill": "#f8f9fa",
+      "stroke": "#1d2329",
+      "sw": 1.5,
+      "rx": 0
+     },
+     {
+      "id": "e2",
+      "type": "rect",
+      "layer": "back",
+      "x": 1490,
+      "y": 10,
+      "w": 420,
+      "h": 80,
+      "fill": "#ffffff",
+      "stroke": "#1d2329",
+      "sw": 1.5,
+      "rx": 0
+     },
+     {
+      "id": "e3",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1490,
+        58
+       ],
+       [
+        1910,
+        58
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1
+     },
+     {
+      "id": "e4",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1790,
+        58
+       ],
+       [
+        1790,
+        90
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1
+     },
+     {
+      "id": "e5",
+      "type": "text",
+      "layer": "val",
+      "x": 1504,
+      "y": 41,
+      "text": "Pasteuriser",
+      "text_i18n": {
+       "nl": "Pasteur"
+      },
+      "size": 19,
+      "color": "#1d2329",
+      "bold": true
+     },
+     {
+      "id": "e6",
+      "type": "text",
+      "layer": "val",
+      "x": 1504,
+      "y": 79,
+      "text": "Demo plant, simulated PLC",
+      "text_i18n": {
+       "nl": "Demofabriek, gesimuleerde PLC"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e7",
+      "type": "text",
+      "layer": "val",
+      "x": 1804,
+      "y": 79,
+      "text": "Sheet 2 / 3",
+      "text_i18n": {
+       "nl": "Blad 2 / 3"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e8",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        40,
+        822
+       ],
+       [
+        84,
+        822
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5
+     },
+     {
+      "id": "e9",
+      "type": "text",
+      "layer": "val",
+      "x": 94,
+      "y": 827,
+      "text": "Raw milk",
+      "text_i18n": {
+       "nl": "Rauwe melk"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e10",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        270,
+        822
+       ],
+       [
+        314,
+        822
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5
+     },
+     {
+      "id": "e11",
+      "type": "text",
+      "layer": "val",
+      "x": 324,
+      "y": 827,
+      "text": "Pasteurised milk",
+      "text_i18n": {
+       "nl": "Gepasteuriseerde melk"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e12",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        500,
+        822
+       ],
+       [
+        544,
+        822
+       ]
+      ],
+      "stroke": "#b5651d",
+      "sw": 5
+     },
+     {
+      "id": "e13",
+      "type": "text",
+      "layer": "val",
+      "x": 554,
+      "y": 827,
+      "text": "Hot water",
+      "text_i18n": {
+       "nl": "Heet water"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e14",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        730,
+        822
+       ],
+       [
+        774,
+        822
+       ]
+      ],
+      "stroke": "#8a929a",
+      "sw": 5
+     },
+     {
+      "id": "e15",
+      "type": "text",
+      "layer": "val",
+      "x": 784,
+      "y": 827,
+      "text": "Steam",
+      "text_i18n": {
+       "nl": "Stoom"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e16",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Van ander beeld",
+      "x": 40,
+      "y": 62,
+      "w": 190,
+      "h": 36,
+      "label": {
+       "show": false
+      },
+      "action": {
+       "type": "display",
+       "target": "Demo intake"
+      }
+     },
+     {
+      "id": "e17",
+      "type": "text",
+      "layer": "val",
+      "x": 145.0,
+      "y": 85,
+      "text": "Intake",
+      "text_i18n": {
+       "nl": "Ontvangst"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "middle",
+      "action": {
+       "type": "display",
+       "target": "Demo intake"
+      }
+     },
+     {
+      "id": "e18",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        230,
+        80
+       ],
+       [
+        270,
+        80
+       ],
+       [
+        270,
+        250
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU100050.Draait"
+     },
+     {
+      "id": "e19",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Open bak",
+      "object": "LT150110",
+      "x": 230,
+      "y": 250,
+      "w": 150,
+      "h": 110,
+      "faceplate": "TP Meting",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "left"
+      },
+      "attrMap": {
+       "Niveau": "PV"
+      }
+     },
+     {
+      "id": "e20",
+      "type": "value",
+      "layer": "val",
+      "tag": "LT150110.PV",
+      "x": 257,
+      "y": 290,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e21",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        305,
+        360
+       ],
+       [
+        305,
+        420
+       ],
+       [
+        400,
+        420
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU150120.Draait"
+     },
+     {
+      "id": "e22",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Centrifugaalpomp",
+      "object": "PU150120",
+      "x": 394,
+      "y": 394,
+      "w": 48,
+      "h": 50,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e23",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        442,
+        406.5
+       ],
+       [
+        660,
+        406.5
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU150120.Draait"
+     },
+     {
+      "id": "e24",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Flowmeter magnetisch",
+      "object": "FT150130",
+      "x": 538,
+      "y": 389.5,
+      "w": 44,
+      "h": 34,
+      "faceplate": "TP Meting",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e25",
+      "type": "value",
+      "layer": "val",
+      "tag": "FT150130.PV",
+      "x": 512,
+      "y": 356.5,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e26",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        780,
+        406.5
+       ],
+       [
+        960,
+        406.5
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU150120.Draait"
+     },
+     {
+      "id": "e27",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        870,
+        340
+       ],
+       [
+        870,
+        406.5
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1.2
+     },
+     {
+      "id": "e28",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Instrument veld",
+      "object": "TT150150",
+      "x": 848,
+      "y": 318,
+      "w": 44,
+      "h": 44,
+      "faceplate": "TP Meting",
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e29",
+      "type": "value",
+      "layer": "val",
+      "tag": "TT150150.PV",
+      "x": 822,
+      "y": 288,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e30",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1080,
+        406.5
+       ],
+       [
+        1160,
+        406.5
+       ],
+       [
+        1160,
+        300
+       ],
+       [
+        1190,
+        300
+       ],
+       [
+        1190,
+        406.5
+       ],
+       [
+        1220,
+        406.5
+       ],
+       [
+        1220,
+        300
+       ],
+       [
+        1250,
+        300
+       ],
+       [
+        1250,
+        406.5
+       ],
+       [
+        1280,
+        406.5
+       ],
+       [
+        1280,
+        300
+       ],
+       [
+        1310,
+        300
+       ],
+       [
+        1310,
+        406.5
+       ],
+       [
+        1340,
+        406.5
+       ],
+       [
+        1550,
+        406.5
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU150120.Draait"
+     },
+     {
+      "id": "e31",
+      "type": "text",
+      "layer": "val",
+      "x": 1235,
+      "y": 432,
+      "text": "Holding tube, 15 s",
+      "text_i18n": {
+       "nl": "Houderbuis, 15 s"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "middle"
+     },
+     {
+      "id": "e32",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1470,
+        330
+       ],
+       [
+        1470,
+        406.5
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1.2
+     },
+     {
+      "id": "e33",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Instrument veld",
+      "object": "TT150160",
+      "x": 1448,
+      "y": 308,
+      "w": 44,
+      "h": 44,
+      "faceplate": "TP Meting",
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e34",
+      "type": "value",
+      "layer": "val",
+      "tag": "TT150160.PV",
+      "x": 1422,
+      "y": 278,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e35",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1550,
+        406.5
+       ],
+       [
+        1550,
+        130
+       ],
+       [
+        340,
+        130
+       ],
+       [
+        340,
+        250
+       ]
+      ],
+      "stroke": "#2f7d8c",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "WW150100.Diverted"
+     },
+     {
+      "id": "e36",
+      "type": "text",
+      "layer": "val",
+      "x": 1000,
+      "y": 120,
+      "text": "Too cold: back to the balance tank",
+      "text_i18n": {
+       "nl": "Te koud: terug naar de voorloopbak"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "middle"
+     },
+     {
+      "id": "e37",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1550,
+        406.5
+       ],
+       [
+        1700,
+        406.5
+       ],
+       [
+        1700,
+        730
+       ],
+       [
+        720,
+        730
+       ],
+       [
+        720,
+        466
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV150190.IsOpen"
+     },
+     {
+      "id": "e38",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV150190",
+      "x": 1625,
+      "y": 375.5,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e39",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        720,
+        340
+       ],
+       [
+        720,
+        200
+       ],
+       [
+        960,
+        200
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV150190.IsOpen"
+     },
+     {
+      "id": "e40",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1080,
+        200
+       ],
+       [
+        1690,
+        200
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV150190.IsOpen"
+     },
+     {
+      "id": "e41",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1190,
+        232
+       ],
+       [
+        1190,
+        200
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1.2
+     },
+     {
+      "id": "e42",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Instrument veld",
+      "object": "TT150170",
+      "x": 1168,
+      "y": 210,
+      "w": 44,
+      "h": 44,
+      "faceplate": "TP Meting",
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e43",
+      "type": "value",
+      "layer": "val",
+      "tag": "TT150170.PV",
+      "x": 1142,
+      "y": 258,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e44",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1330,
+        232
+       ],
+       [
+        1330,
+        200
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1.2
+     },
+     {
+      "id": "e45",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Instrument veld",
+      "object": "PT150210",
+      "x": 1308,
+      "y": 210,
+      "w": 44,
+      "h": 44,
+      "faceplate": "TP Meting",
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e46",
+      "type": "value",
+      "layer": "val",
+      "tag": "PT150210.PV",
+      "x": 1282,
+      "y": 258,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 2
+     },
+     {
+      "id": "e47",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Naar ander beeld",
+      "x": 1690,
+      "y": 182,
+      "w": 190,
+      "h": 36,
+      "label": {
+       "show": false
+      },
+      "action": {
+       "type": "display",
+       "target": "Demo storage"
+      }
+     },
+     {
+      "id": "e48",
+      "type": "text",
+      "layer": "val",
+      "x": 1785.0,
+      "y": 205,
+      "text": "Storage",
+      "text_i18n": {
+       "nl": "Opslag"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "middle",
+      "action": {
+       "type": "display",
+       "target": "Demo storage"
+      }
+     },
+     {
+      "id": "e49",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        990,
+        466
+       ],
+       [
+        990,
+        660
+       ],
+       [
+        1040,
+        660
+       ]
+      ],
+      "stroke": "#b5651d",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU150200.Draait"
+     },
+     {
+      "id": "e50",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Centrifugaalpomp",
+      "object": "PU150200",
+      "x": 1034,
+      "y": 634,
+      "w": 48,
+      "h": 50,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e51",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1082,
+        646.5
+       ],
+       [
+        1400,
+        646.5
+       ],
+       [
+        1400,
+        590
+       ],
+       [
+        1330,
+        590
+       ]
+      ],
+      "stroke": "#b5651d",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU150200.Draait"
+     },
+     {
+      "id": "e52",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1180,
+        590
+       ],
+       [
+        1050,
+        590
+       ],
+       [
+        1050,
+        466
+       ]
+      ],
+      "stroke": "#b5651d",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU150200.Draait"
+     },
+     {
+      "id": "e53",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Buizenwarmtewisselaar",
+      "x": 1180,
+      "y": 565,
+      "w": 150,
+      "h": 50,
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e54",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1600,
+        520
+       ],
+       [
+        1255,
+        520
+       ],
+       [
+        1255,
+        565
+       ]
+      ],
+      "stroke": "#8a929a",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "TIC150160.Actief"
+     },
+     {
+      "id": "e55",
+      "type": "text",
+      "layer": "val",
+      "x": 1608,
+      "y": 525,
+      "text": "Steam",
+      "text_i18n": {
+       "nl": "Stoom"
+      },
+      "size": 14,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e56",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Regelklep",
+      "object": "CV150180",
+      "x": 1450,
+      "y": 489,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Meting",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e57",
+      "type": "value",
+      "layer": "val",
+      "tag": "CV150180.PV",
+      "x": 1498,
+      "y": 480,
+      "w": 80,
+      "h": 24,
+      "size": 13,
+      "decimals": 0
+     },
+     {
+      "id": "e58",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1448,
+        330
+       ],
+       [
+        1420,
+        330
+       ],
+       [
+        1420,
+        446
+       ],
+       [
+        1448,
+        446
+       ]
+      ],
+      "stroke": "#5c6670",
+      "sw": 1.2,
+      "dash": "5 4"
+     },
+     {
+      "id": "e59",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1470,
+        468
+       ],
+       [
+        1470,
+        489
+       ]
+      ],
+      "stroke": "#5c6670",
+      "sw": 1.2,
+      "dash": "5 4"
+     },
+     {
+      "id": "e60",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Instrument SCADA",
+      "object": "TIC150160",
+      "x": 1448,
+      "y": 424,
+      "w": 44,
+      "h": 44,
+      "faceplate": "Demo controller",
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e61",
+      "type": "text",
+      "layer": "val",
+      "x": 1500,
+      "y": 442,
+      "text": "SP",
+      "size": 12,
+      "color": "#46525f"
+     },
+     {
+      "id": "e62",
+      "type": "value",
+      "layer": "val",
+      "tag": "TIC150160.SP",
+      "x": 1522,
+      "y": 426,
+      "w": 88,
+      "h": 22,
+      "size": 13,
+      "decimals": 1
+     },
+     {
+      "id": "e63",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Platenwarmtewisselaar",
+      "x": 660,
+      "y": 340,
+      "w": 120,
+      "h": 126,
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e64",
+      "type": "text",
+      "layer": "val",
+      "x": 732.0,
+      "y": 484,
+      "text": "Regeneration",
+      "text_i18n": {
+       "nl": "Regeneratie"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "start"
+     },
+     {
+      "id": "e65",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Platenwarmtewisselaar",
+      "x": 960,
+      "y": 340,
+      "w": 120,
+      "h": 126,
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e66",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Platenwarmtewisselaar",
+      "x": 960,
+      "y": 148,
+      "w": 120,
+      "h": 104,
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e67",
+      "type": "text",
+      "layer": "val",
+      "x": 1020.0,
+      "y": 270,
+      "text": "Cooling",
+      "text_i18n": {
+       "nl": "Koeling"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "middle"
+     },
+     {
+      "id": "e68",
+      "type": "text",
+      "layer": "val",
+      "x": 1020,
+      "y": 330,
+      "text": "Heating",
+      "text_i18n": {
+       "nl": "Verhitting"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "middle"
+     },
+     {
+      "id": "e69",
+      "type": "card",
+      "layer": "val",
+      "x": 40,
+      "y": 540,
+      "w": 430,
+      "object": "WW150100",
+      "faceplate": "Demo line",
+      "title": "{object}  {description}",
+      "size": 14,
+      "rowH": 26,
+      "statusAttr": "Prod_State",
+      "statusMap": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        },
+        "color": "#b8bec4"
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        },
+        "color": "#3f9a3f"
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        },
+        "color": "#2f6fb5"
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        },
+        "color": "#e6c700"
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        },
+        "color": "#e8780c"
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        },
+        "color": "#5c6670"
+       }
+      ],
+      "rows": [
+       {
+        "label": "Production",
+        "label_i18n": {
+         "nl": "Productie"
+        },
+        "attr": "Prod_State",
+        "map": [
+         {
+          "value": 512,
+          "text": "Idle",
+          "text_i18n": {
+           "nl": "Rust"
+          }
+         },
+         {
+          "value": 1152,
+          "text": "Running",
+          "text_i18n": {
+           "nl": "Loopt"
+          }
+         },
+         {
+          "value": 2048,
+          "text": "Complete",
+          "text_i18n": {
+           "nl": "Klaar"
+          }
+         },
+         {
+          "value": 4224,
+          "text": "Held",
+          "text_i18n": {
+           "nl": "Held"
+          }
+         },
+         {
+          "value": 8192,
+          "text": "Aborted",
+          "text_i18n": {
+           "nl": "Afgebroken"
+          }
+         },
+         {
+          "value": 16384,
+          "text": "Stopped",
+          "text_i18n": {
+           "nl": "Gestopt"
+          }
+         }
+        ]
+       },
+       {
+        "label": "Temperature",
+        "label_i18n": {
+         "nl": "Temperatuur"
+        },
+        "attr": "TT150160.PV",
+        "decimals": 1
+       },
+       {
+        "label": "Flow",
+        "label_i18n": {
+         "nl": "Debiet"
+        },
+        "attr": "FT150130.PV",
+        "decimals": 1
+       },
+       {
+        "label": "Total",
+        "label_i18n": {
+         "nl": "Totaal"
+        },
+        "attr": "Total",
+        "decimals": 1
+       }
+      ]
+     },
+     {
+      "id": "e70",
+      "type": "text",
+      "layer": "val",
+      "x": 40,
+      "y": 706,
+      "text": "Click the block to start, hold or stop production.",
+      "text_i18n": {
+       "nl": "Klik op het blok om de productie te starten, te pauzeren of te stoppen."
+      },
+      "size": 13,
+      "color": "#46525f"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "display",
+   "name": "Demo storage",
+   "doc": {
+    "title": "P&ID storage",
+    "title_i18n": {
+     "nl": "P&ID opslag"
+    },
+    "area": "Demo",
+    "order": 4,
+    "width": 1920,
+    "height": 856,
+    "background": "#eef0f2",
+    "crossings": "gap",
+    "layers": [
+     {
+      "id": "back",
+      "name": "Background"
+     },
+     {
+      "id": "pipes",
+      "name": "Pipes"
+     },
+     {
+      "id": "eq",
+      "name": "Equipment"
+     },
+     {
+      "id": "val",
+      "name": "Values",
+      "operator": true
+     },
+     {
+      "id": "tags",
+      "name": "Tag names",
+      "name_i18n": {
+       "nl": "Tagnamen"
+      },
+      "operator": true
+     }
+    ],
+    "elements": [
+     {
+      "id": "e1",
+      "type": "rect",
+      "layer": "back",
+      "x": 10,
+      "y": 10,
+      "w": 1900,
+      "h": 836,
+      "fill": "#f8f9fa",
+      "stroke": "#1d2329",
+      "sw": 1.5,
+      "rx": 0
+     },
+     {
+      "id": "e2",
+      "type": "rect",
+      "layer": "back",
+      "x": 1490,
+      "y": 10,
+      "w": 420,
+      "h": 80,
+      "fill": "#ffffff",
+      "stroke": "#1d2329",
+      "sw": 1.5,
+      "rx": 0
+     },
+     {
+      "id": "e3",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1490,
+        58
+       ],
+       [
+        1910,
+        58
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1
+     },
+     {
+      "id": "e4",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1790,
+        58
+       ],
+       [
+        1790,
+        90
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1
+     },
+     {
+      "id": "e5",
+      "type": "text",
+      "layer": "val",
+      "x": 1504,
+      "y": 41,
+      "text": "Storage",
+      "text_i18n": {
+       "nl": "Opslag"
+      },
+      "size": 19,
+      "color": "#1d2329",
+      "bold": true
+     },
+     {
+      "id": "e6",
+      "type": "text",
+      "layer": "val",
+      "x": 1504,
+      "y": 79,
+      "text": "Demo plant, simulated PLC",
+      "text_i18n": {
+       "nl": "Demofabriek, gesimuleerde PLC"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e7",
+      "type": "text",
+      "layer": "val",
+      "x": 1804,
+      "y": 79,
+      "text": "Sheet 3 / 3",
+      "text_i18n": {
+       "nl": "Blad 3 / 3"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e8",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        40,
+        822
+       ],
+       [
+        84,
+        822
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5
+     },
+     {
+      "id": "e9",
+      "type": "text",
+      "layer": "val",
+      "x": 94,
+      "y": 827,
+      "text": "Pasteurised milk",
+      "text_i18n": {
+       "nl": "Gepasteuriseerde melk"
+      },
+      "size": 13,
+      "color": "#1d2329"
+     },
+     {
+      "id": "e10",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        230,
+        80
+       ],
+       [
+        480,
+        80
+       ],
+       [
+        480,
+        200
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e11",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        230,
+        80
+       ],
+       [
+        900,
+        80
+       ],
+       [
+        900,
+        200
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e12",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        230,
+        80
+       ],
+       [
+        1320,
+        80
+       ],
+       [
+        1320,
+        200
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e13",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        230,
+        80
+       ],
+       [
+        480,
+        80
+       ],
+       [
+        480,
+        200
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV200101.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV200101.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e14",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        230,
+        80
+       ],
+       [
+        900,
+        80
+       ],
+       [
+        900,
+        200
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV200201.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV200201.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e15",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        230,
+        80
+       ],
+       [
+        1320,
+        80
+       ],
+       [
+        1320,
+        200
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV200301.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV200301.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e16",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        480,
+        467
+       ],
+       [
+        480,
+        600
+       ],
+       [
+        1390,
+        600
+       ],
+       [
+        1390,
+        690
+       ],
+       [
+        1440,
+        690
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e17",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        900,
+        467
+       ],
+       [
+        900,
+        600
+       ],
+       [
+        1390,
+        600
+       ],
+       [
+        1390,
+        690
+       ],
+       [
+        1440,
+        690
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e18",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1320,
+        467
+       ],
+       [
+        1320,
+        600
+       ],
+       [
+        1390,
+        600
+       ],
+       [
+        1390,
+        690
+       ],
+       [
+        1440,
+        690
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true
+     },
+     {
+      "id": "e19",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        480,
+        467
+       ],
+       [
+        480,
+        600
+       ],
+       [
+        1390,
+        600
+       ],
+       [
+        1390,
+        690
+       ],
+       [
+        1440,
+        690
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV200102.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV200102.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e20",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        900,
+        467
+       ],
+       [
+        900,
+        600
+       ],
+       [
+        1390,
+        600
+       ],
+       [
+        1390,
+        690
+       ],
+       [
+        1440,
+        690
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV200202.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV200202.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e21",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1320,
+        467
+       ],
+       [
+        1320,
+        600
+       ],
+       [
+        1390,
+        600
+       ],
+       [
+        1390,
+        690
+       ],
+       [
+        1440,
+        690
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PV200302.IsOpen",
+      "visibleWhen": [
+       {
+        "tag": "PV200302.IsOpen",
+        "op": "==",
+        "value": true
+       }
+      ]
+     },
+     {
+      "id": "e22",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV200101",
+      "x": 469,
+      "y": 113,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e23",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV200102",
+      "x": 469,
+      "y": 528,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e24",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA200100",
+      "x": 405.0,
+      "y": 200,
+      "w": 150,
+      "h": 290,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 16,
+       "pos": "custom",
+       "dx": 164,
+       "dy": 48,
+       "anchor": "start",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e25",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Propellerroerwerk",
+      "object": "RW200103",
+      "x": 419.0,
+      "y": 174,
+      "w": 44,
+      "h": 150,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": -4,
+       "dy": 14,
+       "anchor": "end"
+      }
+     },
+     {
+      "id": "e26",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200100.Level",
+      "x": 569.0,
+      "y": 260,
+      "w": 110,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e27",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200100.Temp",
+      "x": 569.0,
+      "y": 298,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e28",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200100.Volume",
+      "x": 569.0,
+      "y": 330,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 0
+     },
+     {
+      "id": "e29",
+      "type": "text",
+      "layer": "val",
+      "x": 569.0,
+      "y": 384,
+      "text": "Filling",
+      "text_i18n": {
+       "nl": "Vullen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e30",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200100.Fill_State",
+      "x": 631.0,
+      "y": 368,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e31",
+      "type": "text",
+      "layer": "val",
+      "x": 569.0,
+      "y": 410,
+      "text": "Emptying",
+      "text_i18n": {
+       "nl": "Legen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e32",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200100.Empt_State",
+      "x": 631.0,
+      "y": 394,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e33",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV200201",
+      "x": 889,
+      "y": 113,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e34",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV200202",
+      "x": 889,
+      "y": 528,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e35",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA200200",
+      "x": 825.0,
+      "y": 200,
+      "w": 150,
+      "h": 290,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 16,
+       "pos": "custom",
+       "dx": 164,
+       "dy": 48,
+       "anchor": "start",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e36",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Propellerroerwerk",
+      "object": "RW200203",
+      "x": 839.0,
+      "y": 174,
+      "w": 44,
+      "h": 150,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": -4,
+       "dy": 14,
+       "anchor": "end"
+      }
+     },
+     {
+      "id": "e37",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200200.Level",
+      "x": 989.0,
+      "y": 260,
+      "w": 110,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e38",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200200.Temp",
+      "x": 989.0,
+      "y": 298,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e39",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200200.Volume",
+      "x": 989.0,
+      "y": 330,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 0
+     },
+     {
+      "id": "e40",
+      "type": "text",
+      "layer": "val",
+      "x": 989.0,
+      "y": 384,
+      "text": "Filling",
+      "text_i18n": {
+       "nl": "Vullen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e41",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200200.Fill_State",
+      "x": 1051.0,
+      "y": 368,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e42",
+      "type": "text",
+      "layer": "val",
+      "x": 989.0,
+      "y": 410,
+      "text": "Emptying",
+      "text_i18n": {
+       "nl": "Legen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e43",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200200.Empt_State",
+      "x": 1051.0,
+      "y": 394,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e44",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV200301",
+      "x": 1309,
+      "y": 113,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e45",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Klep pneumatisch",
+      "object": "PV200302",
+      "x": 1309,
+      "y": 528,
+      "w": 40,
+      "h": 44,
+      "faceplate": "TP Klep",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": 48,
+       "dy": 26,
+       "anchor": "start"
+      },
+      "rot": 90
+     },
+     {
+      "id": "e46",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tank bolle bodem",
+      "object": "TA200300",
+      "x": 1245.0,
+      "y": 200,
+      "w": 150,
+      "h": 290,
+      "faceplate": "Demo tank",
+      "label": {
+       "layer": "tags",
+       "size": 16,
+       "pos": "custom",
+       "dx": 164,
+       "dy": 48,
+       "anchor": "start",
+       "bold": true
+      },
+      "attrMap": {
+       "Niveau": "Level"
+      }
+     },
+     {
+      "id": "e47",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Propellerroerwerk",
+      "object": "RW200303",
+      "x": 1259.0,
+      "y": 174,
+      "w": 44,
+      "h": 150,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "custom",
+       "dx": -4,
+       "dy": 14,
+       "anchor": "end"
+      }
+     },
+     {
+      "id": "e48",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200300.Level",
+      "x": 1409.0,
+      "y": 260,
+      "w": 110,
+      "h": 30,
+      "size": 17,
+      "decimals": 1,
+      "bold": true
+     },
+     {
+      "id": "e49",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200300.Temp",
+      "x": 1409.0,
+      "y": 298,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e50",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200300.Volume",
+      "x": 1409.0,
+      "y": 330,
+      "w": 110,
+      "h": 26,
+      "size": 14,
+      "decimals": 0
+     },
+     {
+      "id": "e51",
+      "type": "text",
+      "layer": "val",
+      "x": 1409.0,
+      "y": 384,
+      "text": "Filling",
+      "text_i18n": {
+       "nl": "Vullen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e52",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200300.Fill_State",
+      "x": 1471.0,
+      "y": 368,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e53",
+      "type": "text",
+      "layer": "val",
+      "x": 1409.0,
+      "y": 410,
+      "text": "Emptying",
+      "text_i18n": {
+       "nl": "Legen"
+      },
+      "size": 13,
+      "color": "#46525f"
+     },
+     {
+      "id": "e54",
+      "type": "value",
+      "layer": "val",
+      "tag": "TA200300.Empt_State",
+      "x": 1471.0,
+      "y": 394,
+      "w": 84,
+      "h": 22,
+      "size": 12,
+      "decimals": 1,
+      "map": [
+       {
+        "value": 512,
+        "text": "Idle",
+        "text_i18n": {
+         "nl": "Rust"
+        }
+       },
+       {
+        "value": 1152,
+        "text": "Running",
+        "text_i18n": {
+         "nl": "Loopt"
+        }
+       },
+       {
+        "value": 2048,
+        "text": "Complete",
+        "text_i18n": {
+         "nl": "Klaar"
+        }
+       },
+       {
+        "value": 4224,
+        "text": "Held",
+        "text_i18n": {
+         "nl": "Held"
+        }
+       },
+       {
+        "value": 8192,
+        "text": "Aborted",
+        "text_i18n": {
+         "nl": "Afgebroken"
+        }
+       },
+       {
+        "value": 16384,
+        "text": "Stopped",
+        "text_i18n": {
+         "nl": "Gestopt"
+        }
+       }
+      ],
+      "align": "middle",
+      "unit": ""
+     },
+     {
+      "id": "e55",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Van ander beeld",
+      "x": 40,
+      "y": 62,
+      "w": 190,
+      "h": 36,
+      "label": {
+       "show": false
+      },
+      "action": {
+       "type": "display",
+       "target": "Demo pasteuriser"
+      }
+     },
+     {
+      "id": "e56",
+      "type": "text",
+      "layer": "val",
+      "x": 145.0,
+      "y": 85,
+      "text": "Pasteuriser",
+      "text_i18n": {
+       "nl": "Pasteur"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "middle",
+      "action": {
+       "type": "display",
+       "target": "Demo pasteuriser"
+      }
+     },
+     {
+      "id": "e57",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Centrifugaalpomp",
+      "object": "PU200010",
+      "x": 1434,
+      "y": 664,
+      "w": 48,
+      "h": 50,
+      "faceplate": "TP Motor",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e58",
+      "type": "line",
+      "layer": "pipes",
+      "points": [
+       [
+        1482,
+        676.5
+       ],
+       [
+        1712,
+        676.5
+       ]
+      ],
+      "stroke": "#2b5fa8",
+      "sw": 5,
+      "pipe": true,
+      "flowTag": "PU200010.Draait"
+     },
+     {
+      "id": "e59",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Flowmeter magnetisch",
+      "object": "FT200020",
+      "x": 1528,
+      "y": 659.5,
+      "w": 44,
+      "h": 34,
+      "faceplate": "TP Meting",
+      "label": {
+       "layer": "tags",
+       "size": 12,
+       "pos": "below"
+      }
+     },
+     {
+      "id": "e60",
+      "type": "value",
+      "layer": "val",
+      "tag": "FT200020.PV",
+      "x": 1502,
+      "y": 626.5,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e61",
+      "type": "line",
+      "layer": "back",
+      "points": [
+       [
+        1660,
+        630
+       ],
+       [
+        1660,
+        676.5
+       ]
+      ],
+      "stroke": "#1d2329",
+      "sw": 1.2
+     },
+     {
+      "id": "e62",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Instrument veld",
+      "object": "TT200030",
+      "x": 1638,
+      "y": 608,
+      "w": 44,
+      "h": 44,
+      "faceplate": "TP Meting",
+      "label": {
+       "show": false
+      }
+     },
+     {
+      "id": "e63",
+      "type": "value",
+      "layer": "val",
+      "tag": "TT200030.PV",
+      "x": 1612,
+      "y": 578,
+      "w": 96,
+      "h": 26,
+      "size": 14,
+      "decimals": 1
+     },
+     {
+      "id": "e64",
+      "type": "symbol",
+      "layer": "eq",
+      "symbol": "Tankwagen",
+      "x": 1708,
+      "y": 628,
+      "w": 180,
+      "h": 74,
+      "label": {
+       "show": false
+      },
+      "flip": true
+     },
+     {
+      "id": "e65",
+      "type": "text",
+      "layer": "val",
+      "x": 1798,
+      "y": 722,
+      "text": "Delivery",
+      "text_i18n": {
+       "nl": "Aflevering"
+      },
+      "size": 13,
+      "color": "#1d2329",
+      "anchor": "middle"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "display",
+   "name": "Demo intake trends",
+   "doc": {
+    "title": "Trends intake",
+    "title_i18n": {
+     "nl": "Trends ontvangst"
+    },
+    "area": "Demo",
+    "order": 5,
+    "width": 1920,
+    "height": 856,
+    "background": "#eef0f2",
+    "crossings": "gap",
+    "layers": [
+     {
+      "id": "back",
+      "name": "Background"
+     },
+     {
+      "id": "pipes",
+      "name": "Pipes"
+     },
+     {
+      "id": "eq",
+      "name": "Equipment"
+     },
+     {
+      "id": "val",
+      "name": "Values",
+      "operator": true
+     },
+     {
+      "id": "tags",
+      "name": "Tag names",
+      "name_i18n": {
+       "nl": "Tagnamen"
+      },
+      "operator": true
+     }
+    ],
+    "elements": [
+     {
+      "id": "e1",
+      "type": "time_range",
+      "layer": "val",
+      "x": 16,
+      "y": 12,
+      "w": 900,
+      "h": 44,
+      "span_s": 3600,
+      "presets": "1h,8h,24h,7d"
+     },
+     {
+      "id": "e2",
+      "type": "trend",
+      "layer": "val",
+      "x": 16,
+      "y": 68,
+      "w": 944,
+      "h": 440,
+      "period": true,
+      "tags": [
+       "TA100100.Level",
+       "TA100200.Level",
+       "TA100300.Level"
+      ]
+     },
+     {
+      "id": "e3",
+      "type": "trend",
+      "layer": "val",
+      "x": 976,
+      "y": 68,
+      "w": 928,
+      "h": 440,
+      "period": true,
+      "tags": [
+       "FT100020.PV",
+       "TT100030.PV"
+      ]
+     },
+     {
+      "id": "e4",
+      "type": "alarm_history",
+      "layer": "val",
+      "x": 16,
+      "y": 524,
+      "w": 1888,
+      "h": 282,
+      "size": 13
+     }
+    ]
+   }
+  },
+  {
+   "kind": "display",
+   "name": "Demo pasteuriser trends",
+   "doc": {
+    "title": "Trends pasteuriser",
+    "title_i18n": {
+     "nl": "Trends pasteur"
+    },
+    "area": "Demo",
+    "order": 6,
+    "width": 1920,
+    "height": 856,
+    "background": "#eef0f2",
+    "crossings": "gap",
+    "layers": [
+     {
+      "id": "back",
+      "name": "Background"
+     },
+     {
+      "id": "pipes",
+      "name": "Pipes"
+     },
+     {
+      "id": "eq",
+      "name": "Equipment"
+     },
+     {
+      "id": "val",
+      "name": "Values",
+      "operator": true
+     },
+     {
+      "id": "tags",
+      "name": "Tag names",
+      "name_i18n": {
+       "nl": "Tagnamen"
+      },
+      "operator": true
+     }
+    ],
+    "elements": [
+     {
+      "id": "e1",
+      "type": "time_range",
+      "layer": "val",
+      "x": 16,
+      "y": 12,
+      "w": 900,
+      "h": 44,
+      "span_s": 3600,
+      "presets": "1h,8h,24h,7d"
+     },
+     {
+      "id": "e2",
+      "type": "trend",
+      "layer": "val",
+      "x": 16,
+      "y": 68,
+      "w": 944,
+      "h": 440,
+      "period": true,
+      "tags": [
+       "TT150160.PV",
+       "TIC150160.SP",
+       "TT150150.PV",
+       "TT150170.PV"
+      ]
+     },
+     {
+      "id": "e3",
+      "type": "trend",
+      "layer": "val",
+      "x": 976,
+      "y": 68,
+      "w": 928,
+      "h": 440,
+      "period": true,
+      "tags": [
+       "FT150130.PV",
+       "CV150180.PV",
+       "LT150110.PV",
+       "PV150190.IsOpen"
+      ]
+     },
+     {
+      "id": "e4",
+      "type": "alarm_history",
+      "layer": "val",
+      "x": 16,
+      "y": 524,
+      "w": 1888,
+      "h": 282,
+      "size": 13
+     }
+    ]
+   }
+  },
+  {
+   "kind": "display",
+   "name": "Demo storage trends",
+   "doc": {
+    "title": "Trends storage",
+    "title_i18n": {
+     "nl": "Trends opslag"
+    },
+    "area": "Demo",
+    "order": 7,
+    "width": 1920,
+    "height": 856,
+    "background": "#eef0f2",
+    "crossings": "gap",
+    "layers": [
+     {
+      "id": "back",
+      "name": "Background"
+     },
+     {
+      "id": "pipes",
+      "name": "Pipes"
+     },
+     {
+      "id": "eq",
+      "name": "Equipment"
+     },
+     {
+      "id": "val",
+      "name": "Values",
+      "operator": true
+     },
+     {
+      "id": "tags",
+      "name": "Tag names",
+      "name_i18n": {
+       "nl": "Tagnamen"
+      },
+      "operator": true
+     }
+    ],
+    "elements": [
+     {
+      "id": "e1",
+      "type": "time_range",
+      "layer": "val",
+      "x": 16,
+      "y": 12,
+      "w": 900,
+      "h": 44,
+      "span_s": 3600,
+      "presets": "1h,8h,24h,7d"
+     },
+     {
+      "id": "e2",
+      "type": "trend",
+      "layer": "val",
+      "x": 16,
+      "y": 68,
+      "w": 944,
+      "h": 440,
+      "period": true,
+      "tags": [
+       "TA200100.Level",
+       "TA200200.Level",
+       "TA200300.Level"
+      ]
+     },
+     {
+      "id": "e3",
+      "type": "trend",
+      "layer": "val",
+      "x": 976,
+      "y": 68,
+      "w": 928,
+      "h": 440,
+      "period": true,
+      "tags": [
+       "FT200020.PV",
+       "TT200030.PV"
+      ]
+     },
+     {
+      "id": "e4",
+      "type": "alarm_history",
+      "layer": "val",
+      "x": 16,
+      "y": 524,
+      "w": 1888,
+      "h": 282,
+      "size": 13
+     }
+    ]
+   }
+  },
+  {
+   "kind": "display",
+   "name": "Demo menu",
+   "doc": {
+    "title": "Demo menu",
+    "title_i18n": {
+     "nl": "Demomenu"
+    },
+    "order": 9,
+    "width": 1920,
+    "height": 144,
+    "background": "#eef0f2",
+    "crossings": "gap",
+    "layers": [
+     {
+      "id": "menu",
+      "name": "Menu"
+     }
+    ],
+    "elements": [
+     {
+      "id": "e1",
+      "type": "menu",
+      "layer": "menu",
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 144,
+      "title": "Demo plant",
+      "title_i18n": {
+       "nl": "Demofabriek"
+      },
+      "items": [
+       {
+        "id": "m5",
+        "text": "Plant",
+        "text_i18n": {
+         "nl": "Fabriek"
+        },
+        "icon": "process",
+        "items": [
+         {
+          "id": "m0",
+          "text": "Overview",
+          "text_i18n": {
+           "nl": "Overzicht"
+          },
+          "icon": "home",
+          "target": "Demo overview"
+         },
+         {
+          "id": "m1",
+          "text": "Intake",
+          "text_i18n": {
+           "nl": "Ontvangst"
+          },
+          "items": [
+           {
+            "id": "m1a",
+            "text": "P&ID",
+            "text_i18n": {
+             "nl": "P&ID"
+            },
+            "target": "Demo intake"
+           },
+           {
+            "id": "m1b",
+            "text": "Trends and alarms",
+            "text_i18n": {
+             "nl": "Trends en alarmen"
+            },
+            "icon": "trend",
+            "target": "Demo intake trends"
+           }
+          ]
+         },
+         {
+          "id": "m2",
+          "text": "Pasteuriser",
+          "text_i18n": {
+           "nl": "Pasteur"
+          },
+          "items": [
+           {
+            "id": "m2a",
+            "text": "P&ID",
+            "text_i18n": {
+             "nl": "P&ID"
+            },
+            "target": "Demo pasteuriser"
+           },
+           {
+            "id": "m2b",
+            "text": "Trends and alarms",
+            "text_i18n": {
+             "nl": "Trends en alarmen"
+            },
+            "icon": "trend",
+            "target": "Demo pasteuriser trends"
+           }
+          ]
+         },
+         {
+          "id": "m3",
+          "text": "Storage",
+          "text_i18n": {
+           "nl": "Opslag"
+          },
+          "items": [
+           {
+            "id": "m3a",
+            "text": "P&ID",
+            "text_i18n": {
+             "nl": "P&ID"
+            },
+            "target": "Demo storage"
+           },
+           {
+            "id": "m3b",
+            "text": "Trends and alarms",
+            "text_i18n": {
+             "nl": "Trends en alarmen"
+            },
+            "icon": "trend",
+            "target": "Demo storage trends"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "m6",
+        "text": "Alarms",
+        "text_i18n": {
+         "nl": "Alarmen"
+        },
+        "icon": "alarm",
+        "sep": true,
+        "target": "/alarms"
+       },
+       {
+        "id": "m7",
+        "text": "Trends",
+        "text_i18n": {
+         "nl": "Trends"
+        },
+        "icon": "trend",
+        "target": "/trend"
+       },
+       {
+        "id": "m8",
+        "text": "Engineering",
+        "text_i18n": {
+         "nl": "Engineering"
+        },
+        "icon": "service",
+        "for": "engineer",
+        "target": "/eng"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "kind": "layout",
+   "name": "Demo",
+   "doc": {
+    "title": "Demo plant",
+    "title_i18n": {
+     "nl": "Demofabriek"
+    },
+    "default": true,
+    "width": 1920,
+    "height": 1000,
+    "areas": [
+     {
+      "id": "top",
+      "size": 144,
+      "display": "Demo menu"
+     }
+    ]
+   }
+  }
+ ]
+}

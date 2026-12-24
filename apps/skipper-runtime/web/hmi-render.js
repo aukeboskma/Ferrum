@@ -814,7 +814,7 @@ window.SkipperHMI = (() => {
         shape(Object.assign({}, e, { x: 0, y: 0 }), g, { fill: e.fill, inv: C.line }); break;
       case 'text': {
         const t = shape(e, g, { fill: e.color, inv: C.line });
-        if (e.object && t) t.textContent = fill(L(e, 'text'), { object: e.object, description: L(ctx.objects?.get?.(e.object), 'description') });
+        if (t) t.textContent = e.object ? fill(L(e, 'text'), { object: e.object, description: L(ctx.objects?.get?.(e.object), 'description') }) : L(e, 'text');
         break;
       }
       case 'line': {
@@ -847,7 +847,7 @@ window.SkipperHMI = (() => {
         if (e.box !== false) el('rect', { x: 0, y: 0, width: w, height: h, rx: 2, fill: e.bg || '#f4f5f6', stroke: inAlarm ? prioColor(Math.min(...a.map(x => x.priority || 999))) : (e.border || '#9aa3ad'), 'stroke-width': inAlarm ? 2.5 : 1 }, g);
         // Optional value → text list ("0=Idle", "1=Running"), with colour.
         const mapped = smp && smp.v !== null && smp.v !== undefined ? (e.map || []).find(m => same(m.value, smp.v)) : null;
-        const vtext = ctx.editor ? (e.sample ?? '12,3') : (mapped ? mapped.text : smp ? fmtValue(smp.v, e) : '–');
+        const vtext = ctx.editor ? (e.sample ?? '12,3') : (mapped ? L(mapped, 'text') : smp ? fmtValue(smp.v, e) : '–');
         const unit = e.unit ?? info?.unit ?? '';
         const txt = fill(e.format || '{value} {unit}', { value: vtext, unit, label: L(e, 'text'), tag, object: obj }).trim();
         const anchor = e.align || 'end';

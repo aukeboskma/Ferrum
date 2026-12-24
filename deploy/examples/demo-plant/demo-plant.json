@@ -1,0 +1,1141 @@
+{
+ "devices": [
+  {
+   "name": "PLC1",
+   "kind": "s7",
+   "address": "127.0.0.1:10103",
+   "rack": 0,
+   "slot": 2,
+   "scan_groups": {
+    "default": 1000,
+    "fast": 500
+   }
+  },
+  {
+   "name": "PLC2",
+   "kind": "s7",
+   "address": "127.0.0.1:10104",
+   "rack": 0,
+   "slot": 2,
+   "scan_groups": {
+    "default": 1000,
+    "fast": 500
+   }
+  }
+ ],
+ "templates": [
+  {
+   "name": "TP_Tank",
+   "level": "unit",
+   "parameters": [
+    "db"
+   ],
+   "attributes": [
+    {
+     "name": "Counter",
+     "data_type": "D_INT",
+     "io": "DB{db}.DBD0",
+     "historize": true,
+     "scan_group": "fast",
+     "description": "Counts every half second"
+    },
+    {
+     "name": "Level",
+     "data_type": "REAL",
+     "io": "DB{db}.DBD4",
+     "unit": "%",
+     "historize": true,
+     "role": "analog",
+     "alarms": [
+      {
+       "name": "HI",
+       "condition": {
+        "op": "above",
+        "limit": 90
+       },
+       "priority": 2,
+       "deadband": 1,
+       "message": "Level high: {value} %"
+      }
+     ]
+    },
+    {
+     "name": "Temp",
+     "data_type": "REAL",
+     "io": "DB{db}.DBD8",
+     "unit": "°C",
+     "historize": true,
+     "role": "analog"
+    },
+    {
+     "name": "Volume",
+     "data_type": "REAL",
+     "io": "DB{db}.DBD12",
+     "unit": "l"
+    },
+    {
+     "name": "Fill_State",
+     "data_type": "INT",
+     "io": "DB{db}.DBW16",
+     "historize": true
+    },
+    {
+     "name": "Fill_C",
+     "data_type": "D_INT",
+     "io": "DB{db}.DBD18",
+     "access": "read_write"
+    },
+    {
+     "name": "Empt_State",
+     "data_type": "INT",
+     "io": "DB{db}.DBW22",
+     "historize": true
+    },
+    {
+     "name": "Empt_C",
+     "data_type": "D_INT",
+     "io": "DB{db}.DBD24",
+     "access": "read_write"
+    }
+   ]
+  },
+  {
+   "name": "Demo_Valve",
+   "level": "control_module",
+   "parameters": [
+    "db",
+    "base"
+   ],
+   "description": "Valve of the demo plant",
+   "attributes": [
+    {
+     "name": "IsOpen",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.0",
+     "scan_group": "fast",
+     "historize": true
+    },
+    {
+     "name": "IsDicht",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.1",
+     "scan_group": "fast",
+     "historize": true
+    },
+    {
+     "name": "Open",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.2",
+     "scan_group": "fast",
+     "historize": true
+    },
+    {
+     "name": "Storing",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.3",
+     "scan_group": "fast",
+     "historize": true,
+     "alarms": [
+      {
+       "name": "FAULT",
+       "condition": {
+        "op": "equals",
+        "value": true
+       },
+       "priority": 600,
+       "message": "Valve fault",
+       "message_i18n": {
+        "nl": "Klepstoring"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Hand",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.4",
+     "scan_group": "fast",
+     "historize": true
+    },
+    {
+     "name": "Simulatie",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.5",
+     "scan_group": "fast"
+    },
+    {
+     "name": "Onderdrukt",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.6",
+     "scan_group": "fast"
+    },
+    {
+     "name": "UnAck_Fault",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.7",
+     "scan_group": "fast"
+    },
+    {
+     "name": "Main_Fault",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+1}.0",
+     "scan_group": "fast"
+    },
+    {
+     "name": "ManMode",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+2}.0",
+     "scan_group": "fast",
+     "access": "read_write",
+     "operate": {
+      "function": "mode.manual",
+      "confirm": "confirm",
+      "status": "Hand"
+     }
+    },
+    {
+     "name": "ManMain1",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+2}.1",
+     "scan_group": "fast",
+     "access": "read_write",
+     "operate": {
+      "function": "valve.operate",
+      "confirm": "none",
+      "status": "Open"
+     }
+    },
+    {
+     "name": "AlarmReset",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+2}.2",
+     "scan_group": "fast",
+     "access": "read_write",
+     "operate": {
+      "function": "fault.reset",
+      "confirm": "none",
+      "status": "Storing"
+     }
+    },
+    {
+     "name": "AlarmSupressMode",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+2}.3",
+     "scan_group": "fast",
+     "access": "read_write",
+     "operate": {
+      "function": "mode.service",
+      "confirm": "confirm",
+      "status": "Onderdrukt"
+     }
+    },
+    {
+     "name": "SimMode",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+2}.4",
+     "scan_group": "fast",
+     "access": "read_write",
+     "operate": {
+      "function": "mode.service",
+      "confirm": "confirm",
+      "status": "Simulatie"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Demo_Motor",
+   "level": "control_module",
+   "parameters": [
+    "db",
+    "base"
+   ],
+   "description": "Pump or agitator of the demo plant",
+   "attributes": [
+    {
+     "name": "Draait",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.0",
+     "scan_group": "fast",
+     "historize": true
+    },
+    {
+     "name": "Fwd_FB",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.1",
+     "scan_group": "fast",
+     "historize": true
+    },
+    {
+     "name": "Storing",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.3",
+     "scan_group": "fast",
+     "historize": true,
+     "alarms": [
+      {
+       "name": "FAULT",
+       "condition": {
+        "op": "equals",
+        "value": true
+       },
+       "priority": 300,
+       "message": "Motor fault",
+       "message_i18n": {
+        "nl": "Motorstoring"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Hand",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.4",
+     "scan_group": "fast",
+     "historize": true
+    },
+    {
+     "name": "Simulatie",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.5",
+     "scan_group": "fast"
+    },
+    {
+     "name": "Onderdrukt",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.6",
+     "scan_group": "fast"
+    },
+    {
+     "name": "UnAck_Fault",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base}.7",
+     "scan_group": "fast"
+    },
+    {
+     "name": "Fwd_Fault",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+1}.0",
+     "scan_group": "fast"
+    },
+    {
+     "name": "ManMode",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+2}.0",
+     "scan_group": "fast",
+     "access": "read_write",
+     "operate": {
+      "function": "mode.manual",
+      "confirm": "confirm",
+      "status": "Hand"
+     }
+    },
+    {
+     "name": "ManRun",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+2}.1",
+     "scan_group": "fast",
+     "access": "read_write",
+     "operate": {
+      "function": "motor.operate",
+      "confirm": "none",
+      "status": "Draait"
+     }
+    },
+    {
+     "name": "AlarmReset",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+2}.2",
+     "scan_group": "fast",
+     "access": "read_write",
+     "operate": {
+      "function": "fault.reset",
+      "confirm": "none",
+      "status": "Storing"
+     }
+    },
+    {
+     "name": "AlarmSupressMode",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+2}.3",
+     "scan_group": "fast",
+     "access": "read_write",
+     "operate": {
+      "function": "mode.service",
+      "confirm": "confirm",
+      "status": "Onderdrukt"
+     }
+    },
+    {
+     "name": "SimMode",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+2}.4",
+     "scan_group": "fast",
+     "access": "read_write",
+     "operate": {
+      "function": "mode.service",
+      "confirm": "confirm",
+      "status": "Simulatie"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Demo_Measurement",
+   "level": "control_module",
+   "parameters": [
+    "db",
+    "base"
+   ],
+   "description": "Measurement of the demo plant",
+   "attributes": [
+    {
+     "name": "PV",
+     "data_type": "REAL",
+     "io": "DB{db}.DBD{base}",
+     "role": "analog",
+     "historize": true,
+     "log_deadband": 0.05
+    },
+    {
+     "name": "Storing",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+4}.0",
+     "scan_group": "fast"
+    }
+   ]
+  },
+  {
+   "name": "Demo_Controller",
+   "level": "control_module",
+   "parameters": [
+    "db",
+    "base"
+   ],
+   "description": "PID controller of the demo plant",
+   "attributes": [
+    {
+     "name": "SP",
+     "data_type": "REAL",
+     "io": "DB{db}.DBD{base}",
+     "role": "analog",
+     "historize": true,
+     "unit": "°C",
+     "access": "read_write",
+     "operate": {
+      "function": "value.write",
+      "confirm": "confirm"
+     }
+    },
+    {
+     "name": "PV",
+     "data_type": "REAL",
+     "io": "DB{db}.DBD{base+4}",
+     "role": "analog",
+     "historize": true,
+     "unit": "°C",
+     "log_deadband": 0.05
+    },
+    {
+     "name": "CV",
+     "data_type": "REAL",
+     "io": "DB{db}.DBD{base+8}",
+     "role": "analog",
+     "historize": true,
+     "unit": "%",
+     "log_deadband": 0.2
+    },
+    {
+     "name": "Actief",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX{base+12}.0",
+     "scan_group": "fast",
+     "historize": true
+    }
+   ]
+  },
+  {
+   "name": "Demo_Line",
+   "level": "unit",
+   "parameters": [
+    "db"
+   ],
+   "description": "Pasteuriser of the demo plant",
+   "attributes": [
+    {
+     "name": "Prod_State",
+     "data_type": "INT",
+     "io": "DB{db}.DBW0",
+     "historize": true,
+     "description": "State of the production phase"
+    },
+    {
+     "name": "Prod_C",
+     "data_type": "D_INT",
+     "io": "DB{db}.DBD2",
+     "access": "read_write",
+     "description": "Command to the production phase"
+    },
+    {
+     "name": "Prod_StepNo",
+     "data_type": "INT",
+     "io": "DB{db}.DBW6"
+    },
+    {
+     "name": "AnyPhaseRunning",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX8.0"
+    },
+    {
+     "name": "AnyPhaseHeld",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX8.1",
+     "historize": true
+    },
+    {
+     "name": "Diverted",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX8.2",
+     "historize": true,
+     "alarms": [
+      {
+       "name": "FAULT",
+       "condition": {
+        "op": "equals",
+        "value": true
+       },
+       "priority": 200,
+       "message": "Temperature too low: product goes back to the balance tank",
+       "message_i18n": {
+        "nl": "Temperatuur te laag: product gaat terug naar de voorloopbak"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Total",
+     "data_type": "REAL",
+     "io": "DB{db}.DBD10",
+     "unit": "m³",
+     "historize": true,
+     "log_deadband": 0.1,
+     "role": "analog"
+    }
+   ]
+  }
+ ],
+ "instances": [
+  {
+   "name": "TA100100",
+   "template": "TP_Tank",
+   "device": "PLC1",
+   "parameters": {
+    "db": "101"
+   }
+  },
+  {
+   "name": "TA100200",
+   "template": "TP_Tank",
+   "device": "PLC1",
+   "parameters": {
+    "db": "102"
+   }
+  },
+  {
+   "name": "TA100300",
+   "template": "TP_Tank",
+   "device": "PLC1",
+   "parameters": {
+    "db": "103"
+   }
+  },
+  {
+   "name": "TA200100",
+   "template": "TP_Tank",
+   "device": "PLC2",
+   "parameters": {
+    "db": "201"
+   }
+  },
+  {
+   "name": "TA200200",
+   "template": "TP_Tank",
+   "device": "PLC2",
+   "parameters": {
+    "db": "202"
+   }
+  },
+  {
+   "name": "TA200300",
+   "template": "TP_Tank",
+   "device": "PLC2",
+   "parameters": {
+    "db": "203"
+   }
+  },
+  {
+   "name": "PV100101",
+   "template": "Demo_Valve",
+   "device": "PLC1",
+   "description": "Inlet TA100100",
+   "description_i18n": {
+    "nl": "Inlaat TA100100"
+   },
+   "parameters": {
+    "db": "110",
+    "base": "0"
+   },
+   "parent": "TA100100"
+  },
+  {
+   "name": "PV100102",
+   "template": "Demo_Valve",
+   "device": "PLC1",
+   "description": "Outlet TA100100",
+   "description_i18n": {
+    "nl": "Uitlaat TA100100"
+   },
+   "parameters": {
+    "db": "110",
+    "base": "4"
+   },
+   "parent": "TA100100"
+  },
+  {
+   "name": "RW100103",
+   "template": "Demo_Motor",
+   "device": "PLC1",
+   "description": "Agitator TA100100",
+   "description_i18n": {
+    "nl": "Roerwerk TA100100"
+   },
+   "parameters": {
+    "db": "111",
+    "base": "0"
+   },
+   "parent": "TA100100"
+  },
+  {
+   "name": "PV100201",
+   "template": "Demo_Valve",
+   "device": "PLC1",
+   "description": "Inlet TA100200",
+   "description_i18n": {
+    "nl": "Inlaat TA100200"
+   },
+   "parameters": {
+    "db": "110",
+    "base": "8"
+   },
+   "parent": "TA100200"
+  },
+  {
+   "name": "PV100202",
+   "template": "Demo_Valve",
+   "device": "PLC1",
+   "description": "Outlet TA100200",
+   "description_i18n": {
+    "nl": "Uitlaat TA100200"
+   },
+   "parameters": {
+    "db": "110",
+    "base": "12"
+   },
+   "parent": "TA100200"
+  },
+  {
+   "name": "RW100203",
+   "template": "Demo_Motor",
+   "device": "PLC1",
+   "description": "Agitator TA100200",
+   "description_i18n": {
+    "nl": "Roerwerk TA100200"
+   },
+   "parameters": {
+    "db": "111",
+    "base": "4"
+   },
+   "parent": "TA100200"
+  },
+  {
+   "name": "PV100301",
+   "template": "Demo_Valve",
+   "device": "PLC1",
+   "description": "Inlet TA100300",
+   "description_i18n": {
+    "nl": "Inlaat TA100300"
+   },
+   "parameters": {
+    "db": "110",
+    "base": "16"
+   },
+   "parent": "TA100300"
+  },
+  {
+   "name": "PV100302",
+   "template": "Demo_Valve",
+   "device": "PLC1",
+   "description": "Outlet TA100300",
+   "description_i18n": {
+    "nl": "Uitlaat TA100300"
+   },
+   "parameters": {
+    "db": "110",
+    "base": "20"
+   },
+   "parent": "TA100300"
+  },
+  {
+   "name": "RW100303",
+   "template": "Demo_Motor",
+   "device": "PLC1",
+   "description": "Agitator TA100300",
+   "description_i18n": {
+    "nl": "Roerwerk TA100300"
+   },
+   "parameters": {
+    "db": "111",
+    "base": "8"
+   },
+   "parent": "TA100300"
+  },
+  {
+   "name": "PU100010",
+   "template": "Demo_Motor",
+   "device": "PLC1",
+   "description": "Intake pump",
+   "description_i18n": {
+    "nl": "Ontvangstpomp"
+   },
+   "parameters": {
+    "db": "111",
+    "base": "12"
+   }
+  },
+  {
+   "name": "FT100020",
+   "template": "Demo_Measurement",
+   "device": "PLC1",
+   "description": "Intake flow",
+   "description_i18n": {
+    "nl": "Debiet ontvangst"
+   },
+   "parameters": {
+    "db": "112",
+    "base": "0"
+   },
+   "overrides": {
+    "PV": {
+     "unit": "m³/h"
+    }
+   }
+  },
+  {
+   "name": "TT100030",
+   "template": "Demo_Measurement",
+   "device": "PLC1",
+   "description": "Intake temperature",
+   "description_i18n": {
+    "nl": "Temperatuur ontvangst"
+   },
+   "parameters": {
+    "db": "112",
+    "base": "6"
+   },
+   "overrides": {
+    "PV": {
+     "unit": "°C"
+    }
+   }
+  },
+  {
+   "name": "PU100050",
+   "template": "Demo_Motor",
+   "device": "PLC1",
+   "description": "Pump to the pasteuriser",
+   "description_i18n": {
+    "nl": "Pomp naar de pasteur"
+   },
+   "parameters": {
+    "db": "111",
+    "base": "16"
+   }
+  },
+  {
+   "name": "WW150100",
+   "template": "Demo_Line",
+   "device": "PLC1",
+   "description": "Pasteuriser",
+   "description_i18n": {
+    "nl": "Pasteur"
+   },
+   "parameters": {
+    "db": "114"
+   }
+  },
+  {
+   "name": "LT150110",
+   "template": "Demo_Measurement",
+   "device": "PLC1",
+   "description": "Level balance tank",
+   "description_i18n": {
+    "nl": "Niveau voorloopbak"
+   },
+   "parameters": {
+    "db": "112",
+    "base": "12"
+   },
+   "parent": "WW150100",
+   "overrides": {
+    "PV": {
+     "unit": "%"
+    }
+   }
+  },
+  {
+   "name": "PU150120",
+   "template": "Demo_Motor",
+   "device": "PLC1",
+   "description": "Product pump",
+   "description_i18n": {
+    "nl": "Productpomp"
+   },
+   "parameters": {
+    "db": "111",
+    "base": "20"
+   },
+   "parent": "WW150100"
+  },
+  {
+   "name": "FT150130",
+   "template": "Demo_Measurement",
+   "device": "PLC1",
+   "description": "Product flow",
+   "description_i18n": {
+    "nl": "Productdebiet"
+   },
+   "parameters": {
+    "db": "112",
+    "base": "18"
+   },
+   "parent": "WW150100",
+   "overrides": {
+    "PV": {
+     "unit": "m³/h"
+    }
+   }
+  },
+  {
+   "name": "TT150150",
+   "template": "Demo_Measurement",
+   "device": "PLC1",
+   "description": "Temperature after regeneration",
+   "description_i18n": {
+    "nl": "Temperatuur na regeneratie"
+   },
+   "parameters": {
+    "db": "112",
+    "base": "24"
+   },
+   "parent": "WW150100",
+   "overrides": {
+    "PV": {
+     "unit": "°C"
+    }
+   }
+  },
+  {
+   "name": "TT150160",
+   "template": "Demo_Measurement",
+   "device": "PLC1",
+   "description": "Pasteurising temperature",
+   "description_i18n": {
+    "nl": "Pasteurisatietemperatuur"
+   },
+   "parameters": {
+    "db": "112",
+    "base": "30"
+   },
+   "parent": "WW150100",
+   "overrides": {
+    "PV": {
+     "unit": "°C"
+    }
+   }
+  },
+  {
+   "name": "TIC150160",
+   "template": "Demo_Controller",
+   "device": "PLC1",
+   "description": "Pasteurising temperature control",
+   "description_i18n": {
+    "nl": "Regeling pasteurisatietemperatuur"
+   },
+   "parameters": {
+    "db": "113",
+    "base": "0"
+   },
+   "parent": "WW150100"
+  },
+  {
+   "name": "TT150170",
+   "template": "Demo_Measurement",
+   "device": "PLC1",
+   "description": "Outlet temperature",
+   "description_i18n": {
+    "nl": "Uitlaattemperatuur"
+   },
+   "parameters": {
+    "db": "112",
+    "base": "36"
+   },
+   "parent": "WW150100",
+   "overrides": {
+    "PV": {
+     "unit": "°C"
+    }
+   }
+  },
+  {
+   "name": "CV150180",
+   "template": "Demo_Measurement",
+   "device": "PLC1",
+   "description": "Steam valve position",
+   "description_i18n": {
+    "nl": "Stand stoomklep"
+   },
+   "parameters": {
+    "db": "112",
+    "base": "42"
+   },
+   "parent": "WW150100",
+   "overrides": {
+    "PV": {
+     "unit": "%"
+    }
+   }
+  },
+  {
+   "name": "PV150190",
+   "template": "Demo_Valve",
+   "device": "PLC1",
+   "description": "Diversion valve (open = to storage)",
+   "description_i18n": {
+    "nl": "Omloopklep (open = naar opslag)"
+   },
+   "parameters": {
+    "db": "110",
+    "base": "24"
+   },
+   "parent": "WW150100"
+  },
+  {
+   "name": "PU150200",
+   "template": "Demo_Motor",
+   "device": "PLC1",
+   "description": "Hot water pump",
+   "description_i18n": {
+    "nl": "Heetwaterpomp"
+   },
+   "parameters": {
+    "db": "111",
+    "base": "24"
+   },
+   "parent": "WW150100"
+  },
+  {
+   "name": "PT150210",
+   "template": "Demo_Measurement",
+   "device": "PLC1",
+   "description": "Product pressure",
+   "description_i18n": {
+    "nl": "Productdruk"
+   },
+   "parameters": {
+    "db": "112",
+    "base": "48"
+   },
+   "parent": "WW150100",
+   "overrides": {
+    "PV": {
+     "unit": "bar"
+    }
+   }
+  },
+  {
+   "name": "PV200101",
+   "template": "Demo_Valve",
+   "device": "PLC2",
+   "description": "Inlet TA200100",
+   "description_i18n": {
+    "nl": "Inlaat TA200100"
+   },
+   "parameters": {
+    "db": "210",
+    "base": "0"
+   },
+   "parent": "TA200100"
+  },
+  {
+   "name": "PV200102",
+   "template": "Demo_Valve",
+   "device": "PLC2",
+   "description": "Outlet TA200100",
+   "description_i18n": {
+    "nl": "Uitlaat TA200100"
+   },
+   "parameters": {
+    "db": "210",
+    "base": "4"
+   },
+   "parent": "TA200100"
+  },
+  {
+   "name": "RW200103",
+   "template": "Demo_Motor",
+   "device": "PLC2",
+   "description": "Agitator TA200100",
+   "description_i18n": {
+    "nl": "Roerwerk TA200100"
+   },
+   "parameters": {
+    "db": "211",
+    "base": "0"
+   },
+   "parent": "TA200100"
+  },
+  {
+   "name": "PV200201",
+   "template": "Demo_Valve",
+   "device": "PLC2",
+   "description": "Inlet TA200200",
+   "description_i18n": {
+    "nl": "Inlaat TA200200"
+   },
+   "parameters": {
+    "db": "210",
+    "base": "8"
+   },
+   "parent": "TA200200"
+  },
+  {
+   "name": "PV200202",
+   "template": "Demo_Valve",
+   "device": "PLC2",
+   "description": "Outlet TA200200",
+   "description_i18n": {
+    "nl": "Uitlaat TA200200"
+   },
+   "parameters": {
+    "db": "210",
+    "base": "12"
+   },
+   "parent": "TA200200"
+  },
+  {
+   "name": "RW200203",
+   "template": "Demo_Motor",
+   "device": "PLC2",
+   "description": "Agitator TA200200",
+   "description_i18n": {
+    "nl": "Roerwerk TA200200"
+   },
+   "parameters": {
+    "db": "211",
+    "base": "4"
+   },
+   "parent": "TA200200"
+  },
+  {
+   "name": "PV200301",
+   "template": "Demo_Valve",
+   "device": "PLC2",
+   "description": "Inlet TA200300",
+   "description_i18n": {
+    "nl": "Inlaat TA200300"
+   },
+   "parameters": {
+    "db": "210",
+    "base": "16"
+   },
+   "parent": "TA200300"
+  },
+  {
+   "name": "PV200302",
+   "template": "Demo_Valve",
+   "device": "PLC2",
+   "description": "Outlet TA200300",
+   "description_i18n": {
+    "nl": "Uitlaat TA200300"
+   },
+   "parameters": {
+    "db": "210",
+    "base": "20"
+   },
+   "parent": "TA200300"
+  },
+  {
+   "name": "RW200303",
+   "template": "Demo_Motor",
+   "device": "PLC2",
+   "description": "Agitator TA200300",
+   "description_i18n": {
+    "nl": "Roerwerk TA200300"
+   },
+   "parameters": {
+    "db": "211",
+    "base": "8"
+   },
+   "parent": "TA200300"
+  },
+  {
+   "name": "PU200010",
+   "template": "Demo_Motor",
+   "device": "PLC2",
+   "description": "Delivery pump",
+   "description_i18n": {
+    "nl": "Afleverpomp"
+   },
+   "parameters": {
+    "db": "211",
+    "base": "12"
+   }
+  },
+  {
+   "name": "FT200020",
+   "template": "Demo_Measurement",
+   "device": "PLC2",
+   "description": "Delivery flow",
+   "description_i18n": {
+    "nl": "Debiet aflevering"
+   },
+   "parameters": {
+    "db": "212",
+    "base": "0"
+   },
+   "overrides": {
+    "PV": {
+     "unit": "m³/h"
+    }
+   }
+  },
+  {
+   "name": "TT200030",
+   "template": "Demo_Measurement",
+   "device": "PLC2",
+   "description": "Delivery temperature",
+   "description_i18n": {
+    "nl": "Temperatuur aflevering"
+   },
+   "parameters": {
+    "db": "212",
+    "base": "6"
+   },
+   "overrides": {
+    "PV": {
+     "unit": "°C"
+    }
+   }
+  }
+ ]
+}

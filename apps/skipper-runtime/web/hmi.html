@@ -420,7 +420,8 @@ async function start() {
     await Promise.all([loadStepTexts(), SkipperOperate.init()]);
     docs = await SkipperLayout.load(docs);
     renderList();
-    const want = q.get('d') || docs.find(d => d.kind === 'display' && d.released)?.name;
+    const shown = docs.filter(d => d.kind === 'display' && d.released);
+    const want = q.get('d') || (shown.find(d => d.home) || shown[0])?.name;
     if (want) await open(want, preview || undefined);
     connect();
   } catch (e) { $('#meta').textContent = T('common.error', { msg: e.message }); $('#empty').textContent = e.message; }
