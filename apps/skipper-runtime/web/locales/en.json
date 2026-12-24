@@ -242,6 +242,43 @@
     "pens_all": "Show tags of other units too",
     "making": "Making the PDF…"
   },
+  "calc": {
+    "title": "Calculated values",
+    "intro": "Tags that Skipper calculates with a formula and stores. A new one has results from its deploy on; here you can calculate it over the past as well.",
+    "none": "No values are calculated yet. Make a formula in the trend tool, keep it as a tag and deploy.",
+    "count": "{n} calculated tags",
+    "col": {
+      "tag": "Tag",
+      "formula": "Formula",
+      "every": "Every",
+      "since": "Results since",
+      "past": "Over the past"
+    },
+    "seconds": "{s} s",
+    "fill": "Calculate the past…",
+    "fill_title": "Calculate {tag} over the past",
+    "fill_help": "Skipper calculates everything from this moment up to now with the present formula. New results go on in the meantime. Measured values are never replaced.",
+    "from": "From",
+    "week": "A week",
+    "month": "A month",
+    "year": "A year",
+    "go": "Calculate",
+    "with": "First do the same for the calculated tags in the formula that do not go back that far: {tags}",
+    "again": "There are results of this formula since {time}. They are calculated again from the chosen moment.",
+    "waiting": "waiting for its turn",
+    "at": "at {time}",
+    "stopping": "stopping…",
+    "stop": "Stop",
+    "stop_confirm": "Stop calculating? The results so far are kept.",
+    "done": "Done, from {time}",
+    "stopped": "Stopped at {time}",
+    "not_begun": "Stopped before it began",
+    "problem": {
+      "changed": "Not done: the formula was changed by a deploy",
+      "no_values": "Not done: no values are stored of the tags in the formula",
+      "too_many": "Not done: too many stored values in the period of the formula"
+    }
+  },
   "common": {
     "cancel": "Cancel",
     "close": "Close",
@@ -3551,6 +3588,7 @@
       "other": "{count} changes"
     },
     "calc": {
+      "all": "All calculated values, also to fill in the past",
       "button": "Formula…",
       "tip": "A line that is calculated from other tags",
       "title": "Formula",

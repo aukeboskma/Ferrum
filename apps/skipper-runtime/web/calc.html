@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper · Calculated values</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --good:#1f7a3d; --warn:#9a6700; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --good:#4cc27a; --warn:#e3b341; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  main { padding:16px; display:grid; gap:16px; grid-template-columns:minmax(0, 1fr); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); }
+  section h3 { font-size:13px; margin:0; padding:10px 12px 4px; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:12px; }
+  .bar label { display:flex; gap:6px; align-items:center; }
+  .scroll { overflow:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  td.wrap { white-space:normal; min-width:200px; }
+  input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:5px 12px; cursor:pointer; font:inherit; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .muted { color:var(--muted); } .err { color:var(--bad); } .ok { color:var(--good); } .warn { color:var(--warn); }
+  .pad { padding:10px 12px; margin:0; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  tr.moved td { background:color-mix(in srgb, var(--accent) 12%, transparent); }
+  .pill { font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:99px; padding:1px 8px; }
+  td.f { white-space:normal; min-width:220px; font:13px ui-monospace, monospace; }
+  progress { width:140px; vertical-align:middle; accent-color:var(--accent); }
+  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; width:min(560px, 95vw); padding:16px; }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+  dialog p { margin:8px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="calc.title">Calculated values</h1>
+  <span class="spacer"></span>
+  <a href="/ide" data-i18n="nav.engineering">Engineering</a>
+  <a href="/nodes" data-i18n="nodes.nodes">Servers</a>
+  <a href="/trend" data-i18n="nav.trend">Trend</a>
+  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
+  <span id="lang"></span>
+</header>
+<main>
+  <p class="muted" style="margin:0" data-i18n="calc.intro"></p>
+  <p class="err" style="margin:0" id="err" role="alert" hidden></p>
+  <section>
+    <div class="bar"><input id="search" type="search" data-i18n-ph="calc.col.tag" placeholder="Search…"><span class="muted" id="count"></span></div>
+    <div class="scroll" id="tags"></div>
+  </section>
+</main>
+<dialog id="dlg">
+  <form method="dialog">
+    <strong id="dlg-title"></strong>
+    <p class="muted" data-i18n="calc.fill_help"></p>
+    <div class="row"><label><span data-i18n="calc.from">From</span> <input type="datetime-local" id="from" required></label>
+      <button class="btn sec" type="button" data-days="7" data-i18n="calc.week"></button>
+      <button class="btn sec" type="button" data-days="31" data-i18n="calc.month"></button>
+      <button class="btn sec" type="button" data-days="365" data-i18n="calc.year"></button></div>
+    <p class="warn" id="replaces" hidden></p>
+    <p id="with" hidden><label><input type="checkbox" id="inputs" checked> <span id="with-text"></span></label></p>
+    <p class="err" id="dlg-err" role="alert"></p>
+    <div class="row" style="justify-content:flex-end"><button class="btn sec" value="cancel" data-i18n="common.cancel">Cancel</button><button class="btn" type="button" id="go" data-i18n="calc.go"></button></div>
+  </form>
+</dialog>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/alarms.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+  const text = await r.text();
+  if (!r.ok) { let j = null; try { j = JSON.parse(text); } catch { /* plain text */ } throw new Error(j?.errors?.join('\n') || text || r.status); }
+  return text ? JSON.parse(text) : null;
+}
+let D = null, tag = null;
+const open = f => f && (f.state === 'waiting' || f.state === 'running');
+
+function status(f) {
+  if (!f) return '';
+  if (f.state === 'running') {
+    const part = Math.max(0, Math.min(1, (f.at - f.begun) / Math.max(1, D.now - f.begun)));
+    return `<progress max="1" value="${part}"></progress> ${Math.floor(part * 100)}% <span class="muted">${esc(f.stop ? T('calc.stopping') : T('calc.at', { time: I18n.dateTime(f.at) }))}</span>`;
+  }
+  if (f.state === 'waiting') return `<span class="muted">${esc(T(f.stop ? 'calc.stopping' : 'calc.waiting'))}</span>`;
+  const who = `<span class="muted">${esc(`${f.by}, ${I18n.dateTime(f.ended)}`)}</span>`;
+  if (f.state === 'done') return `<span class="ok">${esc(T('calc.done', { time: I18n.dateTime(f.begun) }))}</span> ${who}`;
+  if (f.state === 'stopped') return `<span class="warn">${esc(f.at ? T('calc.stopped', { time: I18n.dateTime(f.at) }) : T('calc.not_begun'))}</span> ${who}`;
+  return `<span class="err">${esc(T('calc.problem.' + f.problem))}</span> ${who}`;
+}
+function render() {
+  const q = $('#search').value.trim().toLowerCase();
+  const list = D.tags.filter(t => !q || t.tag.toLowerCase().includes(q) || t.formula.toLowerCase().includes(q));
+  $('#count').textContent = T('calc.count', { n: I18n.num(D.tags.length) });
+  $('#tags').innerHTML = !D.tags.length ? `<p class="pad muted">${esc(T('calc.none'))}</p>` : `<table><thead><tr>${['tag', 'formula', 'every', 'since', 'past', ''].map(h => `<th>${esc(h ? T('calc.col.' + h) : '')}</th>`).join('')}</tr></thead><tbody>${list.map(t => `<tr>
+    <td><a href="/trend?tag=${encodeURIComponent(t.tag)}" style="color:var(--accent)">${esc(t.tag)}</a></td><td class="f">${esc(t.formula)}</td><td>${esc(T('calc.seconds', { s: I18n.num(t.every_s) }))}</td>
+    <td>${esc(I18n.dateTime(t.since))}</td><td>${status(t.fill)}</td>
+    <td>${open(t.fill) ? `<button class="btn sec" data-stop="${t.fill.id}"${t.fill.stop ? ' disabled' : ''}>${esc(T('calc.stop'))}</button>` : `<button class="btn sec" data-fill="${esc(t.tag)}">${esc(T('calc.fill'))}</button>`}</td></tr>`).join('')}</tbody></table>`;
+}
+async function load() { D = await api('/api/calc'); $('#err').hidden = true; render(); }
+const fail = e => { $('#err').hidden = false; $('#err').textContent = e.message; };
+
+const local = ms => { const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+/** Calculated tags in the formula without results from that moment on, theirs included. */
+function lacking(name, from, out = new Set()) {
+  for (const u of D.tags.find(t => t.tag === name)?.uses ?? []) {
+    if (D.tags.find(t => t.tag === u).since > from && !out.has(u)) { out.add(u); lacking(u, from, out); }
+  }
+  return out;
+}
+function explain() {
+  const from = new Date($('#from').value).getTime(); $('#dlg-err').textContent = '';
+  const t = D.tags.find(x => x.tag === tag), need = Number.isNaN(from) ? [] : [...lacking(tag, from)];
+  $('#with').hidden = !need.length; $('#with-text').textContent = T('calc.with', { tags: need.join(', ') });
+  $('#replaces').hidden = !(from > t.since); $('#replaces').textContent = T('calc.again', { time: I18n.dateTime(t.since) });
+}
+$('#from').oninput = explain;
+$('#dlg').onclick = e => { const d = e.target.dataset.days; if (d) { $('#from').value = local(Date.now() - d * 864e5); explain(); } };
+$('#go').onclick = async () => {
+  const from = new Date($('#from').value);
+  if (Number.isNaN(from.getTime())) { $('#from').reportValidity(); return; }
+  $('#go').disabled = true;
+  try { await api('/api/calc/fill', { tag, from: from.toISOString(), inputs: !$('#with').hidden && $('#inputs').checked }); $('#dlg').close(); await load(); }
+  catch (e) { $('#dlg-err').textContent = e.message; } finally { $('#go').disabled = false; }
+};
+$('#tags').onclick = async e => {
+  if (e.target.dataset.fill) {
+    tag = e.target.dataset.fill; $('#dlg-title').textContent = T('calc.fill_title', { tag }); $('#inputs').checked = true;
+    $('#from').max = local(Date.now()); $('#from').value = local(Date.now() - 31 * 864e5); $('#dlg').showModal(); explain();
+  }
+  if (e.target.dataset.stop && confirm(T('calc.stop_confirm'))) {
+    try { await api(`/api/calc/fill/${e.target.dataset.stop}/stop`, {}); await load(); } catch (x) { fail(x); }
+  }
+};
+$('#search').oninput = () => D && render();
+(async () => {
+  await I18n.init(); $('#lang').appendChild(I18n.picker());
+  const refresh = async () => {
+    try { await load(); } catch (e) { fail(e); }
+    setTimeout(refresh, D?.tags.some(t => open(t.fill)) ? 1000 : 5000);
+  };
+  refresh();
+})();
+</script>
+<script src="/alarm-visuals.js"></script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>
