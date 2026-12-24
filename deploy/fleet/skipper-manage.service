@@ -1,0 +1,21 @@
+# The part of the management page that checks who asks and starts the work. Root, like
+# `sudo skipper-fleet`; not on the network. See docs/beheer-pagina.md.
+[Unit]
+Description=Skipper: management page, worker
+ConditionPathExists=/etc/skipper-fleet/fleet.json
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/share/skipper/skipper_manage.py worker
+# The web part reaches the socket through this group.
+Group=skipper
+UMask=0077
+RuntimeDirectory=skipper-manage
+RuntimeDirectoryMode=0750
+# People stay logged in when an update restarts this.
+RuntimeDirectoryPreserve=restart
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

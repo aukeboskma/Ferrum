@@ -51,6 +51,14 @@ install -d -m 700 /var/lib/skipper-fleet
 install -m 600 "$WORK/skipper.deb" /var/lib/skipper-fleet/skipper.deb
 skipper-fleet init
 systemctl enable -q --now skipper-backup.timer
+# The web page: where the source is, and whose it is (docs/beheer-pagina.md).
+python3 - "$REPO" "$USER_NAME" > /etc/skipper-fleet/source.json <<'SOURCE'
+import json, sys
+print(json.dumps({"repo": sys.argv[1], "user": sys.argv[2]}))
+SOURCE
+systemctl enable -q skipper-manage.service skipper-manage-web.service
+systemctl restart skipper-manage.service  # and with it the web part, when that runs
+systemctl start skipper-manage-web.service
 
 say "Klaar"
 if [[ "$(skipper-fleet list 2>/dev/null)" == *'(oud)'* ]]; then
@@ -59,3 +67,4 @@ else
     echo "Maak de andere VM's met: sudo skipper-fleet create   (zie docs/beheer-vm.md)."
     echo "Alle opdrachten: skipper-fleet --help"
 fi
+echo "Beheren kan ook in de browser: $(python3 /usr/share/skipper/skipper_manage.py address)"

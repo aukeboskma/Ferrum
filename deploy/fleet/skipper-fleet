@@ -25,6 +25,7 @@ conf-1b, en een VM met de rol stem. Zie docs/databases-dubbel.md.
 """
 
 import argparse
+import concurrent.futures
 import datetime
 import fcntl
 import getpass
@@ -569,10 +570,31 @@ def apply_all(fleet, names, stage=None):
     rolling(fleet, [n for n in names if n not in databases and n not in fresh], work, interrupts)
 
 
+def overview(fleet, newest):
+    """What `list` shows, for the page of the management VM; all VMs are asked at once."""
+
+    def row(name):
+        vm = fleet["vms"][name]
+        st = status(vm)
+        text = problem(st)
+        pair = switches(fleet, name)
+        state = "problem" if text else "ok" if not pair else "active" if st["holder"] == name else "copy" if "copy" in st else "standby"
+        single = vm["role"] in DATABASE_ROLES and not database_pair(fleet, name)
+        return {"name": name, "role": vm["role"], "address": vm["address"], "state": state, "text": text,
+                "reboot": bool(st.get("reboot")), "version": st.get("version"), "pair": pair_of(name) if pair else None,
+                "single_database": single}  # fmt: skip
+
+    with concurrent.futures.ThreadPoolExecutor(16) as pool:
+        return {"newest": newest, "encrypted": fleet.get("tls") == "only", "vms": list(pool.map(row, order(fleet)))}
+
+
 def cmd_list(args):
     fleet = load()
     rows = [("NAAM", "ROL", "ADRES", "STAAT", "VERSIE")]
     newest = package_version() if PACKAGE.exists() else None
+    if args.json:
+        print(json.dumps(overview(fleet, newest)))
+        return 0
     bad = runs = False
     for n in order(fleet):
         vm = fleet["vms"][n]
@@ -755,6 +777,7 @@ def main():
                     ("remove", cmd_remove), ("apply", cmd_apply), ("update", cmd_update), ("os-update", cmd_os_update),
                     ("switch", cmd_switch), ("demo", cmd_demo), ("backup", cmd_backup), ("restore", cmd_restore), ("password", cmd_password)]:  # fmt: skip
         commands[name] = add(name, f)
+    commands["list"][0].add_argument("--json", action="store_true")
     commands["create"][0].add_argument("host", nargs="?")
     commands["create"][0].add_argument("names", nargs="*")
     commands["create"][0].add_argument("--first")
@@ -782,7 +805,11 @@ def main():
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
                     raise Failed("skipper-fleet is al ergens anders bezig") from None
-            sys.exit(commands[args.command][1](args))
+            if args.command in ("list", "init"):
+                sys.exit(commands[args.command][1](args))
+            detail = [getattr(args, x, None) or [] for x in ("host", "name", "pair", "file", "address", "names")]
+            with part("skipper_manage").recorded(args.command, " ".join(y for x in detail for y in ([x] if isinstance(x, str) else x))):
+                sys.exit(commands[args.command][1](args))
     except Failed as e:
         sys.exit(f"FOUT: {e}")
     except KeyboardInterrupt:

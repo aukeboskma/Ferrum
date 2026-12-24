@@ -22,6 +22,9 @@ for b in skipper skipper-agent skipper-runtime skipper-s7 skipper-dwh; do instal
 install -m 755 target/release/examples/units_demo_plc "$ROOT/usr/bin/skipper-demo-plc"
 install -m 755 deploy/fleet/skipper-node deploy/fleet/skipper-fleet "$ROOT/usr/bin/"
 install -m 644 deploy/fleet/skipper_pair.py deploy/fleet/skipper_tls.py "$ROOT/usr/share/skipper/"
+install -m 644 deploy/fleet/skipper_manage.py "$ROOT/usr/share/skipper/"
+install -d "$ROOT/usr/share/skipper/manage"
+install -m 644 deploy/fleet/manage/* assets/logo.svg "$ROOT/usr/share/skipper/manage/"
 install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/prepare-template.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_create.py deploy/proxmox/skipper-vm.sh "$ROOT/usr/share/skipper/"
@@ -32,6 +35,7 @@ for u in skipper-agent.service skipper-runtime.service skipper-dwh.service skipp
     chmod 644 "$ROOT/usr/lib/systemd/system/$u"
 done
 install -m 644 deploy/fleet/skipper-{votes,firewall}.service "$ROOT/usr/lib/systemd/system/"
+install -m 644 deploy/fleet/skipper-manage{,-web}.service "$ROOT/usr/lib/systemd/system/"
 install -m 644 deploy/fleet/skipper-backup.{service,timer} "$ROOT/usr/lib/systemd/system/"
 cat > "$ROOT/DEBIAN/control" <<CONTROL
 Package: skipper

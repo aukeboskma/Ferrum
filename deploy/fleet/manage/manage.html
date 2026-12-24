@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/manage.css">
+<title>Skipper · Beheer</title>
+</head>
+<body>
+<header>
+  <img src="/logo.svg" alt="" width="30" height="30">
+  <h1 data-t="title"></h1>
+  <span class="spacer"></span>
+  <span id="who"></span>
+  <button class="flat" id="logout" data-t="logout" hidden></button>
+  <select id="lang" aria-label="Taal / Language"><option value="nl">Nederlands</option><option value="en">English</option></select>
+</header>
+
+<form id="login" hidden>
+  <h2 data-t="login.title"></h2>
+  <p class="muted" data-t="login.help"></p>
+  <label><span data-t="login.user"></span><input id="user" name="username" autocomplete="username" autocapitalize="none" required></label>
+  <label><span data-t="login.password"></span><input id="password" name="password" type="password" autocomplete="current-password" required></label>
+  <p class="bad" id="login-error" role="alert"></p>
+  <button data-t="login.go"></button>
+</form>
+
+<main id="main" hidden>
+  <p id="offline" class="notice warn" role="status" data-t="offline" hidden></p>
+  <section id="update"></section>
+  <section id="job" hidden></section>
+  <section>
+    <h2 data-t="vms.title"></h2>
+    <div class="scroll" id="vms"></div>
+  </section>
+  <section>
+    <h2 data-t="care.title"></h2>
+    <div id="care"></div>
+  </section>
+  <section>
+    <h2 data-t="history.title"></h2>
+    <div class="scroll" id="history"></div>
+  </section>
+</main>
+
+<dialog id="ask">
+  <form id="ask-form">
+    <h2 id="ask-title"></h2>
+    <div id="ask-text"></div>
+    <label id="ask-password-label"><span data-t="ask.password"></span><input id="ask-password" type="password" autocomplete="current-password"></label>
+    <p class="bad" id="ask-error" role="alert"></p>
+    <div class="row end">
+      <button type="button" class="sec" id="ask-cancel" data-t="ask.cancel"></button>
+      <button id="ask-go"></button>
+    </div>
+  </form>
+</dialog>
+<script src="/texts.js"></script>
+<script src="/manage.js"></script>
+</body>
+</html>
