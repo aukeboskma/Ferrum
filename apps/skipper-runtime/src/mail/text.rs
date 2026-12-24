@@ -1,5 +1,6 @@
 //! The text of a mail, in the language of the rule.
 
+use super::periods::Period;
 use super::watch::{Line, News};
 use super::Rule;
 use crate::i18n::Texts;
@@ -18,6 +19,41 @@ fn message(t: &Texts, l: &Line) -> String {
     let own = l.messages.get(&t.lang).filter(|m| !m.is_empty());
     let m = own.unwrap_or(&l.message);
     if m.is_empty() { &l.key.1 } else { m }.to_string()
+}
+
+fn duration(t: &Texts, d: chrono::Duration) -> String {
+    let (h, m, s) = (d.num_hours(), d.num_minutes() % 60, d.num_seconds() % 60);
+    match (h, m) {
+        (0, 0) => t.get("mail.lasted_s", &[("s", &s.to_string())]),
+        (0, _) => t.get("mail.lasted_m", &[("m", &m.to_string())]),
+        _ => t.get(
+            "mail.lasted_h",
+            &[("h", &h.to_string()), ("m", &m.to_string())],
+        ),
+    }
+}
+
+/// What the condition is, how long it was true and why.
+fn period(t: &Texts, p: &Period) -> String {
+    let key = if p.ended.is_some() {
+        "mail.lasted"
+    } else {
+        "mail.lasts"
+    };
+    let mut parts = vec![t.get(key, &[("time", &duration(t, p.lasted()))])];
+    let own = p.descriptions.get(&t.lang).filter(|d| !d.is_empty());
+    let what = own.unwrap_or(&p.description);
+    if !what.is_empty() {
+        parts.insert(0, what.clone());
+    }
+    parts.push(match &p.reason {
+        Some(r) => t.get("mail.reason", &[("reason", r)]),
+        None => t.get("mail.no_reason", &[]),
+    });
+    if !p.comment.is_empty() {
+        parts.push(p.comment.clone());
+    }
+    parts.join(", ")
 }
 
 pub(super) fn escape(s: &str) -> String {
@@ -61,6 +97,14 @@ pub fn compose(
                 l.key.0.to_string(),
                 message(t, l),
             ]
+        });
+        parts.push((t.get(key, &[]), rows.collect()));
+    }
+    for (key, over) in [("mail.period", false), ("mail.period_over", true)] {
+        let rows = news.periods.iter().filter(|p| p.ended.is_some() == over);
+        let rows = rows.map(|p| {
+            let object = p.tag.strip_suffix(".Active").unwrap_or(&p.tag);
+            [time(p.began), String::new(), object.into(), period(t, p)]
         });
         parts.push((t.get(key, &[]), rows.collect()));
     }
@@ -125,9 +169,19 @@ pub fn compose(
         text.push('\n');
     }
     if !url.is_empty() {
-        let link = format!("{}/alarms", url.trim_end_matches('/'));
+        // Only about events: there the reason can be chosen.
+        let to_events = !news.periods.is_empty()
+            && news.raised.is_empty()
+            && news.cleared.is_empty()
+            && news.events.is_empty();
+        let (page, label) = if to_events {
+            ("events", "mail.open_events")
+        } else {
+            ("alarms", "mail.open")
+        };
+        let link = format!("{}/{page}", url.trim_end_matches('/'));
         text += &format!("{link}\n\n");
-        let label = t.get("mail.open", &[]);
+        let label = t.get(label, &[]);
         html += &format!(
             "<p><a href=\"{}\">{}</a></p>",
             escape(&link),
@@ -176,6 +230,7 @@ mod tests {
                 detail: "timeout".into(),
                 good: false,
             }],
+            periods: vec![],
         };
         let rule = Rule::default();
         let zone = chrono_tz::Europe::Amsterdam;

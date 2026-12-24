@@ -10,10 +10,12 @@
 //! | `DELETE /api/mail/rules/{id}`| engineer | Delete a rule; audited                       |
 //!
 //! A rule says who gets which alarms ([`Rule`]); [`watch`] applies it and [`task`] sends.
+//! [`periods`] finds the events that a rule asks for.
 //! Only the active server of a node sends, about its own alarms. The settings are in the
 //! configuration database. They are not copied to a new environment: a simulation must not
 //! wake up anybody by itself.
 
+mod periods;
 mod send;
 mod share;
 mod task;
@@ -110,6 +112,21 @@ const HISTORY_MIGRATIONS: &[(i32, &str)] = &[
         r#"
     ALTER TABLE mail_out ADD COLUMN user_name text;
     COMMENT ON COLUMN mail_out.user_name IS 'Who sent it from the screens; empty for a rule';
+    "#,
+    ),
+    (
+        3,
+        r#"
+    CREATE TABLE mail_event (
+        rule  bigint NOT NULL,
+        event bigint NOT NULL,
+        done  boolean NOT NULL,
+        at    timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (rule, event)
+    );
+    CREATE INDEX mail_event_open ON mail_event (event) WHERE NOT done;
+    COMMENT ON TABLE mail_event IS 'Events that a rule has mailed already';
+    COMMENT ON COLUMN mail_event.done IS 'No mail follows when it is over, or that was sent too';
     "#,
     ),
 ];
@@ -248,6 +265,10 @@ struct Rule {
     till: NaiveTime,
     /// Messages of Skipper itself.
     topics: Vec<Topic>,
+    /// Events, such as a line that stands still. Left out when not asked for: a server with an
+    /// older version then still reads the rule.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    events: Option<periods::EventRule>,
 }
 
 impl Default for Rule {
@@ -270,6 +291,7 @@ impl Default for Rule {
             from: watch::midnight(),
             till: watch::midnight(),
             topics: Vec::new(),
+            events: None,
         }
     }
 }
@@ -310,7 +332,10 @@ impl Rule {
         if self.days.is_empty() || self.days.iter().any(|d| !(1..=7).contains(d)) {
             return Err("choose at least one day".into());
         }
-        if !self.alarms && self.topics.is_empty() {
+        if let Some(e) = &self.events {
+            e.check()?;
+        }
+        if !self.alarms && self.topics.is_empty() && self.events.is_none() {
             return Err("choose what the mails are about".into());
         }
         Ok(())
@@ -319,6 +344,10 @@ impl Rule {
     /// Whether it can be about other alarms than `old`. Those from before the change are
     /// then left alone; otherwise the change would mail everything that is in the list.
     fn reaches_other_than(&self, old: &Rule) -> bool {
+        let mut events = self.events.clone();
+        if let (Some(e), Some(old)) = (&mut events, &old.events) {
+            e.over = old.over;
+        }
         let same = Rule {
             name: old.name.clone(),
             to: old.to.clone(),
@@ -328,6 +357,7 @@ impl Rule {
             cleared: old.cleared,
             enabled: self.enabled && old.enabled,
             since: old.since,
+            events,
             ..self.clone()
         };
         same != *old
@@ -439,10 +469,11 @@ fn no_database(e: impl std::fmt::Display) -> Response {
     (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response()
 }
 
-/// The last mails, newest first.
-async fn sent(st: &ApiState) -> anyhow::Result<Vec<serde_json::Value>> {
+/// The last mails, newest first, and the conditions with events.
+async fn sent(st: &ApiState) -> anyhow::Result<(Vec<serde_json::Value>, Vec<String>)> {
     let mut c = skipper_historian::connect(&st.historian_conn).await?;
     migrate_history(&mut c).await?;
+    let conditions = periods::conditions(&c).await?;
     let rows = c
         .query(
             "SELECT id, node, rule, recipient, subject, body, made_at, state, tries, error, sent_at
@@ -460,7 +491,7 @@ async fn sent(st: &ApiState) -> anyhow::Result<Vec<serde_json::Value>> {
             "sent": r.get::<_, Option<DateTime<Utc>>>(10),
         })
     };
-    Ok(rows.iter().map(row).collect())
+    Ok((rows.iter().map(row).collect(), conditions))
 }
 
 async fn show(State(st): State<St>, headers: HeaderMap) -> Response {
@@ -471,9 +502,9 @@ async fn show(State(st): State<St>, headers: HeaderMap) -> Response {
         Ok(s) => s,
         Err(e) => return no_database(e),
     };
-    let (log, log_error) = match sent(&st).await {
+    let ((log, conditions), log_error) = match sent(&st).await {
         Ok(l) => (l, None),
-        Err(e) => (Vec::new(), Some(e.to_string())),
+        Err(e) => (Default::default(), Some(e.to_string())),
     };
     Json(json!({
         "has_password": !set.stored.is_empty(),
@@ -481,6 +512,7 @@ async fn show(State(st): State<St>, headers: HeaderMap) -> Response {
         "password_error": set.problem,
         "server": set.server.map(|(s, _)| s).unwrap_or_default(),
         "rules": set.rules,
+        "conditions": conditions,
         "sent": log,
         "sent_error": log_error,
         "simulation": st.live.simulation,
@@ -688,5 +720,7 @@ async fn remove_rule(State(st): State<St>, headers: HeaderMap, Path(id): Path<i6
     Json(json!({ "ok": true })).into_response()
 }
 
+#[cfg(test)]
+mod period_tests;
 #[cfg(test)]
 mod tests;

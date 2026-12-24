@@ -7,7 +7,7 @@
 use super::send::Sender;
 use super::text::compose;
 use super::watch::{Event, Seen, Told, ToldKey, Topic, Watch};
-use super::{Loaded, Server};
+use super::{periods, Loaded, Server};
 use crate::api::{ApiState, Live};
 use crate::i18n::Texts;
 use anyhow::Result;
@@ -28,6 +28,8 @@ const KEEP_DAYS: i32 = 90;
 const SETTLE: Duration = Duration::from_secs(10);
 /// Events that wait until this server may send, so that a takeover is mailed too.
 const MAX_EARLY: usize = 200;
+/// How often to look for events; their duration is in minutes.
+const PERIODS: Duration = Duration::from_secs(10);
 
 /// A mail to one address. One per address, so that a wrong one does not stop the others.
 struct Out {
@@ -113,6 +115,8 @@ pub(super) struct Mailer {
     queue: Vec<Out>,
     /// Not in the database yet.
     unsaved: Vec<(ToldKey, Option<Told>)>,
+    unsaved_periods: Vec<periods::Told>,
+    periods_at: Option<tokio::time::Instant>,
     client: Option<Client>,
     /// The last mail failed: say so once.
     failing: bool,
@@ -151,6 +155,11 @@ impl Mailer {
             &[&KEEP_DAYS],
         )
         .await?;
+        c.execute(
+            "DELETE FROM mail_event WHERE at < now() - make_interval(days => $1)",
+            &[&KEEP_DAYS],
+        )
+        .await?;
         for r in &told {
             let tag: &str = r.get(1);
             let told = Told {
@@ -178,7 +187,10 @@ impl Mailer {
 
     /// Store new mails together with what they are about, in one transaction.
     pub(super) async fn save(&mut self, st: &ApiState) -> Result<()> {
-        if self.unsaved.is_empty() && self.queue.iter().all(|m| m.id.is_some()) {
+        if self.unsaved.is_empty()
+            && self.unsaved_periods.is_empty()
+            && self.queue.iter().all(|m| m.id.is_some())
+        {
             return Ok(());
         }
         let mut c = match self.client.take().filter(|c| !c.is_closed()) {
@@ -223,13 +235,50 @@ impl Mailer {
                 .await?;
             }
         }
+        periods::save(&tx, &self.unsaved_periods).await?;
         tx.commit().await?;
         for (i, id) in ids {
             self.queue[i].id = Some(id);
         }
         self.unsaved.clear();
+        self.unsaved_periods.clear();
         self.client = Some(c);
         Ok(())
+    }
+
+    /// Look up the events that there is something to mail about.
+    pub(super) async fn look_up(&mut self, st: &ApiState, set: &Loaded, server: &Server) {
+        // What was mailed must be stored first, or it would be found again.
+        if !self.unsaved_periods.is_empty()
+            || self.periods_at.is_some_and(|t| t.elapsed() < PERIODS)
+        {
+            return;
+        }
+        self.periods_at = Some(tokio::time::Instant::now());
+        self.watch.periods.clear();
+        let Some(asked) = periods::asked(&set.rules) else {
+            return;
+        };
+        // Only the server that calculates a condition has the tag.
+        let own = st.live.tags.read().ok().map(|tags| {
+            tags.values()
+                .filter(|t| t.device == skipper_model::calc::DEVICE)
+                .filter(|t| asked.is_empty() || asked.contains(t.name.as_str()))
+                .map(|t| {
+                    let about = (t.description.clone(), t.description_i18n.clone());
+                    (t.name.clone(), about)
+                })
+                .collect()
+        });
+        let Some(own) = own else { return };
+        let found = async {
+            let c = self.db(st).await?;
+            anyhow::Ok(periods::read(c, &set.rules, &own, Utc::now(), server.zone()).await?)
+        };
+        match found.await {
+            Ok(p) => self.watch.periods = p,
+            Err(e) => tracing::debug!(error = %e, "events for the mails not read"),
+        }
     }
 
     pub(super) fn look(
@@ -285,6 +334,7 @@ impl Mailer {
             }));
         }
         self.unsaved.extend(self.watch.take_changes());
+        self.unsaved_periods.extend(self.watch.take_periods());
     }
 
     pub(super) async fn send(&mut self, st: &ApiState, server: &Server, password: &str) {
@@ -435,6 +485,7 @@ pub fn spawn(st: Arc<ApiState>) {
                 list = (epoch, tokio::time::Instant::now());
             }
             if list.1.elapsed() >= SETTLE {
+                m.look_up(&st, &set, &server).await;
                 m.look(&st, &set, &server, epoch);
             }
             // Without the database the mails still go, from memory.

@@ -1,6 +1,7 @@
 # E-mail about alarms
 
-Skipper mails alarms, and messages about itself, to who must know. An engineer sets it up on
+Skipper mails alarms, [events](events.md) such as a line that stands still, and messages about
+itself, to who must know. An engineer sets it up on
 *E-mail* (`/mail`, workspace *Administration*).
 
 ![E-mail](images/mail.png)
@@ -45,6 +46,7 @@ A rule says who gets which mails:
 | Only when it lasts | Not for an alarm that is over within so many minutes |
 | Only when nobody acknowledged it | For example: after 10 minutes, to the manager |
 | Also when it is over | A second mail when the alarm has gone |
+| Events | See [below](#events) |
 | Skipper itself | Connection with a PLC lost, system alarms (VMs, services, limits; see [systeembewaking.md](systeembewaking.md)), another server took over, a script failed |
 | Days and hours | 17:00 to 07:00 goes through the night; the night belongs to the day it starts |
 | At most one mail per | What comes in between goes together in the next mail |
@@ -55,6 +57,27 @@ A rule says who gets which mails:
 - [Shelved](alarms.md) alarms are not mailed, nor are alarms from before the rule was made
   or changed to other alarms.
 - Every address gets its own mail, so a wrong one does not stop the others.
+
+## Events
+
+An [event](events.md) is a period in which a condition is true, such as a line that stands still.
+Tick **Events** in a rule to mail them:
+
+![A rule for events](images/mail-events.png)
+
+| Setting | Meaning |
+|---|---|
+| Only when it lasts this long | Counted from the begin of the event. An event never counts before the number of seconds in its condition |
+| Only when nobody has chosen a reason | For example: after 30 minutes, to the shift leader |
+| Also when it is over | A second mail with the duration and the reason |
+| These conditions | None ticked: all of them, also those that are made later |
+
+- The mail has the begin, the duration so far, the reason if there is one, and a link to the page
+  Events. Every event is mailed once per rule, also when another server takes over.
+- Days and hours look at when the event began, as with alarms.
+- Events from before the rule was made or changed are not mailed. Nor is a finished event that
+  Skipper hears of more than an hour late, for example from a calculation over the past.
+- *Priority* and *Objects* are for alarms only.
 
 ## Screenshots
 
