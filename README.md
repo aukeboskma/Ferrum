@@ -152,7 +152,8 @@ modules instead of loose tag lists.
   bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
   pixel column keeps short peaks visible over long periods.
 - **Batch report** per batch: steps with times, holds, alarms, operator actions, notes and
-  trends, on screen and as a PDF/A file for the archive
+  trends, on screen and as a PDF/A file for the archive. Pin a good batch as reference and the
+  report shows per step and per measurement where another one differs
   ([docs/batch-report.md](docs/batch-report.md)).
 - **Export to Excel** of trends, alarms, batches and the audit trail ([docs](docs/excel.md)).
 - **Process displays** with layers, faceplates and a library of over 100 SVG symbols, in block or ISA-101 style

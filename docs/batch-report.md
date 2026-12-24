@@ -47,6 +47,34 @@ By default the report shows up to eight measurements (role analog or flow) of th
 engineer can save the choice for all units with the same template. Trends with the same
 engineering unit share a chart, at most four in one.
 
+## Compare with a reference batch
+
+Pin a batch that went well, and every later batch of that unit is compared with it.
+
+![A batch against its reference](images/batch-reference.png)
+
+An `engineer` opens the good batch and clicks **Pin as reference…**. It counts for batches of the
+same unit with the same product and recipe; untick those to use it for all. There is one
+reference for each combination, and a batch takes the one that fits best. ★ marks them in the
+list. The audit trail has who pinned what.
+
+The report of another batch then shows:
+
+- how much longer or shorter each step took;
+- the reference as a dashed line in the trends. **Line up steps** puts every step of the
+  reference at the start of the same step, so a step that took longer does not push the rest out
+  of place. **Line up starts** only puts the starts together;
+- per measurement the averages, and when the two were furthest apart. Only times at which both
+  have a value count;
+- in a batch that still runs, what the reference did next.
+
+Steps that run at the same time cannot be lined up; then the starts are. A reference must be a
+batch that is done. The values stay in the history, only the choice is stored
+(`batch_reference` in the configuration database). The PDF does not have the comparison.
+
+In the trend tool, **Compare batches** has the references at the top, and the one that fits comes
+along with the first batch that you tick.
+
 ## PDF
 
 The PDF is A4, in the language of the user and the time zone of the browser. It is a PDF/A-2b
@@ -60,5 +88,6 @@ License). These cover Latin, Greek and Cyrillic; other characters become `?`.
 | `GET /api/batches?from=&to=` | Batches in a period, newest first; `unit`, or `search` instead of the period |
 | `GET /api/batches/report?unit=&batch=` | One report as JSON; `start` (ms) for an earlier batch with the same ID, `tags`, `lang` |
 | `GET /api/batches/report.pdf?unit=&batch=` | The PDF; also `tz`, such as `Europe/Amsterdam` (default UTC) |
+| `GET /api/batches/references` | The reference batches; `PUT` pins one and `DELETE …/{id}` lets go, both for engineers |
 
-All need the viewer role.
+Reading needs the viewer role.

@@ -10,6 +10,10 @@
 // `from` and `to` (ms) instead of `span_s` show a fixed period, such as a batch; `bands`
 // ([{ start, end, label, key, color }]) then replaces `step` as background.
 //
+// `ref` ({ label, from, to, parts: [{ start, end, shift }] }) draws the same pens from another
+// period over it as dashed lines, each part `shift` ms later (see batch-reference.js);
+// `onref(rows)` gets [{ tag, points, refPoints }] each time these are loaded.
+//
 // Same rules as the trend tool (/trend): a logged value holds until the next one
 // (deadband), every pen starts with the value before the window, digital pens get a
 // lane, alarm limits are dashed lines and the step pen colours the background with its
@@ -71,7 +75,7 @@
     container.appendChild(root);
     const head = root.querySelector('.ft-head'), cv = root.querySelector('canvas'), tip = root.querySelector('.ft-tip');
     const g = cv.getContext('2d');
-    let data = new Map(), from = 0, to = 0, hover = null, timer = null, seq = 0, cat = new Map(), ctx = { texts: new Map(), templates: {} };
+    let data = new Map(), refData = new Map(), from = 0, to = 0, hover = null, timer = null, seq = 0, cat = new Map(), ctx = { texts: new Map(), templates: {} };
 
     // Only historised tags (the catalog); an empty catalog means it could not be read.
     const logged = t => !cat.size || cat.has(t);
@@ -93,6 +97,10 @@
         const val = document.createElement('b'); val.textContent = `${last ? fmt(last[1]) : '–'}${info.unit ? ' ' + info.unit : ''}`;
         chip.append(name, val); head.appendChild(chip);
       });
+      if (o.ref) {
+        const r = document.createElement('span'); r.style.cssText = 'display:inline-flex;gap:4px;align-items:center;color:var(--muted,#66707a)';
+        r.innerHTML = '<span style="display:inline-block;width:18px;border-top:2px dashed currentColor"></span>'; r.append(o.ref.label); head.appendChild(r);
+      }
       const grow = document.createElement('span'); grow.style.flex = '1'; head.appendChild(grow);
       if (!o.to) for (const sp of SPANS) {
         const b = document.createElement('button'); b.type = 'button';
@@ -107,6 +115,37 @@
       a.target = '_blank'; a.rel = 'noopener'; a.textContent = tr('trend.embed.open', undefined, 'Open in Trend') + ' ↗';
       a.style.cssText = 'font-size:11px;color:var(--accent,#2457c5);text-decoration:none;margin-left:4px';
       head.appendChild(a);
+    }
+
+    const refPoints = t => o.ref ? points(refData.get(t), o.ref.from) : [];
+
+    // A line through points; `end`: where the last value holds until.
+    function trace(pts, X, ys, end) {
+      g.lineWidth = 1.6; g.beginPath();
+      let pen = false, prev = null;
+      for (const [tt, v, good, lo, hi, first] of pts) {
+        const x = X(tt);
+        if (typeof v !== 'number' || !good) { if (pen) g.lineTo(x, prev); pen = false; continue; }
+        const yf = ys(first ?? v), yl = ys(v);
+        if (!pen) { g.moveTo(x, yf); pen = true; } else { g.lineTo(x, prev); g.lineTo(x, yf); }
+        if (lo !== null && lo !== undefined) { g.lineTo(x, ys(lo)); g.lineTo(x, ys(hi)); }
+        g.lineTo(x, yl); prev = yl;
+      }
+      if (pen) g.lineTo(end, prev);
+      g.stroke(); g.lineWidth = 1;
+    }
+
+    // The reference in its parts, each in its own place.
+    function drawRef(t, X, ys, top, h) {
+      const pts = refPoints(t); if (!pts.length) return;
+      for (const p of o.ref.parts) {
+        const x0 = X(p.start + p.shift), x1 = X(p.end + p.shift); if (x1 <= x0) continue;
+        g.save(); g.beginPath(); g.rect(x0, top, x1 - x0, h); g.clip();
+        g.globalAlpha = .75; g.setLineDash([5, 4]);
+        const first = pts.findLastIndex(q => q[0] <= p.start);
+        trace(pts.filter((q, i) => i >= first && q[0] < p.end), tt => X(tt + p.shift), ys, x1);
+        g.restore();
+      }
     }
 
     function draw() {
@@ -124,7 +163,7 @@
       for (const t of facts) { const u = info(t).unit || t; let gr = groups.find(x => x.key === u); if (!gr) groups.push(gr = { key: u, unit: info(t).unit, tags: [] }); gr.tags.push(t); }
       for (const gr of groups) {
         let lo = Infinity, hi = -Infinity;
-        for (const t of gr.tags) for (const p of points(data.get(t), from)) if (typeof p[1] === 'number' && p[2]) { lo = Math.min(lo, p[3] ?? p[1], p[1]); hi = Math.max(hi, p[4] ?? p[1], p[1]); }
+        for (const t of gr.tags) for (const p of [...points(data.get(t), from), ...refPoints(t)]) if (typeof p[1] === 'number' && p[2]) { lo = Math.min(lo, p[3] ?? p[1], p[1]); hi = Math.max(hi, p[4] ?? p[1], p[1]); }
         if (!Number.isFinite(lo)) { lo = 0; hi = 1; } if (lo === hi) { lo -= 1; hi += 1; }
         const pad = (hi - lo) * .08; gr.lo = lo - pad; gr.hi = hi + pad;
       }
@@ -182,19 +221,10 @@
             const y = Math.round(ys(lim.value)) + .5; g.strokeStyle = window.SkipperAlarms?.color(lim.priority) || '#d9730d'; g.setLineDash([2, 4]);
             g.beginPath(); g.moveTo(left, y); g.lineTo(right, y); g.stroke(); g.setLineDash([]);
           }
+          g.strokeStyle = COLORS[all.indexOf(t) % COLORS.length];
+          drawRef(t, X, ys, plotTop, plotH);
           const pts = points(data.get(t), from); if (!pts.length) continue;
-          g.strokeStyle = COLORS[all.indexOf(t) % COLORS.length]; g.lineWidth = 1.6; g.beginPath();
-          let pen = false, prev = null;
-          for (const [tt, v, good, lo, hi, first] of pts) {
-            const x = X(Math.max(tt, from));
-            if (typeof v !== 'number' || !good) { if (pen) g.lineTo(x, prev); pen = false; continue; }
-            const yf = ys(first ?? v), yl = ys(v);
-            if (!pen) { g.moveTo(x, yf); pen = true; } else { g.lineTo(x, prev); g.lineTo(x, yf); }
-            if (lo !== null && lo !== undefined) { g.lineTo(x, ys(lo)); g.lineTo(x, ys(hi)); }
-            g.lineTo(x, yl); prev = yl;
-          }
-          if (pen) g.lineTo(X(end), prev);
-          g.stroke(); g.lineWidth = 1;
+          trace(pts, tt => X(Math.max(tt, from)), ys, X(end));
         }
       }
       g.restore();
@@ -217,11 +247,17 @@
       draw.geom = { left, right, X };
     }
 
+    function refAt(tag) {
+      const part = o.ref?.parts.find(p => hover >= p.start + p.shift && hover < p.end + p.shift);
+      const p = part && at(refPoints(tag), hover - part.shift);
+      return p ? ` <span style="color:var(--muted,#66707a)">(${esc(o.ref.label)}: ${esc(fmt(p[1]))})</span>` : '';
+    }
+
     function showTip(e) {
       const gm = draw.geom; if (!gm) return;
       const x = e.offsetX; if (x < gm.left || x > gm.right) { hover = null; tip.hidden = true; draw(); return; }
       hover = from + (x - gm.left) / (gm.right - gm.left) * (to - from);
-      const rows = tags().map((t, i) => { const p = at(points(data.get(t), from), hover); return `<div><span style="display:inline-block;width:8px;height:3px;background:${COLORS[i % COLORS.length]};vertical-align:middle"></span> ${esc(t)}: <b>${p ? esc(fmt(p[1])) : '–'}</b></div>`; });
+      const rows = tags().map((t, i) => { const p = at(points(data.get(t), from), hover); return `<div><span style="display:inline-block;width:8px;height:3px;background:${COLORS[i % COLORS.length]};vertical-align:middle"></span> ${esc(t)}: <b>${p ? esc(fmt(p[1])) : '–'}</b>${refAt(t)}</div>`; });
       const st = stepTag();
       if (st) { const p = at(points(data.get(st), from), hover); if (p && p[1]) { const si = stepInfo(ctx, st.split('.')[0], p[1]); rows.push(`<div>${esc(st)}: <b>${esc(si ? `${p[1]} ${si.text}` : p[1])}</b></div>`); } }
       tip.innerHTML = `<div style="font-weight:600">${esc(window.I18n?.dateTime ? window.I18n.dateTime(hover) : new Date(hover).toLocaleString())}</div>${rows.join('')}`;
@@ -239,10 +275,13 @@
       const list = [...new Set([...tags(), stepTag()].filter(Boolean))];
       if (list.length) {
         const width = Math.max(200, Math.round(root.clientWidth || 400) - 60);
+        const get = (a, b) => getJson(`/api/trend/data?tags=${encodeURIComponent(list.join(','))}&from=${new Date(a).toISOString()}&to=${new Date(b).toISOString()}&width=${width}`)
+          .then(d => new Map(d.series.map(s => [s.tag, Object.assign(s, { gaps: d.gaps })])));
         try {
-          const d = await getJson(`/api/trend/data?tags=${encodeURIComponent(list.join(','))}&from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}&width=${width}`);
+          const [own, ref] = await Promise.all([get(from, to), o.ref ? get(o.ref.from, o.ref.to) : new Map()]);
           if (my !== seq) return;
-          data = new Map(d.series.map(s => [s.tag, Object.assign(s, { gaps: d.gaps })]));
+          data = own; refData = ref;
+          if (o.ref) o.onref?.(tags().filter(t => !LANE.has(cat.get(t)?.kind)).map(tag => ({ tag, unit: cat.get(tag)?.unit, points: points(data.get(tag), from), refPoints: refPoints(tag) })));
         } catch (e) { head.textContent = tr('trend.embed.error', { msg: e.message }, 'Trend: ' + e.message); return; }
       }
       header(); draw();

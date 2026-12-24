@@ -168,6 +168,7 @@
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
 <script src="/trend-calc.js"></script>
+<script src="/batch-reference.js"></script>
 <script src="/trend-events.js"></script>
 <script src="/trend-objects.js"></script>
 <script src="/trend-runs.js"></script>
@@ -909,16 +910,24 @@ async function loadBatchList() {
   let list = [];
   try { list = await api(`/api/trend/batches?from=${from.toISOString()}&to=${to.toISOString()}${unit ? '&unit=' + encodeURIComponent(unit) : ''}${q ? '&search=' + encodeURIComponent(q) : ''}`); }
   catch (e) { setMsg(T('trend.batches_err', { msg: e.message })); }
-  list.sort((a, b) => b.start - a.start);
+  // The references first, also those from before the period.
+  const refs = await SkipperReference.load(true), isRef = b => refs.some(r => SkipperReference.isIt(r, b));
+  const older = refs.filter(r => (!unit || r.unit === unit) && !q && !list.some(b => SkipperReference.isIt(r, b))).slice(0, 20);
+  list.push(...(await Promise.all(older.map(r => SkipperReference.batch(r).catch(() => null)))).filter((b, i, all) => b && all.findIndex(x => x && x.unit === b.unit && x.start === b.start) === i));
+  list.sort((a, b) => isRef(b) - isRef(a) || b.start - a.start);
   const units = [...new Set(list.map(b => b.unit))].sort(); const sel = $('#batch-unit');
   if (sel.options.length <= 1) for (const u of units) sel.add(new Option(u, u));
   const body = $('#batch-rows'); body.textContent = '';
   for (const b of list) {
     const key = b.unit + '/' + b.batch_id; const on = st.compare.some(c => c.key === key);
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td><input type="checkbox" ${on ? 'checked' : ''}></td><td>${esc(b.unit)}</td><td>${esc(b.batch_id)}</td><td>${esc(b.work_id || '')}</td><td>${esc(b.product || '')}</td><td>${fmtTime(b.start, true)}</td><td>${fmtDur((b.end ?? Date.now()) - b.start)}</td><td class="status-${b.status}">${esc(I18n.has('trend.status.' + b.status) ? T('trend.status.' + b.status) : b.status)}</td>`;
-    tr.querySelector('input').onchange = e => {
-      if (e.target.checked) { if (st.compare.length >= 8) { e.target.checked = false; return; } st.compare.push({ key, batch: b }); }
+    tr.innerHTML = `<td><input type="checkbox" ${on ? 'checked' : ''}></td><td>${esc(b.unit)}</td><td>${isRef(b) ? `<span title="${esc(T('batch.ref.name'))}">★ </span>` : ''}${esc(b.batch_id)}</td><td>${esc(b.work_id || '')}</td><td>${esc(b.product || '')}</td><td>${fmtTime(b.start, true)}</td><td>${fmtDur((b.end ?? Date.now()) - b.start)}</td><td class="status-${b.status}">${esc(I18n.has('trend.status.' + b.status) ? T('trend.status.' + b.status) : b.status)}</td>`;
+    tr.querySelector('input').onchange = async e => {
+      if (e.target.checked) { if (st.compare.length >= 8) { e.target.checked = false; return; }
+        // Its reference comes along, as the first.
+        const r = st.compare.length ? null : SkipperReference.pick(refs, b), rb = r && (list.find(x => SkipperReference.isIt(r, x)) || await SkipperReference.batch(r).catch(() => null));
+        if (rb && rb !== b) { st.compare.push({ key: rb.unit + '/' + rb.batch_id, batch: rb }); const box = body.querySelectorAll('input')[list.indexOf(rb)]; if (box) box.checked = true; }
+        st.compare.push({ key, batch: b }); }
       else st.compare = st.compare.filter(c => c.key !== key);
       load();
     };

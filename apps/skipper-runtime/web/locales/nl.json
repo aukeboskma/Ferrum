@@ -179,6 +179,33 @@
       "actions": "Het bedieningslog kon niet worden gelezen. De lijst met bedieningen ontbreekt.",
       "actions_cut": "Er zijn meer bedieningen dan in dit rapport passen."
     },
+    "ref": {
+      "name": "Referentie",
+      "pin": "Als referentie vastzetten…",
+      "pin_title": "Deze batch als referentie vastzetten",
+      "pin_help": "Volgende batches van deze unit worden ermee vergeleken: in dit rapport en in de trendtool.",
+      "only_product": "Alleen voor product {name}",
+      "only_recipe": "Alleen voor recept {name}",
+      "note": "Waarom deze (mag leeg blijven)",
+      "pin_ok": "Vastzetten",
+      "replaces": "Komt in de plaats van batch {batch}.",
+      "unpin": "Niet meer als referentie",
+      "unpin_sure": "Klik nogmaals om los te laten",
+      "is_it": "Deze batch is de referentie voor {what}, vastgezet door {user} op {time}.",
+      "lost": "De referentiebatch van deze unit staat niet meer in de historie.",
+      "diff": "Ten opzichte van referentie",
+      "no_step": "niet in referentie",
+      "align": {
+        "step": "Referentie: stappen gelijk leggen",
+        "start": "Referentie: start gelijk leggen",
+        "off": "Referentie niet tonen"
+      },
+      "avg": "Gemiddeld",
+      "avg_ref": "Referentie",
+      "avg_diff": "Verschil",
+      "far": "Grootste verschil",
+      "at": "Wanneer"
+    },
     "steps": "Stappen",
     "step": "Stap",
     "text": "Tekst",
@@ -4190,7 +4217,7 @@
       "unit": "Unit",
       "work_id": "Work-id"
     },
-    "compare_help": "Vink tot 8 batches aan. De eerste is de referentie.",
+    "compare_help": "Vink tot 8 batches aan. De eerste is de referentie; een vastgezette (★) komt vanzelf mee.",
     "compare_msg": {
       "one": "{count} batch · {pen} · tijd vanaf batchstart",
       "other": "{count} batches · {pen} · tijd vanaf batchstart"

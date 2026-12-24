@@ -199,7 +199,7 @@ async fn events(client: &Client, unit: &str, batch: &str) -> Pg<Vec<Ev>> {
 }
 
 /// The run on its own, with what [`runs`] knows and the event list does not.
-async fn run_of(client: &Client, unit: &str, batch: &str, start: i64) -> Pg<Option<Run>> {
+pub async fn run_of(client: &Client, unit: &str, batch: &str, start: i64) -> Pg<Option<Run>> {
     let sql = runs_sql("unit = $2 AND batch_id = $3", "true");
     let rows = client.query(&sql, &[&10_000_i64, &unit, &batch]).await?;
     Ok(rows.iter().map(run).find(|r| r.start == start))

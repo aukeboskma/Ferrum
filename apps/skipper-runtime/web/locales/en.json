@@ -182,6 +182,33 @@
       "actions": "The audit trail could not be read. The list of operator actions is missing.",
       "actions_cut": "There are more operator actions than fit in this report."
     },
+    "ref": {
+      "name": "Reference",
+      "pin": "Pin as reference…",
+      "pin_title": "Pin this batch as reference",
+      "pin_help": "Later batches of this unit are compared with it: in this report and in the trend tool.",
+      "only_product": "Only for product {name}",
+      "only_recipe": "Only for recipe {name}",
+      "note": "Why this one (optional)",
+      "pin_ok": "Pin",
+      "replaces": "Takes the place of batch {batch}.",
+      "unpin": "Let go as reference",
+      "unpin_sure": "Click again to let go",
+      "is_it": "This batch is the reference for {what}, pinned by {user} on {time}.",
+      "lost": "The reference batch of this unit is not in the history any more.",
+      "diff": "Against reference",
+      "no_step": "not in reference",
+      "align": {
+        "step": "Reference: line up steps",
+        "start": "Reference: line up starts",
+        "off": "Do not show the reference"
+      },
+      "avg": "Average",
+      "avg_ref": "Reference",
+      "avg_diff": "Difference",
+      "far": "Largest difference",
+      "at": "When"
+    },
     "steps": "Steps",
     "step": "Step",
     "text": "Text",
@@ -4193,7 +4220,7 @@
       "unit": "Unit",
       "work_id": "Work ID"
     },
-    "compare_help": "Tick up to 8 batches. The first is the reference.",
+    "compare_help": "Tick up to 8 batches. The first is the reference; a pinned one (★) comes along by itself.",
     "compare_msg": {
       "one": "{count} batch · {pen} · time from batch start",
       "other": "{count} batches · {pen} · time from batch start"
