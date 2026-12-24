@@ -7,7 +7,7 @@
 <title>Skipper engineering</title>
 <style>
   :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --unc:#a15c07; --accent:#2457c5; --chg:#a15c07; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --unc:#f0a33a; --accent:#6c9cff; --chg:#f0a33a; } }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --unc:#f0a33a; --accent:#6c9cff; --accent-fill:#3a6ce0; --chg:#f0a33a; } }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
@@ -31,7 +31,7 @@
   td input:not([type=checkbox]), td select { width:100%; min-width:60px; }
   td input.num { width:80px; min-width:0; }
   td select[data-f=type] { min-width:92px; } td select[data-f=access] { min-width:128px; } td select[data-f=role] { min-width:96px; } td select[data-f=historize], td select[data-f=publish] { min-width:120px; }
-  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  .btn { background:var(--accent-fill, var(--accent)); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
   .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
   .btn.danger { background:none; color:var(--bad); border:1px solid var(--line); }
   .btn.small { padding:2px 8px; font-size:12px; }

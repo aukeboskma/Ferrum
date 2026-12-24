@@ -12,7 +12,7 @@ window.SkipperShotMail = (() => {
     #shot-mail .msg { min-height:1.4em; margin:8px 0; white-space:pre-wrap; overflow-wrap:anywhere; } #shot-mail .bad { color:var(--bad,#b42318); }
     #shot-mail .row { display:flex; gap:8px; justify-content:flex-end; }
     #shot-mail button { font:inherit; color:inherit; background:none; border:1px solid var(--line,#dde1e6); border-radius:6px; padding:6px 14px; cursor:pointer; }
-    #shot-mail .go { background:var(--accent,#2457c5); border-color:var(--accent,#2457c5); color:#fff; } #shot-mail button:disabled { opacity:.5; cursor:default; }` }));
+    #shot-mail .go { background:var(--accent-fill, var(--accent,#2457c5)); border-color:var(--accent-fill, var(--accent,#2457c5)); color:#fff; } #shot-mail button:disabled { opacity:.5; cursor:default; }` }));
 
   async function api(path, body) {
     const r = await fetch(path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

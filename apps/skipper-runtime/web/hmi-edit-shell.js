@@ -16,7 +16,7 @@
   .mbar > .mi:hover, .mbar > .mi.open { background:color-mix(in srgb, var(--accent) 12%, transparent); }
   .mdrop { position:absolute; top:100%; min-width:230px; background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.18); padding:4px 0; z-index:40; }
   .mdrop .it { display:flex; gap:12px; padding:4px 14px 4px 28px; cursor:default; white-space:nowrap; position:relative; }
-  .mdrop .it:hover { background:var(--accent); color:#fff; }
+  .mdrop .it:hover { background:var(--accent-fill, var(--accent)); color:#fff; }
   .mdrop .it.off { opacity:.45; pointer-events:none; }
   .mdrop .it .k { margin-left:auto; color:var(--muted); font-size:11px; padding-left:16px; }
   .mdrop .it:hover .k { color:#fff; }
