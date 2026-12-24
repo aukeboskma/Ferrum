@@ -189,6 +189,7 @@ const st = {
   live: true,
   pens: [],               // {tag, kind, color, visible, min, max, unit, desc}
   data: new Map(),        // tag -> series from /api/trend/data
+  gaps: [],               // [from, to] in which no server collected data
   batches: [],
   showBatches: true,
   showRuns: true,
@@ -257,7 +258,16 @@ function seriesPoints(s) {
   if (b) out.push([s.from ?? 0, s.text ? b.s : b.v, b.g, null, null, true]);
   if (s.mode === 'raw') for (const p of s.points) out.push([p.t, s.text ? p.s : p.v, p.g, null, null]);
   else for (const p of s.points) out.push([p.t, p.l ?? p.f, p.bad === 0 || p.l !== null, p.lo, p.hi, false, p.f]);
-  s._norm = out; return out;
+  s._norm = withGaps(out, s.gaps); return s._norm;
+}
+// Periods in which no server collected data: a marker [t, null, false, …, gap = true] at the
+// start of each, so the line stops there; the value from before the window is dropped when
+// the window starts inside one.
+function withGaps(pts, gaps) {
+  if (!gaps?.length) return pts;
+  const out = pts.filter(p => !(p[5] && gaps.some(([a, b]) => p[0] >= a && p[0] < b)));
+  for (const [a] of gaps) out.push([a, null, false, null, null, false, undefined, true]);
+  return out.sort((x, y) => x[0] - y[0]);
 }
 function valueAt(s, t) {
   const pts = seriesPoints(s); let lo = 0, hi = pts.length - 1, ans = -1;
@@ -421,6 +431,7 @@ function draw() {
   // batch, phase and alarm rows + shading in the main plot
   if (st.mode === 'time') drawRows(L);
 
+  if (st.mode === 'time') drawGaps(L);
   ctx.save(); ctx.beginPath(); ctx.rect(L.left, L.mainTop, L.right - L.left, L.mainH); ctx.clip();
   if (st.mode === 'time') {
     for (const g of L.groups) {
@@ -460,6 +471,23 @@ function draw() {
   updateReadout(L); updatePenValues();
 }
 
+// No server collected data: hatched band over the plot and the lanes, with a label.
+function drawGaps(L) {
+  if (!st.gaps?.length) return;
+  ctx.save(); ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const bottom = L.lanesTop + L.lanes.length * M.laneH;
+  for (const [a, b] of st.gaps) {
+    const x0 = Math.max(L.left, L.X(a)), x1 = Math.min(L.right, L.X(b)); if (x1 <= x0) continue;
+    ctx.fillStyle = css('--grid'); ctx.globalAlpha = .55; ctx.fillRect(x0, L.mainTop, x1 - x0, bottom - L.mainTop);
+    ctx.globalAlpha = .5; ctx.strokeStyle = css('--muted'); ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = x0 - (bottom - L.mainTop); x < x1; x += 8) { ctx.moveTo(x, bottom); ctx.lineTo(x + (bottom - L.mainTop), L.mainTop); }
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, L.mainTop, x1 - x0, bottom - L.mainTop); ctx.clip(); ctx.stroke(); ctx.restore();
+    ctx.globalAlpha = 1; const label = T('trend.gap');
+    if (x1 - x0 > ctx.measureText(label).width + 10) { ctx.fillStyle = css('--muted'); ctx.fillText(label, (x0 + x1) / 2, L.mainTop + 6); }
+  }
+  ctx.restore();
+}
+
 function drawLine(L, p, s, g, color, width, offset, endAt) {
   if (!s || !g.ys) return;
   const pts = seriesPoints(s); if (!pts.length) return;
@@ -470,8 +498,9 @@ function drawLine(L, p, s, g, color, width, offset, endAt) {
   ctx.beginPath(); let pen = false, prevY = null;
   const bad = [];
   for (let i = 0; i < pts.length; i++) {
-    const [t, v, good, lo, hi, , first] = pts[i];
+    const [t, v, good, lo, hi, , first, gap] = pts[i];
     const x = X(Math.max(t, offset + L.from));
+    if (gap) { if (pen && prevY !== null) ctx.lineTo(x, prevY); pen = false; prevY = null; continue; }
     if (typeof v !== 'number' || !good) { pen = false; prevY = null; const tn = i + 1 < pts.length ? pts[i + 1][0] : end; bad.push([x, X(tn)]); continue; }
     const yf = ys(first ?? v), yl = ys(v);
     if (!pen) { ctx.moveTo(x, yf); pen = true; }
@@ -538,8 +567,8 @@ function drawLane(L, p, y) {
   ctx.save(); ctx.beginPath(); ctx.rect(L.left, y, L.right - L.left, h); ctx.clip();
   const runs = runsOf(pts, end);
   for (let i = 0; i < runs.length; i++) {
-    const { t, t1, v, good, busy } = runs[i];
-    const x0 = L.X(Math.max(t, L.from)), x1 = L.X(Math.min(t1, end)); if (x1 < L.left || x0 > L.right) continue;
+    const { t, t1, v, good, busy, gap } = runs[i];
+    const x0 = L.X(Math.max(t, L.from)), x1 = L.X(Math.min(t1, end)); if (gap || x1 < L.left || x0 > L.right) continue;
     if (!good) { ctx.fillStyle = css('--bad'); ctx.globalAlpha = .25; ctx.fillRect(x0, y, x1 - x0, h); ctx.globalAlpha = 1; continue; }
     if (p.kind === 'digital') {
       if (v) { ctx.fillStyle = p.color; ctx.fillRect(x0, y + 4, Math.max(1, x1 - x0), h - 8); }
@@ -650,7 +679,8 @@ function foldAlarms(events) {
 function runsOf(pts, end) {
   const out = [];
   for (let i = 0; i < pts.length; i++) {
-    const [t, v, good, lo, hi] = pts[i]; const t1 = i + 1 < pts.length ? pts[i + 1][0] : end;
+    const [t, v, good, lo, hi, , , gap] = pts[i]; const t1 = i + 1 < pts.length ? pts[i + 1][0] : end;
+    if (gap) { out.push({ t, t1, v: null, good: true, gap: true }); continue; }
     const busy = lo !== null && lo !== undefined && lo !== hi;
     const last = out[out.length - 1];
     if (last && last.v === v && last.good === good && !busy && !last.busy) last.t1 = t1;
@@ -700,7 +730,7 @@ function updateReadout(L) {
     for (const p of st.pens.filter(p => p.visible)) {
       const pt = valueAt(st.data.get(pk(p)), t); const v = pt ? pt[1] : null;
       let txt = LANE_KINDS.has(p.kind) ? stateText(p, v) : fmtNum(v);
-      if (pt && !pt[2]) txt = `<span style="color:var(--bad)">${T('trend.bad')}</span>`;
+      if (pt && !pt[2]) txt = pt[7] ? `<span class="muted">${T('trend.gap')}</span>` : `<span style="color:var(--bad)">${T('trend.bad')}</span>`;
       let delta = '';
       if (st.ref !== null && typeof v === 'number' && !LANE_KINDS.has(p.kind)) { const r = valueAt(st.data.get(pk(p)), st.ref); if (r && typeof r[1] === 'number') delta = `<td class="v muted">Δ ${fmtNum(v - r[1])}</td>`; }
       rows += `<tr><td><span class="sw" style="background:${p.color}${p.shift ? ';opacity:.6' : ''}"></span> ${esc(penName(p))}</td><td class="v">${txt}</td><td class="muted">${esc(p.unit || '')}</td>${delta}</tr>`;
@@ -793,8 +823,8 @@ async function load() {
       const iso = t => new Date(t).toISOString();
       const [data, batches] = await Promise.all([
         Promise.all(shifts.map(sh => api(`/api/trend/data?tags=${encodeURIComponent([...new Set(st.pens.filter(p => (p.shift || 0) === sh).map(p => p.tag))].join(','))}&from=${iso(from - sh)}&to=${iso(to - sh)}&width=${width}`)
-          .then(d => { for (const x of d.series) { x.key = sh ? `${x.tag}@${sh}` : x.tag; if (sh) { if (x.before) x.before.t += sh; for (const q of x.points) { q.t += sh; if (q.lt) q.lt += sh; } } } return d; })))
-          .then(list => ({ series: list.flatMap(d => d.series), bucket_ms: list[0]?.bucket_ms ?? 0 })),
+          .then(d => { for (const x of d.series) { x.key = sh ? `${x.tag}@${sh}` : x.tag; x.gaps = (d.gaps || []).map(([a, b]) => [a + sh, b + sh]); if (sh) { if (x.before) x.before.t += sh; for (const q of x.points) { q.t += sh; if (q.lt) q.lt += sh; } } } return d; })))
+          .then(list => ({ series: list.flatMap(d => d.series), bucket_ms: list[0]?.bucket_ms ?? 0, gaps: list[shifts.indexOf(0)]?.gaps ?? [] })),
         st.showBatches ? api(`/api/trend/batches?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`).catch(() => []) : [],
         tags.length ? api(`/api/trend/alarms?from=${iso(from)}&to=${iso(to)}`).catch(() => []) : [],
         tags.length ? api(`/api/trend/actions?tags=${encodeURIComponent([...new Set(tags)].join(','))}&from=${iso(from)}&to=${iso(to)}`).catch(() => []) : [],
@@ -803,6 +833,7 @@ async function load() {
       ]).then(([d, b, a, act, notes]) => { st.alarms = foldAlarms(a); st.actions = act; st.notes = notes; return [d, b]; });
       if (seq !== reqSeq) return;
       st.data.clear(); for (const s of data.series) { s.from = from; st.data.set(s.key, s); }
+      st.gaps = data.gaps;
       st.batches = batches;
       const n = data.series.reduce((a, s) => a + s.points.length, 0), env = data.series.filter(s => s.mode === 'envelope').length;
       setMsg(tags.length ? `${T('trend.points', { count: n })} · ${env ? T('trend.summarized', { count: env, bucket: fmtDur(data.bucket_ms) }) : T('trend.raw')}${data.series.some(s => s.truncated) ? ' · ' + T('trend.truncated') : ''}` : '');

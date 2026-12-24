@@ -289,6 +289,11 @@ per pen wijzigen.
 - **Vergelijk met gisteren.** *Vergelijk…* bij een pen voegt dezelfde tag toe,
   verschoven met 1 uur tot 28 dagen, gestippeld getekend.
 - **Gestapeld** zet elke feit-pen in een eigen strook met een eigen schaal.
+- **Geen gegevens**: een periode waarin geen enkele Skipper-server gegevens verzamelde
+  (alle servers uit of gecrasht) is een grijs gearceerd vlak; de lijnen stoppen aan het begin
+  en gaan verder met de eerste waarde daarna. Een waarde die door de deadband lang gelijk
+  blijft, is geen gat. De runtime houdt daarvoor in de historian bij wanneer hij verzamelt
+  (`collect_span`); oudere gegevens van vóór die tabel tonen geen gaten.
 - **Fasen** (vinkje naast *Batches*): een tijdlijn met per fase van de units in de trend
   (bv. WW100100 Prod, WW100100 CIP) een balk van het moment dat de fase *Running* wordt
   tot ze niet meer *Running* of *Held* is, met begin- en eindtijd en duur. Vasthouden is
