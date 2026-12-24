@@ -44,15 +44,11 @@ vanzelf.
 
 ## Zonder internet
 
-De pagina kijkt op het adres waar de map `~/Skipper` vandaan komt. Dat is nu GitHub. Komt er later een
-eigen updateserver, dan verander je alleen dat adres:
+De pagina kijkt op het adres waar de map `~/Skipper` vandaan komt: GitHub, of je eigen
+[updateserver](updateserver.md). Daar komen dan ook de Ubuntu-updates vandaan en alles om een nieuwe
+versie te bouwen.
 
-```bash
-cd ~/Skipper && git remote set-url origin <adres op de updateserver>
-```
-
-Is er geen verbinding, dan staat dat op de pagina en werkt de rest gewoon. Voor het bouwen van een
-nieuwe versie en voor Ubuntu-updates heeft de beheer-VM nog wel een bron nodig voor de pakketten.
+Is er geen verbinding, dan staat dat op de pagina en werkt de rest gewoon.
 
 ## Wie erin mag
 

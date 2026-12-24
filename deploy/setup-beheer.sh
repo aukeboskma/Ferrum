@@ -19,7 +19,7 @@ export DEBIAN_FRONTEND=noninteractive
 # A new Ubuntu may be fetching its own updates, and the timeout does not cover that lock.
 for ((try = 1; ; try++)); do
     apt-get -q -y -o DPkg::Lock::Timeout=300 update && break
-    ((try < 12)) || die "apt-get update lukt niet; heeft deze VM internet?"
+    ((try < 12)) || die "apt-get update lukt niet; heeft deze VM internet, of een updateserver (docs/updateserver.md)?"
     sleep 10
 done
 apt-get -q -y -o DPkg::Lock::Timeout=300 install build-essential pkg-config git curl ca-certificates python3 openssh-client
@@ -32,17 +32,25 @@ if [[ $MEM_MB -lt 5500 && ! -e /swapfile && -z "${SKIP_BUILD:-}" ]]; then
     echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 CARGO="$USER_HOME/.cargo/bin/cargo"
+UPDATES="$(python3 -I "$REPO/deploy/fleet/skipper_updates.py" address)"
+RUST_FROM=() CARGO_SOURCES=""
+if [[ -n $UPDATES ]]; then
+    RUST_FROM=("RUSTUP_DIST_SERVER=https://$UPDATES/rust" "RUSTUP_UPDATE_ROOT=https://$UPDATES/rust/rustup")
+    CARGO_SOURCES=/etc/skipper-updates/cargo.toml
+fi
 if [[ -z "${SKIP_BUILD:-}" ]]; then
     MSRV="$(sed -n 's/^rust-version = "\(.*\)"/\1/p' "$REPO/Cargo.toml")"
     if [[ ! -x "$CARGO" ]]; then
-        sudo -u "$USER_NAME" -H bash -c 'curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal'
+        INSTALLER="https://sh.rustup.rs"
+        [[ -z $UPDATES ]] || INSTALLER="https://$UPDATES/rust/rustup/rustup-init.sh"
+        sudo -u "$USER_NAME" -H env "${RUST_FROM[@]}" bash -c "curl -sSf $INSTALLER | sh -s -- -y --profile minimal"
     elif ! dpkg --compare-versions "$(sudo -u "$USER_NAME" -H "$CARGO" --version | cut -d' ' -f2)" ge "$MSRV"; then
-        sudo -u "$USER_NAME" -H "$USER_HOME/.cargo/bin/rustup" update stable
+        sudo -u "$USER_NAME" -H env "${RUST_FROM[@]}" "$USER_HOME/.cargo/bin/rustup" update stable
     fi
 fi
 WORK="$(sudo -u "$USER_NAME" mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-sudo -u "$USER_NAME" -H env CARGO="$CARGO" SKIP_BUILD="${SKIP_BUILD:-}" VERSION="${VERSION:-}" \
+sudo -u "$USER_NAME" -H env CARGO="$CARGO" SKIP_BUILD="${SKIP_BUILD:-}" VERSION="${VERSION:-}" CARGO_SOURCES="$CARGO_SOURCES" \
     "$REPO/deploy/fleet/build-deb.sh" "$WORK/skipper.deb"
 
 say "3. Installeren"

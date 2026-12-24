@@ -133,7 +133,7 @@ function renderUpdate() {
     kind === 'new' && (list.length
       ? el('details', { open }, el('summary', {}, t('update.changes', { n: list.length })), el('ul', { class: 'changes' }, ...list.map(c => el('li', {}, ...plain(c.text)))))
       : el('p', {}, t('update.no_changes'))),
-    s.error && el('p', { class: s.error === 'no-connection' ? 'warn' : 'bad' }, t('update.' + s.error, p), s.error === 'git' ? ' ' + (s.message || '') : ''),
+    s.error && el('p', { class: ['no-connection', 'old-mirror'].includes(s.error) ? 'warn' : 'bad' }, t('update.' + s.error, { ...p, mirrored: s.mirrored ? when(s.mirrored) : t('update.never') }), s.error === 'git' ? ' ' + (s.message || '') : ''),
     s.origin && el('p', { class: 'muted small' }, t('update.checked', { ...p, date: s.checked ? when(s.checked) : t('update.never') })),
     el('div', { class: 'row' },
       (kind === 'new' || kind === 'unbuilt') && go(t('update.all'), 'update', { commit: s.commit }),

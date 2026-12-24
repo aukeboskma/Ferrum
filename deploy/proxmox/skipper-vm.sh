@@ -5,6 +5,9 @@
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/aukeboskma/Skipper/main/deploy/proxmox/skipper-vm.sh)"
 # De andere VM's maak je vanaf de beheer-VM met: sudo skipper-fleet create
 #
+# The updateserver, voor een omgeving zonder internet (docs/updateserver.md), maakt dezelfde regel met
+# `skipper-vm update-server` erachter.
+#
 # It only adds: it takes a free VM id, and never changes the settings of Proxmox or another
 # VM. When something fails it removes the VM that it was making, and nothing else.
 #
@@ -17,12 +20,23 @@ REPO="https://github.com/aukeboskma/Skipper"
 IMAGES="https://cloud-images.ubuntu.com/noble/current"
 IMAGE="noble-server-cloudimg-amd64.img"
 CACHE="/var/cache/skipper"
+# Set above this script when it comes from an update server: its address and certificate.
+UPDATES="${SKIPPER_UPDATES:-}"
+if [[ -n $UPDATES ]]; then
+    REPO="https://$UPDATES/skipper"
+    IMAGES="https://$UPDATES/images/noble"
+fi
 NAME="beheer-1"
 MEMORY=4096
 DISK=60
+SETUP="deploy/setup-beheer.sh"
 
 say() { printf '\n\033[1m== %s\033[0m\n' "$*" >&2; }
 die() { echo "FOUT: $*" >&2; exit 1; }
+
+get() {
+    if [[ -n $UPDATES ]]; then curl --noproxy '*' --cacert <(echo "$SKIPPER_UPDATES_CA") "$@"; else curl "$@"; fi
+}
 
 check_host() {
     [[ $EUID -eq 0 ]] || die "log in op Proxmox als root"
@@ -70,12 +84,12 @@ facts() {
 fetch_image() {
     local sum
     mkdir -p "$CACHE"
-    sum="$(curl -fsSL "$IMAGES/SHA256SUMS" | awk -v f="*$IMAGE" '$2 == f { print $1 }')" || true
-    [[ $sum =~ ^[0-9a-f]{64}$ ]] || die "kan cloud-images.ubuntu.com niet bereiken; heeft deze server internet?"
+    sum="$(get -fsSL "$IMAGES/SHA256SUMS" | awk -v f="*$IMAGE" '$2 == f { print $1 }')" || true
+    [[ $sum =~ ^[0-9a-f]{64}$ ]] || die "kan $IMAGES niet bereiken; heeft deze server internet, of een updateserver?"
     if [[ -f $CACHE/$IMAGE ]] && echo "$sum  $CACHE/$IMAGE" | sha256sum --check --status; then return; fi
     echo "Ubuntu 24.04 downloaden (600 MB) ..." >&2
     [[ "$(df --output=avail -m "$CACHE" | tail -1)" -gt 1500 ]] || die "te weinig ruimte in $CACHE"
-    curl -fL --progress-bar -o "$CACHE/$IMAGE.new" "$IMAGES/$IMAGE"
+    get -fL --progress-bar -o "$CACHE/$IMAGE.new" "$IMAGES/$IMAGE"
     echo "$sum  $CACHE/$IMAGE.new" | sha256sum --check --status || die "de download is beschadigd; probeer het opnieuw"
     mv "$CACHE/$IMAGE.new" "$CACHE/$IMAGE"
 }
@@ -112,6 +126,8 @@ make() {
     qm disk resize "$id" scsi0 "${disk}G" >&2
     qm set "$id" --ide2 "$storage:cloudinit" --boot order=scsi0 --ciuser "$user" --sshkeys "$key" \
         --ipconfig0 "ip=$address,gw=$gateway" --nameserver "$dns" >&2
+    # Ubuntu would look for updates on the internet at its first start.
+    [[ -z $UPDATES ]] || qm set "$id" --ciupgrade 0 >&2
     qm start "$id" >&2
     MADE=""
     echo "vmid=$id"
@@ -152,14 +168,15 @@ repo="$1"
 export GIT_TERMINAL_PROMPT=0
 command -v git >/dev/null || sudo apt-get -q -y -o DPkg::Lock::Timeout=300 install git
 if ! git ls-remote -q "$repo.git" HEAD &>/dev/null; then
+    [[ $repo == https://github.com/* ]] || { echo "FOUT: $repo.git antwoordt niet"; exit 1; }
     path="${repo#https://github.com/}"
-    [[ -f ~/.ssh/skipper_deploy ]] || ssh-keygen -q -t ed25519 -N '' -C beheer-1 -f ~/.ssh/skipper_deploy
+    [[ -f ~/.ssh/skipper_deploy ]] || ssh-keygen -q -t ed25519 -N '' -C "$(hostname)" -f ~/.ssh/skipper_deploy
     printf 'Host github.com\n    IdentityFile ~/.ssh/skipper_deploy\n    StrictHostKeyChecking accept-new\n' > ~/.ssh/config
     chmod 600 ~/.ssh/config
     echo
     echo "De repository is privé. Geef deze VM leesrechten:"
     echo "  1. Open $repo/settings/keys/new"
-    echo "  2. Titel: beheer-1. Plak bij Key deze regel, en laat 'Allow write access' uit:"
+    echo "  2. Titel: $(hostname). Plak bij Key deze regel, en laat 'Allow write access' uit:"
     echo
     cat ~/.ssh/skipper_deploy.pub
     echo
@@ -181,6 +198,7 @@ management() {
         chmod 700 /root/skipper-vm.sh
     fi
     if vm_names | grep -qxF "$NAME"; then
+        [[ $NAME == beheer-1 ]] || die "er is al een VM $NAME. Log daarop in en geef: cd ~/Skipper && sudo $SETUP"
         die "er is al een VM $NAME. Log daarop in en ga verder met: sudo skipper-fleet create"
     fi
 
@@ -267,14 +285,22 @@ PLAN
     cat >&2 <<LATER
 
 Vanaf nu kun je ook zelf inloggen: ssh $user@$address
-Valt de verbinding hieronder weg, log dan in en geef: cd ~/Skipper && sudo deploy/setup-beheer.sh
+Valt de verbinding hieronder weg, log dan in en geef: cd ~/Skipper && sudo $SETUP
 LATER
+    if [[ -n $UPDATES ]]; then
+        say "Updateserver $UPDATES"
+        get -fsS "https://$UPDATES/skipper_updates.py" | "${on[@]}" "cat > /tmp/skipper_updates.py"
+        "${on[@]}" "cat > /tmp/skipper-ca.pem && sudo python3 -I /tmp/skipper_updates.py use $UPDATES /tmp/skipper-ca.pem &&
+            sudo apt-get -q -y -o DPkg::Lock::Timeout=300 update && sudo env DEBIAN_FRONTEND=noninteractive \
+            apt-get -q -y -o DPkg::Lock::Timeout=300 dist-upgrade" <<< "$SKIPPER_UPDATES_CA"
+    fi
     say "Skipper ophalen"
     "${on[@]}" -t "bash -c $(printf %q "$(get_skipper)") get $REPO"
-    "${on[@]}" -t "cd ~/Skipper && sudo deploy/setup-beheer.sh"
+    "${on[@]}" -t "cd ~/Skipper && sudo $SETUP"
     "${on[@]}" "sudo apt-get -q -y -o DPkg::Lock::Timeout=300 install qemu-guest-agent >/dev/null; sudo systemctl start qemu-guest-agent" || true
     "${on[@]}" "sed -i '/ skipper-install\$/d' ~/.ssh/authorized_keys"
     say "$NAME is klaar"
+    [[ $NAME != update-1 ]] || return 0 # what comes next is above
     cat <<NEXT
 Ga verder op $NAME om de andere VM's te maken, ook die op je andere Proxmox-server:
   ssh $user@$address
@@ -286,6 +312,10 @@ main() {
     check_host
     case "${1:-}" in
         "") management ;;
+        update-server)
+            [[ -z $UPDATES ]] || die "de updateserver zelf heeft internet nodig; gebruik de regel uit docs/updateserver.md"
+            NAME="update-1" MEMORY=2048 DISK=120 SETUP="deploy/setup-update-server.sh"
+            management ;;
         facts | make) "$@" ;;
         *) die "onbekende opdracht: $1" ;;
     esac

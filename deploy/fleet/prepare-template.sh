@@ -11,9 +11,11 @@ export DEBIAN_FRONTEND=noninteractive
 # A new Ubuntu may be fetching its own updates, and the timeout does not cover that lock.
 for ((try = 1; ; try++)); do
     apt-get -q -y -o DPkg::Lock::Timeout=300 update && break
-    ((try < 12)) || { echo "apt-get update lukt niet; heeft deze VM internet?"; exit 1; }
+    ((try < 12)) || { echo "apt-get update lukt niet; heeft deze VM internet, of een updateserver?"; exit 1; }
     sleep 10
 done
+# With an update server Ubuntu could not do this by itself at the first start.
+[[ ! -d /etc/skipper-updates ]] || apt-get -q -y -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confold dist-upgrade
 apt-get -q -y -o DPkg::Lock::Timeout=300 install sudo openssh-server python3 curl gnupg lsb-release unattended-upgrades
 # Shows the address and the state of the VM in Proxmox; not every cloud has it.
 apt-get -q -y install qemu-guest-agent || true

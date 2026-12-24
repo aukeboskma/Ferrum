@@ -1,0 +1,35 @@
+#!/bin/bash
+# Gets the newest Skipper for the VMs that have no internet. Runs on the update server, every
+# quarter of an hour (skipper-mirror.timer). Only `main`: what has been approved.
+set -uo pipefail
+DIR=/var/lib/skipper-update-server
+WWW="$DIR/www"
+GIT="$WWW/skipper.git"
+ADDRESS="$(cat /etc/skipper-update-server/address)"
+export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
+
+publish() { # file, from standard input; in one step, so nobody gets half of it
+    cat > "$DIR/$1.new" && chmod 644 "$DIR/$1.new" && mv "$DIR/$1.new" "$WWW/$1"
+}
+
+refresh() {
+    git -C "$GIT" fetch -q --prune origin "+refs/heads/main:refs/heads/main" || return 1
+    # The VMs read the files of git directly; this makes the list that they start with.
+    git -C "$GIT" update-server-info || return 1
+    git -C "$GIT" show main:deploy/fleet/skipper_updates.py | publish skipper_updates.py || return 1
+    # The script for Proxmox, which then knows this server.
+    {
+        printf '#!/usr/bin/env bash\nSKIPPER_UPDATES=%q\nSKIPPER_UPDATES_CA=%q\n' "$ADDRESS" "$(cat "$WWW/ca.pem")"
+        git -C "$GIT" show main:deploy/proxmox/skipper-vm.sh
+    } | publish skipper-vm.sh
+}
+
+if error="$(refresh 2>&1)"; then
+    printf '{"ok": true, "at": "%s"}\n' "$(date -Iseconds)" | publish status.json
+else
+    echo "$error" >&2
+    # The time of the last success stays.
+    at="$(sed -n 's/.*"at": "\([^"]*\)".*/\1/p' "$WWW/status.json" 2>/dev/null)"
+    printf '{"ok": false, "at": "%s"}\n' "$at" | publish status.json
+    exit 1
+fi

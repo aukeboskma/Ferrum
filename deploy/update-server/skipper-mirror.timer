@@ -1,0 +1,10 @@
+[Unit]
+Description=Skipper: look for a new version every quarter of an hour
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=15min
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=timers.target

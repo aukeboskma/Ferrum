@@ -13,6 +13,8 @@ draait en werk je alles bij, met steeds de reserve eerst.
 
 Bijwerken, back-ups en omschakelen kan ook in de browser: zie [De beheerpagina](beheer-pagina.md).
 
+Hebben de VM's geen internet, maak dan eerst een [updateserver](updateserver.md).
+
 Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even niets bijwerken.
 
 | Rol | Taak | Voorbeeld van een naam |
@@ -223,7 +225,7 @@ een herstart daarvan onderbreekt het lezen. Doe die op een rustig moment:
 sudo skipper-fleet os-update conf-1 hist-1
 ```
 
-Beveiligingsupdates installeert Ubuntu ook vanzelf, om 5 uur 's nachts: op dinsdag, en op de
+Beveiligingsupdates installeert Ubuntu ook vanzelf, om 5 uur 's nachts (niet met een [updateserver](updateserver.md)): op dinsdag, en op de
 VM's met een `b` op donderdag. Zo krijgen twee servers van een paar ze nooit tegelijk.
 
 ### Omschakelen

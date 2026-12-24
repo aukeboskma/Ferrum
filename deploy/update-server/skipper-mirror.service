@@ -1,0 +1,13 @@
+[Unit]
+Description=Skipper: get the newest version for VMs without internet
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=skipper-mirror
+ExecStart=/usr/local/bin/skipper-mirror
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/skipper-update-server
+PrivateTmp=yes

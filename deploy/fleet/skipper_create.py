@@ -5,7 +5,9 @@ Nothing stays behind there but the VMs and the Ubuntu image, and the password of
 only asked, never stored.
 """
 
+import base64
 import ipaddress
+import json
 import shlex
 import socket
 import subprocess
@@ -117,6 +119,8 @@ class Proxmox:
             f"root@{address}",
         ]  # fmt: skip
         self.script = SCRIPT.read_text()
+        if u := fl.part("skipper_updates").for_node():
+            self.script = f"SKIPPER_UPDATES={shlex.quote(u['address'])}\nSKIPPER_UPDATES_CA={shlex.quote(u['ca'])}\n{self.script}"
 
     def __enter__(self):
         return self
@@ -238,6 +242,17 @@ def finish(fl, fleet):
             print(f"{n} is klaar", flush=True)
 
 
+def prepare_script(fl):
+    """With an update server the new VM has to know that one before it installs anything."""
+    text = PREPARE.read_text()
+    settings = fl.part("skipper_updates").for_node()
+    if not settings:
+        return text
+    pack = lambda b: base64.b64encode(b).decode()  # noqa: E731
+    script, settings = pack((fl.SHARE / "skipper_updates.py").read_bytes()), pack(json.dumps(settings).encode())
+    return (f"base64 -d <<< {settings} | python3 -I -c \"$(base64 -d <<< {script})\" apply || exit 1\n{text}")
+
+
 def prepare(fl, name, address, key):
     """Wait until Ubuntu is there, then close it for everything but this VM."""
     end = time.monotonic() + 900
@@ -247,7 +262,7 @@ def prepare(fl, name, address, key):
         time.sleep(3)
     fl.remote(address, "cloud-init status --wait", quiet=True, check=False)
     command = f"bash -s -- {shlex.quote(key)}" + ' "${SSH_CLIENT%% *}" vm'
-    r = fl.remote(address, command, data=PREPARE.read_bytes(), quiet=True, check=False)
+    r = fl.remote(address, command, data=prepare_script(fl).encode(), quiet=True, check=False)
     if r.returncode:
         print((r.stdout + r.stderr).decode(errors="replace")[-3000:])
         raise fl.Failed(f"{name} is nog niet klaar; los de melding hierboven op en geef: sudo skipper-fleet apply")
