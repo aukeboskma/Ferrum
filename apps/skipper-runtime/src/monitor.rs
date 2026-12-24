@@ -28,6 +28,7 @@ pub mod alarms;
 mod dashboard;
 pub mod engine;
 mod limits;
+mod logs;
 mod network;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -818,6 +819,7 @@ pub fn routes() -> Router<St> {
         .route("/api/system/events", get(events))
         .route("/api/system/trend", get(trend))
         .merge(limits::routes())
+        .merge(logs::routes())
         .merge(dashboard::routes())
 }
 

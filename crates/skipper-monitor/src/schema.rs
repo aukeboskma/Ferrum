@@ -135,6 +135,40 @@ const MIGRATIONS: &[(i32, &str)] = &[
     CREATE INDEX mon_command_open ON mon_command (grp) WHERE taken_at IS NULL;
     "#,
     ),
+    (
+        4,
+        r#"
+    -- The logs of all VMs, from their journals (skipper_monitor::logs).
+    CREATE TABLE mon_log (
+        id       bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        ts       timestamptz NOT NULL,
+        node     text NOT NULL,
+        source   text NOT NULL,
+        priority smallint NOT NULL,
+        pid      integer,
+        message  text NOT NULL
+    );
+    CREATE INDEX mon_log_ts ON mon_log (ts DESC, id DESC);
+    CREATE INDEX mon_log_node_ts ON mon_log (node, ts DESC, id DESC);
+    -- Warnings and worse are few: found at once between all the others.
+    CREATE INDEX mon_log_bad_ts ON mon_log (ts DESC, id DESC) WHERE priority <= 4;
+    -- How far the journal of each VM was read, and why not when it cannot be.
+    CREATE TABLE mon_log_state (
+        node        text PRIMARY KEY,
+        cursor      text,
+        last_ts     timestamptz,
+        reported_at timestamptz NOT NULL DEFAULT now(),
+        error       text
+    );
+    -- What there is to choose from on the page Logs.
+    CREATE TABLE mon_log_source (
+        node    text NOT NULL,
+        source  text NOT NULL,
+        last_ts timestamptz NOT NULL,
+        PRIMARY KEY (node, source)
+    );
+    "#,
+    ),
 ];
 
 /// Create or upgrade the schema. Safe to call at every start and from several

@@ -4,11 +4,12 @@
 //! temperature and the systemd units of the VM's role, writes the latest state and a trend
 //! row, and writes an event with its cause when something changes: a service that stopped
 //! (and why: exit code, signal, out of memory), a disk that fills up, a clock that is not
-//! synchronised. While the database is away everything waits in a spool on disk.
+//! synchronised. It also copies the journal of the VM, for the page *Logs*. While the database is away everything waits in a spool on disk.
 
 mod central;
 mod checks;
 mod config;
+mod journal;
 mod machine;
 mod postgres;
 mod services;
@@ -70,6 +71,13 @@ async fn main() -> Result<()> {
             event_days: cfg.retention.event_days,
         }),
     });
+    if cfg.logs.enabled {
+        tokio::spawn(journal::run(
+            cfg.conn.clone(),
+            cfg.node.clone(),
+            cfg.logs.clone(),
+        ));
+    }
     let mut pg = cfg.postgres.clone().map(postgres::Postgres::new);
     let mut levels = checks::Levels::default();
     let mut minute = Minute::default();

@@ -11,7 +11,7 @@ name of the workspace you are in, and next to it only the screens of that worksp
 | Analysis | teal | Trend, Batches, Events, Screenshots, Audit | everybody; Audit for engineers |
 | Recipes | plum | Recipes, Parameters, Change sets | everybody |
 | Engineering | blue | Objects and displays, I/O list, Calculated values, Packages, Screen layout, Live tags | engineers; Packages also with a right on packages |
-| Administration | black | Dashboard, System, Diagnostics, PLCs per server pair, Environments, Simulation load, Users, Rights, Windows accounts, Workstations, E-mail | engineers; Dashboard, System and Environments open for everybody with a link |
+| Administration | black | Dashboard, System, Logs, Diagnostics, PLCs per server pair, Environments, Simulation load, Users, Rights, Windows accounts, Workstations, E-mail | engineers; Dashboard, System and Environments open for everybody with a link |
 
 - **Switching:** the button at the top left. Ctrl+click opens a workspace in its own tab.
 - **Start:** `/` opens the workspace where you were last in this browser, the first time

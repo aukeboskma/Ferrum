@@ -216,6 +216,8 @@ def apply_database(s):
         if write(conf.parent / "conf.d" / "skipper-tls.conf", f"# {MARK}\n{text}", 0o644) or changed:
             run("systemctl", "reload", "postgresql")
         tls().check_database(sys.modules[__name__], s)
+    if write(conf.parent / "conf.d" / "skipper-log.conf", f"# {MARK}\n{POSTGRES_LOG}", 0o644):
+        run("systemctl", "reload", "postgresql")
     listen = conf.parent / "conf.d" / "skipper.conf"
     if write(listen, f"# {MARK}\nlisten_addresses = '*'\n", 0o644):
         run("systemctl", "restart", "postgresql")
@@ -242,6 +244,10 @@ def env_text(s, names):
     text += f"SKIPPER_DB_PASSWORD={s['db_password']}\n"
     text += "".join(f'SKIPPER_{n.upper()}_DB="{conn(s, n)}"\n' for n in names)
     return text
+
+
+# Also to the journal, where the agent finds it for the page Logs. One message stays one line there.
+POSTGRES_LOG = "log_destination = 'stderr,syslog'\nsyslog_sequence_numbers = off\nsyslog_split_messages = off\n"
 
 
 def monitor_host(s):

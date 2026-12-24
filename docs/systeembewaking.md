@@ -4,7 +4,8 @@ Op de pagina **Systeem** (`/system`, link bij Engineering en Diagnose) zie je ho
 servers ervoor staan en **wat er gebeurde, en waarom**. Elke omschakeling, elke periode van
 bufferen, elke verbroken PLC-verbinding, elke scriptfout en elke gestopte service staat er
 met de oorzaak in gewone taal. Je hoeft daarvoor niet in logbestanden te zoeken of op een
-server in te loggen.
+server in te loggen. De volledige technische logs van alle VM's staan op de pagina **Logs**, zie
+[logs.md](logs.md); een engineer komt daar ook met de link bij een melding.
 
 ```text
   plc-1a   plc-1b   hist-1   dwh-1   ...      elke VM: skipper-agent (elke 10 s)
