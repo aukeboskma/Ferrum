@@ -40,7 +40,7 @@
   .facts dt { color:var(--muted); font-size:12px; } .facts dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
   .note { color:var(--warn); font-weight:600; margin:6px 0; }
   h3 { font-size:15px; margin:22px 0 6px; display:flex; gap:10px; align-items:center; }
-  h3 .grow { flex:1; }
+  h3 .grow { flex:1; } h3 select { font-size:13px; font-weight:400; }
   .wide { overflow-x:auto; }
   table { border-collapse:collapse; width:100%; font-size:13px; }
   th, td { text-align:left; padding:4px 10px 4px 0; border-bottom:1px solid var(--line); vertical-align:top; font-variant-numeric:tabular-nums; }
@@ -83,18 +83,30 @@
   <p class="muted" id="pen-help"></p>
   <div class="row"><button id="pen-usual" data-i18n="batch.pens_usual"></button><button id="pen-save" hidden></button><span class="grow"></span><button id="pen-cancel" data-i18n="common.cancel"></button><button class="pri" id="pen-show" data-i18n="batch.pens_show"></button></div>
 </dialog>
+<dialog id="ref-dlg">
+  <h3 data-i18n="batch.ref.pin_title"></h3>
+  <p class="muted" data-i18n="batch.ref.pin_help"></p>
+  <p id="ref-product-row"><label><input type="checkbox" id="ref-product" checked> <span></span></label></p>
+  <p id="ref-recipe-row"><label><input type="checkbox" id="ref-recipe" checked> <span></span></label></p>
+  <input id="ref-note" maxlength="500" data-i18n-ph="batch.ref.note" style="width:100%">
+  <p class="note" id="ref-old"></p><p class="note" id="ref-err" role="alert"></p>
+  <div class="row"><span class="grow"></span><button id="ref-cancel" data-i18n="common.cancel"></button><button class="pri" id="ref-ok" data-i18n="batch.ref.pin_ok"></button></div>
+</dialog>
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
 <script src="/export.js"></script>
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
 <script src="/trend-embed.js"></script>
+<script src="/batch-reference.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s), mk = window.SkipperAlarms.mk;
 const MAX_PENS = 16;
 const url = new URLSearchParams(location.search);
 let runs = [], report = null, engineer = false, listing = 0, loading = 0;
+// Reference batches; the report of the one for the batch on the right, and how to line it up.
+let refs = [], ref = null, refLost = false, align = localStorage.getItem('skipper.batch-align') || 'step';
 // The batch on the right: { unit, batch, start, tags }.
 let chosen = url.get('batch') ? { unit: url.get('unit') || '', batch: url.get('batch'), start: url.get('start'), tags: url.get('tags') } : null;
 
@@ -116,12 +128,13 @@ async function loadList() {
   const my = ++listing, p = listParams(), search = p.get('search');
   $('#period').disabled = !!search;
   try {
-    const r = await get('/api/batches?' + p); if (my !== listing) return;
+    const [r, all] = await Promise.all([get('/api/batches?' + p), SkipperReference.load(true)]); if (my !== listing) return;
+    refs = all;
     runs = r.batches;
     for (const u of [...new Set(runs.map(b => b.unit))].sort(I18n.compare)) if (![...$('#unit').options].some(o => o.value === u)) $('#unit').add(new Option(u, u));
     const rows = runs.map(b => {
       const n = mk('button', { class: 'run', onclick: () => open({ unit: b.unit, batch: b.batch_id, start: b.start }) },
-        mk('b', {}, `${b.unit} · ${b.batch_id}`), state(b.status),
+        mk('b', {}, `${refs.some(x => SkipperReference.isIt(x, b)) ? '★ ' : ''}${b.unit} · ${b.batch_id}`), state(b.status),
         mk('span', { class: 'muted' }, [b.work_id, b.product].filter(Boolean).join(' · ') || '–'), mk('span'),
         mk('span', { class: 'muted' }, when(b.start)), mk('span', { class: 'muted' }, dur((b.end ?? Date.now()) - b.start)));
       n.dataset.key = key(b.unit, b.batch_id, b.start); return n;
@@ -154,6 +167,11 @@ async function load() {
   try {
     const p = params(chosen); p.set('lang', I18n.lang);
     const r = await get('/api/batches/report?' + p); if (my !== loading) return;
+    refs = await SkipperReference.load(true);
+    const fit = SkipperReference.pick(refs, r); let other = null, lost = false;
+    if (fit && !SkipperReference.isIt(fit, r)) try { other = await get('/api/batches/report?' + new URLSearchParams({ unit: fit.unit, batch: fit.batch_id, start: fit.start, tags: r.charts.flatMap(c => c.tags).join(), lang: I18n.lang })); } catch { lost = true; }
+    if (my !== loading) return;
+    ref = other; refLost = lost;
     report = r; mounted.forEach(m => m.destroy()); mounted = []; draw(box); mark();
   } catch (e) { if (my === loading) { report = null; box.replaceChildren(mk('div', { class: 'hint' }, T('common.error', { msg: e.message }))); mark(); } }
 }
@@ -164,22 +182,27 @@ function draw(box) {
   const pdf = mk('button', { class: 'pri', onclick: download }, T('batch.pdf'));
   const out = [
     mk('div', { class: 'title' }, mk('div', {}, mk('h2', {}, T('batch.heading', { batch: r.batch_id })), mk('div', {}, [r.unit, r.unit_description].filter(Boolean).join(' · '))),
-      mk('span', { class: 'grow' }), mk('button', { onclick: load }, T('common.refresh')), pdf),
+      mk('span', { class: 'grow' }), mk('button', { onclick: load }, T('common.refresh')), ...refButtons(r), pdf),
     mk('dl', { class: 'facts' }, [['work_id', r.work_id || '–'], ['product', r.product || '–'], ['recipe', r.recipe ? r.recipe + (r.recipe_version ? ` (${r.recipe_version})` : '') : '–'], ['status', state(r.status)],
-      ['start', when(r.start)], ['end', when(r.end) || '–'], ['duration', dur(r.to - r.start)], ['held', dur(held)]].map(([k, v]) => mk('div', {}, mk('dt', {}, T('batch.' + k)), mk('dd', {}, v)))),
+      ['start', when(r.start)], ['end', when(r.end) || '–'], ['duration', dur(r.to - r.start)], ['held', dur(held)], ...(ref ? [['ref.name', refLink()]] : [])].map(([k, v]) => mk('div', {}, mk('dt', {}, T('batch.' + k)), mk('dd', {}, v)))),
   ];
   if (r.status === 'running') out.push(mk('div', { class: 'note' }, T('batch.still_running', { time: when(r.to) })));
   if (r.status === 'no_end') out.push(mk('div', { class: 'note' }, T('batch.no_end')));
+  for (const x of mine(r)) out.push(mk('div', { class: 'muted' }, '★ ' + T('batch.ref.is_it', { what: scopeOf(x), user: x.by, time: when(x.set_at) }) + (x.note ? ' ' + x.note : '')));
+  if (refLost) out.push(mk('div', { class: 'note' }, T('batch.ref.lost')));
   for (const w of r.warnings) out.push(mk('div', { class: 'note' }, T('batch.warn.' + w)));
 
   const phases = r.steps.some(s => s.phase);
-  out.push(h('steps'), r.steps.length ? table(['step', 'text', ...(phases ? ['phase'] : []), 'start', 'end', 'duration'], r.steps.map(s =>
-    [td(s.step_no === null ? s.element : String(s.step_no)), td(s.text, 'w'), ...(phases ? [td(s.phase)] : []), td(when(s.start), 't'), td(when(s.end), 't'), td(dur((s.end ?? r.to) - s.start), 't')])) : none('no_steps'));
+  const same = ref ? SkipperReference.match(r.steps, ref.steps) : [];
+  out.push(h('steps'), r.steps.length ? table(['step', 'text', ...(phases ? ['phase'] : []), 'start', 'end', 'duration', ...(ref ? ['ref.diff'] : [])], r.steps.map((s, i) =>
+    [td(s.step_no === null ? s.element : String(s.step_no)), td(s.text, 'w'), ...(phases ? [td(s.phase)] : []), td(when(s.start), 't'), td(when(s.end), 't'), td(dur((s.end ?? r.to) - s.start), 't'),
+      ...(ref ? [td(!same[i] ? T('batch.ref.no_step') : s.end ? diff(s.end - s.start - ((same[i].end ?? ref.to) - same[i].start)) : '', 't')] : [])])) : none('no_steps'));
   if (r.holds.length) out.push(h('holds'), table(['start', 'end', 'duration'], r.holds.map(x => [td(when(x.start), 't'), td(when(x.end), 't'), td(dur((x.end ?? r.to) - x.start))])));
 
-  const trends = h('trends'); trends.append(mk('span', { class: 'grow' }), mk('button', { onclick: choosePens }, T('batch.pens')));
+  const trends = h('trends'); trends.append(mk('span', { class: 'grow' }), ...(ref ? [alignChoice()] : []), mk('button', { onclick: choosePens }, T('batch.pens')));
   const charts = r.charts.map(() => mk('div', { class: 'chart' }));
-  out.push(trends, ...(charts.length ? charts : [none('no_trends')]));
+  const far = mk('div', {});
+  out.push(trends, ...(charts.length ? [...charts, far] : [none('no_trends')]));
 
   out.push(lost('alarms') ? h('alarms') : h('alarms', r.alarms.length), lost('alarms') ? none('warn.alarms') : r.alarms.length ? table(['prio', 'tag', 'message', 'raised', 'cleared', 'acked', 'acked_by'], r.alarms.map(a =>
     [td(SkipperAlarms.badge(a.priority)), td(trendLink(a.tag), 'w'), td(a.message || a.alarm, 'w'), td(when(a.raised), 't'), td(when(a.cleared), 't'), td(when(a.acked), 't'), td(a.acked_by)])) : none('no_alarms'));
@@ -193,8 +216,61 @@ function draw(box) {
 
   const bands = [...r.steps.map(s => ({ start: s.start, end: s.end ?? r.to, short: String(s.step_no ?? s.element), label: [s.step_no ?? s.element, s.text].filter(Boolean).join(' '), key: s.phase || s.step_no || s.element })),
     ...r.holds.map(x => ({ start: x.start, end: x.end ?? r.to, color: '#d9730d' }))];
-  r.charts.forEach((c, i) => mounted.push(SkipperTrend.mount(charts[i], { tags: c.tags, object: r.unit, from: r.start, to: Math.max(r.to, r.start + 1000), bands, height: 210 })));
+  drawCharts(charts, bands, far);
 }
+function drawCharts(charts, bands, far) {
+  const r = report, other = ref && align !== 'off' ? { label: T('batch.ref.name') + ' ' + ref.batch_id, from: ref.start, to: Math.max(ref.to, ref.start + 1000), parts: SkipperReference.parts(r, ref, align === 'step') } : null;
+  // A batch that runs shows what the reference still does.
+  const to = Math.max(r.to, r.start + 1000, ...(other && r.status === 'running' ? other.parts.map(p => p.end + p.shift) : []));
+  const rows = r.charts.map(() => []);
+  r.charts.forEach((c, i) => mounted.push(SkipperTrend.mount(charts[i], { tags: c.tags, object: r.unit, from: r.start, to, bands, height: 210, ref: other, onref: found => {
+    rows[i] = found.map(p => ({ ...p, d: SkipperReference.deviation(p.points, p.refPoints, other.parts, r.start, r.to) })).filter(p => p.d);
+    const all = rows.flat(); if (!all.length) return;
+    const stepAt = t => { const s = r.steps.findLast(s => s.start <= t); return s ? T('batch.step') + ' ' + [s.step_no ?? s.element, s.text].filter(Boolean).join(' ') : ''; };
+    const signed = v => (v > 0 ? '+' : '') + value(v);
+    far.replaceChildren(table(['tag', 'ref.avg', 'ref.avg_ref', 'ref.avg_diff', 'ref.far', 'ref.at'], all.map(p =>
+      [td(p.tag + (p.unit ? ` [${p.unit}]` : ''), 'w'), td(value(p.d.avg)), td(value(p.d.ref)), td(signed(p.d.avg - p.d.ref)), td(signed(p.d.far.diff)), td(p.d.far.diff ? [dur(p.d.far.t - r.start), stepAt(p.d.far.t)].filter(Boolean).join(' · ') : '', 'w')])));
+  } })));
+}
+
+// ---- reference batch ----
+const mine = b => refs.filter(x => SkipperReference.isIt(x, b));
+const scopeOf = x => [x.unit, x.product, x.recipe].filter(Boolean).join(' · ');
+const diff = ms => Math.abs(ms) < 1000 ? '0:00:00' : (ms < 0 ? '−' : '+') + dur(Math.abs(ms));
+const refLink = () => mk('span', {}, mk('a', { href: '/batches?' + params({ unit: ref.unit, batch: ref.batch_id, start: ref.start }), style: 'color:var(--accent)' }, ref.batch_id), ` (${dur(ref.to - ref.start)})`);
+function alignChoice() {
+  const s = mk('select', { onchange: () => { align = s.value; localStorage.setItem('skipper.batch-align', align); mounted.forEach(m => m.destroy()); mounted = []; draw($('#report')); } });
+  for (const k of ['step', 'start', 'off']) s.add(new Option(T('batch.ref.align.' + k), k));
+  s.value = align; return s;
+}
+function refButtons(r) {
+  if (!engineer) return [];
+  const own = mine(r);
+  const off = own.map(x => { const b = mk('button', { onclick: async () => {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = T('batch.ref.unpin_sure'); return; }
+    const a = await fetch('/api/batches/references/' + x.id, { method: 'DELETE' }); if (!a.ok && a.status !== 404) { b.textContent = T('common.error', { msg: await a.text() }); return; }
+    load(); loadList();
+  } }, T('batch.ref.unpin') + (own.length > 1 ? ` (${scopeOf(x)})` : '')); return b; });
+  return r.status === 'done' ? [...off, mk('button', { onclick: pinDialog }, T('batch.ref.pin'))] : off;
+}
+function pinDialog() {
+  for (const k of ['product', 'recipe']) {
+    $(`#ref-${k}-row`).hidden = !report[k]; $(`#ref-${k}`).checked = true; $(`#ref-${k}-row span`).textContent = T('batch.ref.only_' + k, { name: report[k] || '' });
+    $(`#ref-${k}`).onchange = replaces;
+  }
+  $('#ref-note').value = ''; $('#ref-err').textContent = ''; replaces(); $('#ref-dlg').showModal();
+}
+const wanted = k => $('#ref-' + k).checked && !!report[k];
+function replaces() {
+  const old = refs.find(x => x.unit === report.unit && x.product === (wanted('product') ? report.product : '') && x.recipe === (wanted('recipe') ? report.recipe : ''));
+  $('#ref-old').textContent = old && !SkipperReference.isIt(old, report) ? T('batch.ref.replaces', { batch: old.batch_id }) : '';
+}
+$('#ref-cancel').onclick = () => $('#ref-dlg').close();
+$('#ref-ok').onclick = async () => {
+  const r = await fetch('/api/batches/references', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ unit: report.unit, batch: report.batch_id, start: report.start, product: wanted('product'), recipe: wanted('recipe'), note: $('#ref-note').value }) });
+  if (!r.ok) { $('#ref-err').textContent = T('common.error', { msg: await r.text() }); return; }
+  $('#ref-dlg').close(); load(); loadList();
+};
 
 async function download() {
   const b = this, old = b.textContent; b.disabled = true; b.textContent = T('batch.making');

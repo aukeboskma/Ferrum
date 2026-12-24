@@ -6,6 +6,7 @@
 //! mailbox. With `cleared` in the rule it is mailed when it is over too, and again when it
 //! then comes back.
 
+use super::periods::{self, Period};
 use super::Rule;
 use chrono::{DateTime, Datelike, Duration, NaiveTime, Utc};
 use skipper_alarms::{Key, Phase};
@@ -92,11 +93,15 @@ pub struct News {
     pub raised: Vec<Line>,
     pub cleared: Vec<Line>,
     pub events: Vec<Event>,
+    pub periods: Vec<Period>,
 }
 
 impl News {
     fn is_empty(&self) -> bool {
-        self.raised.is_empty() && self.cleared.is_empty() && self.events.is_empty()
+        self.raised.is_empty()
+            && self.cleared.is_empty()
+            && self.events.is_empty()
+            && self.periods.is_empty()
     }
 }
 
@@ -111,6 +116,10 @@ pub struct Watch {
     events: BTreeMap<i64, Vec<Event>>,
     /// Lost connections that a rule has mailed.
     lost: HashSet<(i64, String)>,
+    /// What there is to mail about events, per rule, as last looked up.
+    pub periods: BTreeMap<i64, Vec<Period>>,
+    /// Events that were mailed since [`Watch::take_periods`].
+    told_periods: Vec<periods::Told>,
 }
 
 /// Is `ts` at a time that the rule is for?
@@ -243,7 +252,9 @@ impl Watch {
                 now - e.ts >= wait
             };
             // Wait a moment after the first one, so what belongs together comes in one mail.
-            let ready = !cleared.is_empty()
+            let periods = self.periods.remove(&r.id).unwrap_or_default();
+            let ready = !periods.is_empty()
+                || !cleared.is_empty()
                 || raised
                     .iter()
                     .any(|a| now - a.since() >= delay.max(TOGETHER))
@@ -256,8 +267,11 @@ impl Watch {
             for e in send.iter().filter(|e| e.topic == Topic::Plc && !e.good) {
                 self.lost.insert((r.id, e.object.clone()));
             }
+            self.told_periods
+                .extend(periods.iter().map(|p| ((r.id, p.id), periods::done(r, p))));
             let mut news = News {
                 events: send,
+                periods,
                 ..Default::default()
             };
             for a in raised {
@@ -313,6 +327,10 @@ impl Watch {
         let k = (rule, key);
         self.told.remove(&k);
         self.changed.insert(k);
+    }
+
+    pub fn take_periods(&mut self) -> Vec<periods::Told> {
+        std::mem::take(&mut self.told_periods)
     }
 
     /// What to store: the entry, or `None` when it is gone.

@@ -55,8 +55,8 @@ of the same time. An event that turns out not to have happened disappears from t
 
 ## E-mail
 
-Put an alarm on the attribute with the condition, and choose in the mail settings who gets it
-([mail.md](mail.md)). The alarm comes when the condition becomes true, unless it has a delay.
+A mail when a line stands still for too long, without an alarm for it: tick **Events** in a rule
+on the page E-mail ([mail.md](mail.md#events)).
 
 ## Reports
 

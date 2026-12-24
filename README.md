@@ -111,8 +111,9 @@ modules instead of loose tag lists.
   acknowledgement and an alarm journal. A banner on every operator screen, an alarm page with
   filters, counts per area and history, and shelving with a reason and an end time. See
   [docs/alarms.md](docs/alarms.md).
-- **E-mail about alarms:** rules on a screen say who gets which alarms, by priority, object and
-  hours, and after a switchover nothing is mailed twice ([docs](docs/mail.md)).
+- **E-mail about alarms and events:** rules on a screen say who gets which alarms, by priority,
+  object and hours, and who hears that a line stands still for too long; after a switchover
+  nothing is mailed twice ([docs](docs/mail.md)).
 - **Environments:** fully separate installations on one server (production, test, simulation), each with its own process and databases; a simulation never reaches a PLC ([docs](docs/omgevingen.md)).
 - **Workspaces:** operation, analysis, recipes, engineering and administration each have their own colour and menu, with one button to switch ([docs](docs/workspaces.md)).
 - **Heavy load in a simulation:** one switch makes every value of every simulated PLC change with each scan, and shows what the server, the database and each core do ([docs](docs/performance.md)).
@@ -148,10 +149,12 @@ modules instead of loose tag lists.
   strips and pens shifted back in time to compare with yesterday or last week. The same
   trend sits in faceplates (a *Graph* tab) and as an element in process displays.
 - **Trend tool** with step-line rendering, steps shown as background, batch and phase
-  bands, alarms, batch comparison (up to 8 batches) and a step-text catalogue. Min/max per
+  bands, alarms, batch comparison (up to 8 batches), two measurements against each other
+  ([docs](docs/trend-xy.md)) and a step-text catalogue. Min/max per
   pixel column keeps short peaks visible over long periods.
 - **Batch report** per batch: steps with times, holds, alarms, operator actions, notes and
-  trends, on screen and as a PDF/A file for the archive
+  trends, on screen and as a PDF/A file for the archive. Pin a good batch as reference and the
+  report shows per step and per measurement where another one differs
   ([docs/batch-report.md](docs/batch-report.md)).
 - **Export to Excel** of trends, alarms, batches and the audit trail ([docs](docs/excel.md)).
 - **Process displays** with layers, faceplates and a library of over 100 SVG symbols, in block or ISA-101 style

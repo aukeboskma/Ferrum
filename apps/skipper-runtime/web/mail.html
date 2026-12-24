@@ -101,6 +101,12 @@
     <label class="check"><input type="checkbox" id="r-unacked"> <span data-i18n="mail.unacked"></span></label>
     <label class="check"><input type="checkbox" id="r-cleared"> <span data-i18n="mail.cleared"></span></label>
     <div class="wide"><label for="r-objects" data-i18n="mail.objects"></label><textarea id="r-objects" rows="2" spellcheck="false"></textarea></div>
+    <label class="check wide"><input type="checkbox" id="r-events"> <b data-i18n="mail.about_events"></b></label>
+    <p class="wide help" style="margin:0" data-i18n="mail.events_help"></p>
+    <div data-events><label for="r-e-after" data-i18n="mail.events_after"></label><input id="r-e-after" type="number" min="0" max="1440" required></div>
+    <div data-events><label class="check"><input type="checkbox" id="r-e-reason"> <span data-i18n="mail.events_no_reason"></span></label>
+      <label class="check"><input type="checkbox" id="r-e-over"> <span data-i18n="mail.events_over"></span></label></div>
+    <div class="wide" data-events><span class="lb" data-i18n="mail.events_which"></span><div id="r-e-which" style="display:flex;gap:4px 16px;flex-wrap:wrap;max-height:120px;overflow:auto"></div></div>
     <div class="wide"><b data-i18n="mail.about_system"></b>
       <label class="check"><input type="checkbox" data-topic="plc"> <span data-i18n="mail.topic.plc"></span></label>
       <label class="check"><input type="checkbox" data-topic="system"> <span data-i18n="mail.topic.system"></span></label>
@@ -134,6 +140,8 @@ const NEW = { id: 0, name: '', enabled: true, to: [], alarms: true, priority: 25
 // 1 is Monday; 2024-01-01 was one.
 const dayName = d => new Intl.DateTimeFormat(I18n.lang, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, d)));
 const hm = t => t.slice(0, 5);
+const condition = t => t.replace(/\.Active$/, '');
+const showEvents = () => document.querySelectorAll('[data-events]').forEach(e => { e.hidden = !$('#r-events').checked; });
 
 function showServer() {
   const s = D.server, fresh = !s.host;
@@ -156,6 +164,7 @@ function showRules() {
   $('#rules').innerHTML = D.rules.map(r => {
     const what = [];
     if (r.alarms) what.push(T('mail.what_prio', { prio: r.priority }) + (r.objects.length ? ': ' + r.objects.join(', ') : ''));
+    if (r.events) what.push((r.events.after_min ? T('mail.what_events', { min: r.events.after_min }) : T('mail.what_events_all')) + (r.events.conditions.length ? ': ' + r.events.conditions.map(condition).join(', ') : ''));
     for (const t of r.topics) what.push(T('mail.topic.' + t));
     return `<tr class="${r.enabled ? '' : 'off'}"><td>${esc(r.name)}${r.enabled ? '' : ` <span class="pill">${esc(T('mail.off'))}</span>`}</td><td class="w">${esc(r.to.join(', '))}</td><td class="w">${esc(what.join('; '))}</td><td class="w">${esc(when(r))}</td><td><button class="btn small sec" data-id="${r.id}">${esc(T('users.edit'))}</button></td></tr>`;
   }).join('') || `<tr><td colspan="5" class="muted">${esc(T('mail.no_rules'))}</td></tr>`;
@@ -193,11 +202,16 @@ function edit(r) {
   $('#r-enabled').checked = n.enabled; $('#r-name').value = n.name; $('#r-to').value = n.to.join('\n'); $('#r-lang').value = n.lang;
   $('#r-alarms').checked = n.alarms; $('#r-priority').value = n.priority; $('#r-delay').value = n.delay_min; $('#r-unacked').checked = n.unacked; $('#r-cleared').checked = n.cleared;
   $('#r-objects').value = n.objects.join('\n'); $('#r-from').value = hm(n.from); $('#r-till').value = hm(n.till); $('#r-every').value = n.every_min;
+  const ev = n.events || { conditions: [], after_min: 15, no_reason: false, over: true };
+  $('#r-events').checked = !!n.events; $('#r-e-after').value = ev.after_min; $('#r-e-reason').checked = ev.no_reason; $('#r-e-over').checked = ev.over; showEvents();
+  // One that is gone stays in the rule until somebody unticks it.
+  $('#r-e-which').innerHTML = [...new Set([...D.conditions, ...ev.conditions])].sort().map(c => `<label class="check"><input type="checkbox" data-condition="${esc(c)}" ${ev.conditions.includes(c) ? 'checked' : ''}> ${esc(condition(c))}</label>`).join('') || `<span class="muted">${esc(T('mail.no_conditions'))}</span>`;
   document.querySelectorAll('[data-topic]').forEach(c => { c.checked = n.topics.includes(c.dataset.topic); });
   $('#days').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(d => `<label class="check"><input type="checkbox" data-day="${d}" ${n.days.includes(d) ? 'checked' : ''}> ${esc(dayName(d))}</label>`).join('');
   $('#r-err').textContent = ''; $('#r-del').hidden = !n.id; $('#r-del').dataset.sure = ''; $('#r-del').textContent = T('mail.delete');
   $('#dlg').showModal();
 }
+$('#r-events').onchange = showEvents;
 $('#new').onclick = () => edit(NEW);
 $('#form').onsubmit = async ev => {
   if (ev.submitter?.value !== 'ok') return;
@@ -208,6 +222,7 @@ $('#form').onsubmit = async ev => {
       id: editing.id, name: $('#r-name').value, enabled: $('#r-enabled').checked, to: lines($('#r-to').value), lang: $('#r-lang').value,
       alarms: $('#r-alarms').checked, priority: +$('#r-priority').value, objects: lines($('#r-objects').value), delay_min: +$('#r-delay').value, unacked: $('#r-unacked').checked, cleared: $('#r-cleared').checked,
       every_min: +$('#r-every').value, days: picked('[data-day]', c => +c.dataset.day), from: $('#r-from').value, till: $('#r-till').value, topics: picked('[data-topic]', c => c.dataset.topic),
+      ...($('#r-events').checked && { events: { conditions: picked('[data-condition]', c => c.dataset.condition), after_min: +$('#r-e-after').value, no_reason: $('#r-e-reason').checked, over: $('#r-e-over').checked } }),
     });
     $('#dlg').close(); load(false);
   } catch (e) { $('#r-err').textContent = e.message; }

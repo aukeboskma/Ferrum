@@ -179,6 +179,33 @@
       "actions": "Het bedieningslog kon niet worden gelezen. De lijst met bedieningen ontbreekt.",
       "actions_cut": "Er zijn meer bedieningen dan in dit rapport passen."
     },
+    "ref": {
+      "name": "Referentie",
+      "pin": "Als referentie vastzetten…",
+      "pin_title": "Deze batch als referentie vastzetten",
+      "pin_help": "Volgende batches van deze unit worden ermee vergeleken: in dit rapport en in de trendtool.",
+      "only_product": "Alleen voor product {name}",
+      "only_recipe": "Alleen voor recept {name}",
+      "note": "Waarom deze (mag leeg blijven)",
+      "pin_ok": "Vastzetten",
+      "replaces": "Komt in de plaats van batch {batch}.",
+      "unpin": "Niet meer als referentie",
+      "unpin_sure": "Klik nogmaals om los te laten",
+      "is_it": "Deze batch is de referentie voor {what}, vastgezet door {user} op {time}.",
+      "lost": "De referentiebatch van deze unit staat niet meer in de historie.",
+      "diff": "Ten opzichte van referentie",
+      "no_step": "niet in referentie",
+      "align": {
+        "step": "Referentie: stappen gelijk leggen",
+        "start": "Referentie: start gelijk leggen",
+        "off": "Referentie niet tonen"
+      },
+      "avg": "Gemiddeld",
+      "avg_ref": "Referentie",
+      "avg_diff": "Verschil",
+      "far": "Grootste verschil",
+      "at": "Wanneer"
+    },
     "steps": "Stappen",
     "step": "Stap",
     "text": "Tekst",
@@ -2788,6 +2815,13 @@
     "delay": "Alleen als het zo lang duurt (minuten)",
     "unacked": "Alleen als niemand het heeft geaccepteerd",
     "cleared": "Ook als het voorbij is",
+    "about_events": "Gebeurtenissen",
+    "events_help": "Zoals een lijn die stilstaat. Een voorwaarde maak je in de trendtool: Formule, Bewaren als tag, Gebeurtenissen vastleggen.",
+    "events_after": "Alleen als het zo lang duurt (minuten)",
+    "events_no_reason": "Alleen als niemand een reden heeft gekozen",
+    "events_over": "Ook als het voorbij is, met de duur en de reden",
+    "events_which": "Deze voorwaarden. Niets aangevinkt: allemaal",
+    "no_conditions": "Er zijn nog geen voorwaarden met gebeurtenissen.",
     "about_system": "Skipper zelf",
     "topic": {
       "plc": "Verbinding met een PLC weg",
@@ -2812,6 +2846,8 @@
       "state": "Toestand"
     },
     "what_prio": "alarmen tot en met prioriteit {prio}",
+    "what_events": "gebeurtenissen langer dan {min} min",
+    "what_events_all": "gebeurtenissen",
     "off": "uit",
     "always": "altijd",
     "log": "Verstuurde mails",
@@ -2824,6 +2860,16 @@
     },
     "new": "Nieuwe alarmen",
     "over": "Voorbij",
+    "period": "Gebeurtenis",
+    "period_over": "Gebeurtenis voorbij",
+    "lasts": "duurt al {time}",
+    "lasted": "duurde {time}",
+    "lasted_s": "{s} s",
+    "lasted_m": "{m} min",
+    "lasted_h": "{h} u {m} min",
+    "reason": "reden: {reason}",
+    "no_reason": "nog geen reden gekozen",
+    "open_events": "Gebeurtenissen openen",
     "system": "Meldingen van Skipper",
     "more": "(en nog {n})",
     "prio": "prioriteit {prio}",
@@ -4174,7 +4220,7 @@
       "unit": "Unit",
       "work_id": "Work-id"
     },
-    "compare_help": "Vink tot 8 batches aan. De eerste is de referentie.",
+    "compare_help": "Vink tot 8 batches aan. De eerste is de referentie; een vastgezette (★) komt vanzelf mee.",
     "compare_msg": {
       "one": "{count} batch · {pen} · tijd vanaf batchstart",
       "other": "{count} batches · {pen} · tijd vanaf batchstart"
@@ -4252,7 +4298,24 @@
     "mode": {
       "compare": "Batches vergelijken",
       "compare_tip": "Batches over elkaar leggen, gelijk vanaf de start",
-      "time": "Tijd"
+      "time": "Tijd",
+      "xy": "X tegen Y",
+      "xy_tip": "Twee metingen tegen elkaar, zoals temperatuur tegen flow"
+    },
+    "xy": {
+      "swap": "X en Y omwisselen",
+      "lag": "Y later (s)",
+      "lag_tip": "Voor een meting die later reageert: neemt Y zoveel seconden na X",
+      "by": "Kleur per",
+      "by_time": "tijd",
+      "by_step": "stap",
+      "by_batch": "batch",
+      "two": "Voeg hieronder twee metingen toe om ze tegen elkaar uit te zetten.",
+      "none": "In deze periode is er geen moment waarop beide een waarde hebben.",
+      "no_batch": "geen batch",
+      "fit": "{formula} · verklaart {pct}%",
+      "fit_tip": "De rechte lijn die het best past, en welk deel van de spreiding in Y die verklaart. 100%: alle punten liggen op de lijn.",
+      "help": "Klik op een punt = dat moment in de tijd bekijken"
     },
     "no_batches": "Geen batches gevonden (wordt batch_event gevuld?).",
     "no_tag_found": "Geen gelogde tag gevonden",

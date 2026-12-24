@@ -182,6 +182,33 @@
       "actions": "The audit trail could not be read. The list of operator actions is missing.",
       "actions_cut": "There are more operator actions than fit in this report."
     },
+    "ref": {
+      "name": "Reference",
+      "pin": "Pin as reference…",
+      "pin_title": "Pin this batch as reference",
+      "pin_help": "Later batches of this unit are compared with it: in this report and in the trend tool.",
+      "only_product": "Only for product {name}",
+      "only_recipe": "Only for recipe {name}",
+      "note": "Why this one (optional)",
+      "pin_ok": "Pin",
+      "replaces": "Takes the place of batch {batch}.",
+      "unpin": "Let go as reference",
+      "unpin_sure": "Click again to let go",
+      "is_it": "This batch is the reference for {what}, pinned by {user} on {time}.",
+      "lost": "The reference batch of this unit is not in the history any more.",
+      "diff": "Against reference",
+      "no_step": "not in reference",
+      "align": {
+        "step": "Reference: line up steps",
+        "start": "Reference: line up starts",
+        "off": "Do not show the reference"
+      },
+      "avg": "Average",
+      "avg_ref": "Reference",
+      "avg_diff": "Difference",
+      "far": "Largest difference",
+      "at": "When"
+    },
     "steps": "Steps",
     "step": "Step",
     "text": "Text",
@@ -2791,6 +2818,13 @@
     "delay": "Only when it lasts this long (minutes)",
     "unacked": "Only when nobody has acknowledged it",
     "cleared": "Also when it is over",
+    "about_events": "Events",
+    "events_help": "Such as a line that stands still. Make a condition in the trend tool: Formula, Keep as a tag, Register events.",
+    "events_after": "Only when it lasts this long (minutes)",
+    "events_no_reason": "Only when nobody has chosen a reason",
+    "events_over": "Also when it is over, with the duration and the reason",
+    "events_which": "These conditions. None ticked: all of them",
+    "no_conditions": "No conditions with events yet.",
     "about_system": "Skipper itself",
     "topic": {
       "plc": "Connection with a PLC lost",
@@ -2815,6 +2849,8 @@
       "state": "State"
     },
     "what_prio": "alarms up to priority {prio}",
+    "what_events": "events longer than {min} min",
+    "what_events_all": "events",
     "off": "off",
     "always": "always",
     "log": "Sent mails",
@@ -2827,6 +2863,16 @@
     },
     "new": "New alarms",
     "over": "Over",
+    "period": "Event",
+    "period_over": "Event over",
+    "lasts": "going on for {time}",
+    "lasted": "lasted {time}",
+    "lasted_s": "{s} s",
+    "lasted_m": "{m} min",
+    "lasted_h": "{h} h {m} min",
+    "reason": "reason: {reason}",
+    "no_reason": "no reason chosen yet",
+    "open_events": "Open the events",
     "system": "Messages of Skipper",
     "more": "(and {n} more)",
     "prio": "priority {prio}",
@@ -4177,7 +4223,7 @@
       "unit": "Unit",
       "work_id": "Work ID"
     },
-    "compare_help": "Tick up to 8 batches. The first is the reference.",
+    "compare_help": "Tick up to 8 batches. The first is the reference; a pinned one (★) comes along by itself.",
     "compare_msg": {
       "one": "{count} batch · {pen} · time from batch start",
       "other": "{count} batches · {pen} · time from batch start"
@@ -4255,7 +4301,24 @@
     "mode": {
       "compare": "Compare batches",
       "compare_tip": "Overlay batches, aligned at their start",
-      "time": "Time"
+      "time": "Time",
+      "xy": "X against Y",
+      "xy_tip": "Two measurements against each other, such as temperature against flow"
+    },
+    "xy": {
+      "swap": "Swap X and Y",
+      "lag": "Y later (s)",
+      "lag_tip": "For a measurement that reacts later: takes Y this many seconds after X",
+      "by": "Colour by",
+      "by_time": "time",
+      "by_step": "step",
+      "by_batch": "batch",
+      "two": "Add two measurements below to set them against each other.",
+      "none": "No moment in this period at which both have a value.",
+      "no_batch": "no batch",
+      "fit": "{formula} · explains {pct}%",
+      "fit_tip": "The straight line that fits best, and how much of the spread in Y it explains. 100%: all points are on the line.",
+      "help": "Click a point = see that moment in time"
     },
     "no_batches": "No batches found (is batch_event being filled?).",
     "no_tag_found": "No logged tag found",

@@ -7,6 +7,8 @@
 //! | `GET /api/batches/report`     | viewer | Everything about one batch                       |
 //! | `GET /api/batches/report.pdf` | viewer | The same as PDF, see [`pdf`]                     |
 //!
+//! [`reference`] keeps which batches others are compared with.
+//!
 //! Nothing is stored for a report. It is put together from `batch_event` (steps and
 //! holds), the alarm journal, the audit trail, the notes and the samples, all of which are
 //! append-only or keep their history. A source that cannot be read is named in `warnings`:
@@ -17,6 +19,7 @@
 
 pub(crate) mod gather;
 mod pdf;
+mod reference;
 mod scope;
 
 use crate::api::{require, ApiState};
@@ -44,6 +47,7 @@ pub fn routes() -> Router<St> {
         .route("/api/batches", get(list))
         .route("/api/batches/report", get(report_json))
         .route("/api/batches/report.pdf", get(report_pdf))
+        .merge(reference::routes())
 }
 
 /// One run of a batch in a unit, without its details.
