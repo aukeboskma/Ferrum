@@ -3182,6 +3182,19 @@
       "events": "actions",
       "phase": "{unit} phase"
     },
+    "run": {
+      "active": "active since {start} ({dur})",
+      "held": "held, active since {start} ({dur})",
+      "label": "Phases",
+      "result": {
+        "aborted": "aborted",
+        "complete": "complete",
+        "idle": "idle",
+        "stopped": "stopped"
+      },
+      "tip": "Timeline with a bar per phase of the units in the trend, from start to end; click a bar to zoom in",
+      "until": "until {end}, {result}"
+    },
     "save_failed": "Saving failed: {msg}",
     "save_name": "Name, e.g. Pasteur temperatures",
     "save_pens_all": "… for all units of this type",

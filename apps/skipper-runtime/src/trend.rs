@@ -5,6 +5,7 @@
 //! | `GET /trend`             | viewer | Trend screen                                          |
 //! | `GET /trend-embed.js`    | viewer | Compact trend for faceplates and process displays     |
 //! | `GET /trend-objects.js`  | viewer | Object picker of the trend tool                       |
+//! | `GET /trend-runs.js`     | viewer | Phase timeline of the trend tool                      |
 //! | `GET /api/trend/tags`    | viewer | Every historised tag with its kind (how to draw it)   |
 //! | `GET /api/trend/data`    | viewer | Several pens in one call, sized to the screen width   |
 //! | `GET /api/trend/batches` | viewer | Batches and their steps from `batch_event`            |
@@ -54,6 +55,7 @@ pub fn routes() -> Router<St> {
         .route("/trend", get(page))
         .route("/trend-embed.js", get(embed_js))
         .route("/trend-objects.js", get(objects_js))
+        .route("/trend-runs.js", get(runs_js))
         .route("/api/trend/tags", get(tags))
         .route("/api/trend/data", get(data))
         .route("/api/trend/batches", get(batches))
@@ -63,6 +65,7 @@ pub fn routes() -> Router<St> {
         .route("/api/trend/phaseview", put(put_phaseview))
         .route("/api/trend/missing", get(missing))
         .merge(crate::trendlib::routes())
+        .merge(crate::trendphases::routes())
 }
 
 async fn page(State(st): State<St>, headers: HeaderMap) -> Response {
@@ -92,6 +95,18 @@ async fn objects_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/trend-objects.js"),
+    )
+        .into_response()
+}
+
+/// Phase timeline of the trend tool (`window.TrendRuns`).
+async fn runs_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/trend-runs.js"),
     )
         .into_response()
 }

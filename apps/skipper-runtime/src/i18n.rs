@@ -351,6 +351,7 @@ mod tests {
             ("trend.html", include_str!("../web/trend.html")),
             ("trend-embed.js", include_str!("../web/trend-embed.js")),
             ("trend-objects.js", include_str!("../web/trend-objects.js")),
+            ("trend-runs.js", include_str!("../web/trend-runs.js")),
             ("hmi.html", include_str!("../web/hmi.html")),
             ("hmi-nav.js", include_str!("../web/hmi-nav.js")),
             ("directory.html", include_str!("../web/directory.html")),
