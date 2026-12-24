@@ -3353,6 +3353,7 @@
       "open": "Openen in Trend"
     },
     "empty": "Voeg hieronder een tag toe, of kies een opgeslagen trend.",
+    "gap": "geen gegevens",
     "help": "Slepen = inzoomen · Shift+slepen = schuiven · scrollwiel = zoomen · klik = referentiecursor · dubbelklik = terug",
     "history_only": "historie",
     "history_only_tip": "Niet (meer) gedeployd op deze node; alleen historie",
