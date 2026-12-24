@@ -408,6 +408,7 @@ mod tests {
             ("ide-frame.js", include_str!("../web/ide-frame.js")),
             ("ide-visuals.js", include_str!("../web/ide-visuals.js")),
             ("login.html", include_str!("../web/login.html")),
+            ("login-flow.js", include_str!("../web/login-flow.js")),
             ("mail.html", include_str!("../web/mail.html")),
             ("notices.html", include_str!("../web/notices.html")),
             ("notices.js", include_str!("../web/notices.js")),
