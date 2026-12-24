@@ -126,7 +126,7 @@ Gebruik `skipper-s7 ... write` hier niet: dat schrijft echt in de PLC.
 
 ### 9. De PLC in Skipper zetten
 
-Open in de browser **Engineering**.
+Kies in de browser linksboven **Ontwikkelen**.
 
 1. **PLC's > + Nieuw**: naam `PLC_TEST`, het IP-adres, rack / slot `0 / 2`. Klik *Toevoegen*.
 2. **Templates > + Nieuw**: naam `TestSignalen`. Klik twee keer op **+ Attribuut** en vul in:

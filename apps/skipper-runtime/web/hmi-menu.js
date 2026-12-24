@@ -151,7 +151,7 @@
     },
     open: target => {
       if (!window.runAction) return; // test mode of the editor
-      if (isPage(target)) { if (!window.SkipperLayout?.show(target, true)) location.href = target; } else window.runAction({ type: 'button', action: { type: 'display', target } });
+      if (isPage(target)) { if (!window.SkipperLayout?.show(target, true)) location.href = target === '/' ? '/#live' : target; } else window.runAction({ type: 'button', action: { type: 'display', target } });
     },
   };
 

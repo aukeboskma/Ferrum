@@ -57,7 +57,7 @@ Both the server and the client need a version with this function.
 
 ## Setting up the monitors
 
-Open *Workstations* (`/stations`, engineers) from the engineering screen. A PC appears there
+Open *Workstations* (`/stations`, engineers) in the workspace *Administration*. A PC appears there
 after its first login, with its monitors as they stand on the desk. Click a monitor:
 
 | Setting | Meaning |

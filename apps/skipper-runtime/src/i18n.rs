@@ -449,6 +449,7 @@ mod tests {
                 include_str!("../web/system-visuals.js"),
             ),
             ("users.html", include_str!("../web/users.html")),
+            ("workspaces.js", include_str!("../web/workspaces.js")),
             ("i18n.js", JS),
         ];
         let mut unknown = Vec::new();

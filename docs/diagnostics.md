@@ -1,6 +1,6 @@
 # Diagnostics
 
-Open **Diagnostics** from Engineering, or `/diagnostics`. It needs the engineer role, changes
+Open **Diagnostics** in the workspace *Administration*, or `/diagnostics`. It needs the engineer role, changes
 nothing and refreshes every two seconds.
 
 - **PLC connections and scan groups:** state, connections, overruns and item errors per PLC.

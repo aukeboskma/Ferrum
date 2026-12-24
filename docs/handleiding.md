@@ -316,7 +316,7 @@ per pen wijzigen.
 - **Formule…** tekent een berekening over tags als pen, bv.
   `avg(PA100100.Power, 1h) / avg(PA100100.Flow, 1h)`. Een engineer bewaart hem in hetzelfde
   venster als tag; na de volgende deploy berekent en bewaart Skipper de waarde doorlopend en
-  is hij te gebruiken in trends, beelden, alarmen en rapporten. Op *Engineering > Berekende
+  is hij te gebruiken in trends, beelden, alarmen en rapporten. Op *Ontwikkelen > Berekende
   waarden* (`/calc`) laat je hem ook over het verleden berekenen. Zie
   [calculations.md](calculations.md) (Engels).
 - **Trendbibliotheek** (*Trends…* en *Opslaan*): trends staan in de configuratiedatabase
@@ -485,7 +485,8 @@ skipper running --node node1                       # welke versie draait er echt
 ### Engineeringscherm in de browser
 
 Met `[config_db]` en een gebruiker met rol `engineer` staat op `https://<node>:8443/eng`
-(of via **Engineering** in het bedienscherm) het engineeringscherm. Alles wat de CLI kan
+het engineeringscherm; de [ontwikkelomgeving](ontwikkelomgeving.md) open je met de knop
+**linksboven > Ontwikkelen** ([werkruimtes](workspaces.md), Engels). Alles wat de CLI kan
 voor objecten kan hier ook, zonder bestanden:
 
 - **Objecten**: ISA-95-boom, zoeken, nieuw object of kopie, template, onderdeel van

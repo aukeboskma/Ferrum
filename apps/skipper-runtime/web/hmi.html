@@ -16,8 +16,6 @@
   header h1 { font-size:16px; margin:0; }
   header .meta { color:var(--muted); font-size:12px; }
   header .spacer { flex:1; }
-  header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; }
-  header nav a.on { color:var(--text); background:var(--bg); }
   .wrap { flex:1; display:flex; min-height:0; }
   aside { width:230px; background:var(--panel); border-right:1px solid var(--line); overflow:auto; flex:none; }
   aside h2 { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:14px 12px 6px; font-weight:600; }
@@ -106,9 +104,10 @@
   <h1 style="white-space:nowrap"><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
   <span class="meta" id="meta" data-i18n="common.loading">Loading…</span>
   <span class="spacer"></span>
-  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" class="on" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/batches" data-i18n="nav.batches">Batches</a><a href="/recipes" data-i18n="nav.recipes">Recipes</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/screenshots" data-i18n="nav.screenshots">Screenshots</a><a href="/hmi/edit" id="nav-edit" hidden data-i18n="hmi.edit_displays">Edit displays</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <a href="/hmi/edit" id="nav-edit" target="_blank" rel="noopener" hidden data-i18n="hmi.edit_displays">Edit displays</a>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
+<script src="/workspaces.js"></script>
 <div class="banner" id="banner" hidden></div>
 <div class="wrap">
   <aside>
@@ -190,7 +189,7 @@ async function api(path, opts) {
   return r.status === 204 ? null : r.json();
 }
 // Another screen of Skipper: in the middle of the screen layout, if there is one.
-function go(url) { if (!SkipperLayout.show(url)) location.href = url; }
+function go(url) { if (url === '/') url = '/#live'; if (!SkipperLayout.show(url)) location.href = url; }
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); }
 
 const ctx = {
@@ -414,7 +413,7 @@ window.onAlarmObject = obj => openFaceplate(obj);
 async function start() {
   try {
     info = await api('/api/info'); showNode();
-    $('#who').textContent = info.user; $('#nav-eng').hidden = !info.can_engineer; $('#nav-edit').hidden = !info.can_engineer;
+    $('#who').textContent = info.user; $('#nav-edit').hidden = !info.can_engineer;
     const [tl, ol, lst, lb] = await Promise.all([api('/api/tags'), api('/api/objects').catch(() => []), api('/api/hmi/list'), api('/api/hmi/library' + (preview ? '?drafts=1' : ''))]);
     tl.forEach(t => tags.set(t.name, t)); ol.forEach(o => objects.set(o.name, o));
     docs = lst.docs.filter(d => d.kind !== 'display' || !d.templates?.length); lib = lb;

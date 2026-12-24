@@ -48,11 +48,9 @@
   <h1 data-i18n="params.title">Parameters</h1>
   <span class="meta" id="meta"></span>
   <span class="spacer"></span>
-  <a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a>
-  <a href="/parameter-sets" data-i18n="nav.parameter_sets">Change sets</a>
-  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
   <span id="lang"></span>
 </header>
+<script src="/workspaces.js"></script>
 <main>
   <p class="err pad" id="err" hidden></p>
   <section>
@@ -123,7 +121,6 @@ async function load() {
     const d = await api('/api/parameters');
     S = { ...S, ...d };
     $('#meta').textContent = T('params.count', { count: d.parameters }) + (d.without_value ? ' · ' + T('params.without_value', { count: d.without_value }) : '');
-    $('#nav-eng').hidden = !d.can_edit;
     $('#f-enabled').checked = d.settings.enabled;
     $('#f-time').value = d.settings.time;
     const zones = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [];

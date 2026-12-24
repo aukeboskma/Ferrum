@@ -106,6 +106,7 @@ modules instead of loose tag lists.
 - **E-mail about alarms:** rules on a screen say who gets which alarms, by priority, object and
   hours, and after a switchover nothing is mailed twice ([docs](docs/mail.md)).
 - **Environments:** fully separate installations on one server (production, test, simulation), each with its own process and databases; a simulation never reaches a PLC ([docs](docs/omgevingen.md)).
+- **Workspaces:** operation, analysis, recipes, engineering and administration each have their own colour and menu, with one button to switch ([docs](docs/workspaces.md)).
 - **Heavy load in a simulation:** one switch makes every value of every simulated PLC change with each scan, and shows what the server, the database and each core do ([docs](docs/performance.md)).
 - **Operating with rights:** commands with a right per function, a confirmation, password or second person for critical ones, and simulation-only commands that the runtime refuses for a real PLC ([docs](docs/operating.md)).
 - **Screen layout:** a fixed header, footer or side strip of your own size for a menu and submenu that you draw in the display editor. Only the middle changes when an operator navigates ([docs](docs/screen-layout.md)).

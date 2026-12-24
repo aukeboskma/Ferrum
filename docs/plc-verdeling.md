@@ -10,7 +10,7 @@ Een server of paar heet hier een *node*. Beide servers van een paar hebben dezel
 ## Zo doe je het
 
 1. Start het tweede paar op dezelfde databases, met een eigen naam. Het leest nog niets.
-2. Open **Engineering > Servers** (`/nodes`). Het nieuwe paar staat in de lijst.
+2. Open **Beheer > PLC's per serverpaar** (`/nodes`). Het nieuwe paar staat in de lijst.
 3. Kies per PLC bij welk paar hij hoort en klik op **Opslaan**.
 4. Klik op **Deploy**. Een deploy gaat altijd naar alle nodes tegelijk.
 
@@ -22,7 +22,7 @@ De eerste node die ooit gestart is, krijgt elke PLC die je niet toewijst.
 - Een object hoort bij de node waar de meeste van zijn tags zijn. Daar draaien zijn scripts en
   zijn batchregistratie.
 - Gebruikt een script of batch een tag van een andere node, dan krijgt het daar geen waarde
-  van. Het scherm *Servers* noemt die gevallen. Zet zulke PLC's bij elkaar. Scripts op een
+  van. Het scherm *PLC's per serverpaar* noemt die gevallen. Zet zulke PLC's bij elkaar. Scripts op een
   [scriptserver](scriptserver.md) hebben dit niet: die ziet de waarden van alle nodes.
 
 ## Een PLC verhuizen
