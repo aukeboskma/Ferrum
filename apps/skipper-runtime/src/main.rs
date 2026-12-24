@@ -32,6 +32,7 @@ mod export;
 mod hmi;
 mod hmi_layout;
 mod hmi_manage;
+mod hmi_menu;
 mod hmi_object;
 mod hmi_web;
 mod i18n;

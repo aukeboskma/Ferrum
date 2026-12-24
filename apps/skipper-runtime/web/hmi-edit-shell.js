@@ -98,6 +98,7 @@
     web: `<circle cx="10" cy="10" r="7.5" fill="#eaf2fd" stroke="${K.b}" stroke-width="1.4"/><ellipse cx="10" cy="10" rx="3.2" ry="7.5" fill="none" stroke="${K.b}" stroke-width="1.1"/><path d="M2.5 10h15M4 6h12M4 14h12" stroke="${K.b}" stroke-width="1"/>`,
     alarm_areas: box(2, 2, 7, 5, K.grl, K.k) + box(10, 8, 8, 4, '#fff', K.k) + box(10, 14, 8, 4, '#fff', K.k) + ln('M5.5 7v9h4.5M5.5 10h4.5', K.gr, 1.2) + `<circle cx="16" cy="10" r="1.3" fill="${K.r}"/>`,
     button: `<rect x="2" y="5" width="16" height="10" rx="2.5" fill="${K.grl}" stroke="${K.k}" stroke-width="1.2"/>` + ln('M3.5 13.5h13', '#fff', 1.2) + ln('M6 10h8', K.k, 1.6),
+    menu: box(1.5, 3.5, 17, 13, '#fff', K.k) + `<rect x="2.1" y="4.1" width="15.8" height="4" fill="${K.k}"/><rect x="3.2" y="5" width="4" height="3.1" fill="#fff"/><rect x="3.2" y="9.6" width="4" height="2.4" fill="${K.b}"/><rect x="8.2" y="9.6" width="4" height="2.4" fill="${K.gr}"/>`,
     card: box(3, 2, 14, 16, '#fff', K.k) + `<rect x="3.6" y="2.6" width="12.8" height="3.6" fill="${K.b}"/>` + ln('M5.5 9.5h9M5.5 12.5h9M5.5 15.5h6', K.gr, 1.3),
     image: box(2, 3, 16, 14, '#e8f3ff', K.k) + sh('M2.6 16.4l5-6 3.5 4 2-2 4.3 4z', K.g) + `<circle cx="13.5" cy="7" r="1.8" fill="#f2c21b"/>`,
     // Align: blue boxes against a red guide line.
@@ -453,7 +454,7 @@
   }
 
   // ------------------------------------------------------------------ automatic names
-  const BASE = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', value: 'Value', bar: 'Bar', alarm_line: 'AlarmLine', alarm_list: 'AlarmList', alarm_areas: 'AlarmAreas', system_nodes: 'Servers', system_engines: 'Engines', time_range: 'TimeRange', alarm_history: 'AlarmHistory', web: 'WebPage', button: 'Button', card: 'Card', image: 'Image' };
+  const BASE = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', value: 'Value', bar: 'Bar', alarm_line: 'AlarmLine', alarm_list: 'AlarmList', alarm_areas: 'AlarmAreas', system_nodes: 'Servers', system_engines: 'Engines', time_range: 'TimeRange', alarm_history: 'AlarmHistory', web: 'WebPage', button: 'Button', menu: 'Menu', card: 'Card', image: 'Image' };
   const baseName = e => e.type === 'line' ? (e.pipe ? 'Pipe' : e.closed ? 'Polygon' : 'Line') : e.type === 'symbol' ? (e.object ? e.object + '_' : '') + 'Symbol' : BASE[e.type] || 'Element';
   function nextName(e, taken) {
     const b = baseName(e); let n = 1;

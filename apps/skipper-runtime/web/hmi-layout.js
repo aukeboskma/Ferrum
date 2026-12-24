@@ -157,12 +157,13 @@ window.SkipperLayout = (() => {
 
   // ---------------------------------------------------------------- alarms and trend
   // Opens another screen of Skipper in the middle. False: the caller opens it itself.
-  function show(url) {
-    if (!layout || !PAGE.test(url)) return false;
+  // `any`: also the screens that have no place in the header of Skipper (menu element).
+  function show(url, any) {
+    if (!layout || !(any ? /^\/(?!\/)/ : PAGE).test(url)) return false;
     closePage();
     frame = Object.assign(document.createElement('iframe'), { className: 'lay-page' });
     // Like a pane of a workstation: without its own header (/station-pane.js).
-    frame.dataset.skipperPane = 'layout'; frame.dataset.pane = '{}'; frame.dataset.path = url.split('?')[0];
+    frame.dataset.skipperPane = 'layout'; frame.dataset.pane = '{}'; frame.dataset.path = url.split('?')[0]; frame.dataset.url = url;
     const f = frame;
     f.onload = () => { // a link to a display in that screen
       const at = f.contentWindow?.location; if (f !== frame || at?.pathname !== '/hmi') return;
@@ -200,7 +201,10 @@ window.SkipperLayout = (() => {
     }
     return out;
   }
+  // What is open in the middle, for the menu element (hmi-menu.js).
+  const now = () => frame ? { page: frame.dataset.url } : { display: typeof docName === 'undefined' ? null : docName };
   function marks() {
+    window.SkipperMenu?.refresh();
     const nav = window.SkipperNav, H = window.SkipperHMI;
     for (const r of regions) {
       if (!r.view) continue;
@@ -223,7 +227,7 @@ window.SkipperLayout = (() => {
   }
 
   // New values for `tags`; without them everything is drawn again (also after alarms).
-  function redraw(tags) { for (const r of regions) if (r.view) tags ? r.view.redraw(tags) : r.view.redrawAll(); }
+  function redraw(tags) { window.SkipperMenu?.values(tags); for (const r of regions) if (r.view) tags ? r.view.redraw(tags) : r.view.redrawAll(); }
 
-  return { SIDES, DESIGN, standard, middle, areaSize, load, shown, run, show, marks, redraw };
+  return { SIDES, DESIGN, standard, middle, areaSize, load, shown, run, show, now, marks, redraw };
 })();

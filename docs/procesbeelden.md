@@ -108,6 +108,12 @@ zoals 1 u, 8 u, 24 u en 7 d, een eigen van–tot, ◀ ▶ voor de vorige of volg
 Een pagina met alarmhistorie teken je dus zelf: een tijdkiezer, een alarmhistorie eronder en
 eventueel een trend die de tijdkiezer volgt.
 
+### Menu
+
+Het element **Menu** toont het menu van de bedienschermen in hooguit drie niveaus, bedoeld voor
+de vaste header. Je vult de knoppen zelf; alarmen en een unit in held zie je op de knoppen.
+Zie [menu.md](menu.md) (Engels).
+
 ### Webpagina in een beeld
 
 Het element **Webpagina** toont een webpagina in het beeld: een camerabeeld, een handleiding,

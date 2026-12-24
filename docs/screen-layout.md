@@ -40,6 +40,10 @@ the process displays, and a new display in the editor gets that size. An existin
 
 ## Menu and submenu
 
+The quickest way to a menu is the element *Menu*: one element with buttons in up to three levels,
+alarm marks and a search box, see [menu.md](menu.md). You can also draw the buttons yourself, as
+below.
+
 Click actions for the buttons of a menu:
 
 | Action | Effect |

@@ -417,6 +417,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::hmi::routes())
         .merge(crate::hmi_layout::routes())
         .merge(crate::hmi_manage::routes())
+        .merge(crate::hmi_menu::routes())
         .merge(crate::hmi_object::routes())
         .merge(crate::ide::routes())
         .merge(crate::operate::routes())
