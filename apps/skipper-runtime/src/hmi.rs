@@ -175,6 +175,7 @@ const ELEMENT_TYPES: &[&str] = &[
     "value",
     "bar",
     "button",
+    "menu",
     "card",
     "trend",
     "alarm_areas",
@@ -354,6 +355,9 @@ fn check_elements(
                     "element '{id}': afbeelding moet een ingesloten PNG, JPEG of SVG zijn"
                 ));
             }
+        }
+        if str_of(e, "type") == Some("menu") {
+            crate::hmi_menu::check(id, e, errs);
         }
         if str_of(e, "type") == Some("web") {
             if let Err(why) = crate::hmi_web::check_url(str_of(e, "url").unwrap_or("")) {

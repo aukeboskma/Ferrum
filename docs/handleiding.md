@@ -362,6 +362,8 @@ audit trail.
   eigenschappenraster, een taalkeuze voor vertalingen en een statusbalk. Symbolen
   kunnen parameters hebben (`{Status}`), met een eigen waarde per element. Leidingen
   krijgen een medium (product, CIP, water, stoom, regelsignaal) met vaste kleur.
+- **Menu in de header.** Eén element met knoppen in drie niveaus, alarmtekens, een geel kader bij
+  een unit in held en een zoekveld ([menu.md](menu.md), Engels).
 - **Navigatie en popups.** Tabbladen per gebied met alarmstip, terug/vooruit/startscherm,
   en elk beeld als popupvenster te openen vanaf een knop of symbool.
 - **Testwaarden.** Met *Testen* in de editor zie je het beeld werken met live waarden of
