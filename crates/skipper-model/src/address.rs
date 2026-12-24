@@ -4,6 +4,7 @@
 //! extra field for it. What no other kind recognises is a STEP 7 address. That the kind
 //! fits the device is checked by [`crate::runtime::check_devices`].
 
+use crate::mqtt::MqttAddress;
 use serde::Serialize;
 use skipper_core::DataType;
 use skipper_modbus::ModbusAddress;
@@ -12,6 +13,7 @@ use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddressKind {
+    Mqtt,
     Modbus,
     S7,
 }
@@ -20,6 +22,7 @@ type Recognise = fn(&str) -> bool;
 
 /// How to recognise the text of each kind.
 const KINDS: &[(AddressKind, Recognise)] = &[
+    (AddressKind::Mqtt, crate::mqtt::is_address),
     (AddressKind::Modbus, skipper_modbus::address::recognise),
     // The rest is S7, see `AddressKind::of`.
     (AddressKind::S7, |_| false),
@@ -37,6 +40,7 @@ impl AddressKind {
     /// Text without its data type, and that type as written.
     fn split(self, text: &str) -> (&str, Option<&str>) {
         let parts = match self {
+            AddressKind::Mqtt => split_last_type(text),
             AddressKind::Modbus => text.split_once(':'),
             AddressKind::S7 => text.split_once(':'),
         };
@@ -50,6 +54,7 @@ impl AddressKind {
     pub fn tidy(self, text: &str) -> String {
         let base = self.split(text).0;
         match self {
+            AddressKind::Mqtt => crate::mqtt::tidy(base),
             AddressKind::Modbus => base.to_ascii_uppercase().replace(char::is_whitespace, ""),
             AddressKind::S7 => base.to_ascii_uppercase().replace(char::is_whitespace, ""),
         }
@@ -59,6 +64,7 @@ impl AddressKind {
 impl fmt::Display for AddressKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            AddressKind::Mqtt => "MQTT",
             AddressKind::Modbus => "Modbus",
             AddressKind::S7 => "S7",
         })
@@ -76,6 +82,7 @@ fn split_last_type(text: &str) -> Option<(&str, &str)> {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 #[serde(untagged)]
 pub enum TagAddress {
+    Mqtt(MqttAddress),
     Modbus(ModbusAddress),
     S7(S7Address),
 }
@@ -94,6 +101,7 @@ impl TagAddress {
             (None, None) => None,
         };
         match kind {
+            AddressKind::Mqtt => MqttAddress::new(base, ty).map(TagAddress::Mqtt),
             AddressKind::Modbus => match ty {
                 Some(t) => format!("{base}:{t}").parse(),
                 None => base.parse(),
@@ -111,6 +119,7 @@ impl TagAddress {
 
     pub fn kind(&self) -> AddressKind {
         match self {
+            TagAddress::Mqtt(_) => AddressKind::Mqtt,
             TagAddress::Modbus(_) => AddressKind::Modbus,
             TagAddress::S7(_) => AddressKind::S7,
         }
@@ -118,6 +127,7 @@ impl TagAddress {
 
     pub fn data_type(&self) -> DataType {
         match self {
+            TagAddress::Mqtt(a) => a.data_type,
             TagAddress::Modbus(a) => a.data_type,
             TagAddress::S7(a) => a.data_type,
         }
@@ -126,6 +136,7 @@ impl TagAddress {
     /// The same place read as another type.
     pub fn with_data_type(self, data_type: DataType) -> TagAddress {
         match self {
+            TagAddress::Mqtt(a) => TagAddress::Mqtt(MqttAddress { data_type, ..a }),
             TagAddress::Modbus(a) => TagAddress::Modbus(a.with_data_type(data_type)),
             TagAddress::S7(a) => TagAddress::S7(S7Address { data_type, ..a }),
         }
@@ -134,6 +145,7 @@ impl TagAddress {
     /// Without the data type and always in the same spelling, to compare addresses.
     pub fn text(&self) -> String {
         match self {
+            TagAddress::Mqtt(a) => a.text(),
             TagAddress::Modbus(a) => a.text(),
             TagAddress::S7(a) => {
                 let s = a.to_string();
@@ -161,6 +173,7 @@ impl TagAddress {
 impl fmt::Display for TagAddress {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            TagAddress::Mqtt(a) => a.fmt(f),
             TagAddress::Modbus(a) => a.fmt(f),
             TagAddress::S7(a) => a.fmt(f),
         }

@@ -26,6 +26,7 @@ pub mod bulk;
 pub mod deploy;
 pub mod hierarchy;
 pub mod io;
+pub mod mqtt;
 pub mod object;
 pub mod operate;
 pub mod placement;

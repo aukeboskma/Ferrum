@@ -403,6 +403,7 @@ mod tests {
             ),
             ("hmi-valve.js", include_str!("../web/hmi-valve.js")),
             ("hmi-template.js", include_str!("../web/hmi-template.js")),
+            ("eng-mqtt.js", include_str!("../web/eng-mqtt.js")),
             ("ide.html", include_str!("../web/ide.html")),
             ("ide.js", include_str!("../web/ide.js")),
             ("ide-frame.js", include_str!("../web/ide-frame.js")),

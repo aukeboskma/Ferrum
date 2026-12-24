@@ -258,6 +258,68 @@
     "yes": "yes"
   },
   "devices": {
+    "mqtt": {
+      "label": "MQTT (receive)",
+      "address": "Broker",
+      "address_hint": "IP address or name, with :port when it is not 8883 (with TLS) or 1883 (without)",
+      "tls": "Encrypted (TLS)",
+      "tls_hint": "without TLS anyone on the network can read the messages and the password",
+      "yes": "Yes",
+      "no": "No",
+      "ca": "Certificate of the CA",
+      "ca_hint": "Paste the PEM text of the authority that signed the certificate of the broker. Empty = one the operating system trusts.",
+      "user": "User",
+      "user_none": "empty = without a user",
+      "password": "Password",
+      "password_hint": "Stored encrypted. Type it again after changing the broker or the user.",
+      "silence": "Bad after (s)",
+      "silence_hint": "seconds without a message after which a value counts as bad; 0 = never. Take a few times the interval of the slowest sensor.",
+      "pick": "Listen and pick tags…",
+      "pick_hint": "Shows what is published on the broker. This also tests the connection.",
+      "no_key": "This server has no key for passwords: the password is stored readable ([secrets] key_file).",
+      "title": "Pick tags from {broker}",
+      "help": "Skipper listens to the broker and shows what arrives. Tick what you need. The tags go to the I/O list; there you link them to objects. A sensor that sends rarely may need more time.",
+      "filter": "Topics",
+      "filter_hint": "# = all, hall1/# = everything below hall1",
+      "seconds": "Listen for (s)",
+      "listen": "Listen",
+      "listening": "Listening for {n} s…",
+      "search": "Search",
+      "nothing": "Nothing arrived. Listen longer, or check the topics and the rights of the user.",
+      "heard": {
+        "one": "{count} topic",
+        "other": "{count} topics"
+      },
+      "more": "There are more topics than fit here; narrow the topics down.",
+      "topic": "Topic",
+      "field": "Field",
+      "whole": "(whole message)",
+      "value": "Last value",
+      "tag": "Tag name",
+      "add": {
+        "one": "Add {count} tag to the I/O list",
+        "other": "Add {count} tags to the I/O list"
+      },
+      "added": {
+        "one": "{count} tag is in the I/O list.",
+        "other": "{count} tags are in the I/O list."
+      },
+      "save_first": "Save this device first, then tags can be added.",
+      "name_missing": "Every tag needs a name.",
+      "name_twice": "The same name more than once: {names}",
+      "name_taken": "Already in the I/O list with another address: {names}. Choose another name.",
+      "comment": "Picked from {broker} over MQTT",
+      "error": {
+        "unreachable": "The broker cannot be reached. Check the address and the port, and whether the network lets it through.",
+        "login": "The broker refuses the user name or the password.",
+        "refused": "The broker refuses the connection.",
+        "tls": "The secure connection failed. Is the certificate of the CA right, and is the broker address the name in its certificate?",
+        "closed": "The broker closes the connection. Does this port use TLS, and is that set the same here?",
+        "filter": "The broker refuses these topics. May this user read them?",
+        "settings": "The settings cannot be used.",
+        "simulation": "A simulation environment never connects to a real broker. Do this in another environment."
+      }
+    },
     "modbus": {
       "address_hint": "optionally with :port, otherwise port 502; for a serial device the address of the gateway",
       "unit": "Unit (slave)",

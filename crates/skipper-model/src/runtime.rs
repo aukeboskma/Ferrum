@@ -50,13 +50,19 @@ pub fn batch_units(model: &Model) -> Result<Vec<BatchUnit>, ModelError> {
 /// How to reach a device: one variant per kind.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Link {
+    /// As configured: the password is for the runtime.
+    Mqtt(crate::mqtt::MqttSettings),
     Modbus(skipper_modbus::LinkConfig),
-    S7 { link: LinkConfig, max_gap: u32 },
+    S7 {
+        link: LinkConfig,
+        max_gap: u32,
+    },
 }
 
 impl Link {
     fn of(dev: &Device) -> Result<Link, RuntimeError> {
         Ok(match &dev.kind {
+            DeviceKind::Mqtt(s) => Link::Mqtt(s.clone()),
             DeviceKind::Modbus {
                 address,
                 unit,
@@ -97,6 +103,7 @@ impl Link {
 
     pub fn address_kind(&self) -> AddressKind {
         match self {
+            Link::Mqtt(_) => AddressKind::Mqtt,
             Link::Modbus(_) => AddressKind::Modbus,
             Link::S7 { .. } => AddressKind::S7,
         }
@@ -105,6 +112,7 @@ impl Link {
     /// For people: where the device is.
     pub fn address(&self) -> String {
         match self {
+            Link::Mqtt(s) => s.address.clone(),
             Link::Modbus(link) => link.host(),
             Link::S7 { link, .. } => link.addr.to_string(),
         }

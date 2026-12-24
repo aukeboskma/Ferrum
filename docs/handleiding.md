@@ -561,6 +561,9 @@ tags die elke seconde veranderen, allemaal gepubliceerd, kosten de runtime 9 % v
 core en Mosquitto 21 %; met 10 % van de tags of met een deadband ongeveer 2 %. Alles over
 topics, payloads, brokerinstellingen en metingen staat in [docs/mqtt.md](mqtt.md).
 
+Andersom kan ook: waarden van slimme sensoren en camera's ontvangen via MQTT en als gewone tag
+gebruiken. Zie [docs/mqtt-receive.md](mqtt-receive.md).
+
 ### Objectweergave
 
 Draait de runtime met `[config_db]`, dan heeft het bedienscherm een tab **Objecten**: links

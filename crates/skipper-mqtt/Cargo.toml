@@ -11,6 +11,7 @@ repository.workspace = true
 chrono.workspace = true
 skipper-alarms.workspace = true
 skipper-core.workspace = true
+skipper-driver.workspace = true
 skipper-s7.workspace = true
 rumqttc.workspace = true
 rustls.workspace = true
