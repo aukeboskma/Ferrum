@@ -2,22 +2,24 @@
 //!
 //! Reads values from other software, such as a laboratory, maintenance or ERP system: from
 //! a web service that answers with JSON (REST), or from a database (SQL Server and
-//! PostgreSQL). Read only.
+//! PostgreSQL). Reading changes nothing; [`run`] starts a procedure that may.
 //!
 //! * The settings and the addresses are in [`skipper_model::fetch`].
 //! * [`Data`] is an answer, and finds and converts the values in it.
 //! * [`Client`] asks one request; [`FetchDriver`] does so for all tags of a device.
 
+mod arg;
 mod data;
 mod driver;
 mod rest;
 mod sql;
 mod tls;
 
+pub use arg::{plain, Arg, Filled, Lookup};
 pub use data::{convert, Data, Table};
-pub use driver::{FetchConfig, FetchDriver};
+pub use driver::{FetchConfig, FetchDriver, Ran};
 pub use rest::MAX_BYTES;
-pub use sql::MAX_ROWS;
+pub use sql::{run, NotRun, MAX_ROWS};
 pub use tls::check_certificates;
 
 use skipper_model::fetch::Source;
@@ -114,8 +116,13 @@ impl Client {
 
     /// Ask one request; `text` as in [`skipper_model::fetch::Request`].
     pub async fn fetch(&mut self, text: &str) -> Result<Data, FetchError> {
+        self.ask(&[Filled::Text(text.into())]).await
+    }
+
+    /// The same, with values.
+    pub async fn ask(&mut self, text: &[Filled]) -> Result<Data, FetchError> {
         match self {
-            Client::Rest(c) => c.fetch(text).await.map(Data::Json),
+            Client::Rest(c) => c.fetch(&arg::path(text)).await.map(Data::Json),
             Client::Sql(c) => c.fetch(text).await.map(Data::Table),
         }
     }

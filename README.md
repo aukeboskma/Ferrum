@@ -48,6 +48,9 @@ modules instead of loose tag lists.
 - **REST and SQL** to read from other software, such as a laboratory or ERP system: JSON web
   services, SQL Server and PostgreSQL, with the answer shown on the screen to pick tags from.
   See [docs/rest-sql.md](docs/rest-sql.md).
+- **Stored procedures** in SQL Server and PostgreSQL, with values from tags, started by a
+  button, a script, a change, a condition or the clock, each one allowed by an engineer.
+  See [docs/stored-procedures.md](docs/stored-procedures.md).
 - **MQTT publishing** of values and alarms in a unified namespace that follows the object
   hierarchy, with per-attribute selection, deadband, retained messages and TLS.
   See [docs/mqtt.md](docs/mqtt.md).

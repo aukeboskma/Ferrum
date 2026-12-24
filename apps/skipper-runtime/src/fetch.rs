@@ -9,7 +9,7 @@
 //! Everything needs the `engineer` role. In a simulation environment nothing here reaches
 //! another system.
 
-use crate::api::ApiState;
+use crate::api::{ApiState, Live};
 use crate::drivers::Handle;
 use crate::eng::engineer;
 use crate::secrets::{is_encrypted, Secrets};
@@ -20,20 +20,28 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
+use skipper_audit::{AuditEvent, Category};
 use skipper_driver::ScanGroup;
-use skipper_fetch::{check_certificates, Client, FetchConfig, FetchDriver};
-use skipper_model::fetch::{FetchAddress, RestAuth, Source, Tls};
+use skipper_fetch::{check_certificates, Client, Data, FetchConfig, FetchDriver};
+use skipper_model::fetch::{FetchAddress, RestAuth, Source, SqlSettings, Tls};
 use skipper_model::DeviceKind;
+use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 type St = Arc<ApiState>;
 
 static SECRETS: OnceLock<Secrets> = OnceLock::new();
+static LIVE: OnceLock<Arc<Live>> = OnceLock::new();
 
 /// Once, before the first driver starts.
 pub fn configure(secrets: Secrets) {
     let _ = SECRETS.set(secrets);
+}
+
+/// Where the values in a request come from, and who wants to know the drivers.
+pub fn connect(live: &Arc<Live>) {
+    let _ = LIVE.set(live.clone());
 }
 
 /// A password is for one address, one login and one way to check who is at the other end:
@@ -132,12 +140,26 @@ fn open(s: &Source, secrets: &Secrets) -> Result<Source, String> {
     Ok(s)
 }
 
+/// The settings of a database as they are stored, with a readable password.
+pub fn readable(s: &SqlSettings) -> Result<SqlSettings, String> {
+    let none = Secrets::default();
+    match open(&Source::Sql(s.clone()), SECRETS.get().unwrap_or(&none))? {
+        Source::Sql(s) => Ok(s),
+        Source::Rest(_) => Err("not a database".into()),
+    }
+}
+
 pub fn spawn(name: &str, s: &Source, groups: Vec<ScanGroup<FetchAddress>>) -> Handle {
     let none = Secrets::default();
     let source = open(s, SECRETS.get().unwrap_or(&none));
     let mut c = FetchConfig::new(name, source);
     c.groups = groups;
-    Handle::new(FetchDriver::spawn(c), |a| a.fetch().cloned())
+    c.values = Arc::new(|tag| LIVE.get()?.values.read().ok()?.get(tag).cloned());
+    let driver = FetchDriver::spawn(c);
+    if let Some(l) = LIVE.get() {
+        l.procedures.attach(name, &driver);
+    }
+    Handle::new(driver, |a| a.fetch().cloned())
 }
 
 pub fn routes() -> Router<St> {
@@ -157,6 +179,15 @@ struct TryReq {
     device: DeviceKind,
     /// The path or query of the request.
     text: String,
+    /// It runs on command: whatever it changes is undone.
+    #[serde(default)]
+    run: bool,
+    /// For `{me}`.
+    #[serde(default)]
+    object: Option<String>,
+    /// As typed, for the names that have to be given.
+    #[serde(default)]
+    values: BTreeMap<String, String>,
 }
 
 async fn try_request(
@@ -164,9 +195,10 @@ async fn try_request(
     headers: HeaderMap,
     Json(req): Json<TryReq>,
 ) -> Response {
-    if let Err(r) = engineer(&st, &headers) {
-        return r;
-    }
+    let user = match engineer(&st, &headers) {
+        Ok((u, _)) => u,
+        Err(r) => return r,
+    };
     let failed = |code: &str, error: String| {
         Json(json!({ "ok": false, "code": code, "error": error })).into_response()
     };
@@ -182,8 +214,26 @@ async fn try_request(
         Ok(s) => s,
         Err(e) => return failed("settings", e),
     };
+    let sql = matches!(s, Source::Sql(_));
+    let object = req.object.filter(|o| !o.is_empty());
+    let text = crate::procedures::try_values(&st.live, &req.text, sql, object, &req.values);
+    let text = match text {
+        Ok(t) => t,
+        Err(e) => return failed("values", e),
+    };
     let start = Instant::now();
-    match Client::new(&s).fetch(&req.text).await {
+    let result = match &s {
+        Source::Sql(s) if req.run => {
+            let r = skipper_fetch::run(s, &text, false).await;
+            let e = AuditEvent::new(Category::Engineering, "try_procedure", user)
+                .object(s.address.clone())
+                .details(json!({ "text": req.text, "undone": true }));
+            st.audit.record(e).await;
+            r.map(Data::Table).map_err(|e| e.error)
+        }
+        _ => Client::new(&s).ask(&text).await,
+    };
+    match result {
         Ok(data) => {
             let ms = start.elapsed().as_millis() as u64;
             Json(json!({ "ok": true, "ms": ms, "data": data, "key": st.secrets.has_key() }))
@@ -196,7 +246,7 @@ async fn try_request(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use skipper_model::fetch::{RestSettings, SqlSettings};
+    use skipper_model::fetch::RestSettings;
 
     fn sql() -> SqlSettings {
         SqlSettings {
@@ -285,6 +335,9 @@ mod tests {
                     ..Default::default()
                 }),
                 text: "/".into(),
+                run: false,
+                object: None,
+                values: Default::default(),
             };
             let headers = crate::test_support::headers(user);
             let r = try_request(State(st), headers, Json(req)).await;

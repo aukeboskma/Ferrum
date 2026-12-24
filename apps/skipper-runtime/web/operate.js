@@ -8,6 +8,8 @@
 //     o: { text, via, ask, still, sub, comment, confirmed }
 //     ask: always a dialog; still(): false when the command no longer makes sense by the
 //     time it is sent (a toggle that somebody else pressed in the meantime)
+//     fields: [{ name, optional }] that the operator fills in
+//     tag.post(o, extra) sends it to another place than /api/write (procedures.js)
 //
 // The runtime decides; what is checked here only saves the operator a refusal.
 (function () {
@@ -49,10 +51,10 @@
 
   async function post(tag, value, o, extra) {
     if (o.still && !o.still()) throw new Error(T('operate.state_changed'));
-    const r = await fetch('/api/write', {
+    const r = await (tag.post ? tag.post(o, extra) : fetch('/api/write', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify(Object.assign({ tag: tag.name, value, via: o.via, comment: o.comment }, extra)),
-    });
+    }));
     if (r.ok) return null;
     const text = await r.text();
     if (r.status === 428) { try { return JSON.parse(text).need; } catch { /* fall through */ } }
@@ -62,7 +64,7 @@
   async function send(tag, value, o) {
     let need = level(tag, value);
     const asked = o.confirmed ? 1 : 0;
-    if (LEVELS.indexOf(need) <= asked && !(o.ask && !asked)) {
+    if (LEVELS.indexOf(need) <= asked && !(o.ask && !asked) && !o.fields?.length) {
       // An engineer may have made it stricter since the rights were loaded.
       const more = await post(tag, value, o, asked ? { confirmed: true } : {});
       if (!more) return true;
@@ -89,6 +91,7 @@
     d.className = 'op-dlg';
     d.innerHTML = `<form autocomplete="off">
       <h3 class="op-title"></h3><div class="op-sub"></div><div class="op-info" style="margin-top:8px"></div>
+      <div class="op-fields"></div>
       <div class="op-own"><label for="op-pw"></label><input id="op-pw" type="password" autocomplete="new-password"></div>
       <fieldset class="op-second"><legend></legend>
         <label for="op-user2"></label><input id="op-user2" autocomplete="off">
@@ -117,6 +120,11 @@
     q('[for=op-pw]').textContent = T('operate.own_password', { user: rights.user });
     for (const id of ['#op-pw', '#op-user2', '#op-pw2']) q(id).value = '';
     q('#op-comment').value = o.comment || '';
+    q('.op-fields').replaceChildren(...(o.fields || []).flatMap(f => {
+      const label = document.createElement('label'), input = document.createElement('input');
+      label.textContent = f.name; input.dataset.name = f.name; input.required = !f.optional; label.append(input);
+      return [label];
+    }));
     q('.op-err').textContent = '';
     const show = () => {
       const l = LEVELS.indexOf(need);
@@ -135,6 +143,8 @@
         const l = LEVELS.indexOf(need), extra = { confirmed: true };
         if (l >= 2) extra.password = q('#op-pw').value;
         if (l >= 3) extra.second = { user: q('#op-user2').value.trim(), password: q('#op-pw2').value };
+        const typed = [...dialog.querySelectorAll('.op-fields input')].filter(i => i.value !== '');
+        if (typed.length) extra.fields = Object.fromEntries(typed.map(i => [i.dataset.name, i.value]));
         q('.op-ok').disabled = true; q('.op-err').textContent = '';
         try {
           const more = await post(tag, value, Object.assign({}, o, { comment: q('#op-comment').value }), extra);
@@ -145,7 +155,7 @@
         } finally { q('.op-ok').disabled = false; }
       };
       dialog.showModal();
-      if (!q('.op-own').hidden) q('#op-pw').focus();
+      (q('.op-fields input') || (q('.op-own').hidden ? null : q('#op-pw')))?.focus();
     });
   }
 

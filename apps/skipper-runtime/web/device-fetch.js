@@ -10,14 +10,14 @@
     return at > s.indexOf(':') && TYPE.test(s.slice(at + 1)) ? [s.slice(0, at).trim(), s.slice(at + 1)] : [s, ''];
   };
   const canon = text => {
-    const m = /^(rest|sql):\s*([\p{L}\p{N}_-]+)\s*(?:#\s*(.*))?$/iu.exec(split(text)[0]);
-    return m ? `${m[1].toLowerCase()}:${m[2]}${m[3] ? '#' + m[3].trim() : ''}` : '';
+    const m = /^(rest|sql):\s*([\p{L}\p{N}_-]+)\s*(?:@\s*([^#]+?)\s*)?(?:#\s*(.*))?$/iu.exec(split(text)[0]);
+    return m ? `${m[1].toLowerCase()}:${m[2]}${m[3] ? '@' + m[3] : ''}${m[4] ? '#' + m[4].trim() : ''}` : '';
   };
   const select = (id, now, list, label) => `<select id="${id}">${list.map(k => `<option value="${k}" ${k === now ? 'selected' : ''}>${label(k)}</option>`).join('')}</select>`;
 
   const row = (r, sql, esc) => `<tr data-request>
       <td style="vertical-align:top;width:170px"><input data-f="name" value="${esc(r.name || '')}" placeholder="${sql ? 'order' : 'stock'}"></td>
-      <td><textarea data-f="text" rows="${sql ? 4 : 1}" spellcheck="false" style="width:100%;font-family:monospace;resize:vertical" placeholder="${sql ? 'SELECT line, product FROM orders' : '/stock?site=1'}">${esc(r.text || '')}</textarea></td>
+      <td><textarea data-f="text" rows="${sql ? 4 : 1}" spellcheck="false" style="width:100%;font-family:monospace;resize:vertical" placeholder="${sql ? 'SELECT line, product FROM orders' : '/stock?site=1'}">${esc(r.text || '')}</textarea>${sql ? window.SkipperRun?.fields(r) ?? '' : ''}</td>
       <td style="vertical-align:top;white-space:nowrap"><button type="button" class="btn small sec" data-fetch="try">${esc(t('try'))}</button> <button type="button" class="btn small danger" data-fetch="remove">✕</button></td></tr>`;
 
   const requests = (d, sql, esc) => `<div style="grid-column:1/-1;margin-top:8px"><h3 style="margin:0 0 4px">${esc(t('requests'))} <button type="button" class="btn small sec" data-fetch="add">${esc(t('request_add'))}</button></h3>
@@ -40,8 +40,9 @@
       ca_pem: document.querySelector('#f-ft-ca')?.value.trim() || undefined,
       timeout_ms: s > 0 ? Math.round(Math.min(300, Math.max(0.1, s)) * 1000) : 10000,
       ...(!login ? { password: undefined } : typed ? { password: typed } : {}),
-      requests: [...document.querySelectorAll('#f-ft-requests tr')].map(tr => ({
+      requests: [...document.querySelectorAll('#f-ft-requests > tr')].map(tr => ({
         name: tr.querySelector('[data-f=name]').value.trim(), text: tr.querySelector('[data-f=text]').value.trim(),
+        ...window.SkipperRun?.read(tr),
       })).filter(r => r.name || r.text),
     };
   };

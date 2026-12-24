@@ -113,11 +113,20 @@ impl Screen {
     }
 
     async fn call(&self, node: &str, command: Command) -> Result<Done, Refusal> {
+        self.call_within(node, command, ANSWER_WAIT).await
+    }
+
+    async fn call_within(
+        &self,
+        node: &str,
+        command: Command,
+        longest: Duration,
+    ) -> Result<Done, Refusal> {
         let gone = || Refusal::unavailable(format!("no connection to the active server of {node}"));
         let calls = self.active(node).ok_or_else(gone)?;
         let (tx, rx) = oneshot::channel();
         calls.try_send((command, tx)).map_err(|_| gone())?;
-        match tokio::time::timeout(ANSWER_WAIT, rx).await {
+        match tokio::time::timeout(longest, rx).await {
             Ok(Ok(r)) => r,
             // Not again on another server: a command must never be carried out twice.
             _ => Err(Refusal {
@@ -154,6 +163,26 @@ impl Screen {
             Ok(Done::Written { old }) => Ok(old.and_then(|w| w.open().1.value)),
             Ok(_) => Err(WriteError::Device("unexpected answer".into())),
             Err(r) => Err(WriteError::Remote(r)),
+        }
+    }
+
+    /// Let the node of the database run a procedure.
+    pub async fn run(
+        &self,
+        device: &str,
+        call: crate::procedures::Call,
+        longest: Duration,
+    ) -> Result<crate::procedures::Answer, Refusal> {
+        let script = call.by.starts_with("script:");
+        if script && self.runs_scripts.get().is_some_and(|s| !s.holds()) {
+            let e = "this script server is not the active one any more";
+            return Err(Refusal::unavailable(e));
+        }
+        let node = self.placement().owner(device).to_string();
+        let command = Command::Procedure(call);
+        match self.call_within(&node, command, longest).await? {
+            Done::Ran(a) => Ok(a),
+            _ => Err(Refusal::unavailable("unexpected answer")),
         }
     }
 
@@ -626,6 +655,7 @@ async fn load(
     if let (Ok(mut s), None) = (live.scripts.write(), screen.runs_scripts.get()) {
         s.clear();
     }
+    live.procedures.install(&plan.drivers);
     live.install(plan.tags, &[], plan.deployment);
     if let Ok(mut o) = live.objects.write() {
         *o = plan.objects;

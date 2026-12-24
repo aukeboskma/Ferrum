@@ -1,6 +1,7 @@
 //! Microsoft SQL Server.
 
 use super::{host_port, too_many, Failed, MAX_ROWS};
+use crate::arg::{marked, Arg, Filled};
 use crate::{tls, Fault, FetchError, Table};
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime};
 use futures_util::TryStreamExt;
@@ -8,7 +9,7 @@ use serde_json::{Number, Value as Json};
 use skipper_model::fetch::{SqlSettings, Tls};
 use std::time::Duration;
 use tiberius::{error::Error, SqlBrowser};
-use tiberius::{AuthMethod, ColumnData, Config, EncryptionLevel, FromSql, QueryItem};
+use tiberius::{AuthMethod, ColumnData, Config, EncryptionLevel, FromSql, Query, QueryItem};
 use tokio::net::TcpStream;
 use tokio_util::compat::{Compat, TokioAsyncWriteCompatExt};
 
@@ -116,25 +117,75 @@ fn failed(e: &Error) -> Failed {
     }
 }
 
-pub(crate) async fn fetch(c: &mut Client, query: &str) -> Result<Table, Failed> {
-    const UNDO: &str = "WHILE @@TRANCOUNT > 0 ROLLBACK TRANSACTION";
+const UNDO: &str = "WHILE @@TRANCOUNT > 0 ROLLBACK TRANSACTION";
+
+pub(crate) async fn fetch(c: &mut Client, query: &[Filled]) -> Result<Table, Failed> {
     // In batches of their own: a query may have to be the first of its batch.
-    run(c, &format!("{UNDO}; SET XACT_ABORT ON; BEGIN TRANSACTION")).await?;
-    let found = rows(c, query).await;
+    batch(c, &format!("{UNDO}; SET XACT_ABORT ON; BEGIN TRANSACTION")).await?;
+    let mut found = rows(c, query, true).await;
+    if found.as_ref().is_ok_and(|t| t.columns.is_empty()) {
+        found = Err(Failed {
+            error: FetchError::new(Fault::Answer, "the query gives no rows and no columns"),
+            keep: true,
+        });
+    }
     if found.as_ref().err().is_none_or(|f| f.keep) {
-        run(c, UNDO).await?;
+        batch(c, UNDO).await?;
     }
     found
 }
 
-async fn run(c: &mut Client, sql: &str) -> Result<(), Failed> {
+/// On a new connection, for a statement that may change something.
+pub(crate) async fn run_once(c: &mut Client, text: &[Filled], keep: bool) -> Result<Table, Failed> {
+    if !keep {
+        batch(c, "SET XACT_ABORT ON; BEGIN TRANSACTION").await?;
+        let found = rows(c, text, false).await;
+        // Closing the connection does the same.
+        let _ = batch(c, UNDO).await;
+        return found;
+    }
+    batch(c, "SET XACT_ABORT ON").await?;
+    let found = rows(c, text, false).await?;
+    // What a transaction that is still open has changed is lost with the connection.
+    let open = [Filled::Text("SELECT @@TRANCOUNT AS n".into())];
+    let open = rows(c, &open, false).await?;
+    if open.rows.first().and_then(|r| r.first()?.as_i64()) != Some(0) {
+        batch(c, UNDO).await?;
+        let e = "it left a transaction open, so its changes are undone: a COMMIT is missing";
+        return Err(Failed {
+            error: FetchError::new(Fault::Answer, e),
+            keep: true,
+        });
+    }
+    Ok(found)
+}
+
+async fn batch(c: &mut Client, sql: &str) -> Result<(), Failed> {
     let r = c.simple_query(sql).await.map_err(|e| failed(&e))?;
     r.into_results().await.map(drop).map_err(|e| failed(&e))
 }
 
-/// The rows of the first result: a stored procedure can give several.
-async fn rows(c: &mut Client, query: &str) -> Result<Table, Failed> {
-    let mut stream = c.simple_query(query).await.map_err(|e| failed(&e))?;
+/// The rows of the first result: a stored procedure can give several. `strict`: too many is
+/// a failure, otherwise the rest is left out.
+async fn rows(c: &mut Client, text: &[Filled], strict: bool) -> Result<Table, Failed> {
+    let (sql, args) = marked(text, "@P");
+    let asked = if args.is_empty() {
+        c.simple_query(sql).await
+    } else {
+        let mut q = Query::new(sql);
+        for a in args {
+            match a {
+                Arg::Null => q.bind(Option::<String>::None),
+                Arg::Bool(v) => q.bind(*v),
+                Arg::Int(v) => q.bind(*v),
+                Arg::Float(v) => q.bind(*v),
+                Arg::Text(v) => q.bind(v.clone()),
+                Arg::Date(v) => q.bind(*v),
+            }
+        }
+        q.query(c).await
+    };
+    let mut stream = asked.map_err(|e| failed(&e))?;
     let mut out = Table::default();
     while let Some(item) = stream.try_next().await.map_err(|e| failed(&e))? {
         match item {
@@ -143,22 +194,17 @@ async fn rows(c: &mut Client, query: &str) -> Result<Table, Failed> {
                 out.columns = names.collect();
             }
             QueryItem::Row(r) if r.result_index() == 0 => {
-                if out.rows.len() == MAX_ROWS {
+                if out.rows.len() < MAX_ROWS {
+                    out.rows.push(r.cells().map(|(_, d)| cell(d)).collect());
+                } else if strict {
                     return Err(Failed {
                         error: too_many(),
                         keep: false,
                     });
                 }
-                out.rows.push(r.cells().map(|(_, d)| cell(d)).collect());
             }
             _ => {}
         }
-    }
-    if out.columns.is_empty() {
-        return Err(Failed {
-            error: FetchError::new(Fault::Answer, "the query gives no rows and no columns"),
-            keep: true,
-        });
     }
     Ok(out)
 }

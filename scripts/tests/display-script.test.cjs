@@ -56,3 +56,20 @@ test('errors carry their line', async () => {
   assert.equal(S.check("if A then B := 1 end"), null);
   await assert.rejects(S.run('B := Missing', env({}, [])), /no value for B/);
 });
+
+test('running a procedure, with values by name', async () => {
+  const log = [];
+  const e = env({ BatchId: 'B-1', Niveau: 60 }, log);
+  e.run = async (name, values, object) => { log.push([name, { ...values }, object]); return name === 'ERP.no' ? false : { value: 12 }; };
+  await S.run(`uitvoeren('ERP.report', batch: BatchId, text: 'a, b: c', level: max(Niveau, 70), none: Missing)
+var nr = run('ERP.new', object: 'PL100200')
+message(nr)
+run('ERP.no')
+open('never')`, e);
+  assert.deepEqual(log, [
+    ['ERP.report', { batch: 'B-1', text: 'a, b: c', level: 70, none: null }, undefined],
+    ['ERP.new', {}, 'PL100200'], 'message 12', ['ERP.no', {}, undefined],
+  ]);
+  assert.match(S.check("run('ERP.x', BatchId)"), /name in front/);
+  assert.deepEqual([...S.names("run('ERP.x', b: BatchId)")], ['BatchId']);
+});
