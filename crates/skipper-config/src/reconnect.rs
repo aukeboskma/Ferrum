@@ -5,10 +5,10 @@
 //! the database: the runtime renews its redundancy lease through the same store and must
 //! notice in time that it cannot.
 
+use skipper_pg::TlsStream;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 use tokio::sync::Mutex;
-use tokio_postgres::tls::NoTlsStream;
 use tokio_postgres::{Client, Connection, Error, Socket};
 
 const RETRY: Duration = Duration::from_secs(1);
@@ -18,7 +18,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) fn keep_connected(
     conn: &str,
     client: Client,
-    connection: Connection<Socket, NoTlsStream>,
+    connection: Connection<Socket, TlsStream>,
 ) -> Arc<Mutex<Client>> {
     let shared = Arc::new(Mutex::new(client));
     tokio::spawn(supervise(
@@ -32,7 +32,7 @@ pub(crate) fn keep_connected(
 async fn supervise(
     conn: String,
     shared: Weak<Mutex<Client>>,
-    mut connection: Connection<Socket, NoTlsStream>,
+    mut connection: Connection<Socket, TlsStream>,
 ) {
     loop {
         if let Err(e) = connection.await {
@@ -57,7 +57,7 @@ async fn supervise(
     }
 }
 
-async fn connect(conn: &str) -> Option<(Client, Connection<Socket, NoTlsStream>)> {
+async fn connect(conn: &str) -> Option<(Client, Connection<Socket, TlsStream>)> {
     let attempt: Result<_, Error> =
         tokio::time::timeout(CONNECT_TIMEOUT, skipper_pg::connect(conn))
             .await

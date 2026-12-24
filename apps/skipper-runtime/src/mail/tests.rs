@@ -149,6 +149,41 @@ async fn password_is_never_shown_nor_sent_to_another_server() {
         (&json!(true), &json!(465))
     );
     assert!(!v.to_string().contains("s3cret-Word"));
+    assert_eq!(v["password_readable"], json!(true), "no key");
+
+    // A server that has the key encrypts what is there, and uses it.
+    let key = |c: &str| crate::secrets::Secrets::from_text(&c.repeat(40)).expect("key");
+    let stored = async || -> String {
+        let c = config(&st).await.expect("config");
+        let sql = "SELECT password FROM mail_server";
+        c.query_one(sql, &[]).await.expect("row").get(0)
+    };
+    assert_eq!(stored().await, "s3cret-Word");
+    let mut keyed = state(st.historian_conn.clone());
+    let s = Arc::get_mut(&mut keyed).expect("one owner");
+    (s.config_conn, s.secrets) = (st.config_conn.clone(), key("a"));
+    let mut set = load(&keyed).await.expect("load");
+    protect(&keyed, &mut set).await.expect("protect");
+    let closed = stored().await;
+    assert!(is_encrypted(&closed) && !closed.contains("s3cret"));
+    let used = async || load(&keyed).await.expect("load").server;
+    assert_eq!(used().await.expect("server").1, "s3cret-Word");
+    // Another setting keeps it; a new one is stored encrypted at once.
+    body(put_server(&keyed, &server, None).await).await;
+    assert_eq!(stored().await, closed);
+    body(put_server(&keyed, &server, Some("0ther-Word")).await).await;
+    assert!(is_encrypted(&stored().await));
+    let v = shown(&keyed).await;
+    assert_eq!(v["password_readable"], json!(false));
+    assert_eq!(v["password_error"], Value::Null);
+    assert_eq!(used().await.expect("server").1, "0ther-Word");
+    // Without the right key it says why.
+    let v = shown(&st).await;
+    assert!(v["password_error"].to_string().contains("no key"));
+    let s = Arc::get_mut(&mut keyed).expect("one owner");
+    s.secrets = key("b");
+    let v = shown(&keyed).await;
+    assert!(v["password_error"].to_string().contains("another"));
     // Somebody who changes the host must know the password.
     server.host = "mail.example.org".into();
     let r = put_server(&st, &server, None).await;

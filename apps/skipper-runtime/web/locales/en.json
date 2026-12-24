@@ -2092,6 +2092,8 @@
     "user_help": "Empty: the mail server asks for no password.",
     "password": "Password",
     "password_keep": "stored; leave empty to keep it",
+    "password_error": "The stored password cannot be used: {why}",
+    "password_readable": "This server has no key to encrypt the password: it is stored readable in the configuration database. See the guide about e-mail.",
     "from": "Sender",
     "url": "Address of the screens, for the link",
     "share": "Screenshots may also go to these domains",
@@ -2931,6 +2933,7 @@
       "work_plc": "reading PLCs",
       "work_scripts": "running scripts",
       "cause": {
+        "certificate": "no secure connection",
         "closed": "connection broken off",
         "db_restart": "database restarting",
         "login": "login refused",
@@ -3089,6 +3092,7 @@
       "switchover": "{node} is now active for {group}"
     },
     "cause": {
+      "certificate": "the encrypted connection was refused: a certificate or the clock of a server is not right, or this server does not encrypt yet.",
       "cleared": "back to normal.",
       "closed": "the connection was broken off; check the server on the other side and the network.",
       "core-dump": "the program crashed (core dump).",

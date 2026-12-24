@@ -25,6 +25,8 @@ pub struct Config {
     pub redundancy: Option<Redundancy>,
     #[serde(default)]
     pub scripts: ScriptsConfig,
+    #[serde(default)]
+    pub secrets: SecretsConfig,
     /// Languages of the screens.
     #[serde(default)]
     pub i18n: crate::i18n::I18nConfig,
@@ -132,6 +134,14 @@ fn default_true() -> bool {
     true
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SecretsConfig {
+    /// Key for the passwords in the configuration database, see [`crate::secrets`]. The same
+    /// on all servers that use this database.
+    pub key_file: Option<PathBuf>,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Redundancy {
@@ -146,6 +156,17 @@ pub struct Redundancy {
     /// configuration database decides, and nobody reads while that is away.
     #[serde(default)]
     pub votes: Vec<String>,
+    /// Talk to the votes encrypted; they ask for a certificate too.
+    pub votes_tls: Option<VotesTls>,
+}
+
+/// PEM files, all from the same authority.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VotesTls {
+    pub ca: PathBuf,
+    pub cert: PathBuf,
+    pub key: PathBuf,
 }
 
 fn default_ttl() -> u64 {

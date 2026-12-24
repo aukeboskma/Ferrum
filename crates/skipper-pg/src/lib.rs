@@ -4,29 +4,35 @@
 //! connection string: `host=192.0.2.1,192.0.2.2 user=...`. [`connect`] tries them at the same
 //! time and takes the one that accepts changes, so a server that is off costs no time.
 //!
+//! With `sslmode=verify-full sslrootcert=<file>` the connection is encrypted, see [`tls`].
+//!
 //! It also sets limits when the connection string has none, because a server that lost its
 //! power or network says nothing: without them a call would wait for many minutes.
 
 use futures_util::future::{select_ok, FutureExt};
 use std::time::Duration;
 use tokio_postgres::config::{Host, TargetSessionAttrs};
-use tokio_postgres::tls::NoTlsStream;
-use tokio_postgres::{Client, Config, Connection, Error, NoTls, Socket};
+use tokio_postgres::{Client, Config, Connection, Error, Socket};
+
+mod tls;
+pub use tls::TlsStream;
 
 const CONNECT: Duration = Duration::from_secs(5);
 /// Unanswered on the network for this long: the connection is lost.
 const SILENCE: Duration = Duration::from_secs(6);
 
-pub type Connected = (Client, Connection<Socket, NoTlsStream>);
+pub type Connected = (Client, Connection<Socket, TlsStream>);
 
 /// Connect with a libpq-style connection string or URL. The caller has to run the connection.
 pub async fn connect(conn: &str) -> Result<Connected, Error> {
-    let config = with_limits(conn.parse()?);
+    let (conn, tls) = tls::take(conn);
+    let mut config = with_limits(conn.parse()?);
+    config.ssl_mode(tls.mode());
     let each = split(&config);
     if each.is_empty() {
-        return config.connect(NoTls).await;
+        return config.connect(tls).await;
     }
-    let tries = each.iter().map(|c| c.connect(NoTls).boxed());
+    let tries = each.iter().map(|c| c.connect(tls.clone()).boxed());
     select_ok(tries).await.map(|(connected, _)| connected)
 }
 

@@ -5,6 +5,7 @@
 [historian]
 # max_interval_s = 900   # kleine wijzigingen binnen de deadband toch opslaan na zoveel seconden
 # Wachtwoord uit een omgevingsvariabele, zodat het niet in dit bestand staat.
+# Database op een andere server? Zet er dan achter: sslmode=verify-full sslrootcert=<bestand>
 conn = "host=127.0.0.1 user=skipper password=${SKIPPER_DB_PASSWORD} dbname=skipper_history"
 
 # Store-and-forward: wat niet naar een database kan (die is even weg) gaat naar de
@@ -39,6 +40,13 @@ conn = "host=127.0.0.1 user=skipper password=${SKIPPER_DB_PASSWORD} dbname=skipp
 # Drie stemmen (etcd) kiezen wie actief is. Zonder deze regel kiest de configuratiedatabase,
 # en leest niemand zolang die weg is. Zie docs/databases-dubbel.md.
 # votes = ["192.0.2.61:2379", "192.0.2.62:2379", "192.0.2.63:2379"]
+# Versleuteld, met een certificaat aan beide kanten (allemaal PEM):
+# votes_tls = { ca = "/etc/skipper-tls/ca.crt", cert = "/etc/skipper-tls/node.crt", key = "/etc/skipper-tls/skipper.key" }
+
+# Sleutel voor wachtwoorden in de configuratiedatabase, zoals dat van de mailserver. Op alle
+# servers met dezelfde database dezelfde. Eén losse server maakt er zelf een. Zie docs/mail.md.
+# [secrets]
+# key_file = "/etc/skipper/secret.key"
 
 # Omgevingen (docs/omgevingen.md): maken en kiezen op /environments. Werkt vanzelf met
 # [config_db] en [api]; de databaserol heeft CREATEDB nodig.

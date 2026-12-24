@@ -6,6 +6,7 @@ import importlib.machinery
 import importlib.util
 import io
 import sys
+import tempfile
 import tarfile
 import tempfile
 import tomllib
@@ -24,6 +25,7 @@ def load(name):
 
 
 fleet, node = load("fleet"), load("node")
+fleet.SHARE = node.SHARE = Path(__file__).parent
 sys.path.insert(0, str(Path(__file__).parent))
 sys.dont_write_bytecode = True
 import skipper_create  # noqa: E402
@@ -97,6 +99,61 @@ class Backup(unittest.TestCase):
     def test_an_incomplete_backup_is_refused(self):
         with self.assertRaises(fleet.Failed):
             self.backup("skipper_config")
+
+
+class Encryption(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.addCleanup(setattr, fleet, "TLS", fleet.TLS)
+        fleet.TLS = Path(d.name) / "tls"
+        vms = {n: {"role": r, "address": f"192.0.2.{i}"} for i, (n, r) in enumerate(VMS.items(), 1)}
+        self.list = {"vms": vms, "db_password": "pw", "user": {"name": "u", "hash": "h"}, "secret_key": "k" * 64}
+
+    def test_certificates(self):
+        self.list["tls"] = "only"
+        one, other = (fleet.node_settings(self.list, n)["tls"] for n in ("conf-1", "plc-1a"))
+        self.assertEqual(one["ca"], other["ca"])
+        self.assertNotEqual(one["key"], other["key"])
+        self.assertEqual(one, fleet.node_settings(self.list, "conf-1")["tls"])  # kept
+        openssl = fleet.encryption().openssl
+        crt = fleet.TLS / "conf-1.crt"
+        self.assertIn("OK", openssl("verify", "-CAfile", fleet.TLS / "ca.crt", "-verify_ip", "192.0.2.1", crt))
+        with self.assertRaises(RuntimeError):
+            openssl("verify", "-CAfile", fleet.TLS / "ca.crt", "-verify_ip", "192.0.2.2", crt)
+        self.list["vms"]["conf-1"]["address"] = "192.0.2.10"
+        self.assertNotEqual(one["cert"], fleet.node_settings(self.list, "conf-1")["tls"]["cert"])
+        self.assertEqual((fleet.TLS / "ca.key").stat().st_mode & 0o777, 0o600)
+
+    def test_who_connects_encrypted(self):
+        for stage, encrypted in ((None, False), ("offer", False), ("use", True), ("only", True)):
+            self.list["tls"] = stage
+            s = fleet.node_settings(self.list, "plc-1a")
+            config = tomllib.loads(node.runtime_toml(s))
+            for conn in (config["historian"]["conn"], config["config_db"]["conn"], node.conn(s, "audit"),
+                         tomllib.loads(node.agent_toml(s))["conn"]):  # fmt: skip
+                self.assertEqual("sslmode=verify-full" in conn, encrypted, (stage, conn))
+            self.assertEqual(config["secrets"]["key_file"], "/etc/skipper/secret.key")
+        self.assertNotIn("sslmode", node.conn(s, "dwh"))  # on the same VM
+
+    def stages(self, tls=None, **sts):
+        self.list["tls"] = tls
+        fine = {"role": "x", "tls": None}
+        was = fleet.status
+        self.addCleanup(setattr, fleet, "status", was)
+        names = {vm["address"]: n for n, vm in self.list["vms"].items()}
+        fleet.status = lambda vm: sts.get(names[vm["address"]].replace("-", "_"), sts.get("rest", fine))
+        with contextlib.redirect_stdout(io.StringIO()):
+            return fleet.stages(self.list)
+
+    def test_change_over(self):
+        self.assertEqual(self.stages(), ["offer", "use", "only"])
+        self.assertEqual(self.stages("use"), ["use", "only"])  # was interrupted
+        self.assertEqual(self.stages("only"), ["only"])
+        self.assertEqual(self.stages(rest={"error": "nog geen Skipper"}), ["only"])  # nothing runs yet
+        self.assertEqual(self.stages(plc_1b={"error": "nog geen Skipper"}), ["offer", "use", "only"])
+        self.assertEqual(self.stages(plc_1b={"error": "niet bereikbaar"}), [None])
+        self.assertEqual(self.stages(plc_1b={"role": "plc"}), [None])  # an older version
 
 
 class Rolling(unittest.TestCase):

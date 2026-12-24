@@ -10,6 +10,8 @@ pub fn classify(error: &str) -> &'static str {
     let has = |words: &[&str]| words.iter().any(|w| e.contains(w));
     if has(&["the votes do not answer"]) {
         "votes"
+    } else if has(&["certificate", "no encryption", "tls handshake"]) {
+        "certificate"
     } else if has(&[
         "password authentication failed",
         "no pg_hba.conf entry",
@@ -66,6 +68,9 @@ pub fn advice(cause: &str) -> &'static str {
     match cause {
         "votes" => "at least two of the three votes must run and be reachable from here",
         "login" => "check the database password and pg_hba.conf",
+        "certificate" => {
+            "run `skipper-fleet apply` and check the clocks; certificates or encryption do not match"
+        }
         "disk_full" => "free disk space on the database server",
         "db_restart" => "the database is restarting or read-only; wait or check its server",
         "refused" => "the database is not running or listens on another port",
@@ -84,6 +89,12 @@ mod tests {
 
     #[test]
     fn known_texts() {
+        for text in [
+            "error performing TLS handshake: invalid peer certificate: UnknownIssuer",
+            "FATAL: no pg_hba.conf entry for host \"192.0.2.1\", user \"skipper\", database \"x\", no encryption",
+        ] {
+            assert_eq!(classify(text), "certificate");
+        }
         assert_eq!(
             classify("error connecting to server: Connection refused (os error 111)"),
             "refused"

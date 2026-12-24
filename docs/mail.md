@@ -11,9 +11,25 @@ Name, port, encryption and sender address; a user name and password when the ser
 them. **Send test mail** uses what is on the screen, before you save it.
 
 An internal mail relay that accepts mail from the Skipper servers without a password is the
-simplest. A password only goes over an encrypted connection. It is stored readable in the
-configuration database, because the mail server asks for it, so use an account that is only for
-this. The page never shows it, and asks for it again when the server or the user changes.
+simplest. A password only goes over an encrypted connection. It is stored encrypted
+in the configuration database; the key is in a file on the servers. The page never shows the
+password, and asks for it again when the server or the user changes.
+
+- **With `skipper-fleet`** every server gets the same key by itself.
+- **A server that works alone** makes `/var/lib/skipper/secret.key`. Include it in your backup.
+- **Several servers without `skipper-fleet`** need the same key file, readable for Skipper only:
+  `openssl rand -hex 32 > /etc/skipper/secret.key`, and in `runtime.toml`
+
+  ```toml
+  [secrets]
+  key_file = "/etc/skipper/secret.key"
+  ```
+
+  Without it the password stays readable in the database, and the page says so.
+
+A password from an older version is encrypted as soon as the server has a key. Backups from before
+that still hold it readable: change the password if others can reach those. When the key is lost,
+or a backup goes to another installation, type the password again.
 
 Microsoft 365 is ending sending with a user name and password. Skipper has no other way to log
 in there (OAuth) yet: use a relay.

@@ -21,7 +21,7 @@ install -d "$ROOT"/{DEBIAN,usr/bin,usr/lib/systemd/system,usr/share/skipper}
 for b in skipper skipper-agent skipper-runtime skipper-s7 skipper-dwh; do install -m 755 "target/release/$b" "$ROOT/usr/bin/"; done
 install -m 755 target/release/examples/units_demo_plc "$ROOT/usr/bin/skipper-demo-plc"
 install -m 755 deploy/fleet/skipper-node deploy/fleet/skipper-fleet "$ROOT/usr/bin/"
-install -m 644 deploy/fleet/skipper_pair.py "$ROOT/usr/share/skipper/"
+install -m 644 deploy/fleet/skipper_pair.py deploy/fleet/skipper_tls.py "$ROOT/usr/share/skipper/"
 install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/prepare-template.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_create.py deploy/proxmox/skipper-vm.sh "$ROOT/usr/share/skipper/"
@@ -38,7 +38,7 @@ Package: skipper
 Version: $VERSION
 Architecture: $(dpkg --print-architecture)
 Maintainer: Skipper <noreply@invalid>
-Depends: python3, libc6, adduser, sudo
+Depends: python3, libc6, adduser, openssl, sudo
 Section: misc
 Priority: optional
 Description: Skipper SCADA

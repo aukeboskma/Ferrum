@@ -55,6 +55,7 @@ mod rights;
 mod screenshots;
 mod scripts;
 mod scriptserver;
+mod secrets;
 mod session;
 mod simload;
 mod simplc;
@@ -411,7 +412,11 @@ async fn main() -> Result<()> {
                 me: me.clone(),
                 ttl: *ttl,
             };
-            Some(votes::Keeper::spawn(r.votes.clone(), pair, s.clone()))
+            Some(votes::Keeper::spawn(
+                votes::Servers::new(r)?,
+                pair,
+                s.clone(),
+            ))
         }
         _ => None,
     };
@@ -817,6 +822,7 @@ async fn serve_api(s: Serve<'_>) -> Result<()> {
         i18n: Arc::new(i18n::Catalogs::load(&cfg.i18n)?),
         mqtt_prefix: cfg.mqtt.as_ref().map(|m| m.prefix.clone()),
         environments: environments.clone(),
+        secrets: secrets::Secrets::load(cfg)?,
     });
     users::spawn_refresh(state.clone());
     directory::spawn_refresh(state.clone());

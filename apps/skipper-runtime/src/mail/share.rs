@@ -13,7 +13,7 @@
 
 use super::send::{address, Attachment, Failure, Sender};
 use super::text::{escape, short};
-use super::{bad, load, migrate_history, no_database, Server, St};
+use super::{bad, load, migrate_history, no_database, Loaded, Server, St};
 use crate::api::{require, ApiState};
 use crate::auth::Role;
 use crate::i18n::Texts;
@@ -194,6 +194,9 @@ async fn mail(
         Err(r) => return r,
     };
     let (server, password) = match load(&st).await {
+        Ok(Loaded {
+            problem: Some(e), ..
+        }) => return bad(format!("password: {e}")),
         Ok(s) => match s.server.filter(|(s, _)| s.enabled) {
             Some(x) => x,
             None => return bad("no mail server is set up"),
