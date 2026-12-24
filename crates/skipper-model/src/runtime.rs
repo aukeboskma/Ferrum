@@ -50,13 +50,9 @@ pub fn batch_units(model: &Model) -> Result<Vec<BatchUnit>, ModelError> {
 /// How to reach a device: one variant per kind.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Link {
-    /// As configured: the password is for the runtime.
     Mqtt(crate::mqtt::MqttSettings),
     Modbus(skipper_modbus::LinkConfig),
-    S7 {
-        link: LinkConfig,
-        max_gap: u32,
-    },
+    S7 { link: LinkConfig, max_gap: u32 },
 }
 
 impl Link {

@@ -4,7 +4,6 @@
 //! extra field for it. What no other kind recognises is a STEP 7 address. That the kind
 //! fits the device is checked by [`crate::runtime::check_devices`].
 
-use crate::mqtt::MqttAddress;
 use serde::Serialize;
 use skipper_core::DataType;
 use skipper_modbus::ModbusAddress;
@@ -82,7 +81,7 @@ fn split_last_type(text: &str) -> Option<(&str, &str)> {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 #[serde(untagged)]
 pub enum TagAddress {
-    Mqtt(MqttAddress),
+    Mqtt(crate::mqtt::MqttAddress),
     Modbus(ModbusAddress),
     S7(S7Address),
 }
@@ -101,7 +100,7 @@ impl TagAddress {
             (None, None) => None,
         };
         match kind {
-            AddressKind::Mqtt => MqttAddress::new(base, ty).map(TagAddress::Mqtt),
+            AddressKind::Mqtt => crate::mqtt::MqttAddress::new(base, ty).map(TagAddress::Mqtt),
             AddressKind::Modbus => match ty {
                 Some(t) => format!("{base}:{t}").parse(),
                 None => base.parse(),
@@ -136,7 +135,7 @@ impl TagAddress {
     /// The same place read as another type.
     pub fn with_data_type(self, data_type: DataType) -> TagAddress {
         match self {
-            TagAddress::Mqtt(a) => TagAddress::Mqtt(MqttAddress { data_type, ..a }),
+            TagAddress::Mqtt(a) => TagAddress::Mqtt(crate::mqtt::MqttAddress { data_type, ..a }),
             TagAddress::Modbus(a) => TagAddress::Modbus(a.with_data_type(data_type)),
             TagAddress::S7(a) => TagAddress::S7(S7Address { data_type, ..a }),
         }
