@@ -835,7 +835,7 @@ function renderAveva() {
   const devs = list('devices');
   const devRows = rep.di_objects.map(d => {
     const m = IMP.opts.devices[d.name] || {}, name = m.name || d.device, exists = devs.some(x => x.name === name);
-    return `<tr data-di="${esc(d.name)}"><td><code>${esc(d.name)}</code></td><td>${d.instances}</td><td>${d.tags}</td><td>${esc(d.scan_groups.join(', '))}</td>
+    return `<tr data-di="${esc(d.name)}"><td><code>${esc(d.name)}</code></td><td>${d.instances}</td><td>${d.tags}</td><td>${esc(d.scan_groups.map(g => d.scan_rates?.[g] ? `${g} (${d.scan_rates[g]} ms)` : g).join(', '))}${d.backup ? `<div class="muted" style="font-size:12px">${esc(T('eng.imp.redundant', { primary: d.primary || '-', backup: d.backup }))}</div>` : ''}</td>
       <td><input data-f="name" list="aveva-devs" value="${esc(name)}" style="width:150px"></td>
       <td>${exists ? `<span class="muted">${esc(T('eng.imp.dev_exists'))}</span>` : `<input data-f="address" value="${esc(m.address || '')}" placeholder="192.168.0.10" style="width:130px"> <input data-f="slot" type="number" min="0" class="num" value="${m.slot ?? 2}" title="${esc(T('eng.f.rack_slot'))}">`}</td></tr>`;
   }).join('');
@@ -876,6 +876,7 @@ function renderAveva() {
     ${steps.length ? `<details><summary>${T('eng.imp.step_texts', { count: steps.length })}</summary><p class="muted">${T('eng.imp.step_texts_help')}</p>
       <p><button class="btn" id="aveva-steps-save">${T('eng.imp.step_texts_save')}</button></p>
       <div class="wide"><table><thead><tr><th>${T('eng.imp.col.scope')}</th><th>${T('eng.imp.col.step')}</th><th>${T('eng.imp.col.text')}</th></tr></thead><tbody>${steps.slice(0, 300).map(x => `<tr><td><code>${esc(x.scope)}</code></td><td>${x.step_no}</td><td>${esc(x.text)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    ${(rep.sql_tables || []).length ? `<details><summary>${T('eng.imp.sql_tables', { count: rep.sql_tables.length })}</summary><p class="muted">${T('eng.imp.sql_help')}</p>${rep.sql_tables.map(x => `<p style="margin:6px 0 2px"><b>${esc(x.object)}</b> <code>${esc(x.database)} ${esc(x.table)}</code> <span class="muted">${esc([x.server, x.authentication, x.appended_by.join(', ')].filter(Boolean).join(' · '))}</span></p><pre>${esc(x.statement)}</pre>`).join('')}</details>` : ''}
     ${scripts.length ? `<details><summary>${T('eng.imp.scripts', { count: scripts.length })}</summary><p class="muted">${T('eng.imp.scripts_help')}</p>${scripts.map(sc => `<p style="margin:6px 0 2px"><code>${esc(sc.template)}</code> <b>${esc(sc.name)}</b> <span class="muted">${esc(sc.trigger)}</span></p><pre>${esc(sc.text)}</pre>`).join('')}</details>` : ''}
     ${rep.tag_convention_other_count ? `<details><summary>${T('eng.imp.other_names', { count: rep.tag_convention_other_count })}</summary><p>${esc(rep.tag_convention_other.join(', '))}${rep.tag_convention_other_count > rep.tag_convention_other.length ? ' …' : ''}</p></details>` : ''}
     ${rep.renamed.length ? `<details><summary>${T('eng.imp.renamed', { count: rep.renamed.length })}</summary><p>${esc(rep.renamed.slice(0, 200).map(x => `${x.from} → ${x.to}`).join(', '))}${rep.renamed.length > 200 ? ' …' : ''}</p></details>` : ''}

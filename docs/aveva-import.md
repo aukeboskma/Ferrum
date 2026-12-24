@@ -138,6 +138,29 @@ Item syntax understood: SIDirect / DASSIDirect / DAS S7 (`DB10,X4.3`, `DB10,X4.0
 `MREAL20`, `I0.0`/`E0.0`, `QB4`/`AB4`, `PIW256`), OPC item ids with a connection prefix
 (`S7:[PLC1]DB10,INT2`) and STEP 7 notation (`DB10.DBD4`, `M10.3`).
 
+**DI objects in the dump.** A DI object exported as an object (`$DDESuiteLinkClient`,
+`$OPCClient`, a redundant DI object) becomes a PLC, not a template. Its scan groups keep
+their update rate (`Stat.UpdateRateCmd`). For a redundant DI object the import shows the
+primary and backup source; Skipper reads the PLC on one address, so enter the address of the
+primary. AVEVA ignores case in scan group names (`stat` and `Stat`); the import uses one
+spelling: the DI object's own, else the one most I/O uses.
+
+**SQL data objects.** An `$SQLData` object writes its attributes into a table of a
+Microsoft SQL Server database. Its connection settings (server, database, table, login)
+are not attributes in Skipper. The import lists the table under *Tables in SQL Server*, with
+its columns and a statement such as
+
+```sql
+INSERT INTO dbo.Clean (Line, Temp) VALUES ({me.Line}, {me.Temp})
+```
+
+Add the database on the tab **PLCs**, add a request with this statement (see
+[Stored procedures](stored-procedures.md)), tick *May change data in the database*, and
+start it where the AVEVA script set `TempToDBAppendCmd`. The AVEVA login is never copied:
+the dump holds the user name and an encrypted password, which Skipper cannot use. Reading,
+updating or deleting rows through the object (`DBToTempCmd`, `TempToDBUpdateCmd`) is
+listed but not converted.
+
 **Levels.** Areas are ISA-95 *areas* (an area inside an area becomes a *process cell*, via a
 derived template). Other objects are *control modules*, or *equipment modules* / *units*
 when they contain other objects. Change the level per template in the import screen.
@@ -151,7 +174,8 @@ written to the audit trail.
 ## Not converted
 
 - **QuickScripts**: Skipper scripts are Python. The import lists every script with its text
-  and trigger so it can be rewritten on the Skipper template. Scripts locked in a parent
+  and trigger so it can be rewritten on the Skipper template. Line breaks that the dump writes as
+  `\n` are restored. Scripts locked in a parent
   template are exported without code; they are listed by name.
 - **Acknowledge write-back** (`<alarm>.Acked.OutputDest`): counted per template.
 - **Arrays** other than step texts (UDA `IsArray`, `MxString[]`), and types such as `MxReferenceType`, `MxStatus`, custom enums.

@@ -951,6 +951,7 @@
       "plcs": "PLC's",
       "plcs_help": "Elk AVEVA DI-object (PLC-verbinding) wordt een Skipper-PLC. Kies een bestaande of geef een nieuwe naam en IP-adres.",
       "same_plc_btn": "Koppel aan één PLC {name}",
+      "redundant": "redundant: {primary} en {backup}; Skipper leest één adres",
       "col": {
         "di": "DI-object",
         "skipper": "Skipper-template",
@@ -981,6 +982,8 @@
         "other": "{count} QuickScripts niet omgezet"
       },
       "scripts_help": "Skipper-scripts zijn Python. De AVEVA-scripts staan hier zodat ze op de template herschreven kunnen worden.",
+      "sql_tables": "Tabellen in SQL Server ({count})",
+      "sql_help": "SQL-dataobjecten van AVEVA schrijven hun attributen in deze tabellen. Voeg de database toe op het tabblad PLC's (adres en login: de AVEVA-login wordt niet overgenomen), maak een verzoek met deze opdracht en vink Mag gegevens in de database wijzigen aan. Start het waar het AVEVA-script een rij toevoegt.",
       "scripts_no_code": "scripts waarvan de code niet in de dump staat (vergrendeld in een bovenliggende template):",
       "step_texts": {
         "one": "{count} stap-tekst gevonden",

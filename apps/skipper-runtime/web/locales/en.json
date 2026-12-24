@@ -954,6 +954,7 @@
       "plcs": "PLCs",
       "plcs_help": "Each AVEVA DI object (PLC connection) becomes a Skipper PLC. Pick an existing one or give a new name and IP address.",
       "same_plc_btn": "Map to one PLC {name}",
+      "redundant": "redundant: {primary} and {backup}; Skipper reads one address",
       "col": {
         "di": "DI object",
         "skipper": "Skipper template",
@@ -984,6 +985,8 @@
         "other": "{count} QuickScripts not converted"
       },
       "scripts_help": "Skipper scripts are Python. The AVEVA scripts are shown here so they can be rewritten on the template.",
+      "sql_tables": "Tables in SQL Server ({count})",
+      "sql_help": "AVEVA SQL data objects write their attributes into these tables. Add the database on the PLCs tab (address and login: the AVEVA login is not copied), add a request with this statement and tick May change data in the database. Start it where the AVEVA script appends a row.",
       "scripts_no_code": "scripts whose code is not in the dump (locked in a parent template):",
       "step_texts": {
         "one": "{count} step text found",
