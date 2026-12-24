@@ -3753,6 +3753,7 @@ dependencies = [
  "serde_json",
  "skipper-alarms",
  "skipper-core",
+ "skipper-driver",
  "skipper-s7",
  "skipper-sim",
  "tokio",

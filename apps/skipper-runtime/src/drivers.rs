@@ -174,6 +174,9 @@ fn groups<A>(
 
 fn connect(cfg: &DeviceConfig) -> Result<Handle, String> {
     Ok(match &cfg.link {
+        Link::Mqtt(s) => {
+            crate::mqtt_receive::spawn(&cfg.name, s, groups(cfg, crate::mqtt_receive::source)?)
+        }
         Link::Modbus(link) => {
             let mut c = skipper_modbus::DriverConfig::new(cfg.name.clone(), link.clone());
             c.groups = groups(cfg, |a| a.modbus().cloned())?;

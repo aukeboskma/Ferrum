@@ -11,6 +11,7 @@
 //   isAddress(text)      whether this is an address (or pattern) of this kind; not for S7
 //   canon(text)          one spelling without data type, '' when it is wrong; not for S7
 //   split(text)          [address, data type or '']; not for S7
+//   noScan          true when values arrive by themselves, so scan groups say nothing
 // })
 window.SkipperDevices = (() => {
   'use strict';

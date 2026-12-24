@@ -415,6 +415,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::link::screen::routes())
         .merge(crate::mail::routes())
         .merge(crate::monitor::routes())
+        .merge(crate::mqtt_receive::routes())
         .merge(crate::nodes::routes())
         .merge(crate::notices::routes())
         .merge(crate::scripts::api::routes())

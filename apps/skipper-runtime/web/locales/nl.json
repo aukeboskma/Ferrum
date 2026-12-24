@@ -255,6 +255,68 @@
     "yes": "ja"
   },
   "devices": {
+    "mqtt": {
+      "label": "MQTT (ontvangen)",
+      "address": "Broker",
+      "address_hint": "IP-adres of naam, met :poort als die niet 8883 (met TLS) of 1883 (zonder) is",
+      "tls": "Versleuteld (TLS)",
+      "tls_hint": "zonder TLS kan iedereen op het netwerk de berichten en het wachtwoord lezen",
+      "yes": "Ja",
+      "no": "Nee",
+      "ca": "Certificaat van de CA",
+      "ca_hint": "Plak de PEM-tekst van de instantie die het certificaat van de broker heeft ondertekend. Leeg = een die het besturingssysteem vertrouwt.",
+      "user": "Gebruiker",
+      "user_none": "leeg = zonder gebruiker",
+      "password": "Wachtwoord",
+      "password_hint": "Wordt versleuteld opgeslagen. Typ het opnieuw als de broker of de gebruiker verandert.",
+      "silence": "Slecht na (s)",
+      "silence_hint": "seconden zonder bericht waarna een waarde als slecht telt; 0 = nooit. Neem een paar keer het interval van de traagste sensor.",
+      "pick": "Meeluisteren en tags kiezen…",
+      "pick_hint": "Toont wat er op de broker langskomt. Dit test ook de verbinding.",
+      "no_key": "Deze server heeft geen sleutel voor wachtwoorden: het wachtwoord wordt leesbaar opgeslagen ([secrets] key_file).",
+      "title": "Tags kiezen uit {broker}",
+      "help": "Skipper luistert mee op de broker en toont wat er binnenkomt. Vink aan wat je nodig hebt. De tags komen in de I/O-lijst; daar koppel je ze aan objecten. Een sensor die zelden zendt, heeft misschien meer tijd nodig.",
+      "filter": "Topics",
+      "filter_hint": "# = alles, hal1/# = alles onder hal1",
+      "seconds": "Luistertijd (s)",
+      "listen": "Luisteren",
+      "listening": "Luistert {n} s…",
+      "search": "Zoeken",
+      "nothing": "Er kwam niets binnen. Luister langer, of controleer de topics en de rechten van de gebruiker.",
+      "heard": {
+        "one": "{count} topic",
+        "other": "{count} topics"
+      },
+      "more": "Er zijn meer topics dan hier passen; kies een kleiner deel.",
+      "topic": "Topic",
+      "field": "Veld",
+      "whole": "(hele bericht)",
+      "value": "Laatste waarde",
+      "tag": "Tagnaam",
+      "add": {
+        "one": "{count} tag aan de I/O-lijst toevoegen",
+        "other": "{count} tags aan de I/O-lijst toevoegen"
+      },
+      "added": {
+        "one": "{count} tag staat in de I/O-lijst.",
+        "other": "{count} tags staan in de I/O-lijst."
+      },
+      "save_first": "Sla dit apparaat eerst op, daarna kun je tags toevoegen.",
+      "name_missing": "Elke tag heeft een naam nodig.",
+      "name_twice": "Dezelfde naam meer dan één keer: {names}",
+      "name_taken": "Staat al in de I/O-lijst met een ander adres: {names}. Kies een andere naam.",
+      "comment": "Gekozen uit {broker} via MQTT",
+      "error": {
+        "unreachable": "De broker is niet bereikbaar. Controleer het adres en de poort, en of het netwerk het doorlaat.",
+        "login": "De broker weigert de gebruikersnaam of het wachtwoord.",
+        "refused": "De broker weigert de verbinding.",
+        "tls": "De beveiligde verbinding mislukt. Klopt het certificaat van de CA, en is het adres van de broker de naam in zijn certificaat?",
+        "closed": "De broker sluit de verbinding. Gebruikt deze poort TLS, en staat dat hier hetzelfde?",
+        "filter": "De broker weigert deze topics. Mag deze gebruiker ze lezen?",
+        "settings": "De instellingen zijn niet bruikbaar.",
+        "simulation": "Een simulatieomgeving maakt nooit verbinding met een echte broker. Doe dit in een andere omgeving."
+      }
+    },
     "modbus": {
       "address_hint": "eventueel met :poort, anders poort 502; bij een serieel apparaat het adres van de gateway",
       "unit": "Unit (slave)",
