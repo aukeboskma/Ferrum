@@ -38,7 +38,11 @@ use tracing::{debug, info};
 #[derive(Debug, Clone)]
 pub struct LoadConfig {
     /// An hour is loaded this long after it ended, so that samples still on
-    /// their way to the historian are in.
+    /// their way to the historian are in. Must exceed the historian's
+    /// `late_after` (300 s): a sample that arrives later than that is recorded in
+    /// `backfill_range` and its hour is loaded again, but one that arrives
+    /// between `lag` and `late_after` after its time would otherwise be missed
+    /// by an hour that was already loaded.
     pub lag: Duration,
     /// How long a logged value stays in effect without a newer sample. Must
     /// exceed the runtime's `[historian] max_interval_s` (default 900 s);
@@ -53,13 +57,16 @@ pub struct LoadConfig {
 impl Default for LoadConfig {
     fn default() -> Self {
         Self {
-            lag: Duration::minutes(2),
+            lag: Duration::minutes(6),
             max_hold: Duration::hours(1),
             max_hours_per_run: 24,
             timezone: chrono_tz::Europe::Amsterdam,
         }
     }
 }
+
+/// Margin over the historian's `late_after` that [`LoadConfig::lag`] should keep.
+pub const LAG_MARGIN: Duration = Duration::seconds(60);
 
 /// What one run did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
