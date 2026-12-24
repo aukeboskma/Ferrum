@@ -5,6 +5,7 @@
 use super::cert;
 use anyhow::{Context, Result};
 use std::path::Path;
+use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2_14, COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW,
     COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL, COREWEBVIEW2_WEB_ERROR_STATUS,
@@ -15,7 +16,7 @@ use webview2_com::{
     ServerCertificateErrorDetectedEventHandler,
 };
 use windows::core::{w, Interface, HSTRING, PWSTR};
-use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
 use windows::Win32::System::Power::{
     SetThreadExecutionState, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED,
 };
@@ -95,14 +96,34 @@ pub fn hook(view: &WebView, hooks: Hooks) -> Result<()> {
 }
 
 /// Held for as long as the client runs.
-pub struct OnlyOne(#[allow(dead_code)] HANDLE);
+pub struct OnlyOne(HANDLE);
 
 /// `None` when this user already runs the client.
-pub fn only_one() -> Option<OnlyOne> {
-    // SAFETY: plain call; the handle stays open until the process ends, which is the intention.
-    unsafe {
-        let h = CreateMutexW(None, false, w!("Local\\SkipperClient")).ok()?;
-        (GetLastError() != ERROR_ALREADY_EXISTS).then_some(OnlyOne(h))
+/// Waits up to `patience` for the other one to stop.
+pub fn only_one(patience: Duration) -> Option<OnlyOne> {
+    let start = Instant::now();
+    loop {
+        // SAFETY: plain call; `OnlyOne` closes the handle.
+        let (one, first) = unsafe {
+            let h = CreateMutexW(None, false, w!("Local\\SkipperClient")).ok()?;
+            let first = GetLastError() != ERROR_ALREADY_EXISTS;
+            (OnlyOne(h), first)
+        };
+        if first {
+            return Some(one);
+        }
+        drop(one);
+        if start.elapsed() >= patience {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+impl Drop for OnlyOne {
+    fn drop(&mut self) {
+        // SAFETY: the handle is ours and nobody uses it after this.
+        let _ = unsafe { CloseHandle(self.0) };
     }
 }
 

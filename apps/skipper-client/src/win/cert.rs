@@ -1,7 +1,6 @@
 //! Fingerprint of a certificate, written as the server logs it and browsers show it.
 
 use base64::Engine;
-use sha2::{Digest, Sha256};
 
 /// SHA-256 of the first certificate in a PEM text.
 pub fn fingerprint(pem: &str) -> Option<String> {
@@ -14,9 +13,5 @@ pub fn fingerprint(pem: &str) -> Option<String> {
     let der = base64::engine::general_purpose::STANDARD
         .decode(body)
         .ok()?;
-    let hex: Vec<String> = Sha256::digest(der)
-        .iter()
-        .map(|b| format!("{b:02X}"))
-        .collect();
-    Some(hex.join(":"))
+    Some(crate::fetch::fingerprint(&der))
 }

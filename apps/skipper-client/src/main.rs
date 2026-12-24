@@ -9,6 +9,7 @@
 //! skipper-client.exe              start
 //! skipper-client.exe --setup      open the settings first (also on a locked workstation)
 //! skipper-client.exe --config X   another settings file
+//! skipper-client.exe --updated    an update starts it: wait for the old program to go
 //! ```
 #![cfg_attr(windows, windows_subsystem = "windows")]
 // The logic without Windows calls is tested on every platform but only used on Windows.
@@ -16,9 +17,12 @@
 
 mod config;
 mod discovery;
+mod fetch;
 mod monitors;
 mod old_name;
 mod servers;
+mod update;
+mod version;
 #[cfg(windows)]
 mod win;
 

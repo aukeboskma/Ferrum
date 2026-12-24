@@ -99,6 +99,31 @@ seconds, or is the standby node for longer than twenty seconds, all monitors go 
 one. A login belongs to one server, so you log in again after that. The client does not go
 back by itself. If no server answers, every monitor says so instead of showing old values.
 
+## Updating the client
+
+The client updates itself from the Skipper server, so this also works without internet. A new
+client is only needed when the client itself changes; new screens come from the server anyway.
+
+1. Get the new `skipper-client.exe` (see [Installing the client](#installing-the-client)).
+2. Open *Workstations*, choose the file under *Update of the client*, enter your password and
+   choose *Hand out to all PCs*. The list shows per PC whether it is up to date.
+
+Every client asks its server once a minute. It updates by itself just after it starts, or when
+nobody has been logged in for a minute. If somebody is logged in, the first monitor says that a new
+version is ready: *Update now* or *Later* (asks again after 8 hours). All monitors of that PC are
+black for about ten seconds.
+
+- **It does not start?** When the new client does not open its windows within a minute, the old one
+  comes back and does not try that file again. The reason is in the list and in `client.log`.
+- **Back to an older version:** hand out the older file. Versions from before this function cannot
+  be handed out.
+- **Trust:** the client only takes a file over HTTPS, from its own server with the certificate you
+  approved, and checks its SHA-256. The program is not code-signed: whoever has the password of an
+  engineer decides what runs on the operator PCs. Every upload is in the audit trail.
+- **Folder:** the Windows user must be allowed to write in the folder of the client. In
+  `C:\Program Files` that is normally not so; use for example `C:\Skipper\`.
+- **First time:** a client from before this function has to be replaced by hand once.
+
 ## In a browser
 
 The same page works without the client, for example on Linux:

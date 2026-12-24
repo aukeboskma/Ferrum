@@ -23,6 +23,7 @@
   #menu { position:absolute; right:10px; top:100%; min-width:220px; background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.25); padding:4px 0; z-index:20; }
   #menu a, #menu button { display:block; width:100%; text-align:left; background:none; border:0; color:var(--text); font:inherit; padding:7px 14px; cursor:pointer; text-decoration:none; }
   #menu a:hover, #menu button:hover { background:color-mix(in srgb, var(--accent) 12%, transparent); }
+  #update { display:flex; gap:10px; align-items:center; padding:5px 10px; background:var(--panel); border-bottom:1px solid var(--line); border-left:5px solid var(--accent); } #update span { flex:1; }
   #panes { flex:1; min-height:0; display:grid; gap:3px; background:#55606b; }
   #panes.one { grid-template:1fr / 1fr; }
   #panes.columns { grid-template:1fr / 1fr 1fr; }
@@ -52,6 +53,11 @@
       <button id="m-quit" hidden data-i18n="station.m_quit">Close Skipper client</button>
     </div>
   </header>
+  <div id="update" role="status" hidden>
+    <span data-i18n="station.update">A new version of the client is ready. Updating takes about ten seconds; all monitors of this PC are black meanwhile.</span>
+    <button class="btn" id="u-now" data-i18n="station.update_now">Update now</button>
+    <button class="btn" id="u-later" data-i18n="station.update_later">Later</button>
+  </div>
 </div>
 <div id="panes"></div>
 <script src="/i18n.js"></script>
@@ -181,6 +187,22 @@ $('#m-reload').onclick = () => location.reload();
 $('#m-client').onclick = () => { menu(false); tell({ cmd: 'settings' }); };
 $('#m-quit').onclick = () => tell({ cmd: 'quit' });
 
+// ---- a new version of the client ----
+// The client looks for it, and updates by itself while nobody is logged in. Otherwise the
+// operator chooses the moment. It tells this again and again, also after a reload.
+const LATER = 'skipper-update-later';
+let problem = null;
+function update() {
+  const u = native?.update;
+  if (native) { const was = problem; problem = u?.problem || null; if (problem !== was) report(); }
+  const later = +localStorage.getItem(LATER) > Date.now();
+  $('#update').hidden = !u?.ready || later;
+  if (!u?.ready) $('#u-now').disabled = false; // it did not work: allow another try
+}
+addEventListener('skipper-update', update);
+$('#u-now').onclick = () => { $('#u-now').disabled = true; tell({ cmd: 'update' }); };
+$('#u-later').onclick = () => { localStorage.setItem(LATER, Date.now() + 8 * 3600e3); update(); };
+
 // ---- polling ----
 async function poll() {
   try { setup = (await api('/api/station/' + encodeURIComponent(NAME))).setup; apply(); } catch { /* keep what is on the screen */ }
@@ -195,7 +217,7 @@ async function poll() {
 }
 function report() {
   if (!native || SCREEN !== 1) return;
-  api(`/api/station/${encodeURIComponent(NAME)}/report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ monitors: native.monitors, client: native.version }) }).catch(e => console.warn('report:', e));
+  api(`/api/station/${encodeURIComponent(NAME)}/report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ monitors: native.monitors, client: native.version, problem }) }).catch(e => console.warn('report:', e));
 }
 (async () => {
   await I18n.init();

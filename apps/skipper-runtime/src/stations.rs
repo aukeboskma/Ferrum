@@ -40,9 +40,10 @@ const MAX_STATIONS: usize = 500;
 /// Every monitor asks regularly; the database is read at most this often.
 const FRESH: Duration = Duration::from_secs(5);
 
-const MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    r#"
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
+        1,
+        r#"
     CREATE TABLE workstation (
         name       text PRIMARY KEY,
         setup      jsonb NOT NULL DEFAULT '{}',
@@ -54,7 +55,24 @@ const MIGRATIONS: &[(i32, &str)] = &[(
     );
     COMMENT ON TABLE workstation IS 'Operator PCs: what every monitor shows, and the monitors they reported';
     "#,
-)];
+    ),
+    (
+        2,
+        r#"
+    ALTER TABLE workstation ADD COLUMN client_problem text;
+    CREATE TABLE client_program (
+        one        boolean PRIMARY KEY DEFAULT true CHECK (one),
+        version    text NOT NULL,
+        sha256     text NOT NULL,
+        size       bigint NOT NULL,
+        program    bytea NOT NULL,
+        changed_by text NOT NULL,
+        changed_at timestamptz NOT NULL
+    );
+    COMMENT ON TABLE client_program IS 'The Windows client that workstations update to; see client_program.rs';
+    "#,
+    ),
+];
 
 /// What a workstation shows.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -212,6 +230,8 @@ struct Station {
     monitors: Vec<Monitor>,
     client: Option<String>,
     last_seen: Option<DateTime<Utc>>,
+    /// Why the client could not update itself.
+    client_problem: Option<String>,
 }
 
 fn valid_name(n: &str) -> bool {
@@ -238,7 +258,7 @@ type Known = Arc<BTreeMap<String, Station>>;
 /// The workstations as last read. A process serves one configuration database.
 static CACHE: Mutex<Option<(Instant, Known)>> = Mutex::const_new(None);
 
-async fn connect(st: &ApiState) -> Result<Client, Response> {
+pub(crate) async fn connect(st: &ApiState) -> Result<Client, Response> {
     let unavailable = |e: String| (StatusCode::SERVICE_UNAVAILABLE, e).into_response();
     let Some(conn) = &st.config_conn else {
         return Err(unavailable(
@@ -254,14 +274,14 @@ async fn connect(st: &ApiState) -> Result<Client, Response> {
     Ok(c)
 }
 
-fn internal(e: tokio_postgres::Error) -> Response {
+pub(crate) fn internal(e: tokio_postgres::Error) -> Response {
     (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
 }
 
 async fn read(c: &Client) -> Result<Known, tokio_postgres::Error> {
     let rows = c
         .query(
-            "SELECT name, setup, changed_by, changed_at, monitors, client, last_seen FROM workstation",
+            "SELECT name, setup, changed_by, changed_at, monitors, client, last_seen, client_problem FROM workstation",
             &[],
         )
         .await?;
@@ -278,6 +298,7 @@ async fn read(c: &Client) -> Result<Known, tokio_postgres::Error> {
                     monitors: serde_json::from_value(r.get(4)).unwrap_or_default(),
                     client: r.get(5),
                     last_seen: r.get(6),
+                    client_problem: r.get(7),
                 };
                 (name, s)
             })
@@ -453,6 +474,9 @@ struct Report {
     monitors: Vec<Monitor>,
     #[serde(default)]
     client: Option<String>,
+    /// Why the client could not update itself.
+    #[serde(default)]
+    problem: Option<String>,
 }
 
 async fn report(
@@ -468,7 +492,10 @@ async fn report(
         Ok(n) => n,
         Err(r) => return r,
     };
-    if r.monitors.len() > MAX_SCREENS || r.client.as_ref().is_some_and(|c| c.len() > 100) {
+    if r.monitors.len() > MAX_SCREENS
+        || r.client.as_ref().is_some_and(|c| c.len() > 100)
+        || r.problem.as_ref().is_some_and(|p| p.len() > 1000)
+    {
         return (StatusCode::BAD_REQUEST, "invalid report").into_response();
     }
     if st.config_conn.is_none() {
@@ -487,9 +514,9 @@ async fn report(
     };
     match c
         .execute(
-            "INSERT INTO workstation (name, monitors, client, last_seen) VALUES ($1, $2, $3, now())
-             ON CONFLICT (name) DO UPDATE SET monitors = $2, client = $3, last_seen = now()",
-            &[&name, &json!(r.monitors), &r.client],
+            "INSERT INTO workstation (name, monitors, client, client_problem, last_seen) VALUES ($1, $2, $3, $4, now())
+             ON CONFLICT (name) DO UPDATE SET monitors = $2, client = $3, client_problem = $4, last_seen = now()",
+            &[&name, &json!(r.monitors), &r.client, &r.problem],
         )
         .await
     {
