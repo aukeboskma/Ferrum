@@ -7,6 +7,7 @@
 use crate::api::TagInfo;
 use crate::simplc::Simulator;
 use skipper_core::Value;
+use skipper_dali::DaliDriver;
 use skipper_driver::{DeviceError, Driver, DriverStatus, ScanGroup, TagUpdate};
 use skipper_modbus::ModbusDriver;
 use skipper_model::runtime::{DeviceConfig, Link};
@@ -176,6 +177,11 @@ fn connect(cfg: &DeviceConfig) -> Result<Handle, String> {
     Ok(match &cfg.link {
         Link::Mqtt(s) => {
             crate::mqtt_receive::spawn(&cfg.name, s, groups(cfg, crate::mqtt_receive::source)?)
+        }
+        Link::Dali(link) => {
+            let mut c = skipper_dali::DriverConfig::new(cfg.name.clone(), link.clone());
+            c.groups = groups(cfg, |a| a.dali().cloned())?;
+            Handle::new(DaliDriver::spawn(c), |a| a.dali().cloned())
         }
         Link::Modbus(link) => {
             let mut c = skipper_modbus::DriverConfig::new(cfg.name.clone(), link.clone());

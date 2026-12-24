@@ -38,6 +38,8 @@ pub mod resolve;
 pub mod runtime;
 pub mod versioning;
 
+pub mod dali;
+
 pub use address::{AddressKind, TagAddress};
 pub use calc::Calc;
 pub use hierarchy::EquipmentLevel;

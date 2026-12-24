@@ -4343,6 +4343,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "skipper-dali"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "chrono",
+ "serde",
+ "skipper-core",
+ "skipper-driver",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "skipper-dexpi"
 version = "0.1.0"
 dependencies = [
@@ -4478,6 +4492,7 @@ dependencies = [
  "serde_json",
  "skipper-analytics",
  "skipper-core",
+ "skipper-dali",
  "skipper-driver",
  "skipper-modbus",
  "skipper-s7",
@@ -4579,6 +4594,7 @@ dependencies = [
  "skipper-aveva",
  "skipper-config",
  "skipper-core",
+ "skipper-dali",
  "skipper-driver",
  "skipper-events",
  "skipper-fetch",

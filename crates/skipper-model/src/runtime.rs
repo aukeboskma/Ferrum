@@ -51,6 +51,7 @@ pub fn batch_units(model: &Model) -> Result<Vec<BatchUnit>, ModelError> {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Link {
     Mqtt(crate::mqtt::MqttSettings),
+    Dali(skipper_dali::LinkConfig),
     Modbus(skipper_modbus::LinkConfig),
     S7 { link: LinkConfig, max_gap: u32 },
     OpcUa(crate::opcua::OpcUaSettings),
@@ -61,6 +62,7 @@ impl Link {
     fn of(dev: &Device) -> Result<Link, RuntimeError> {
         Ok(match &dev.kind {
             DeviceKind::Mqtt(s) => Link::Mqtt(s.clone()),
+            DeviceKind::Dali(s) => Link::Dali(s.link()),
             DeviceKind::Modbus {
                 address,
                 unit,
@@ -105,6 +107,7 @@ impl Link {
     pub fn address_kind(&self) -> AddressKind {
         match self {
             Link::Mqtt(_) => AddressKind::Mqtt,
+            Link::Dali(_) => AddressKind::Dali,
             Link::Modbus(_) => AddressKind::Modbus,
             Link::S7 { .. } => AddressKind::S7,
             Link::OpcUa(_) => AddressKind::OpcUa,
@@ -116,6 +119,7 @@ impl Link {
     pub fn address(&self) -> String {
         match self {
             Link::Mqtt(s) => s.address.clone(),
+            Link::Dali(link) => link.host(),
             Link::Modbus(link) => link.host(),
             Link::S7 { link, .. } => link.addr.to_string(),
             Link::OpcUa(s) => s.address.clone(),
