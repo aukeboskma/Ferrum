@@ -3612,6 +3612,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "skipper-dali"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "chrono",
+ "serde",
+ "skipper-core",
+ "skipper-driver",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "skipper-dexpi"
 version = "0.1.0"
 dependencies = [
