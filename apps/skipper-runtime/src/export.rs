@@ -6,6 +6,7 @@
 //! | `GET /api/export/trend.xlsx`   | viewer   | Values of tags in a period                 |
 //! | `GET /api/export/alarms.xlsx`  | viewer   | Alarm history, filters as on the alarm page |
 //! | `GET /api/export/batches.xlsx` | viewer   | Batches in a period                        |
+//! | `GET /api/export/occurrences.xlsx` | viewer | Events with their reasons in a period    |
 //! | `GET /api/export/audit.xlsx`   | engineer | Audit trail in a period                    |
 //!
 //! Every request has `lang` and `tz`: the texts and times are those of the reader. Times and
@@ -14,6 +15,7 @@
 //! whether something did not fit.
 
 mod book;
+mod events;
 mod series;
 
 use crate::api::{require, ApiState};
@@ -50,6 +52,7 @@ pub fn routes() -> Router<St> {
         .route("/api/export/trend.xlsx", get(trend))
         .route("/api/export/alarms.xlsx", get(alarms))
         .route("/api/export/batches.xlsx", get(batches))
+        .route("/api/export/occurrences.xlsx", get(events::occurrences))
         .route("/api/export/audit.xlsx", get(audit))
 }
 

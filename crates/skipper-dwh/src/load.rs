@@ -17,7 +17,8 @@
 //!    time-weighted aggregates of the unit's fact tags over that step go to
 //!    `fact_step_tag`.
 //! 6. **Alarms**: new and still open alarm occurrences go to `fact_alarm`
-//!    (see [`crate::alarms`]).
+//!    (see [`crate::alarms`]), events with a reason to `fact_event`
+//!    (see [`crate::occurrences`]).
 //!
 //! Every loaded hour also gets its row in `dim_time` (see [`crate::time_dim`]).
 //! The model (kinds, units, equipment) comes in through [`Loader::apply_model`].
@@ -79,6 +80,8 @@ pub struct RunReport {
     pub steps_with_stats: usize,
     /// Alarm occurrences written (new or changed).
     pub alarms: usize,
+    /// Events with a reason, written (new or changed) or removed.
+    pub occurrences: usize,
     /// Hours still to load after this run.
     pub hours_behind: i64,
 }
@@ -154,7 +157,12 @@ impl Loader {
         self.load_events(&mut rep).await?;
         self.step_stats(&mut rep).await?;
         rep.alarms = crate::alarms::load(&self.hist, &mut self.dwh).await?;
-        if rep.hours > 0 || rep.events > 0 || rep.reloaded_hours > 0 || rep.alarms > 0 {
+        rep.occurrences = crate::occurrences::load(&self.hist, &mut self.dwh).await?;
+        if rep.hours > 0
+            || rep.events > 0
+            || rep.reloaded_hours > 0
+            || rep.alarms + rep.occurrences > 0
+        {
             info!(?rep, "data warehouse run");
         }
         Ok(rep)

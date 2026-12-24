@@ -10,6 +10,7 @@
 //! * [`load`]: the incremental loader.
 //! * [`model_sync`]: kinds, units and the equipment hierarchy from the deployed model.
 //! * [`alarms`]: alarm occurrences from the alarm journal.
+//! * [`occurrences`]: events with a reason, such as stops.
 //! * [`time_dim`]: hours in the plant's time zone and shifts.
 //!
 //! Each tag has a **kind** (`dim_tag.kind`) that says whether it is a fact
@@ -20,6 +21,7 @@
 pub mod alarms;
 pub mod load;
 pub mod model_sync;
+pub mod occurrences;
 pub mod schema;
 pub mod time_dim;
 pub mod twa;

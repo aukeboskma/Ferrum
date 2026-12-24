@@ -5,7 +5,7 @@
 (() => {
   const M = () => SkipperMenu.logic;
   const MAX = 3;
-  const pages = ['/alarms', '/alarms?view=history', '/trend', '/recipes', '/batches', '/parameters', '/dashboard', '/system', '/screenshots', '/diagnostics', '/eng'];
+  const pages = ['/alarms', '/alarms?view=history', '/trend', '/recipes', '/batches', '/events', '/parameters', '/dashboard', '/system', '/screenshots', '/diagnostics', '/eng'];
   function newId(e) { const ids = new Set(M().walk(e.items).map(x => x.item.id)); let n = 1; while (ids.has('m' + n)) n++; return 'm' + n; }
 
   // The displays and screens to choose from.

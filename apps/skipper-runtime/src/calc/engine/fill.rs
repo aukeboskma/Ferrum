@@ -5,11 +5,12 @@
 //! have results of their own. Values that were measured, from before the tag had a formula,
 //! are never replaced: the fill begins after them.
 
+use super::super::events;
 use super::super::jobs::{self, Job, Problem};
 use super::{Engine, Repair, Repaired, State};
 use crate::calc::store::{self, Row};
 use skipper_analytics::time::{grid, HOUR, SECOND};
-use tokio_postgres::{Client, Error};
+use tokio_postgres::{Client, Error, Transaction};
 use tracing::info;
 
 /// Calculated and written in one go. The present waits for it, so not too much.
@@ -80,6 +81,7 @@ impl Engine {
         let tx = c.transaction().await?;
         if store::advance(&tx, st.progress, st.progress).await? {
             jobs::formula_since(&tx, f.job.tag_id, f.begun).await?;
+            self.sync_events(&tx, st, f.job.tag_id, f.begun).await?;
             jobs::end(&tx, f.job.id, "done", None).await?;
             tx.commit().await?;
             info!(tag = %self.tags[f.tag].name, from = %store::time(f.begun), "calculated over the past");
@@ -130,20 +132,15 @@ impl Engine {
         let mut ids = st.ids.clone();
         ids[tag].1 = begun;
         // This tag, and those that use it.
-        let mut tags: Vec<Option<(i64, i64)>> = vec![None; self.tags.len()];
-        for (i, t) in self.tags.iter().enumerate() {
-            let uses = self.tags[..i]
-                .iter()
-                .zip(&tags)
-                .filter(|(o, r)| r.is_some() && t.formula.tags().iter().any(|n| *n == *o.name));
-            tags[i] = if i == tag {
-                Some((at, until))
-            } else if uses.count() > 0 && !t.refused {
-                Some((at.max(ids[i].1), until))
-            } else {
-                None
-            };
-        }
+        let tags = self
+            .users(tag)
+            .into_iter()
+            .enumerate()
+            .map(|(i, used)| {
+                let from = if i == tag { at } else { at.max(ids[i].1) };
+                (used && (i == tag || !self.tags[i].refused)).then_some((from, until))
+            })
+            .collect::<Vec<_>>();
         info!(tag = %self.tags[tag].name, from = %store::time(at), "calculating the past");
         Ok(Ok(Fill {
             tag,
@@ -160,6 +157,40 @@ impl Engine {
             },
             job,
         }))
+    }
+
+    /// Which calculated tags use this one, itself included, directly or by way of another.
+    fn users(&self, tag: usize) -> Vec<bool> {
+        let mut uses = vec![false; self.tags.len()];
+        for (i, t) in self.tags.iter().enumerate() {
+            uses[i] = i == tag
+                || self.tags[..i]
+                    .iter()
+                    .zip(&uses)
+                    .any(|(o, u)| *u && t.formula.tags().iter().any(|n| *n == *o.name));
+        }
+        uses
+    }
+
+    /// The events of a tag after `begun`, and of the tags that use it.
+    async fn sync_events(
+        &self,
+        tx: &Transaction<'_>,
+        st: &State,
+        tag_id: i32,
+        begun: i64,
+    ) -> Result<(), Error> {
+        let Some(tag) = st.ids.iter().position(|i| i.0 == tag_id) else {
+            return Ok(());
+        };
+        for (i, used) in self.users(tag).into_iter().enumerate() {
+            if let (true, Some(def)) = (used, &self.tags[i].event) {
+                let (id, since) = st.ids[i];
+                let from = if i == tag { begun } else { begun.max(since) };
+                events::sync(tx, id, def, from + 1).await?;
+            }
+        }
+        Ok(())
     }
 
     async fn stop_fill(
@@ -212,6 +243,9 @@ impl Engine {
                 jobs::formula_between(&tx, job, begun, next).await?;
             } else if job.at > begun {
                 jobs::formula_since(&tx, job.tag_id, begun).await?;
+            }
+            if job.at > begun {
+                self.sync_events(&tx, st, job.tag_id, begun).await?;
             }
             jobs::end(&tx, job.id, state, problem).await?;
             tx.commit().await?;

@@ -9,7 +9,7 @@ use tokio_postgres::Client;
 use tracing::info;
 
 /// Version of the `rpt` views (SemVer). Raise it when a view changes.
-pub const RPT_VERSION: &str = "1.1.0";
+pub const RPT_VERSION: &str = "1.2.0";
 
 /// Ordered migrations. Never edit one that has shipped; add a new one.
 const MIGRATIONS: &[(i32, &str)] = &[
@@ -118,6 +118,7 @@ const MIGRATIONS: &[(i32, &str)] = &[
     "#,
     ),
     (2, MIGRATION_2),
+    (3, MIGRATION_3),
 ];
 
 /// Phase 2: model context, equipment, alarms, time and shifts.
@@ -208,6 +209,22 @@ const MIGRATION_2: &str = r#"
     COMMENT ON TABLE dim_time IS 'One row per loaded hour; date, week and hour in the plant''s time zone';
 "#;
 
+/// Events with a reason.
+const MIGRATION_3: &str = r#"
+    CREATE TABLE fact_event (
+        event_id     bigint PRIMARY KEY,
+        tag          text NOT NULL,
+        began        timestamptz NOT NULL,
+        ended        timestamptz,
+        reason_group text,
+        reason       text,
+        comment      text,
+        filled_by    text
+    );
+    CREATE INDEX fact_event_began ON fact_event (began);
+    COMMENT ON TABLE fact_event IS 'One row per event (event in the history database), such as a stop; ended is empty while it goes on';
+"#;
+
 /// Report views, replaced on every start (they hold no data).
 const VIEWS: &str = r#"
     CREATE SCHEMA IF NOT EXISTS rpt;
@@ -288,6 +305,23 @@ const VIEWS: &str = r#"
       LEFT JOIN dim_batch b USING (batch_key)
       LEFT JOIN dim_equipment e ON e.name = a.unit_name AND e.valid_to IS NULL
       LEFT JOIN dim_time d ON d.hour = date_trunc('hour', a.raised_at, 'UTC');
+
+    -- The batch is the one that ran on the unit when the event began.
+    CREATE OR REPLACE VIEW rpt.event AS
+    SELECT f.event_id, f.tag, u.unit, e.area, e.process_cell, f.began, f.ended,
+           extract(epoch FROM f.ended - f.began)::double precision AS duration_s,
+           f.reason_group, f.reason, f.comment, f.filled_by,
+           b.batch_id, b.work_id, b.product, d.date, d.iso_week, d.shift
+      FROM fact_event f
+      LEFT JOIN dim_tag t ON t.tag_name = f.tag
+      CROSS JOIN LATERAL
+           (SELECT coalesce(t.unit_name, t.object_name, split_part(f.tag, '.', 1)) AS unit) u
+      LEFT JOIN LATERAL
+           (SELECT batch_id, work_id, product FROM dim_batch
+             WHERE unit = u.unit AND start_ts <= f.began AND (end_ts IS NULL OR end_ts > f.began)
+             ORDER BY start_ts DESC LIMIT 1) b ON true
+      LEFT JOIN dim_equipment e ON e.name = u.unit AND e.valid_to IS NULL
+      LEFT JOIN dim_time d ON d.hour = date_trunc('hour', f.began, 'UTC');
 
     -- ISA-18.2 per hour and unit: alarms in, the busiest fixed 10-minute window, alarms
     -- still in the list at the end of the hour, chattering ones and the time to acknowledge.

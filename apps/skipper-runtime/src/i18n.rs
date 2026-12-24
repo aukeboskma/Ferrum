@@ -339,6 +339,7 @@ mod tests {
             ("alarms.html", include_str!("../web/alarms.html")),
             ("alarms.js", include_str!("../web/alarms.js")),
             ("batches.html", include_str!("../web/batches.html")),
+            ("events.html", include_str!("../web/events.html")),
             ("index.html", include_str!("../web/index.html")),
             ("eng.html", include_str!("../web/eng.html")),
             (
@@ -351,6 +352,7 @@ mod tests {
             ("environment.js", include_str!("../web/environment.js")),
             ("trend.html", include_str!("../web/trend.html")),
             ("trend-embed.js", include_str!("../web/trend-embed.js")),
+            ("trend-events.js", include_str!("../web/trend-events.js")),
             ("trend-objects.js", include_str!("../web/trend-objects.js")),
             ("trend-runs.js", include_str!("../web/trend-runs.js")),
             ("hmi.html", include_str!("../web/hmi.html")),

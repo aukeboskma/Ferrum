@@ -464,7 +464,7 @@ function readForm(kind) {
       const a = { ...old, name: g('name').value.trim(), data_type: type === 'STRING' ? { STRING: +g('strlen').value || 20 } : type,
         io: g('io').value.trim() || null, access: g('access').value, unit: g('unit').value.trim() || null, historize: g('historize').checked,
         scan_group: g('scan_group').value.trim() || null, description: g('description').value, alarms: old.alarms || [] };
-      a.calc = readCalc(a.io || '', g('every_s').value);
+      a.calc = readCalc(a.io || '', f => g(f).value);
       if (a.calc) { a.io = null; a.access = 'read'; a.historize = true; } else delete a.calc;
       const db = g('log_deadband').value; if (db === '') delete a.log_deadband; else a.log_deadband = +db;
       if (g('publish').checked) a.publish = true; else delete a.publish;
@@ -493,7 +493,7 @@ function readForm(kind) {
       // Not edited in this table: keep them.
       if (b.alarms) o.alarms = b.alarms;
       if (b.description_i18n && Object.keys(b.description_i18n).length) o.description_i18n = b.description_i18n;
-      const calc = readCalc(g('io'), g('every_s'));
+      const calc = readCalc(g('io'), g);
       if (calc) o.calc = calc; else if (g('io') === '-') o.io = ''; else if (g('io')) o.io = g('io');
       if (g('historize')) o.historize = g('historize') === 'yes';
       if (g('log_deadband') !== '') o.log_deadband = +g('log_deadband');
@@ -641,10 +641,15 @@ async function loadHistory(kind, name) {
 }
 // The address field also takes a formula, as in a spreadsheet: `= Energy / Volume`.
 const sourceText = a => a?.calc ? '= ' + a.calc.formula : (a?.io || '');
-const everyInput = calc => `<input data-f="every_s" class="num" type="number" min="1" max="86400" value="${calc?.every_s ?? 10}" ${calc ? '' : 'hidden'} title="${esc(T('eng.calc_every'))}">`;
-function readCalc(text, every) { return text.startsWith('=') ? { formula: text.slice(1).trim(), every_s: +every || 10 } : null; }
+const everyInput = calc => `<input data-f="every_s" class="num" type="number" min="1" max="86400" value="${calc?.every_s ?? 10}" ${calc ? '' : 'hidden'} title="${esc(T('eng.calc_every'))}"><span data-event ${calc ? '' : 'hidden'}> <input data-f="event_min" class="num" type="number" min="0" max="86400" value="${calc?.event?.min_s ?? ''}" placeholder="${esc(T('eng.event_min'))}" title="${esc(T('eng.event_min_tip'))}"> <input data-f="event_list" value="${esc(calc?.event?.reasons ?? '')}" placeholder="${esc(T('eng.event_list'))}" title="${esc(T('eng.event_list_tip'))}" style="width:110px"></span>`;
+function readCalc(text, get) {
+  if (!text.startsWith('=')) return null;
+  const calc = { formula: text.slice(1).trim(), every_s: +get('every_s') || 10 }, min = get('event_min');
+  if (min !== '') calc.event = { min_s: +min, reasons: get('event_list').trim() };
+  return calc;
+}
 function wireFormulas(scope) {
-  document.querySelectorAll(`${scope} [data-f=io]`).forEach(i => i.addEventListener('input', () => { i.parentElement.querySelector('[data-f=every_s]').hidden = !i.value.trim().startsWith('='); }));
+  document.querySelectorAll(`${scope} [data-f=io]`).forEach(i => i.addEventListener('input', () => { i.parentElement.querySelectorAll('[data-f=every_s], [data-event]').forEach(x => { x.hidden = !i.value.trim().startsWith('='); }); }));
 }
 
 async function loadTags(name) {

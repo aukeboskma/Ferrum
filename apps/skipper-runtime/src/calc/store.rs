@@ -5,7 +5,11 @@ use skipper_analytics::Series;
 use std::collections::{BTreeMap, HashMap};
 use tokio_postgres::{Client, Error, GenericClient, Transaction};
 
-const MIGRATIONS: &[(i32, &str)] = &[(1, PROGRESS), (2, super::jobs::MIGRATION)];
+const MIGRATIONS: &[(i32, &str)] = &[
+    (1, PROGRESS),
+    (2, super::jobs::MIGRATION),
+    (3, super::events::MIGRATION),
+];
 
 const PROGRESS: &str = r#"
     CREATE TABLE calc_progress (

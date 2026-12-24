@@ -22,7 +22,9 @@ use skipper_analytics::time::{grid, SECOND};
 use skipper_analytics::{Formula, Outcome, Series};
 use skipper_config::Changes;
 use skipper_core::DataType;
-use skipper_model::{Attribute, AttributeOverride, Calc, EquipmentLevel, Instance, Template};
+use skipper_model::{
+    Attribute, AttributeOverride, Calc, EquipmentLevel, Instance, TagRole, Template,
+};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
@@ -40,6 +42,9 @@ static BUSY: Semaphore = Semaphore::const_new(2);
 pub const TEMPLATE: &str = "Calculation";
 /// Its attribute.
 pub const ATTRIBUTE: &str = "Value";
+/// The same for a condition that gives events.
+pub const EVENT_TEMPLATE: &str = "EventCondition";
+pub const EVENT_ATTRIBUTE: &str = "Active";
 
 pub fn routes() -> Router<St> {
     Router::new()
@@ -47,6 +52,7 @@ pub fn routes() -> Router<St> {
         .route("/api/trend/calc", post(calculate))
         .route("/api/trend/calc/save", post(save))
         .merge(super::page::routes())
+        .merge(super::events_page::routes())
 }
 
 async fn script(State(st): State<St>, headers: HeaderMap) -> Response {
@@ -201,7 +207,7 @@ async fn points(
 
 #[derive(Deserialize)]
 struct Keep {
-    /// Of the new object; the tag becomes `<name>.Value`.
+    /// Of the new object; the tag becomes `<name>.Value`, or `<name>.Active` for events.
     name: String,
     #[serde(flatten)]
     calc: Calc,
@@ -220,6 +226,16 @@ fn template() -> Template {
     t
 }
 
+fn event_template() -> Template {
+    let mut active = Attribute::new(EVENT_ATTRIBUTE, DataType::Bool);
+    active.historize = true;
+    active.role = Some(TagRole::Digital);
+    active.description = "The condition of this object is true".into();
+    let mut t = Template::new(EVENT_TEMPLATE, EquipmentLevel::ControlModule).attr(active);
+    t.description = "Condition that gives events, made in the trend tool".into();
+    t
+}
+
 async fn save(State(st): State<St>, headers: HeaderMap, Json(k): Json<Keep>) -> Response {
     let (user, store) = match engineer(&st, &headers) {
         Ok(x) => x,
@@ -234,10 +250,14 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(k): Json<Keep>) -> 
         return refuse(format!("object `{name}` exists already"));
     }
     let mut changes = Changes::default();
-    if !model.templates.iter().any(|t| t.name == TEMPLATE) {
-        changes.templates.push(template());
+    let (template, attribute) = match k.calc.event {
+        Some(_) => (event_template(), EVENT_ATTRIBUTE),
+        None => (template(), ATTRIBUTE),
+    };
+    let mut object = Instance::new(&name, &template.name);
+    if !model.templates.iter().any(|t| t.name == template.name) {
+        changes.templates.push(template);
     }
-    let mut object = Instance::new(&name, TEMPLATE);
     object.description = k.description.trim().to_string();
     let own = AttributeOverride {
         calc: Some(k.calc),
@@ -248,12 +268,12 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(k): Json<Keep>) -> 
         description: (!object.description.is_empty()).then(|| object.description.clone()),
         ..Default::default()
     };
-    object.overrides = BTreeMap::from([(ATTRIBUTE.to_string(), own)]);
+    object.overrides = BTreeMap::from([(attribute.to_string(), own)]);
     changes.instances.push(object);
     match store.save(&changes, &user, None).await {
         Ok(saved) => {
             audit_saved(&st, &saved, &user, None).await;
-            Json(json!({ "tag": format!("{name}.{ATTRIBUTE}"), "saved": saved })).into_response()
+            Json(json!({ "tag": format!("{name}.{attribute}"), "saved": saved })).into_response()
         }
         Err(e) => fail(e),
     }

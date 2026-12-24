@@ -72,7 +72,7 @@
   <h1 style="white-space:nowrap"><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
   <span class="meta" id="meta"></span>
   <span class="spacer"></span>
-  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/batches" data-i18n="nav.batches">Batches</a><a href="/recipes" data-i18n="nav.recipes">Recipes</a><a href="/trend" class="on" data-i18n="nav.trend">Trend</a><a href="/screenshots" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/batches" data-i18n="nav.batches">Batches</a><a href="/events" data-i18n="nav.events">Events</a><a href="/recipes" data-i18n="nav.recipes">Recipes</a><a href="/trend" class="on" data-i18n="nav.trend">Trend</a><a href="/screenshots" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
 <div class="wrap">
@@ -170,6 +170,7 @@
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
 <script src="/trend-calc.js"></script>
+<script src="/trend-events.js"></script>
 <script src="/trend-objects.js"></script>
 <script src="/trend-runs.js"></script>
 <script>
@@ -303,6 +304,7 @@ function layout() {
   const rows = [];
   for (const u of units) { rows.push({ type: 'batch', unit: u }); if (phasesOf(u).length) rows.push({ type: 'phase', unit: u }); }
   if (st.mode === 'time' && st.showRuns) rows.push(...TrendRuns.rows(...windowRange()));
+  if (st.mode === 'time' && st.showRuns) rows.push(...TrendEvents.rows(...windowRange()));
   if (st.mode === 'time' && visibleAlarms().length) rows.push({ type: 'alarm' });
   if (st.mode === 'time' && (st.actions.length || st.notes.length)) rows.push({ type: 'events' });
   const groups = scaleGroups();
@@ -621,6 +623,7 @@ function drawRows(L) {
     if (r.type === 'batch') drawBatchRow(L, r.unit, y, h);
     else if (r.type === 'phase') drawPhaseRow(L, r.unit, y, h);
     else if (r.type === 'run') TrendRuns.draw(r, y, h, runHelpers(L));
+    else if (r.type === 'event') TrendEvents.draw(r, y, h, runHelpers(L));
     else if (r.type === 'events') drawEventsRow(L, y, h);
     else drawAlarmRow(L, y, h);
   });
@@ -743,7 +746,7 @@ function updateReadout(L) {
       const s = [...b.steps].reverse().find(s => s.start <= t); const ph = phaseAt(u, t);
       const stx = s ? (s.step_no !== null && s.step_no !== undefined ? `${T('trend.step_n', { step: String(s.step_no) })}${stepInfo(u, s.step_no) ? ' ' + stepInfo(u, s.step_no).text : ''}` : s.element) : '';
       rows += `<tr><td class="muted">${esc(u)}</td><td colspan="3">${esc(b.batch_id)}${b.work_id ? ' · ' + esc(b.work_id) : ''}${ph ? ' · <b>' + esc(ph.label) + '</b>' : ''}${stx ? ' · ' + esc(stx) : ''}</td></tr>`; }
-    if (st.showRuns) rows += TrendRuns.readout(t, runHelpers(L));
+    if (st.showRuns) rows += TrendRuns.readout(t, runHelpers(L)) + TrendEvents.readout(t, runHelpers(L));
     const act = visibleAlarms().filter(a => t >= a.start && t <= (a.end ?? Date.now())).slice(0, 5);
     for (const a of act) rows += `<tr><td><span class="sw" style="background:${SkipperAlarms.color(a.priority)};height:8px;width:8px"></span> ${esc(a.tag)}</td><td colspan="3">${esc(I18n.text(a, 'message') || a.alarm)}</td></tr>`;
     const ev = eventsNear(L, L.X(t));
@@ -835,6 +838,7 @@ async function load() {
         tags.length ? api(`/api/trend/actions?tags=${encodeURIComponent([...new Set(tags)].join(','))}&from=${iso(from)}&to=${iso(to)}`).catch(() => []) : [],
         api(`/api/trend/notes?from=${iso(from)}&to=${iso(to)}`).catch(() => []),
         st.showRuns ? TrendRuns.load(tags, from, to) : null,
+        st.showRuns ? TrendEvents.load(tags, from, to) : null,
       ]).then(([d, b, a, act, notes]) => { st.alarms = foldAlarms(a); st.actions = act; st.notes = notes; return [d, b]; });
       if (seq !== reqSeq) return;
       st.data.clear(); for (const s of data.series) { s.from = from; st.data.set(s.key, s); }
@@ -1127,7 +1131,7 @@ cv.addEventListener('pointermove', e => {
   }
   st.hover = x >= L.left && x <= L.right ? tAt(x) : null;
   const r = e.offsetY < L.mainTop ? L.rows[Math.floor((e.offsetY - L.batchTop) / M.batchH)] : null;
-  hoverRow = r ? `${r.type}:${r.unit ?? ''}${r.phase ? ':' + r.phase : ''}` : null; cv.style.cursor = r && (r.type === 'phase' || r.type === 'batch' || r.type === 'run') ? 'pointer' : 'crosshair';
+  hoverRow = r ? `${r.type}:${r.unit ?? ''}${r.phase ? ':' + r.phase : ''}` : null; cv.style.cursor = r && (r.type === 'phase' || r.type === 'batch' || r.type === 'run' || r.type === 'event') ? 'pointer' : 'crosshair';
   draw();
 });
 cv.addEventListener('pointerleave', () => { if (!drag) { st.hover = null; draw(); } });
@@ -1143,7 +1147,7 @@ cv.addEventListener('pointerup', e => {
     if (st.mode === 'time' && y < L.mainTop) { const r = L.rows[Math.floor((y - L.batchTop) / M.batchH)]; const t = tAt(d.x0);
       if (r?.type === 'batch') { const b = batchAt(r.unit, t); if (b) { st.live = false; const pad = ((b.end ?? Date.now()) - b.start) * .05; setWindow((b.end ?? Date.now()) + pad, (b.end ?? Date.now()) - b.start + 2 * pad); return; } }
       if (r?.type === 'phase') { const ph = phaseAt(r.unit, t); if (ph) { openPhase(ph); return; } }
-      if (r?.type === 'run') { const run = TrendRuns.runAt(r, t); if (run) { st.live = false; const end = run.end ?? Date.now(), pad = Math.max(30000, (end - run.start) * .05); setWindow(end + pad, end - run.start + 2 * pad); return; } }
+      if (r?.type === 'run' || r?.type === 'event') { const run = r.type === 'run' ? TrendRuns.runAt(r, t) : TrendEvents.at(r, t); if (run) { st.live = false; const end = run.end ?? Date.now(), pad = Math.max(30000, (end - run.start) * .05); setWindow(end + pad, end - run.start + 2 * pad); return; } }
       if (r?.type === 'events') { const ev = eventsNear(L, d.x0); if (ev.notes.length) { openNote(null, ev.notes[0]); return; } } }
     st.ref = st.ref === null ? tAt(d.x0) : null; draw(); return;
   }
