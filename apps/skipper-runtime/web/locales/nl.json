@@ -276,6 +276,31 @@
       "too_many": "Niet gedaan: te veel bewaarde waarden in de periode van de formule"
     }
   },
+  "checkout": {
+    "by": "Uitgecheckt door {user}, {since}",
+    "by_me": "Door jou uitgecheckt, {since}",
+    "closed": "{name} is ingecheckt.",
+    "first": "Alleen-lezen. Check het object eerst uit om het te wijzigen.",
+    "in": "Inchecken",
+    "in_tip": "Opslaan en teruggeven, zodat een ander het kan wijzigen",
+    "lost": "{user} heeft dit object overgenomen. Je wijzigingen kunnen niet meer worden opgeslagen.",
+    "lost_free": "Dit object is niet meer door jou uitgecheckt. Je wijzigingen kunnen niet meer worden opgeslagen.",
+    "out": "Uitchecken",
+    "out_tip": "Alleen jij kunt het dan wijzigen, tot je het weer incheckt",
+    "override": "Uitchecken overnemen",
+    "override_confirm": "{name} is uitgecheckt door {user}. Overnemen? Wat {user} nog niet heeft opgeslagen, gaat verloren.",
+    "override_text": "Een ander heeft dit uitgecheckt. Na het overnemen kun alleen jij het wijzigen. Wat de ander nog niet heeft opgeslagen, gaat verloren.",
+    "override_tip": "Als de ander het niet meer kan inchecken",
+    "read_only": "Alleen-lezen",
+    "save_first": "Sla {name} eerst op, of maak het uitchecken ongedaan.",
+    "undo": "Uitchecken ongedaan maken",
+    "undo_confirm": "Uitchecken van {name} ongedaan maken?",
+    "undo_saved": "Je hebt sinds het uitchecken al iets opgeslagen. Dat wordt teruggedraaid: de versie van voor het uitchecken komt terug als nieuwe versie.",
+    "undo_text": "Het object wordt weer zoals het was toen je het uitcheckte.",
+    "undo_tip": "Terug naar hoe het was bij het uitchecken",
+    "undo_unsaved": "Wat je nog niet hebt opgeslagen, gaat verloren.",
+    "undone": "Uitchecken ongedaan gemaakt"
+  },
   "closed": {
     "title": "Deze server toont geen schermen",
     "down": "Deze server leest PLC's. Bedienen en ontwikkelen doe je op een schermserver, maar er antwoordt er nu geen. Deze pagina blijft het proberen.",
@@ -2242,6 +2267,7 @@
     },
     "err": {
       "changed": "Er is intussen iets opgeslagen of gedeployd. Bekijk de lijst opnieuw.",
+      "checked_out": "Uitgecheckt door een ander: {names}. Er is niets gewijzigd.",
       "deleted_in_use": "Een gewijzigde template moet mee, maar deze draaiende objecten zijn verwijderd en zouden mee veranderen: {names}. Undeploy die eerst.",
       "device_in_use": "{device} kan niet stoppen: draaiende objecten gebruiken hem nog: {names}. Undeploy die eerst.",
       "folder_exists": "Er is al een map met deze naam.",
@@ -2250,6 +2276,7 @@
       "folder_name": "Geef een naam zonder / en zonder spaties eromheen.",
       "items": "Te veel tegelijk.",
       "no_config_db": "Deze Skipper heeft geen configuratiedatabase ([config_db]).",
+      "not_checked_out": "Niet door jou uitgecheckt: {names}. Check het eerst uit.",
       "unknown": "Bestaat niet meer of draait niet: {names}. Kies Verversen."
     },
     "export": "Exporteren",

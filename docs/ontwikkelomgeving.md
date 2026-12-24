@@ -13,6 +13,7 @@ werkt, staat bovenaan.
 ## Werken
 
 - **Openen:** dubbelklik, of Enter. De rechtermuisknop toont wat je met iets kunt.
+- **Wijzigen:** check een object, template of PLC eerst uit. Zie [Uitchecken](#uitchecken).
 - **Mappen:** maak een map met 📁+ en sleep templates of visualisaties erin. Met Ctrl of
   Shift kies je er meer. Een map verwijderen laat de inhoud bestaan. Een andere map geeft
   geen nieuwe versie.
@@ -35,6 +36,38 @@ visualisatie gaat het om vrijgeven aan de operators.
 
 Een object dat onder een ander zit en met diens naam begint, toont ook zijn korte naam:
 `TA100100_CIP [CIP]`.
+
+## Uitchecken
+
+Een object, template of PLC opent alleen-lezen. Pas als je het hebt uitgecheckt, kun je het
+wijzigen, en een ander kan dat dan niet. Zo werkt er maar één persoon tegelijk aan.
+
+De knoppen staan bovenin de editor en onder de rechtermuisknop in de boom. Daar werken ze ook
+voor meer geselecteerde objecten tegelijk.
+
+| Knop | Wat |
+|---|---|
+| **Uitchecken** | Alleen jij kunt het object nu wijzigen. Je krijgt meteen de nieuwste versie te zien |
+| **Inchecken** | Slaat op wat nog open staat en geeft het object terug |
+| **Uitchecken ongedaan maken** | Het object wordt weer zoals het was bij het uitchecken. Heb je intussen iets opgeslagen, dan komt de oude inhoud terug als nieuwe versie |
+| **Uitchecken overnemen** | Voor als een collega vergeten is in te checken. Wat die nog niet had opgeslagen, gaat verloren |
+
+In de boom staat ✎ bij wat je zelf hebt uitgecheckt, en 🔒 met de naam bij wat een ander heeft.
+
+- **Opslaan** geeft een nieuwe versie; het object blijft uitgecheckt. Collega's kunnen die versie
+  al zien en deployen.
+- **Een tabblad sluiten** checkt het object in. Sluit je de hele browser, dan blijft het
+  uitgecheckt.
+- **Een nieuw object** is na de eerste keer opslaan door jou uitgecheckt.
+- **Importeren, verwijderen, de IO-lijst en het programma `skipper`** vragen geen uitchecken, maar
+  weigeren alles zodra een ander een van de objecten heeft uitgecheckt.
+- **Een gewijzigde template** geeft ook objecten een nieuwe versie die een ander heeft uitgecheckt.
+  Hun eigen instellingen veranderen daar niet door.
+- **Visualisaties** kun je nog niet uitchecken.
+
+Het gaat om de naam waarmee je bent ingelogd. Delen twee mensen een account, dan houdt Skipper ze
+niet uit elkaar. Alles komt in de audit trail; wie wat heeft uitgecheckt, staat in de tabel
+`object_checkout`.
 
 ## Deployen en undeployen
 

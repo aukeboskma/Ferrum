@@ -279,6 +279,31 @@
       "too_many": "Not done: too many stored values in the period of the formula"
     }
   },
+  "checkout": {
+    "by": "Checked out by {user}, {since}",
+    "by_me": "Checked out by you, {since}",
+    "closed": "{name} is checked in.",
+    "first": "Read-only. Check out the object first to change it.",
+    "in": "Check in",
+    "in_tip": "Save and give it back, so that somebody else can change it",
+    "lost": "{user} has taken over this object. Your changes can no longer be saved.",
+    "lost_free": "You no longer have this object checked out. Your changes can no longer be saved.",
+    "out": "Check out",
+    "out_tip": "Only you can change it then, until you check it in",
+    "override": "Take over check-out",
+    "override_confirm": "{name} is checked out by {user}. Take it over? What {user} has not saved yet is lost.",
+    "override_text": "Somebody else has checked this out. After taking it over, only you can change it. What the other has not saved yet is lost.",
+    "override_tip": "For when the other can no longer check it in",
+    "read_only": "Read-only",
+    "save_first": "Save {name} first, or undo the check-out.",
+    "undo": "Undo check-out",
+    "undo_confirm": "Undo the check-out of {name}?",
+    "undo_saved": "You have saved something since the check-out. That is reversed: the version from before the check-out comes back as a new version.",
+    "undo_text": "The object becomes what it was when you checked it out.",
+    "undo_tip": "Back to how it was at the check-out",
+    "undo_unsaved": "What you have not saved yet is lost.",
+    "undone": "Check-out undone"
+  },
   "closed": {
     "title": "This server shows no screens",
     "down": "This server reads PLCs. Operating and engineering is done on a screen server, but none answers now. This page keeps trying.",
@@ -2245,6 +2270,7 @@
     },
     "err": {
       "changed": "Something was saved or deployed in the meantime. Look at the list again.",
+      "checked_out": "Checked out by somebody else: {names}. Nothing has changed.",
       "deleted_in_use": "A changed template has to go along, but these running objects were deleted and would change with it: {names}. Undeploy those first.",
       "device_in_use": "{device} cannot stop: running objects still use it: {names}. Undeploy those first.",
       "folder_exists": "There already is a folder with this name.",
@@ -2253,6 +2279,7 @@
       "folder_name": "Give a name without / and without spaces around it.",
       "items": "Too many items at once.",
       "no_config_db": "This Skipper has no configuration database ([config_db]).",
+      "not_checked_out": "Not checked out by you: {names}. Check it out first.",
       "unknown": "No longer there, or not running: {names}. Choose Refresh."
     },
     "export": "Export",

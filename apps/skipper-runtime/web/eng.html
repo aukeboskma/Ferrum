@@ -220,7 +220,7 @@ async function api(path, opts) {
   const r = await fetch(path, opts);
   const text = await r.text();
   let body; try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!r.ok) { const e = new Error(body?.errors ? body.errors.join('\n') : (typeof body === 'string' ? body : r.status)); e.errors = body?.errors; throw e; }
+  if (!r.ok) { const e = new Error(body?.code && I18n.has('ide.err.' + body.code) ? T('ide.err.' + body.code, { names: (body.names || []).slice(0, 8).join(', ') }) : body?.errors ? body.errors.join('\n') : (typeof body === 'string' ? body : r.status)); e.errors = body?.errors; throw e; }
   return body;
 }
 const post = (path, data) => api(path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
@@ -681,13 +681,15 @@ function renderPending() {
 $('#discard').onclick = () => {
   if (!confirm(T('eng.discard_confirm'))) return;
   for (const k in KINDS) { S.pending[k].clear(); S.deleted[k].clear(); }
+  S.imported = false;
   S.draft = S.sel ? clone(saved(S.tab, S.sel) || {}) : null; if (S.draft && !S.draft.name) S.draft = null;
   afterChange(); renderList(); renderEditor();
 };
 $('#save').onclick = async () => {
   $('#save').disabled = true;
   try {
-    const r = await post('/api/eng/save', { changes: changes(), comment: $('#comment').value });
+    const r = await post('/api/eng/save', { changes: changes(), comment: $('#comment').value, take: !!S.imported });
+    S.imported = false;
     for (const k in KINDS) { S.pending[k].clear(); S.deleted[k].clear(); }
     $('#comment').value = '';
     await load();
@@ -1001,6 +1003,7 @@ document.addEventListener('click', ev => {
 <script src="/eng/operate.js"></script>
 <script src="/eng/mqtt.js"></script>
 <script src="/eng/dali.js"></script>
+<script src="/eng/checkout.js"></script>
 <script src="/ide/frame.js"></script>
 <script src="/eng/snmp.js"></script>
 </body>

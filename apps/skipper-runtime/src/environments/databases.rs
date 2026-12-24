@@ -34,6 +34,8 @@ const NOT_COPIED: &[&str] = &[
     "runtime_node",
     "runtime_object",
     "runtime_server",
+    // Who is changing what is about the original.
+    "object_checkout",
     "script_node",
     "script_server",
 ];
