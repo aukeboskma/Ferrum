@@ -313,6 +313,7 @@ fn several_di_objects_for_one_plc() {
         scan_groups: vec!["Slow".into()],
         instances: 1,
         tags: 1,
+        ..Default::default()
     };
     let list = [
         di("PLC1_Slow1"),
@@ -372,5 +373,103 @@ fn locked_scripts_from_the_templates_file() {
     assert_eq!(
         c.report.templates_without_instances,
         vec!["$KettleBase".to_string()]
+    );
+}
+
+/// A redundant DI object with its scan rates, and an SQL data object that writes a row
+/// into a table when the PLC reports the end of a cleaning run (all names made up).
+#[test]
+fn redundant_plc_and_sql_table() {
+    let di = format!(
+        "; Created on: 1-1-2030 from Galaxy: Demo\n\
+         :TEMPLATE=$RedundantDI\n\
+         :{FIXED},DISourcePrimary(MxString),DISourceBackup(MxString),ScanGroupList(MxString[]),SwitchMax(MxInteger),Stat.Active(MxBoolean),Stat.UpdateRateCmd(MxInteger),Param.UpdateRateCmd(MxInteger)\n\
+         PLC5,IO,Default,,,,,Redundant PLC,None,,{EMPTY_DEFS},PLC5_A,PLC5_B,\"Stat,Param\",-1,true,250,1000\n"
+    );
+    let sql_udas = r#""<UDAInfo><Attribute Name=""Line"" DataType=""MxInteger"" Category=""MxCategoryWriteable_USC_Lockable"" Security=""MxSecurityOperate"" IsArray=""false""/><Attribute Name=""Temp"" DataType=""MxFloat"" Category=""MxCategoryWriteable_USC_Lockable"" Security=""MxSecurityOperate"" IsArray=""false""/><Attribute Name=""Done"" DataType=""MxBoolean"" Category=""MxCategoryWriteable_USC_Lockable"" Security=""MxSecurityOperate"" IsArray=""false""/></UDAInfo>""#;
+    let ext = r#""<ExtensionInfo><ObjectExtension><Extension Name=""Report"" ExtensionType=""ScriptExtension"" InheritedFromTagName=""""/></ObjectExtension><AttributeExtension/></ExtensionInfo>""#;
+    let table = r#""<?xml version=""1.0"" encoding=""utf-16""?> \n<TABLE servername=""SRV1"" database=""Reports"" tablename=""dbo.Clean""> \n  <FIELD fieldname=""ID"" fieldtype=""Not Supported"" tag=""---"" primary=""1"" /> \n  <FIELD fieldname=""Line"" fieldtype=""Integer"" tag=""Me.Line"" /> \n  <FIELD fieldname=""Temp"" fieldtype=""Float"" tag=""Me.Temp"" /> \n</TABLE>""#;
+    let sql = format!(
+        "; Created on: 1-1-2030 from Galaxy: Demo\n\
+         :TEMPLATE=$SqlReport\n\
+         :Tagname,Area,SecurityGroup,Container,ContainedName,AliasName,IODevice,ShortDesc,ExecutionRelativeOrder,ExecutionRelatedObject,UDAs(MxBigString),Extensions(MxBigString),CmdData(MxBigString),Line(MxInteger),Temp(MxFloat),Done(MxBoolean),DBName(MxString),DBTableName(MxString),DBServerName(MxString),TableDef(MxBigString),UserPassword(MxString),UserName(MxString),AuthenticationMode(MxQualifiedEnum),DBAutoConnect(MxBoolean),DCMDiagnostics.QueryPeriod(MxInteger),Report.ExecuteText(MxBigString),Report.TriggerType(MxQualifiedEnum),Report.Expression(MxBigString),Line.InputSource(MxReferenceType),Temp.InputSource(MxReferenceType),Done.InputSource(MxReferenceType)\n\
+         RP100100,Reports,Default,,,,,Cleaning report,None,,{sql_udas},{ext},,1,\"70,0\",false,Reports,dbo.Clean,SRV1,{table},S3cretCipherText,report_user,SQL Server Authentication,true,5000,\"Me.Done = false; \\nMe.AttrToTempCmd=true; \\nMe.TempToDBAppendCmd=true;\",WhileTrue,Me.Done,\"PLC5.stat.DB10,W2\",\"PLC5.Stat.DB10,REAL4\",\"PLC5.Stat.DB10,X0.1\"\n"
+    );
+    let (a, b) = (utf16(&di), utf16(&sql));
+    let dump = parse_many(&[&a, &b]).unwrap_or_else(|e| panic!("{e}"));
+    let mut opts = Options::default();
+    opts.devices.insert(
+        "PLC5".into(),
+        DeviceMap {
+            name: "PLC5".into(),
+            address: Some("10.0.0.5".into()),
+            rack: 0,
+            slot: 2,
+        },
+    );
+    let c = convert(&dump, &opts);
+
+    // The DI object is a PLC, not a template, with its scan rates.
+    assert!(c.templates.iter().all(|t| t.name != "RedundantDI"));
+    assert!(c.instances.iter().all(|i| i.name != "PLC5"));
+    let d = c
+        .report
+        .di_objects
+        .iter()
+        .find(|d| d.name == "PLC5")
+        .expect("DI");
+    assert!(d.in_dump);
+    assert_eq!(d.primary.as_deref(), Some("PLC5_A"));
+    assert_eq!(d.backup.as_deref(), Some("PLC5_B"));
+    assert_eq!(d.scan_groups, vec!["Stat".to_string(), "Param".to_string()]);
+    let dev = c.devices.iter().find(|x| x.name == "PLC5").expect("device");
+    assert_eq!(dev.scan_groups.get("Stat"), Some(&250));
+    assert_eq!(dev.scan_groups.get("Param"), Some(&1000));
+    assert!(
+        !dev.scan_groups.contains_key("stat"),
+        "one spelling per group"
+    );
+
+    // The SQL object: its own attributes, not the connection settings; no login anywhere.
+    let t = c
+        .templates
+        .iter()
+        .find(|t| t.name == "SqlReport")
+        .expect("template");
+    let names: Vec<&str> = t.attributes.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(names, vec!["Done", "Line", "Temp"]);
+    assert!(t
+        .attributes
+        .iter()
+        .all(|a| a.scan_group.as_deref() == Some("Stat")));
+    let tr = c
+        .report
+        .templates
+        .iter()
+        .find(|t| t.skipper == "SqlReport")
+        .expect("report");
+    assert!(tr.unmapped_columns.is_empty(), "{:?}", tr.unmapped_columns);
+    assert!(
+        tr.skipped_attributes.is_empty(),
+        "{:?}",
+        tr.skipped_attributes
+    );
+    assert_eq!(
+        tr.scripts[0].text,
+        "Me.Done = false;\nMe.AttrToTempCmd=true;\nMe.TempToDBAppendCmd=true;"
+    );
+    let all = serde_json::to_string(&c).expect("json");
+    assert!(!all.contains("S3cretCipherText") && !all.contains("report_user"));
+
+    let s = &c.report.sql_tables[0];
+    assert_eq!(s.object, "RP100100");
+    assert_eq!(
+        (s.database.as_str(), s.table.as_str()),
+        ("Reports", "dbo.Clean")
+    );
+    assert_eq!(s.appended_by, vec!["Report".to_string()]);
+    assert_eq!(
+        s.statement,
+        "INSERT INTO dbo.Clean (Line, Temp) VALUES ({me.Line}, {me.Temp})"
     );
 }

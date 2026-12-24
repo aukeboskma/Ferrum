@@ -1028,8 +1028,41 @@ fn aveva(
             d.name,
             d.device,
             d.instances,
-            d.scan_groups.join(", ")
+            d.scan_groups
+                .iter()
+                .map(|g| match d.scan_rates.get(g) {
+                    Some(ms) => format!("{g} {ms} ms"),
+                    None => g.clone(),
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
         );
+        if let Some(b) = &d.backup {
+            println!(
+                "    redundant: primary {}, backup {b}; Skipper reads one address",
+                d.primary.as_deref().unwrap_or("-")
+            );
+        }
+    }
+    for t in &r.sql_tables {
+        println!(
+            "  {} writes to SQL Server table {} in {} (login not copied){}",
+            t.object,
+            t.table,
+            t.database,
+            if t.appended_by.is_empty() {
+                String::new()
+            } else {
+                format!(", a row added by {}", t.appended_by.join(", "))
+            }
+        );
+        println!("    {}", t.statement);
+        if !t.other_commands.is_empty() {
+            println!(
+                "    also uses (not converted): {}",
+                t.other_commands.join(", ")
+            );
+        }
     }
     println!(
         "  names: {} follow the plant convention, {} do not, {} contained objects",
