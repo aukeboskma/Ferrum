@@ -12,7 +12,7 @@
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
-  header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:16px; margin:0; }
   header .meta { color:var(--muted); font-size:12px; }
   header .spacer { flex:1; }
@@ -72,7 +72,7 @@
   <h1 style="white-space:nowrap"><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
   <span class="meta" id="meta"></span>
   <span class="spacer"></span>
-  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/batches" data-i18n="nav.batches">Batches</a><a href="/events" data-i18n="nav.events">Events</a><a href="/recipes" data-i18n="nav.recipes">Recipes</a><a href="/trend" class="on" data-i18n="nav.trend">Trend</a><a href="/screenshots" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/batches" data-i18n="nav.batches">Batches</a><a href="/recipes" data-i18n="nav.recipes">Recipes</a><a href="/trend" class="on" data-i18n="nav.trend">Trend</a><a href="/screenshots" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
 <div class="wrap">
@@ -89,6 +89,7 @@
       <span class="grow"></span>
       <label class="small"><input type="checkbox" id="show-batches" checked> <span data-i18n="trend.batches">Batches</span></label>
       <label class="small" data-i18n-title="trend.run.tip"><input type="checkbox" id="show-runs" checked> <span data-i18n="trend.run.label">Phases</span></label>
+      <a class="btn" href="/events" style="text-decoration:none;color:inherit" data-i18n="nav.events">Events</a>
       <button class="btn" id="stacked" data-i18n-title="trend.stacked_tip" data-i18n="trend.stacked">Stacked</button>
       <button class="btn" id="add-note" data-i18n-title="trend.note.add_tip" data-i18n="trend.note.add">Note</button>
       <button class="btn" id="open-lib" data-i18n-title="trend.lib.tip" data-i18n="trend.lib.open">Trends…</button>
