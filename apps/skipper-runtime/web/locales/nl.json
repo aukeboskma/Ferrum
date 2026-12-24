@@ -550,6 +550,7 @@
       "error": {
         "settings": "De instellingen zijn niet bruikbaar.",
         "unreachable": "Op dit adres antwoordt niets. Klopt het, en laat het netwerk het door?",
+        "values": "Met deze waardes kan dit niet gevraagd worden.",
         "tls": "Geen veilige verbinding. Het certificaat wordt niet vertrouwd of is niet voor deze naam, of de andere kant versleutelt niet.",
         "login": "De aanmelding is geweigerd.",
         "timeout": "Er komt niet op tijd een antwoord.",
@@ -3063,7 +3064,7 @@
     "mode": "Wanneer",
     "mode_command": "op commando: knop, script of start",
     "mode_scan": "regelmatig, met de scan (alleen lezen)",
-    "none": "Er is nog geen procedure die op commando loopt. Maak er een bij een database op de pagina Apparaten en rol hem uit.",
+    "none": "Er is nog geen procedure die op commando loopt. Maak er een in Engineering, tab PLC's, bij een database en rol hem uit.",
     "object": "Object (me)",
     "object_help": "Het object waar me in de tekst voor staat.",
     "on": "Start bij",

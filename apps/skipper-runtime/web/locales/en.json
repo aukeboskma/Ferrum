@@ -553,6 +553,7 @@
       "error": {
         "settings": "The settings cannot be used.",
         "unreachable": "Nothing answers at this address. Is it right, and does the network let it through?",
+        "values": "This request cannot be asked with these values.",
         "tls": "No secure connection. The certificate is not trusted or not for this name, or the other side does not encrypt.",
         "login": "The login is refused.",
         "timeout": "There is no answer in time.",
@@ -3066,7 +3067,7 @@
     "mode": "When",
     "mode_command": "on command: button, script or start",
     "mode_scan": "regularly, with the scan (only reading)",
-    "none": "There is no procedure yet that runs on command. Make one under a database on the Devices page and deploy it.",
+    "none": "There is no procedure yet that runs on command. Make one in Engineering, tab PLCs, under a database and deploy it.",
     "object": "Object (me)",
     "object_help": "The object that me stands for in the text.",
     "on": "Start on",

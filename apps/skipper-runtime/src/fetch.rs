@@ -219,7 +219,7 @@ async fn try_request(
     let text = crate::procedures::try_values(&st.live, &req.text, sql, object, &req.values);
     let text = match text {
         Ok(t) => t,
-        Err(e) => return failed("settings", e),
+        Err(e) => return failed("values", e),
     };
     let start = Instant::now();
     let result = match &s {

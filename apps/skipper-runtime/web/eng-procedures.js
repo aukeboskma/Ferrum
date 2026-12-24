@@ -21,16 +21,16 @@
     };
   }
 
-  const cell = (label, input, hint) => `<div><label title="${esc(hint || '')}">${esc(label)}</label>${input}</div>`;
+  const cell = (label, input, hint) => `<div style="display:grid;gap:3px" title="${esc(hint || '')}"><label style="margin:0">${esc(label)}</label>${input}</div>`;
   function start(s, need) {
     const [key, eg] = WHAT[s.on];
     return `<div data-start style="border:1px solid var(--line);border-radius:6px;padding:4px 8px 8px;margin-top:6px"><div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
         ${cell(t('on'), `<select data-r="on" data-redraw>${options(WHEN, s.on, k => t('when.' + k))}</select>`)}
-        <div style="flex:1;min-width:200px"><label>${esc(t('what.' + s.on))}</label><input data-r="what" value="${esc(s[key] ?? '')}" placeholder="${eg}"></div>
+        <div style="flex:1;min-width:200px;display:grid;gap:3px"><label style="margin:0">${esc(t('what.' + s.on))}</label><input style="width:100%;box-sizing:border-box" data-r="what" value="${esc(s[key] ?? '')}" placeholder="${eg}"></div>
         ${cell(t('for'), `<input data-r="for" value="${esc(s.for || '')}" style="width:160px" placeholder="${need.object ? 'PL100100' : ''}">`, t('for_help'))}
         ${cell(t('wait'), `<input data-r="wait" type="number" min="0" step="any" class="num" style="width:80px" value="${(s.wait_ms || 0) / 1000}">`, t('wait_help'))}
         <button type="button" class="btn small danger" data-run="remove">✕</button></div>
-      ${need.given.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${need.given.map(g => cell(g.name + (g.optional ? '' : ' *'), `<input data-with="${esc(g.name)}" value="${esc(s.with?.[g.name] ?? '')}" placeholder="{me.BatchId}" style="width:180px">`)).join('')}</div>` : ''}</div>`;
+      ${need.given.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${need.given.map(g => cell(g.name + (g.optional ? '' : ' *'), `<input data-with="${esc(g.name)}" value="${esc(s.with?.[g.name] ?? '')}" placeholder="{me.BatchId}" style="width:180px">`)).join('')}</div>` : ''}</div>`;
   }
 
   /** Under the text of a request. */
