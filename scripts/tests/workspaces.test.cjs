@@ -41,7 +41,7 @@ test('the names of workspaces and items are in both catalogues', () => {
 });
 
 test('an operator does not get the screens of an engineer', () => {
-  assert.deepEqual(visible(workspace('analysis'), operator), ['/trend', '/batches', '/screenshots']);
+  assert.deepEqual(visible(workspace('analysis'), operator), ['/trend', '/batches', '/events', '/screenshots']);
   assert.deepEqual(visible(workspace('engineering'), operator), []);
   assert.deepEqual(visible(workspace('engineering'), operator, true), ['/packages']);
   assert.deepEqual(visible(workspace('administration'), operator), ['/dashboard', '/system', '/environments']);
