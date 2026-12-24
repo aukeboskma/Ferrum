@@ -8,7 +8,7 @@
 <style>
   /* ISA-101: neutral grey surfaces, muted pen colours, saturated colour only for abnormal states. */
   :root { --bg:#e9ebee; --panel:#fff; --plot:#f7f8f9; --grid:#e1e4e8; --line:#d3d8de; --text:#1d2329; --muted:#66707a; --bad:#b42318; --accent:#2457c5; --hold:#b8860b; --batch:#5b6b7c; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --plot:#191d21; --grid:#262c32; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; --hold:#e0b040; --batch:#8a9bad; } }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --plot:#191d21; --grid:#262c32; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; --accent-fill:#3a6ce0; --hold:#e0b040; --batch:#8a9bad; } }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
@@ -22,7 +22,7 @@
   input, select, textarea { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
   .btn { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:4px 10px; cursor:pointer; white-space:nowrap; }
   .btn:hover { border-color:var(--muted); }
-  .btn.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.on { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }
   .btn.small { padding:1px 7px; font-size:12px; }
   .seg { display:inline-flex; }
   .seg .btn { border-radius:0; margin-left:-1px; }

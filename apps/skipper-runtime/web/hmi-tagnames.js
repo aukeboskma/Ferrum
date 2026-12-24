@@ -10,7 +10,7 @@
     .tagname text { fill:#fff; font:600 11px ui-monospace, Consolas, monospace; dominant-baseline:central; }
     .tagname { cursor:copy; }
     .tagname:hover rect { fill:#2f6fd0; fill-opacity:1; }
-    .zoom button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .zoom button.on { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }
   ` }));
 
   const btn = document.createElement('button');
