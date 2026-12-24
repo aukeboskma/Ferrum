@@ -308,7 +308,7 @@
       "request_rest": "Pad",
       "request_sql": "Query",
       "requests_rest": "Wat Skipper vraagt. Een tag haalt zijn waarde uit het antwoord: rest:naam#veld.",
-      "requests_sql": "Wat Skipper vraagt; er kan niets mee gewijzigd worden. Een tag haalt zijn waarde uit de rijen: sql:naam#kolom.",
+      "requests_sql": "Wat Skipper vraagt, alleen om te lezen. Een tag haalt zijn waarde uit de rijen: sql:naam#kolom.",
       "try": "Proberen…",
       "answer_title": "Antwoord op {request}",
       "asking": "Bezig met vragen…",

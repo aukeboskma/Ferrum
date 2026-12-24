@@ -33,7 +33,7 @@
   }
   // stock#tanks[name=TA100100].level becomes stock.TA100100.level
   const tagName = (request, path) => [request, ...path.replace(/\[(?:[^=\]]*=)?"?([^\]"]*)"?\]/g, '.$1').replace(/count\(\)/, 'count').split('.')]
-    .filter(Boolean).join('.').replace(/[{}"@#\s]/g, '_');
+    .filter((p, i, all) => p && p !== all[i - 1]).join('.').replace(/[{}"@#\s]/g, '_');
 
   // ---------- the answer ----------
   const dlg = document.createElement('dialog');
@@ -61,7 +61,7 @@
     let answer, by = '';
 
     const drawPicked = () => {
-      q('#ft-picked').innerHTML = picked.size ? `<table><thead><tr><th>${esc(t('tag'))}</th><th>${esc(T('eng.col.type'))}</th><th>${esc(T('eng.col.address'))}</th><th></th></tr></thead><tbody>${[...picked].map(([a, p]) => `<tr data-a="${esc(a)}"><td><input data-f="name" value="${esc(p.name)}" style="min-width:170px"></td><td><input data-f="type" value="${esc(p.type)}" style="width:120px"></td><td><code style="overflow-wrap:anywhere">${esc(a)}</code></td><td><button type="button" class="btn small danger">✕</button></td></tr>`).join('')}</tbody></table>` : `<p class="muted">${esc(t('pick_help'))}</p>`;
+      q('#ft-picked').innerHTML = picked.size ? `<table><thead><tr><th>${esc(t('tag'))}</th><th>${esc(T('eng.col.type'))}</th><th>${esc(T('eng.col.address'))}</th><th></th></tr></thead><tbody>${[...picked].map(([a, p]) => `<tr data-a="${esc(a)}"><td><input data-f="name" value="${esc(p.name)}" style="min-width:240px"></td><td><input data-f="type" value="${esc(p.type)}" style="width:145px"></td><td><code style="overflow-wrap:anywhere">${esc(a)}</code></td><td><button type="button" class="btn small danger">✕</button></td></tr>`).join('')}</tbody></table>` : `<p class="muted">${esc(t('pick_help'))}</p>`;
       q('#ft-picked').querySelectorAll('tr[data-a]').forEach(row => {
         const a = row.dataset.a;
         row.querySelectorAll('input').forEach(i => { i.oninput = () => { picked.get(a)[i.dataset.f] = i.value.trim(); }; });
@@ -72,7 +72,7 @@
     };
     const address = path => `${kind}:${request || 'x'}${path ? '#' + path : ''}`;
     const mark = () => q('#ft-answer').querySelectorAll('input[data-path]').forEach(i => { i.checked = picked.has(address(i.dataset.path)); });
-    const leaf = (path, v) => `<label style="display:inline-flex;gap:6px;align-items:baseline;cursor:pointer;color:inherit"><input type="checkbox" style="width:auto" data-path="${esc(path)}" data-type="${esc(guess(v))}"><span>${v === null ? `<i class="muted">${esc(t('empty'))}</i>` : esc(String(v).slice(0, 200))}</span></label>`;
+    const leaf = (path, v) => `<label style="display:inline-flex;gap:6px;align-items:baseline;cursor:pointer;color:inherit;margin:0"><input type="checkbox" style="width:auto" data-path="${esc(path)}" data-type="${esc(guess(v))}"><span>${v === null ? `<i class="muted">${esc(t('empty'))}</i>` : esc(String(v).slice(0, 200))}</span></label>`;
 
     // One element of a list: by the value of the chosen field, or by its place.
     const element = (path, e, i) => path + (by && e !== null && !scalar(e) && scalar(e[by] ?? null) && e[by] != null ? whereStep(by, e[by]) : `[${i}]`);

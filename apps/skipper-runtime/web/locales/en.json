@@ -311,7 +311,7 @@
       "request_rest": "Path",
       "request_sql": "Query",
       "requests_rest": "What Skipper asks. A tag takes its value from the answer: rest:name#field.",
-      "requests_sql": "What Skipper asks; it cannot change anything. A tag takes its value from the rows: sql:name#column.",
+      "requests_sql": "What Skipper asks, only to read. A tag takes its value from the rows: sql:name#column.",
       "try": "Try…",
       "answer_title": "Answer to {request}",
       "asking": "Asking…",
