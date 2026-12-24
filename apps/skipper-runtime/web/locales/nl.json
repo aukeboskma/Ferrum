@@ -255,6 +255,25 @@
     "yes": "ja"
   },
   "devices": {
+    "modbus": {
+      "address_hint": "eventueel met :poort, anders poort 502; bij een serieel apparaat het adres van de gateway",
+      "unit": "Unit (slave)",
+      "unit_hint": "voor adressen die zelf geen unit noemen; bij een apparaat met een eigen netwerkaansluiting vaak 1 of 255",
+      "order": "32-bits getallen",
+      "order_hint": "volgorde van de bytes over twee registers; wijzig dit als een REAL of DINT een onzinnige waarde toont",
+      "abcd": "hoge woord eerst (ABCD)",
+      "cdab": "lage woord eerst (CDAB)",
+      "badc": "hoge woord eerst, bytes verwisseld (BADC)",
+      "dcba": "lage woord eerst, bytes verwisseld (DCBA)",
+      "timeout": "Wachttijd (ms)",
+      "timeout_hint": "een unit die niet op tijd antwoordt, wordt na 10 s opnieuw geprobeerd",
+      "pause": "Pauze tussen vragen (ms)",
+      "pause_hint": "alleen voor trage seriële gateways",
+      "max_registers": "Registers per vraag",
+      "max_registers_hint": "hooguit 125; lager voor apparaten die er niet zoveel aankunnen",
+      "max_gap": "Meelezen",
+      "max_gap_hint": "registers tussen twee tags die meegelezen mogen worden om een vraag te besparen"
+    },
     "s7": "Siemens S7",
     "kind": "Soort apparaat"
   },
