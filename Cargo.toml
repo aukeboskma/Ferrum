@@ -22,6 +22,7 @@ skipper-config = { path = "crates/skipper-config", version = "0.1.0" }
 skipper-dexpi = { path = "crates/skipper-dexpi", version = "0.1.0" }
 skipper-aveva = { path = "crates/skipper-aveva", version = "0.1.0" }
 skipper-step7 = { path = "crates/skipper-step7", version = "0.1.0" }
+skipper-modbus = { path = "crates/skipper-modbus", version = "0.1.0" }
 skipper-monitor = { path = "crates/skipper-monitor", version = "0.1.0" }
 skipper-mqtt = { path = "crates/skipper-mqtt", version = "0.1.0" }
 skipper-events = { path = "crates/skipper-events", version = "0.1.0" }
