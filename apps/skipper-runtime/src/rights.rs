@@ -44,6 +44,7 @@ const BUILT_IN: &[&str] = &[
     "mode.service",
     "fault.reset",
     "phase.command",
+    skipper_model::procedure::FUNCTION,
     "xfer.command",
     DEFAULT_FUNCTION,
     "alarm.ack",
@@ -305,6 +306,9 @@ fn functions(st: &ApiState, t: &Table) -> BTreeMap<String, usize> {
         for f in tags.values().filter_map(|i| i.function()) {
             *out.entry(f.to_string()).or_default() += 1;
         }
+    }
+    for p in st.live.procedures.all() {
+        *out.entry(p.run.function.clone()).or_default() += 1;
     }
     let named = t
         .roles

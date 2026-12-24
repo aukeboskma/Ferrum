@@ -14,6 +14,10 @@
 //   end
 //   open('Display')  popup('Display', 'Object')  faceplate('Object')  back()  home()
 //   message('Niveau', Niveau, '%')     a message at the bottom of the screen
+//   run('ERP.report_batch', batch: BatchId, reason: 'done')
+//                                      run a procedure of a database, with its values by name
+//                                      (`object:` for {me}, otherwise the element's object)
+//   var nr = run('ERP.new_batch')      the same, and keep the first value of the answer
 //   stop()                             end the script here
 //
 // Expressions are formulas (see hmi-expr.js). Dutch keywords work too: als/dan/anders als/
@@ -21,8 +25,8 @@
 // stops on an error (a refused write, a missing tag) says so and does nothing further.
 'use strict';
 (() => {
-  const CMDS = { open: [1, 1], popup: [1, 2], faceplate: [1, 2], back: [0, 0], home: [0, 0], message: [1, 9], stop: [0, 0] };
-  const ALIAS = { als: 'if', dan: 'then', anders: 'else', einde: 'end', eind: 'end', open: 'open', bericht: 'message', melding: 'message', terug: 'back', start: 'home', stop: 'stop' };
+  const CMDS = { open: [1, 1], popup: [1, 2], faceplate: [1, 2], back: [0, 0], home: [0, 0], message: [1, 9], run: [1, 40], stop: [0, 0] };
+  const ALIAS = { als: 'if', dan: 'then', anders: 'else', einde: 'end', eind: 'end', open: 'open', bericht: 'message', melding: 'message', terug: 'back', start: 'home', stop: 'stop', uitvoeren: 'run' };
   const kw = w => ALIAS[w.toLowerCase()] || w.toLowerCase();
 
   // Split "a, 'b, c', f(x, y)" at the top-level commas.
@@ -59,7 +63,17 @@
   }
   function splitTop(s, sep) { const out = []; let q = null, cur = ''; for (const c of s) { if (q) { if (c === q) q = null; } else if (c === "'" || c === '"') q = c; else if (c === sep) { out.push(cur); cur = ''; continue; } cur += c; } out.push(cur); return out; }
 
-  // Parse into a tree: [{k:'write', name, e}, {k:'var', name, e}, {k:'cmd', c, args}, {k:'if', arms:[{e, body}], els}]
+  // run('ERP.name', batch: BatchId, 'text' …): the procedure and its values by name.
+  function runArgs(text) {
+    const [proc, ...rest] = splitArgs(text);
+    if (!proc) throw new Error('run() needs the name of a procedure');
+    return { args: [expr(proc)], given: rest.map(a => {
+      const m = a.match(/^([\p{L}_][\p{L}\p{N}_-]*)\s*:\s*(.+)$/su); if (!m) throw new Error(`write the name in front of a value: run('…', name: ${a})`);
+      return { name: m[1], e: expr(m[2]) };
+    }) };
+  }
+
+  // Parse into a tree: [{k:'write', name, e}, {k:'var', name, e}, {k:'cmd', c, args, given, into}, {k:'if', arms:[{e, body}], els}]
   function parse(src) {
     const ls = lines(src); let i = 0;
     const fail = (l, msg) => { const e = new Error(msg); e.line = l.n; throw e; };
@@ -84,7 +98,9 @@
             body.push(node); continue;
           }
           if (first === 'else' || first === 'end') fail(l, `'${first}' without 'if'`);
-          let m = l.s.match(/^var\s+([A-Za-z_]\w*)\s*=\s*(.+)$/i);
+          let m = l.s.match(/^(?:var\s+([A-Za-z_]\w*)\s*=\s*)?([A-Za-z_]\w*)\s*\((.*)\)$/i);
+          if (m && kw(m[2]) === 'run') { body.push({ k: 'cmd', c: 'run', into: m[1], ...runArgs(m[3]), n: l.n }); continue; }
+          m = l.s.match(/^var\s+([A-Za-z_]\w*)\s*=\s*(.+)$/i);
           if (m) { body.push({ k: 'var', name: m[1], e: expr(m[2]), n: l.n }); continue; }
           m = l.s.match(/^(\{[^}]+\}|[A-Za-z_][\w.]*)\s*:=\s*(.*)$/);
           if (m) { body.push({ k: 'write', name: m[1].replace(/^\{|\}$/g, '').trim(), e: expr(m[2]), n: l.n }); continue; }
@@ -111,12 +127,13 @@
   // Every name a script reads (for waiting until the values are there).
   function names(src) {
     const out = new Set();
-    const walk = b => b.forEach(s => { if (s.e) s.e.names.forEach(n => out.add(n)); (s.args || []).forEach(a => a.names.forEach(n => out.add(n))); (s.arms || []).forEach(a => { a.e.names.forEach(n => out.add(n)); walk(a.body); }); if (s.els) walk(s.els); });
+    const walk = b => b.forEach(s => { if (s.e) s.e.names.forEach(n => out.add(n)); [...s.args || [], ...(s.given || []).map(g => g.e)].forEach(a => a.names.forEach(n => out.add(n))); (s.arms || []).forEach(a => { a.e.names.forEach(n => out.add(n)); walk(a.body); }); if (s.els) walk(s.els); });
     try { walk(compile(src)); } catch { /* bad script */ }
     return out;
   }
 
-  // env: { get(name), write(name, value) → Promise<bool>, open, popup, faceplate, back, home, message }
+  // env: { get(name), write(name, value) → Promise<bool>, open, popup, faceplate, back, home, message,
+  //        run(procedure, values, object) → Promise<{ value }>, false when cancelled }
   async function run(src, env) {
     const tree = compile(src), vars = new Map();
     const get = n => vars.has(n) ? vars.get(n) : env.get(n);
@@ -138,6 +155,13 @@
           } else if (s.k === 'cmd') {
             if (s.c === 'stop') throw STOP;
             const a = s.args.map(val);
+            if (s.c === 'run') {
+              const values = Object.fromEntries(s.given.map(g => { const v = val(g.e); return [g.name, SkipperExpr.missing(v) ? null : v]; }));
+              const { object, ...rest } = values, r = await env.run(String(a[0]), rest, object);
+              if (r === false) throw STOP;
+              if (s.into) vars.set(s.into, r?.value ?? undefined);
+              continue;
+            }
             if (s.c === 'message') env.message(a.map(x => SkipperExpr.missing(x) ? '–' : typeof x === 'number' ? x.toLocaleString(window.I18n?.locale, { maximumFractionDigits: 2 }) : String(x)).join(' '));
             else env[s.c](...a);
           }
@@ -170,6 +194,12 @@
       back: () => window.runAction({ action: { type: 'back' } }, ev),
       home: () => window.runAction({ action: { type: 'home' } }, ev),
       message: m => toast(m),
+      async run(name, values, object) {
+        const via = ['process display', docName ? 'display ' + docName : '', 'script ' + label].filter(Boolean).join(' · ');
+        const given = Object.fromEntries(Object.entries(values).map(([k, value]) => [k, { value }]));
+        const r = await SkipperProcedures.run(name, { object: object ?? obj, values: given, ask: confirm, text: `${label}: ${name}`, via });
+        return r ? { value: SkipperProcedures.first(r) } : false;
+      },
     };
   }
   async function runScript(src, e, label, confirm, ev) {

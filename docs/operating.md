@@ -36,6 +36,7 @@ trail and count on every node within ten seconds.
 | `mode.manual` | automatic / manual | yes |
 | `mode.service` | suppress alarms, simulate feedback | no |
 | `fault.reset` | reset a fault | yes |
+| `procedure.run` | [stored procedures](stored-procedures.md) in a database, unless the procedure has its own function | yes |
 | `phase.command`, `xfer.command` | phases and transfers | yes |
 | `recipe.edit`, `recipe.approve`, `recipe.download` | [recipes](recipes.md): change, approve, put in the PLC | no |
 | `value.write` | every writable attribute without its own function | yes |

@@ -3,7 +3,10 @@
 Skipper reads values from other software, such as a laboratory, maintenance or ERP system:
 from a web service that answers with JSON (REST), or straight from a database (Microsoft SQL
 Server or PostgreSQL). The values are ordinary tags: logging, alarms, trends, displays and
-scripts work the same as for a tag in a PLC. Skipper only reads; it writes nothing back.
+scripts work the same as for a tag in a PLC.
+
+This page is about reading. Running a stored procedure or statement on command, also one that
+changes data, is in [Stored procedures](stored-procedures.md).
 
 ## Add a source
 
@@ -17,7 +20,7 @@ In the engineering screen, on the tab **PLCs**, choose **New** and set **Kind of
 | Address (REST) | The part that all requests share, such as `https://lab.example/api` |
 | Login (REST) | None, a user with a password, a token (`Authorization: Bearer`), or a key in a header such as `X-Api-Key` |
 | Address (SQL) | Name or IP address, with `:port` when it is not 1433 (SQL Server) or 5432 (PostgreSQL), or `server\INSTANCE` |
-| User (SQL) | A user of the database itself; Windows accounts do not work. Use one that can only read |
+| User (SQL) | A user of the database itself; Windows accounts do not work. Give it no more rights than Skipper needs |
 | Security | See below |
 | Longest wait | After this a request has failed |
 
@@ -26,6 +29,27 @@ In the engineering screen, on the tab **PLCs**, choose **New** and set **Kind of
 - REST: the path after the address, such as `/samples?site=1`. Skipper sends a `GET`.
 - SQL: one query, or a stored procedure in SQL Server (`EXEC ...`); its first result counts.
   Select only what is needed: more than 1000 rows is an error.
+
+## Values in a request
+
+`{...}` in the text is a value that Skipper fills in each time it asks:
+
+| Written as | Value |
+|---|---|
+| `{TA100100.Level}` | That tag |
+| `{me.BatchId}` | Attribute `BatchId` of the object for which it is asked |
+| `{me}` | The name of that object |
+| `{me.BatchId?}` | The same, but it may be missing: then it is NULL (SQL) or empty (REST) |
+
+```sql
+SELECT product, amount FROM orders WHERE line = {me} AND batch = {me.BatchId}
+```
+
+- Write no quotes around it. In SQL the value goes to the database beside the text, as a
+  parameter, so whatever is in it cannot change the query. In a REST path it is encoded.
+- With `me` in it the address says for which object: `sql:order@PL100100#product`, in a
+  template `sql:order@{name}#product`. The request is then asked once for each object.
+- Without a good value the request is not asked, and its tags get bad quality; `?` allows it.
 
 ## Try a request and pick values
 
@@ -52,6 +76,7 @@ and where in the answer the value is.
 | `sql:orders#product` | Column `product` of the first row |
 | `sql:orders#[line=PL100100].product` | Column `product` of the row whose `line` is PL100100 |
 | `sql:orders#count()` | Number of rows |
+| `sql:order@PL100100#product` | The same for a request with `{me}` in it, asked for PL100100 |
 
 A name with a `.` or `[` in it goes between quotes: `rest:samples#"fat.pct"`. Names in JSON
 are case sensitive, columns are not.
@@ -85,7 +110,8 @@ Passwords and keys are stored encrypted when the server has a key
 changing one of those you type the password again. A key inside a path (`?key=...`) is *not*
 encrypted; use a header.
 
-Skipper opens PostgreSQL read only, and undoes in SQL Server whatever a query changed. That
+For a request that goes with the scan Skipper opens PostgreSQL read only, and undoes in SQL
+Server whatever a query changed. That
 stops mistakes, not intent: the rights of the database user are the real protection.
 
 ## When something does not work
@@ -104,5 +130,5 @@ real system is never asked.
 
 ## Not supported
 
-Writing back, web services that answer with XML or need a `POST` or OAuth, Windows logins for
+Writing back over REST, web services that answer with XML or need a `POST` or OAuth, Windows logins for
 SQL Server, and other databases such as Oracle and MySQL.

@@ -101,6 +101,7 @@ def _load(scripts):
             "tag": tag,
             "write": write,
             "log": log,
+            "run": run, "ProcedureError": ProcedureError,
             "warn": warn,
             "error": error,
             "state": {},

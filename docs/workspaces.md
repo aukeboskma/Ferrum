@@ -13,6 +13,7 @@ name of the workspace you are in, and next to it only the screens of that worksp
 | Engineering | blue | Objects and displays, I/O list, Calculated values, Packages, Screen layout, Live tags | engineers; Packages also with a right on packages |
 | Administration | black | Dashboard, System, Logs, Diagnostics, PLCs per server pair, Environments, Simulation load, Users, Rights, Windows accounts, Workstations, E-mail | engineers; Dashboard, System and Environments open for everybody with a link |
 
+- **Always in view:** the bar and the alarm line below it stay in place while a screen scrolls.
 - **Switching:** the button at the top left. Ctrl+click opens a workspace in its own tab.
 - **Start:** `/` opens the workspace where you were last in this browser, the first time
   Operation.

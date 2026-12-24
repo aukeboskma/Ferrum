@@ -129,6 +129,58 @@ async fn password(st: &ApiState, typed: &str, password: &str) -> Result<(String,
     }
 }
 
+/// How a user confirms.
+#[derive(Default, Deserialize)]
+pub(crate) struct Sign {
+    #[serde(default)]
+    confirmed: bool,
+    #[serde(default)]
+    password: Option<String>,
+    #[serde(default)]
+    second: Option<Login>,
+}
+
+/// Why something is not allowed; `need`: only because this confirmation is missing.
+pub(crate) struct NotAllowed {
+    pub status: StatusCode,
+    pub error: String,
+    pub need: Option<Confirm>,
+}
+
+/// The right and the confirmation for something that is no tag. Returns the second person.
+pub(crate) async fn authorize(
+    st: &ApiState,
+    user: &str,
+    role: Role,
+    function: &str,
+    level: Confirm,
+    sign: Sign,
+) -> Result<Option<String>, NotAllowed> {
+    if !crate::rights::allowed(st, user, role, function) {
+        return Err(NotAllowed {
+            status: StatusCode::FORBIDDEN,
+            error: format!("no right for `{function}`"),
+            need: None,
+        });
+    }
+    let req = WriteReq {
+        tag: String::new(),
+        value: serde_json::Value::Null,
+        comment: None,
+        via: None,
+        confirmed: sign.confirmed,
+        password: sign.password,
+        second: sign.second,
+    };
+    let level = level.max(st.rights.confirm(function));
+    let checked = confirmed(st, user, function, level, &req).await;
+    checked.map_err(|Refused(status, error, need)| NotAllowed {
+        status,
+        error,
+        need,
+    })
+}
+
 /// The same check for other screens that ask for a password as a signature.
 pub(crate) async fn signature(
     st: &ApiState,

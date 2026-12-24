@@ -137,6 +137,7 @@ pub enum Command {
         by: String,
     },
     Alarms(Change),
+    Procedure(crate::procedures::Call),
     /// Empty the memory of a script that runs on this server.
     ForgetScript {
         script: String,
@@ -149,6 +150,7 @@ pub enum Command {
 #[serde(rename_all = "snake_case")]
 pub enum Done {
     Written { old: Option<Wire> },
+    Ran(crate::procedures::Answer),
     Alarms(Vec<Transition>),
     ScriptForgotten,
 }
@@ -437,7 +439,7 @@ fn command(live: &Arc<Live>, r: Request, done: &mpsc::Sender<FromServer>) {
     tokio::spawn(async move {
         let result = match r.what {
             // Never from two sides: until its next deployment this node runs them itself.
-            Command::Write { by, .. }
+            Command::Write { by, .. } | Command::Procedure(crate::procedures::Call { by, .. })
                 if by.starts_with("script:")
                     && live.scripts.read().is_ok_and(|s| !s.is_empty()) =>
             {
@@ -459,6 +461,10 @@ fn command(live: &Arc<Live>, r: Request, done: &mpsc::Sender<FromServer>) {
                     error: e.to_string(),
                 }),
             },
+            Command::Procedure(mut call) => {
+                let r = crate::procedures::run(&live, &mut call).await;
+                r.map(Done::Ran).map_err(Refusal::from)
+            }
             Command::Resend => return,
             Command::Alarms(c) => {
                 if live.role.read().is_ok_and(|r| *r == "standby") {

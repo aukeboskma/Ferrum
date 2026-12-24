@@ -59,6 +59,7 @@ fn find(answer: &Json, path: &[Step]) -> Result<Json, String> {
                 .find(|e| e.get(name).is_some_and(|v| same(v, value)))
                 .ok_or_else(|| format!("nothing with {name}={value}"))?,
             Step::Count => return Ok(list()?.len().into()),
+            Step::Last(_) => return Err("this request does not run on command".into()),
         };
     }
     Ok(at.clone())

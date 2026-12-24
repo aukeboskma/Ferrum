@@ -648,6 +648,8 @@ alleen bij de start (zie *First scan* hieronder).
   Een script dat crasht of vastloopt kan de runtime dus niet meenemen. Overschrijdt een
   run zijn `timeout_ms` (standaard 1000), dan wordt het proces herstart en dat script
   uitgezet tot de volgende deploy. De andere scripts lopen door.
+- `run("ERP.melding", batch=me.BatchId)` voert een procedure in een database uit, zie
+  [stored-procedures.md](stored-procedures.md).
 - Schrijven gaat via dezelfde weg als het bedienscherm. Mislukte writes, scriptfouten
   en herstarts komen in de audit trail (categorie `script`). Op de pagina *Systeem* staat
   elke scriptfout met de tekst van de foute regel, wat de run startte en de templateversie;

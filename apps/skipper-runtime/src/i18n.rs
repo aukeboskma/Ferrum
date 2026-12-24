@@ -437,6 +437,15 @@ mod tests {
             ),
             ("screenshots.html", include_str!("../web/screenshots.html")),
             ("script-memory.js", include_str!("../web/script-memory.js")),
+            ("procedures.js", include_str!("../web/procedures.js")),
+            (
+                "eng-procedures.js",
+                include_str!("../web/eng-procedures.js"),
+            ),
+            (
+                "hmi-edit-procedure.js",
+                include_str!("../web/hmi-edit-procedure.js"),
+            ),
             ("session.js", include_str!("../web/session.js")),
             ("simulation.html", include_str!("../web/simulation.html")),
             ("station.html", include_str!("../web/station.html")),

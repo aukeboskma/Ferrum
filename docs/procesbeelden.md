@@ -185,6 +185,8 @@ popup('Pomp detail', 'P101')
   één regel: `als Hand dan bericht('hand') einde`.
 - `open('Beeld')`, `popup('Beeld', 'Object')`, `faceplate('Object')`, `terug()`, `start()`,
   `bericht(…)` (onderaan het scherm) en `stop()`.
+- `uitvoeren('ERP.melding', batch: BatchId)` voert een procedure in een database uit, zie
+  [stored-procedures.md](stored-procedures.md). `var nr = uitvoeren(…)` bewaart het antwoord.
 - Waarden zijn formules (zie hierboven). Bij een klik zijn namen attributen van het object
   van het element; bij openen en sluiten gebruik je volledige tags.
 
