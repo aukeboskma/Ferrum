@@ -322,7 +322,8 @@ per pen wijzigen.
 - **Gebeurtenissen vastleggen** (bij *Bewaren als tag*) bewaart elke periode waarin een
   voorwaarde waar is, zoals `PA100100.Power < 1` voor stilstand. Op *Gebeurtenissen*
   (`/events`) kiest een operator de reden en zie je de tijd per reden; een engineer beheert
-  daar de lijsten met redenen. In de trend staat er een balk per gebeurtenis. Zie
+  daar de lijsten met redenen. In de trend staat er een balk per gebeurtenis. Op *E-mail*
+  (`/mail`) kies je wie een mail krijgt als het te lang duurt. Zie
   [events.md](events.md) (Engels).
 - **Trendbibliotheek** (*Trends…* en *Opslaan*): trends staan in de configuratiedatabase
   (`trend_set`) in mappen, dus op elke werkplek te vinden. Een operator of engineer kan
