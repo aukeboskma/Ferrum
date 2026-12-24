@@ -203,6 +203,9 @@ scherm de knop *Uitloggen*. De runtime onthoudt het inloggen met een sessiecooki
 (`HttpOnly`, `SameSite=Strict`, met HTTPS ook `Secure`); uitloggen beëindigt de sessie op
 de server, dus een gekopieerde cookie is daarna niets meer waard.
 
+De achtergrond van het inlogscherm beweegt langzaam. Staan de animatie-effecten van
+Windows uit (*Instellingen > Toegankelijkheid > Visuele effecten*), dan staat hij stil.
+
 ```toml
 [api]
 session_idle_minutes = 720   # sessie vervalt na 12 uur niet gebruiken (standaard)
