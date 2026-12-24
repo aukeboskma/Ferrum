@@ -276,6 +276,31 @@
       "too_many": "Niet gedaan: te veel bewaarde waarden in de periode van de formule"
     }
   },
+  "checkout": {
+    "by": "Uitgecheckt door {user}, {since}",
+    "by_me": "Door jou uitgecheckt, {since}",
+    "closed": "{name} is ingecheckt.",
+    "first": "Alleen-lezen. Check het object eerst uit om het te wijzigen.",
+    "in": "Inchecken",
+    "in_tip": "Opslaan en teruggeven, zodat een ander het kan wijzigen",
+    "lost": "{user} heeft dit object overgenomen. Je wijzigingen kunnen niet meer worden opgeslagen.",
+    "lost_free": "Dit object is niet meer door jou uitgecheckt. Je wijzigingen kunnen niet meer worden opgeslagen.",
+    "out": "Uitchecken",
+    "out_tip": "Alleen jij kunt het dan wijzigen, tot je het weer incheckt",
+    "override": "Uitchecken overnemen",
+    "override_confirm": "{name} is uitgecheckt door {user}. Overnemen? Wat {user} nog niet heeft opgeslagen, gaat verloren.",
+    "override_text": "Een ander heeft dit uitgecheckt. Na het overnemen kun alleen jij het wijzigen. Wat de ander nog niet heeft opgeslagen, gaat verloren.",
+    "override_tip": "Als de ander het niet meer kan inchecken",
+    "read_only": "Alleen-lezen",
+    "save_first": "Sla {name} eerst op, of maak het uitchecken ongedaan.",
+    "undo": "Uitchecken ongedaan maken",
+    "undo_confirm": "Uitchecken van {name} ongedaan maken?",
+    "undo_saved": "Je hebt sinds het uitchecken al iets opgeslagen. Dat wordt teruggedraaid: de versie van voor het uitchecken komt terug als nieuwe versie.",
+    "undo_text": "Het object wordt weer zoals het was toen je het uitcheckte.",
+    "undo_tip": "Terug naar hoe het was bij het uitchecken",
+    "undo_unsaved": "Wat je nog niet hebt opgeslagen, gaat verloren.",
+    "undone": "Uitchecken ongedaan gemaakt"
+  },
   "closed": {
     "title": "Deze server toont geen schermen",
     "down": "Deze server leest PLC's. Bedienen en ontwikkelen doe je op een schermserver, maar er antwoordt er nu geen. Deze pagina blijft het proberen.",
@@ -741,6 +766,8 @@
     "access_sim": "Sim",
     "add": "Toevoegen",
     "add_attr": "+ Attribuut",
+    "add_internal": "+ Eigen tag",
+    "add_internal_tip": "Een tag die Skipper zelf bijhoudt, zonder PLC. Het adres is := en de eerste waarde, bijvoorbeeld := 5.",
     "add_group": "+ Groep",
     "add_script": "+ Script",
     "alarm": {
@@ -987,6 +1014,8 @@
     "import_tip": "Veel objecten tegelijk: Skipper-bestand (JSON/CSV) of AVEVA Galaxy dump",
     "import_title": "Objecten importeren",
     "inherited_attrs": "Geërfde attributen",
+    "internal": "eigen tag",
+    "internal_tip": "Of := en een eerste waarde voor een tag die Skipper zelf bijhoudt, bijvoorbeeld := 5.",
     "io_off_tip": "Adres alleen voor dit object, of @ en de naam van een tag uit de IO-lijst. Typ - om dit attribuut hier los te koppelen.",
     "last_deploys": "Laatste deploys",
     "level": {
@@ -1083,8 +1112,33 @@
     },
     "saved_v": "opgeslagen v{version}",
     "scan_groups": "Scangroepen",
+    "script_at_tip": "Een of meer tijden op de klok van de fabriek, bijvoorbeeld 06:00, 14:00, 22:00",
+    "script_help": {
+      "title": "Wat kan een script?",
+      "insert": "Zet bij de cursor in het script",
+      "me": "Waarde van een attribuut van dit object. Met me.SP = 10 schrijf je.",
+      "tag": "Waarde van elke tag.",
+      "write": "Schrijf naar elke tag.",
+      "is_good": "Is de waarde goed? Kan ook voor meer namen tegelijk.",
+      "quality": "Kwaliteit: good, uncertain, initial, not_connected, comm_failure, device_failure, config_error of out_of_service.",
+      "history": "Gelogde waarden, elk met .time, .value en .good. Ook met days, minutes, start en end.",
+      "stats": "Ook .minimum, .maximum, .first, .last, .increase, .starts en .on_seconds.",
+      "state": "Geheugen van dit script; blijft na een herstart.",
+      "first_scan": "True de eerste keer na een start of een deploy.",
+      "log": "Regel in de log.",
+      "warn": "Waarschuwing in de log; error() is een fout.",
+      "run": "Voer een opgeslagen procedure uit van een ingestelde database.",
+      "shared": "Gebruik functies uit een script met gedeelde functies."
+    },
     "script_name": "naam",
+    "script_on": {
+      "tag": "bij wijziging van een ander object",
+      "time": "op een tijdstip",
+      "shared": "gedeelde functies"
+    },
     "script_ph": "# me.PV lezen, me.SP = 10 schrijven, tag('X.Y'), write('X.Y', v), state, first_scan, log(...)",
+    "script_shared_tip": "Draait niet vanzelf. Gebruik het in andere scripts met",
+    "script_tag_tip": "Object en attribuut, bijvoorbeeld TA100100.PV. {name} is een parameter van de template.",
     "scripts": "Scripts (Python)",
     "search": "Zoeken…",
     "status": {
@@ -2272,6 +2326,7 @@
     },
     "err": {
       "changed": "Er is intussen iets opgeslagen of gedeployd. Bekijk de lijst opnieuw.",
+      "checked_out": "Uitgecheckt door een ander: {names}. Er is niets gewijzigd.",
       "deleted_in_use": "Een gewijzigde template moet mee, maar deze draaiende objecten zijn verwijderd en zouden mee veranderen: {names}. Undeploy die eerst.",
       "device_in_use": "{device} kan niet stoppen: draaiende objecten gebruiken hem nog: {names}. Undeploy die eerst.",
       "folder_exists": "Er is al een map met deze naam.",
@@ -2280,6 +2335,7 @@
       "folder_name": "Geef een naam zonder / en zonder spaties eromheen.",
       "items": "Te veel tegelijk.",
       "no_config_db": "Deze Skipper heeft geen configuratiedatabase ([config_db]).",
+      "not_checked_out": "Niet door jou uitgecheckt: {names}. Check het eerst uit.",
       "unknown": "Bestaat niet meer of draait niet: {names}. Kies Verversen."
     },
     "export": "Exporteren",
@@ -3459,6 +3515,9 @@
     "take": "Screenshot van dit scherm (F8 of Print Screen)",
     "untitled": "Scherm",
     "view": "Bekijken"
+  },
+  "script_editor": {
+    "unknown": "Geen attribuut van deze template: {names}"
   },
   "script_memory": {
     "show": "Geheugen",

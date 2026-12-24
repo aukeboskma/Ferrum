@@ -22,21 +22,9 @@ def _plain(name, v):
     return v
 
 
-def run(procedure, object=None, wait=True, **values):
-    """Run a procedure that an engineer made under a database, for example
-
-        rows = run("ERP.report_batch", batch=me.BatchId, state="done")
-
-    Gives the rows of the answer as dicts. `object` is what {me} is in its text: the own
-    object, unless another name is given. With wait=False the script goes on at once,
-    without an answer. Raises ProcedureError when it fails."""
-    _send({
-        "op": "run", "script": _current, "procedure": procedure, "wait": bool(wait),
-        "object": str(object or _current.split(".")[0]),
-        "values": {k: _plain(k, v) for k, v in values.items()},
-    })
-    if not wait:
-        return None
+def _ask(msg, error):
+    """Ask the runtime something, and wait for the answer."""
+    _send({**msg, "script": _current})
     # Waiting is not hanging: the runtime stops the clock of the script as well.
     faulthandler.cancel_dump_traceback_later()
     while True:
@@ -45,12 +33,32 @@ def run(procedure, object=None, wait=True, **values):
             raise SystemExit
         msg = json.loads(line)
         if msg["op"] == "values":
-            _values.update(msg["v"])
+            _take(msg)
         elif msg["op"] == "forget":
             _forget(msg["id"])
         elif msg["op"] == "answer":
             break
     faulthandler.dump_traceback_later(max(msg["left_ms"] * 0.8, 1) / 1000, exit=False)
     if "error" in msg:
-        raise ProcedureError(msg["error"])
+        raise error(msg["error"])
+    return msg
+
+
+def run(procedure, object=None, wait=True, **values):
+    """Run a procedure that an engineer made under a database, for example
+
+        rows = run("ERP.report_batch", batch=me.BatchId, state="done")
+
+    Gives the rows of the answer as dicts. `object` is what {me} is in its text: the own
+    object, unless another name is given. With wait=False the script goes on at once,
+    without an answer. Raises ProcedureError when it fails."""
+    msg = {
+        "op": "run", "procedure": procedure, "wait": bool(wait),
+        "object": str(object or _current.split(".")[0]),
+        "values": {k: _plain(k, v) for k, v in values.items()},
+    }
+    if not wait:
+        _send({**msg, "script": _current})
+        return None
+    msg = _ask(msg, ProcedureError)
     return [dict(zip(msg["columns"], row)) for row in msg["rows"]]

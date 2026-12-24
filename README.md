@@ -83,7 +83,9 @@ modules instead of loose tag lists.
   and "what runs where" tracking. See [docs/versioning.md](docs/versioning.md).
 - **Bulk creation** of objects from CSV, JSON or numbered series.
 - **Browser-based engineering screen** for objects, templates, PLCs and deployments.
-- **Python scripts** on templates (interval or on change), run in a supervised script host.
+- **Python scripts** on templates (interval, on change of any tag, at a time), run in a supervised
+  script host. They read the history and the quality of values, share functions and keep tags
+  without a PLC; the editor colours the code ([docs](docs/scripts.md)).
   They keep their memory at a switch-over, and can run on a server pair of their own with the
   values of all PLCs ([docs](docs/scriptserver.md)).
 - **Imports:** DEXPI 2.0 P&IDs (equipment, instruments and valves as proposed objects),
@@ -120,7 +122,7 @@ modules instead of loose tag lists.
 - **Packages for visuals:** change several displays, test them with live values while operators keep the old ones, have them approved and publish them all at once, with a message to the operators and a way back ([docs](docs/packages.md)).
 - **Screenshots:** a camera button on every screen saves what is on it, ready to mail, copy or download, and a page shows them all ([docs](docs/screenshots.md)).
 - **Workstations with several monitors:** a small Windows client shows the web screens full screen on every monitor, at any resolution. It finds the servers on its network by itself. An engineer sets up in the browser what each monitor shows and where a chosen display opens ([docs](docs/workstations.md)).
-- **Development environment** (`/ide`): templates and visuals in your own folders, objects by model, deployment and derivation, and every editor in a tab ([docs](docs/ontwikkelomgeving.md)).
+- **Development environment** (`/ide`): templates and visuals in your own folders, objects by model, deployment and derivation, every editor in a tab, and check-out so that one person at a time changes an object ([docs](docs/ontwikkelomgeving.md)).
 - **Daily parameter backup:** settings read from the PLC every day, with a table of what
   changed, from which value to which, and whether that was done through Skipper
   ([docs](docs/parameters.md)).

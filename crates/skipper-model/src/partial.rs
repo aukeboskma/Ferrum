@@ -219,6 +219,10 @@ fn deploy(running: &Model, configured: &Model, selection: &Selection) -> Result<
                 if old == new_t.get(name) || !taken.templates.insert(name.to_string()) {
                     continue;
                 }
+                templates.extend(crate::script::uses(
+                    new_t[name],
+                    configured.templates.iter(),
+                ));
                 for i in made.get(name).into_iter().flatten() {
                     match new_i.contains_key(i) {
                         true => todo.push(i.to_string()),

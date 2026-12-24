@@ -18,16 +18,24 @@ use tokio::sync::{broadcast, mpsc, watch};
 use tokio::time::{sleep_until, Instant};
 use tracing::{info, warn};
 
-use crate::api::{plain, Live};
+use crate::api::Live;
 
 pub mod api;
+mod clock;
 mod first_scan;
+mod history;
 pub mod memory;
 mod trigger;
+pub mod values;
+
+pub use values::value_text;
 
 const HOST_PY: &str = concat!(
     include_str!("scripts/memory.py"),
+    include_str!("scripts/values.py"),
     include_str!("scripts/call.py"),
+    include_str!("scripts/history.py"),
+    include_str!("scripts/shared.py"),
     include_str!("scripthost.py")
 );
 
@@ -100,7 +108,7 @@ impl ScriptHost {
         events: mpsc::Sender<ScriptEvent>,
     ) -> ScriptHost {
         let (stop, stop_rx) = watch::channel(false);
-        let ids = scripts.iter().map(|s| s.id.clone()).collect();
+        let ids = with_memory(&scripts);
         let task = tokio::spawn(supervise(python, scripts, live.clone(), events, stop_rx));
         ScriptHost {
             live,
@@ -117,6 +125,12 @@ impl ScriptHost {
     }
 }
 
+/// Shared functions have none.
+fn with_memory(scripts: &[ResolvedScript]) -> Vec<String> {
+    let own = scripts.iter().filter(|s| !s.shared);
+    own.map(|s| s.id.clone()).collect()
+}
+
 async fn supervise(
     python: String,
     scripts: Vec<ResolvedScript>,
@@ -124,7 +138,7 @@ async fn supervise(
     events: mpsc::Sender<ScriptEvent>,
     mut stop: watch::Receiver<bool>,
 ) {
-    let ids: Vec<String> = scripts.iter().map(|s| s.id.clone()).collect();
+    let ids = with_memory(&scripts);
     tokio::select! {
         () = live.script_memory.take(&ids) => {}
         _ = stop.changed() => return,
@@ -173,24 +187,6 @@ async fn send(stdin: &mut ChildStdin, msg: &Json) -> Result<(), String> {
         .write_all(line.as_bytes())
         .await
         .map_err(|e| format!("script host stdin: {e}"))
-}
-
-fn values_msg<'a>(it: impl Iterator<Item = (&'a str, Option<Json>)>) -> Json {
-    let v: serde_json::Map<String, Json> = it
-        .map(|(k, v)| (k.to_string(), v.unwrap_or(Json::Null)))
-        .collect();
-    json!({ "op": "values", "v": v })
-}
-
-fn snapshot(live: &Live) -> Json {
-    let v = live.values.read();
-    match v {
-        Ok(v) => values_msg(
-            v.iter()
-                .map(|(k, s)| (k.as_ref(), s.value.as_ref().map(plain))),
-        ),
-        Err(_) => json!({ "op": "values", "v": {} }),
-    }
 }
 
 struct Session {
@@ -317,7 +313,7 @@ async fn session_inner(
     }
     let defs: Vec<Json> = scripts
         .iter()
-        .map(|s| json!({ "id": s.id, "instance": s.instance, "code": s.code, "state": live.script_memory.get(&s.id).state }))
+        .map(|s| json!({ "id": s.id, "instance": s.instance, "code": s.code, "shared": s.shared, "state": live.script_memory.get(&s.id).state }))
         .collect();
     send(&mut stdin, &json!({ "op": "load", "scripts": defs })).await?;
     let loaded = read(Duration::from_secs(30)).await?;
@@ -344,9 +340,15 @@ async fn session_inner(
 
     // Subscribe before the snapshot so no change falls between the two.
     let mut rx = live.tx.subscribe();
-    send(&mut stdin, &snapshot(live)).await?;
+    send(&mut stdin, &values::snapshot(live)).await?;
 
-    let runnable = scripts.iter().filter(|s| !broken.contains(&s.id));
+    let runnable = scripts
+        .iter()
+        .filter(|s| !s.shared && !broken.contains(&s.id));
+    let mut clocks = clock::Clocks::new(live, runnable.clone(), clock::now());
+    let mut every_second = tokio::time::interval(Duration::from_secs(1));
+    every_second.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let history = Arc::new(history::Reader::new(live.script_memory.conn()));
     let mut first = first_scan::FirstScan::new(live, runnable.clone());
     let mut timers: Vec<(&str, Duration, Instant)> = Vec::new();
     let mut on_change: HashMap<&str, Vec<&str>> = HashMap::new();
@@ -382,7 +384,7 @@ async fn session_inner(
     let mut running: Option<(&str, Instant)> = None;
     let mut running_trigger: Option<String> = None;
     let far = || Instant::now() + Duration::from_secs(3600);
-    // Answers of procedures. The time a script waits for one does not count.
+    // Answers of procedures and the history. The time a script waits for one does not count.
     let (answered, mut answers) = mpsc::unbounded_channel::<Json>();
     let mut left = Duration::ZERO;
 
@@ -462,6 +464,14 @@ async fn session_inner(
                     }
                 }
             }
+            _ = every_second.tick(), if !clocks.is_empty() => {
+                for (id, at) in clocks.due(live, clock::now()) {
+                    if queued.insert(id) {
+                        queue.push_back(id);
+                    }
+                    triggers.insert(id, format!("time {at}"));
+                }
+            }
             Ok(id) = emptied.recv() => first.again(&id),
             _ = sleep_until(first.next().unwrap_or_else(far)) => {
                 for id in first.due() {
@@ -474,21 +484,21 @@ async fn session_inner(
             }
             batch = rx.recv() => match batch {
                 Ok(batch) => {
-                    let msg = values_msg(batch.iter().map(|u| (u.tag.as_ref(), u.sample.value.as_ref().map(plain))));
+                    let msg = values::message(batch.iter().map(|u| (u.tag.as_ref(), &u.sample)));
                     send(&mut stdin, &msg).await?;
                     for u in batch.iter().filter(|u| seen.is_new(u)) {
                         for id in on_change.get(u.tag.as_ref()).into_iter().flatten() {
                             if queued.insert(id) {
                                 queue.push_back(id);
                             }
-                            let v = u.sample.value.as_ref().map_or_else(|| "no value".to_string(), |v| value_text(&plain(v)));
+                            let v = u.sample.value.as_ref().map_or_else(|| "no value".to_string(), |v| value_text(&values::plain(v)));
                             triggers.insert(id, format!("change of {} to {v}", u.tag));
                         }
                     }
                 }
                 Err(broadcast::error::RecvError::Lagged(n)) => {
                     warn!(missed = n, "script host lagged behind tag changes; resending snapshot");
-                    send(&mut stdin, &snapshot(live)).await?;
+                    send(&mut stdin, &values::snapshot(live)).await?;
                     for id in seen.missed(live, &on_change) {
                         if queued.insert(id) {
                             queue.push_back(id);
@@ -503,7 +513,8 @@ async fn session_inner(
                 let s = |k: &str| msg[k].as_str().unwrap_or_default().to_string();
                 let ev = match msg["op"].as_str() {
                     Some("write") => ScriptEvent::Write { script: s("script"), tag: s("tag"), value: msg["value"].clone() },
-                    Some("run") => {
+                    Some(op @ ("run" | "history")) => {
+                        let past = (op == "history").then(|| history.clone());
                         let answer = (msg["wait"] != false).then(|| answered.clone());
                         if let (Some(r), Some(_)) = (&mut running, &answer) {
                             left = r.1.saturating_duration_since(Instant::now());
@@ -512,7 +523,10 @@ async fn session_inner(
                         let live = live.clone();
                         // On its own: once it is sent, it is also written down.
                         tokio::spawn(async move {
-                            let a = crate::procedures::from_script(&live, &msg).await;
+                            let a = match past {
+                                Some(h) => h.answer(&live, &msg).await,
+                                None => crate::procedures::from_script(&live, &msg).await,
+                            };
                             answer.map(|tx| tx.send(a))
                         });
                         continue;
@@ -530,6 +544,7 @@ async fn session_inner(
                     Some("ran") => {
                         let id = s("id");
                         seen.ran(live, &id, &msg, queued.contains(id.as_str()));
+                        clocks.ran(live, &id);
                         if let Some(id) = first.starter(&id) {
                             first.ended(live, id);
                         }
@@ -543,27 +558,23 @@ async fn session_inner(
     }
 }
 
-/// Text form of a JSON value as written by a script, for `Value::parse_as`.
-pub fn value_text(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => other.to_string(),
-    }
-}
-
 /// The status of scripts that are about to start.
 pub fn not_run_yet(scripts: &[ResolvedScript]) -> std::collections::BTreeMap<String, ScriptStatus> {
     let trigger = |s: &ResolvedScript| match (&s.interval_ms, &s.on_change) {
         (Some(ms), _) => format!("every {ms} ms"),
         (_, Some(t)) => format!("on change of {t}"),
         _ if s.on_start => "at the start".to_string(),
-        _ => String::new(),
+        _ => match &s.clock {
+            Some(c) => format!("at {c}"),
+            None => String::new(),
+        },
     };
     let status = |s| ScriptStatus {
         trigger: trigger(s),
         ..Default::default()
     };
-    scripts.iter().map(|s| (s.id.clone(), status(s))).collect()
+    let own = scripts.iter().filter(|s| !s.shared);
+    own.map(|s| (s.id.clone(), status(s))).collect()
 }
 
 /// Log the host starting at info level once.
@@ -572,6 +583,10 @@ pub fn announce(scripts: &[ResolvedScript]) {
         info!(scripts = scripts.len(), "starting script host");
     }
 }
+
+#[cfg(test)]
+#[path = "scripts/tests.rs"]
+mod abilities;
 
 #[cfg(test)]
 mod tests {
@@ -585,6 +600,8 @@ mod tests {
             interval_ms: Some(1000),
             on_change: None,
             on_start: false,
+            clock: None,
+            shared: false,
             version: String::new(),
             timeout_ms: 300,
         }
@@ -615,6 +632,8 @@ mod tests {
             interval_ms: interval,
             on_change: change.map(str::to_string),
             on_start: false,
+            clock: None,
+            shared: false,
             version: String::new(),
             timeout_ms: 300,
         }

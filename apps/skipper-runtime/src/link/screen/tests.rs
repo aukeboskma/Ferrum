@@ -31,6 +31,7 @@ fn tag(name: &str, device: &str) -> TagInfo {
         address: "DB1.DBD0".into(),
         data_type: DataType::Real,
         writable: true,
+        internal: false,
         sim_only: false,
         operate: None,
         historize: false,

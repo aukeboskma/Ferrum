@@ -239,6 +239,7 @@ fn plc_values(st: &St, values: &[(&str, &str, Value)]) {
             _ => DataType::Int,
         },
         writable: true,
+        internal: false,
         sim_only: true,
         operate: None,
         historize: false,

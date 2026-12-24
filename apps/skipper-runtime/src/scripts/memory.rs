@@ -115,6 +115,11 @@ impl Store {
         }
     }
 
+    /// The history database, when there is one.
+    pub fn conn(&self) -> Option<String> {
+        self.conn.get().cloned()
+    }
+
     /// Take over the memory of these scripts; they run here from now on.
     pub async fn take(&self, ids: &[String]) {
         if ids.is_empty() {

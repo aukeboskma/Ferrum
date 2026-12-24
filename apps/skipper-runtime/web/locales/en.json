@@ -279,6 +279,31 @@
       "too_many": "Not done: too many stored values in the period of the formula"
     }
   },
+  "checkout": {
+    "by": "Checked out by {user}, {since}",
+    "by_me": "Checked out by you, {since}",
+    "closed": "{name} is checked in.",
+    "first": "Read-only. Check out the object first to change it.",
+    "in": "Check in",
+    "in_tip": "Save and give it back, so that somebody else can change it",
+    "lost": "{user} has taken over this object. Your changes can no longer be saved.",
+    "lost_free": "You no longer have this object checked out. Your changes can no longer be saved.",
+    "out": "Check out",
+    "out_tip": "Only you can change it then, until you check it in",
+    "override": "Take over check-out",
+    "override_confirm": "{name} is checked out by {user}. Take it over? What {user} has not saved yet is lost.",
+    "override_text": "Somebody else has checked this out. After taking it over, only you can change it. What the other has not saved yet is lost.",
+    "override_tip": "For when the other can no longer check it in",
+    "read_only": "Read-only",
+    "save_first": "Save {name} first, or undo the check-out.",
+    "undo": "Undo check-out",
+    "undo_confirm": "Undo the check-out of {name}?",
+    "undo_saved": "You have saved something since the check-out. That is reversed: the version from before the check-out comes back as a new version.",
+    "undo_text": "The object becomes what it was when you checked it out.",
+    "undo_tip": "Back to how it was at the check-out",
+    "undo_unsaved": "What you have not saved yet is lost.",
+    "undone": "Check-out undone"
+  },
   "closed": {
     "title": "This server shows no screens",
     "down": "This server reads PLCs. Operating and engineering is done on a screen server, but none answers now. This page keeps trying.",
@@ -744,6 +769,8 @@
     "access_sim": "Sim",
     "add": "Add",
     "add_attr": "+ Attribute",
+    "add_internal": "+ Internal tag",
+    "add_internal_tip": "A tag that Skipper keeps itself, without a PLC. The address is := and the first value, for example := 5.",
     "add_group": "+ Group",
     "add_script": "+ Script",
     "alarm": {
@@ -990,6 +1017,8 @@
     "import_tip": "Many objects at once: Skipper file (JSON/CSV) or AVEVA Galaxy dump",
     "import_title": "Import objects",
     "inherited_attrs": "Inherited attributes",
+    "internal": "internal",
+    "internal_tip": "Or := and a first value for a tag that Skipper keeps itself, for example := 5.",
     "io_off_tip": "Address for this object only, or @ and the name of a tag in the I/O list. Type - to disconnect this attribute here.",
     "last_deploys": "Recent deploys",
     "level": {
@@ -1086,8 +1115,33 @@
     },
     "saved_v": "saved v{version}",
     "scan_groups": "Scan groups",
+    "script_at_tip": "One or more times on the clock of the plant, for example 06:00, 14:00, 22:00",
+    "script_help": {
+      "title": "What can a script do?",
+      "insert": "Put in the script at the cursor",
+      "me": "Value of an attribute of this object. me.SP = 10 writes it.",
+      "tag": "Value of any tag.",
+      "write": "Write any tag.",
+      "is_good": "Is the value good? Also for several at once.",
+      "quality": "Quality: good, uncertain, initial, not_connected, comm_failure, device_failure, config_error or out_of_service.",
+      "history": "Logged values, each with .time, .value and .good. Also days, minutes, start and end.",
+      "stats": "Also .minimum, .maximum, .first, .last, .increase, .starts and .on_seconds.",
+      "state": "Memory of this script; stays after a restart.",
+      "first_scan": "True the first time after a start or a deploy.",
+      "log": "Line in the log.",
+      "warn": "Warning in the log; error() is an error.",
+      "run": "Run a stored procedure of a configured database.",
+      "shared": "Use functions of a script with shared functions."
+    },
     "script_name": "name",
+    "script_on": {
+      "tag": "on change of another object",
+      "time": "at a time",
+      "shared": "shared functions"
+    },
     "script_ph": "# read me.PV, write me.SP = 10, tag('X.Y'), write('X.Y', v), state, first_scan, log(...)",
+    "script_shared_tip": "Does not run by itself. Use it in other scripts with",
+    "script_tag_tip": "Object and attribute, for example TA100100.PV. {name} is a parameter of the template.",
     "scripts": "Scripts (Python)",
     "search": "Search…",
     "status": {
@@ -2275,6 +2329,7 @@
     },
     "err": {
       "changed": "Something was saved or deployed in the meantime. Look at the list again.",
+      "checked_out": "Checked out by somebody else: {names}. Nothing has changed.",
       "deleted_in_use": "A changed template has to go along, but these running objects were deleted and would change with it: {names}. Undeploy those first.",
       "device_in_use": "{device} cannot stop: running objects still use it: {names}. Undeploy those first.",
       "folder_exists": "There already is a folder with this name.",
@@ -2283,6 +2338,7 @@
       "folder_name": "Give a name without / and without spaces around it.",
       "items": "Too many items at once.",
       "no_config_db": "This Skipper has no configuration database ([config_db]).",
+      "not_checked_out": "Not checked out by you: {names}. Check it out first.",
       "unknown": "No longer there, or not running: {names}. Choose Refresh."
     },
     "export": "Export",
@@ -3462,6 +3518,9 @@
     "take": "Screenshot of this screen (F8 or Print Screen)",
     "untitled": "Screen",
     "view": "View"
+  },
+  "script_editor": {
+    "unknown": "Not an attribute of this template: {names}"
   },
   "script_memory": {
     "show": "Memory",

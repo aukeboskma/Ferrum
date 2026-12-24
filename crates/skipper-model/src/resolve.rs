@@ -72,6 +72,10 @@ pub struct ResolvedScript {
     pub on_change: Option<String>,
     /// Runs in the first scan only.
     pub on_start: bool,
+    /// Runs at these times.
+    pub clock: Option<crate::script::Clock>,
+    /// Never runs: functions for other scripts. It belongs to no instance.
+    pub shared: bool,
     /// Versions of the object and its templates: another one gives a first scan.
     pub version: String,
     pub timeout_ms: u64,
@@ -90,6 +94,9 @@ pub struct ResolvedTag {
     /// Formula with full tag names, for a calculated tag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calc: Option<crate::calc::Calc>,
+    /// Kept by Skipper itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub internal: Option<crate::internal::Internal>,
     /// Name in the I/O list when the attribute is linked to it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub io_tag: Option<String>,
@@ -278,6 +285,7 @@ impl<'a> Resolver<'a> {
         let version = self.versions(inst)?;
         self.effective_scripts(&inst.template)?
             .into_iter()
+            .filter(|s| s.trigger != Trigger::Shared)
             .map(|s| {
                 let err = |msg: String| ModelError::Script {
                     template: inst.template.clone(),
@@ -287,6 +295,7 @@ impl<'a> Resolver<'a> {
                 if !valid_name(&s.name) {
                     return Err(ModelError::Name(s.name.clone()));
                 }
+                let mut clock = None;
                 let (interval_ms, on_change) = match &s.trigger {
                     Trigger::Interval { ms } if *ms < 100 => {
                         return Err(err(format!(
@@ -294,14 +303,14 @@ impl<'a> Resolver<'a> {
                         )))
                     }
                     Trigger::Interval { ms } => (Some(*ms), None),
-                    Trigger::Start => (None, None),
+                    Trigger::Start | Trigger::Shared => (None, None),
+                    Trigger::Time { at, days } => {
+                        clock = Some(crate::script::Clock::new(at, days).map_err(err)?);
+                        (None, None)
+                    }
                     Trigger::Change { attribute } => {
-                        if !attrs.iter().any(|a| &a.name == attribute) {
-                            return Err(err(format!(
-                                "trigger attribute `{attribute}` does not exist"
-                            )));
-                        }
-                        (None, Some(format!("{}.{attribute}", inst.name)))
+                        let tag = crate::script::trigger_tag(self, inst, &attrs, attribute);
+                        (None, Some(tag.map_err(err)?))
                     }
                 };
                 Ok(ResolvedScript {
@@ -311,6 +320,8 @@ impl<'a> Resolver<'a> {
                     interval_ms,
                     on_change,
                     on_start: s.trigger == Trigger::Start,
+                    clock,
+                    shared: false,
                     version: version.clone(),
                     timeout_ms: s.timeout_ms.clamp(10, 60_000),
                 })
@@ -364,12 +375,17 @@ impl<'a> Resolver<'a> {
             .map(Some)
     }
 
-    /// All scripts of all instances, sorted by id.
+    pub(crate) fn instance(&self, name: &str) -> Option<&'a Instance> {
+        self.instances.get(name).copied()
+    }
+
+    /// All scripts of all instances and the shared functions, sorted by id.
     pub fn all_scripts(&self) -> Result<Vec<ResolvedScript>, ModelError> {
         let mut out = Vec::new();
         for inst in self.instances.values() {
             out.extend(self.scripts(inst)?);
         }
+        out.extend(crate::script::modules(self.templates.values().copied()));
         out.sort_by(|a, b| a.id.cmp(&b.id));
         Ok(out)
     }
@@ -396,6 +412,7 @@ impl<'a> Resolver<'a> {
                 }
             }
         }
+        errors.extend(crate::script::check(self.templates.values().copied()));
         for t in self.templates.values() {
             for a in t.attributes.iter().filter(|a| a.calc.is_some()) {
                 let (_, params) = self.effective(&t.name).map_err(|e| vec![e])?;
@@ -528,7 +545,12 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
     let names: HashSet<String> = attrs.iter().map(|a| a.name.clone()).collect();
     for a in attrs {
         let ov = inst.overrides.get(&a.name);
-        let io = ov.and_then(|o| o.io.clone()).or(a.io.clone());
+        let internal = crate::internal::Internal::of(&a, ov);
+        // An object can make internal what has an address or a formula in the template.
+        let replaced = ov.is_some_and(|o| o.internal.is_some());
+        let io = ov
+            .and_then(|o| o.io.clone())
+            .or(a.io.clone().filter(|_| !replaced));
         let io_err = |msg: String| ModelError::Io {
             instance: inst.name.clone(),
             attribute: a.name.clone(),
@@ -564,13 +586,20 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             }
             _ => None,
         };
-        let calc = match ov.and_then(|o| o.calc.as_ref()).or(a.calc.as_ref()) {
+        let calc = match ov
+            .and_then(|o| o.calc.as_ref())
+            .or(a.calc.as_ref().filter(|_| !replaced))
+        {
             Some(c) => Some(
                 c.resolve(&a, address.is_some(), inst, |n| names.contains(n))
                     .map_err(io_err)?,
             ),
             None => None,
         };
+        if let Some(i) = &internal {
+            i.check(&a, address.is_some() || calc.is_some())
+                .map_err(io_err)?;
+        }
         let check_deadband = |d: Option<f64>, what: &str| match d {
             Some(d) if d < 0.0 || !d.is_finite() => Err(ModelError::Io {
                 instance: inst.name.clone(),
@@ -601,6 +630,7 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             attribute: a.name.clone(),
             data_type: a.data_type,
             device: match (&calc, link) {
+                _ if internal.is_some() => Some(crate::internal::DEVICE.to_string()),
                 (Some(_), _) => Some(crate::calc::DEVICE.to_string()),
                 (None, Some(l)) => Some(l.device.clone()),
                 (None, None) => inst.device.clone(),
@@ -610,6 +640,7 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
             // A calculated value is there to be kept.
             historize: calc.is_some() || ov.and_then(|o| o.historize).unwrap_or(a.historize),
             calc,
+            internal,
             log_deadband: deadband,
             publish: ov.and_then(|o| o.publish).unwrap_or(a.publish),
             publish_deadband,
