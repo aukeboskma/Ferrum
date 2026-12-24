@@ -36,7 +36,7 @@
 #tobj-dlg .node .n { margin-left:auto; color:var(--muted); font-size:11px; }
 #tobj-dlg .chips { display:flex; flex-wrap:wrap; gap:4px; }
 #tobj-dlg .chip { font-size:12px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); background:var(--panel); cursor:pointer; }
-#tobj-dlg .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+#tobj-dlg .chip.on { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }
 #tobj-dlg table { width:100%; border-collapse:collapse; }
 #tobj-dlg td, #tobj-dlg th { padding:2px 6px; border-bottom:1px solid var(--line); white-space:nowrap; text-align:left; font-size:13px; }
 #tobj-dlg th { position:sticky; top:0; background:var(--panel); color:var(--muted); font-weight:500; font-size:12px; }
