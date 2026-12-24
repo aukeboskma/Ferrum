@@ -36,7 +36,7 @@
   .mon.off { opacity:.5; }
   .mon > span { background:var(--panel); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; overflow:hidden; text-align:center; min-width:0; min-height:0; padding:2px; }
   .mon .nr { position:absolute; left:3px; top:3px; background:#55606b; color:#fff; border-radius:4px; padding:0 6px; font-weight:600; font-size:12px; min-height:0; display:block; }
-  .mon.on .nr { background:var(--accent); }
+  .mon.on .nr { background:var(--accent-fill, var(--accent)); }
   .mon small { color:var(--muted); }
   .one { grid-template:1fr / 1fr; } .columns { grid-template:1fr / 1fr 1fr; } .rows { grid-template:1fr 1fr / 1fr; }
   .grid { grid-template:1fr 1fr / 1fr 1fr; } .large { grid-template:1fr 1fr / 2fr 1fr; } .large > .p1 { grid-row:1 / 3; }
