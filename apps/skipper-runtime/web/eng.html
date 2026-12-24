@@ -348,7 +348,7 @@ function templateForm(t) {
       <td><input data-f="name" value="${esc(a.name)}" style="min-width:110px"></td>
       <td><select data-f="type">${TYPES.map(([v, l]) => opt(v, tv, l)).join('')}</select>
           <input data-f="strlen" class="num" type="number" min="1" max="254" value="${isStr ? a.data_type.STRING : 20}" ${isStr ? '' : 'hidden'} title="${esc(T('eng.strlen'))}"></td>
-      <td><input data-f="io" value="${esc(a.io || '')}" placeholder="${esc(T('eng.eg_address'))}" style="min-width:170px"></td>
+      <td style="white-space:nowrap"><input data-f="io" value="${esc(sourceText(a))}" placeholder="${esc(T('eng.eg_address'))}" title="${esc(T('eng.calc_tip'))}" style="min-width:${a.calc ? 300 : 170}px">${everyInput(a.calc)}</td>
       <td><select data-f="access">${opt('read', a.access, T('eng.read'))}${opt('read_write', a.access, T('eng.read_write'))}${opt('simulation', a.access, T('eng.read_write_sim'))}</select>${operateButton(a, i)}</td>
       <td><input data-f="unit" value="${esc(a.unit || '')}" class="num"></td>
       <td style="text-align:center"><input data-f="historize" type="checkbox" ${a.historize ? 'checked' : ''}></td>
@@ -406,8 +406,8 @@ function instanceForm(i) {
   const yn = b => T(b ? 'common.yes' : 'common.no');
   const ovRow = a => { const o = ov[a.name] || {}; const h = o.historize === true ? 'yes' : o.historize === false ? 'no' : '';
     const pu = o.publish === true ? 'yes' : o.publish === false ? 'no' : '';
-    return `<tr data-a="${esc(a.name)}"><td>${esc(a.name)}</td><td class="muted">${esc(a.io || '–')}</td>
-      <td><input data-f="io" value="${esc(o.io === '' ? '-' : (o.io || ''))}" placeholder="${esc(T(a.io ? 'eng.as_template' : 'eng.not_connected'))}" title="${esc(T('eng.io_off_tip'))}"></td>
+    return `<tr data-a="${esc(a.name)}"><td>${esc(a.name)}</td><td class="muted">${esc(sourceText(a) || '–')}</td>
+      <td style="white-space:nowrap"><input data-f="io" value="${esc(o.io === '' ? '-' : sourceText(o))}" placeholder="${esc(T(a.io || a.calc ? 'eng.as_template' : 'eng.not_connected'))}" title="${esc(T('eng.io_off_tip') + ' ' + T('eng.calc_tip'))}"${o.calc ? ' style="min-width:260px"' : ''}>${everyInput(o.calc)}</td>
       <td><select data-f="historize">${opt('', h, T('eng.template_default', { value: yn(a.historize) }))}${opt('yes', h, yn(true))}${opt('no', h, yn(false))}</select></td>
       <td><input data-f="log_deadband" type="number" step="any" min="0" class="num" value="${o.log_deadband ?? ''}" placeholder="${a.log_deadband ?? ''}"></td>
       <td><select data-f="publish">${opt('', pu, T('eng.template_default', { value: yn(a.publish) }))}${opt('yes', pu, yn(true))}${opt('no', pu, yn(false))}</select></td>
@@ -462,6 +462,8 @@ function readForm(kind) {
       const a = { ...old, name: g('name').value.trim(), data_type: type === 'STRING' ? { STRING: +g('strlen').value || 20 } : type,
         io: g('io').value.trim() || null, access: g('access').value, unit: g('unit').value.trim() || null, historize: g('historize').checked,
         scan_group: g('scan_group').value.trim() || null, description: g('description').value, alarms: old.alarms || [] };
+      a.calc = readCalc(a.io || '', g('every_s').value);
+      if (a.calc) { a.io = null; a.access = 'read'; a.historize = true; } else delete a.calc;
       const db = g('log_deadband').value; if (db === '') delete a.log_deadband; else a.log_deadband = +db;
       if (g('publish').checked) a.publish = true; else delete a.publish;
       const pdb = g('publish_deadband').value; if (pdb === '') delete a.publish_deadband; else a.publish_deadband = +pdb;
@@ -489,7 +491,8 @@ function readForm(kind) {
       // Not edited in this table: keep them.
       if (b.alarms) o.alarms = b.alarms;
       if (b.description_i18n && Object.keys(b.description_i18n).length) o.description_i18n = b.description_i18n;
-      if (g('io') === '-') o.io = ''; else if (g('io')) o.io = g('io');
+      const calc = readCalc(g('io'), g('every_s'));
+      if (calc) o.calc = calc; else if (g('io') === '-') o.io = ''; else if (g('io')) o.io = g('io');
       if (g('historize')) o.historize = g('historize') === 'yes';
       if (g('log_deadband') !== '') o.log_deadband = +g('log_deadband');
       if (g('publish')) o.publish = g('publish') === 'yes';
@@ -532,10 +535,12 @@ function wireEditor(kind) {
     document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { readForm(kind); S.draft.attributes.splice(+b.dataset.rm, 1); renderEditor(); });
     document.querySelectorAll('[data-rms]').forEach(b => b.onclick = () => { readForm(kind); S.draft.scripts.splice(+b.dataset.rms, 1); renderEditor(); });
     document.querySelectorAll('[data-alarms]').forEach(b => b.onclick = () => { readForm(kind); editAlarms(+b.dataset.alarms); });
+    wireFormulas('#attrs');
     document.querySelectorAll('#attrs [data-f=type]').forEach(s => s.onchange = () => { s.parentElement.querySelector('[data-f=strlen]').hidden = s.value !== 'STRING'; });
     document.querySelectorAll('#scripts [data-f=on]').forEach(s => s.onchange = () => { const r = s.parentElement; r.querySelector('[data-f=ms]').hidden = s.value === 'change'; r.querySelector('[data-f=attribute]').hidden = s.value !== 'change'; });
   }
   if (kind === 'instances') {
+    wireFormulas('#ovs');
     $('#f-template').onchange = rerender;
     const tio = Object.fromEntries(effAttrs(S.draft.template).map(a => [a.name, a.io]));
     document.querySelectorAll('#ovs tr[data-a]').forEach(tr => SkipperIo.attach(tr.querySelector('[data-f=io]'), { name: S.draft.name, params: S.draft.parameters, inherited: tio[tr.dataset.a] }));
@@ -632,12 +637,20 @@ async function loadHistory(kind, name) {
     el.innerHTML = h.length ? `<table><thead><tr><th>${T('eng.col.version')}</th><th>${T('eng.col.when')}</th><th>${T('eng.col.by')}</th><th>${T('eng.col.what')}</th><th>${T('eng.col.comment')}</th></tr></thead><tbody>${h.map(v => `<tr><td>${esc(v.version)}${v.deleted ? ` <span class="pill del">${T('eng.status.del')}</span>` : ''}</td><td>${I18n.dateTime(v.created_at)}</td><td>${esc(v.created_by)}</td><td style="white-space:normal">${esc((v.details || []).join('; '))}</td><td style="white-space:normal">${esc(v.comment || '')}</td></tr>`).join('')}</tbody></table>` : `<span class="muted">${T('eng.not_saved_yet')}</span>`;
   } catch (e) { el.textContent = e.message; }
 }
+// The address field also takes a formula, as in a spreadsheet: `= Energy / Volume`.
+const sourceText = a => a?.calc ? '= ' + a.calc.formula : (a?.io || '');
+const everyInput = calc => `<input data-f="every_s" class="num" type="number" min="1" max="86400" value="${calc?.every_s ?? 10}" ${calc ? '' : 'hidden'} title="${esc(T('eng.calc_every'))}">`;
+function readCalc(text, every) { return text.startsWith('=') ? { formula: text.slice(1).trim(), every_s: +every || 10 } : null; }
+function wireFormulas(scope) {
+  document.querySelectorAll(`${scope} [data-f=io]`).forEach(i => i.addEventListener('input', () => { i.parentElement.querySelector('[data-f=every_s]').hidden = !i.value.trim().startsWith('='); }));
+}
+
 async function loadTags(name) {
   const el = $('#tags'); if (!el) return;
   try {
     const t = await api(`/api/eng/tags?instance=${encodeURIComponent(name)}`);
     el.classList.remove('muted');
-    el.innerHTML = `<p class="muted" style="margin:0 0 6px">${esc(T('eng.path', { path: t.path }))}</p><div class="wide"><table><thead><tr><th>${T('eng.col.tag')}</th><th>${T('eng.col.type')}</th><th>${T('eng.f.plc')}</th><th>${T('eng.col.address')}</th><th>${T('eng.col.access')}</th><th>${T('eng.col.log')}</th><th>${T('eng.col.deadband')}</th><th>${T('eng.col.mqtt_topic')}</th><th>${T('eng.col.scan_group')}</th><th>${T('eng.col.alarms')}</th></tr></thead><tbody>${t.tags.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.data_type)}</td><td>${esc(x.device || '–')}</td><td><code>${esc(x.address || '–')}</code>${x.io_tag ? ` <span class="muted">@${esc(x.io_tag)}</span>` : ''}</td><td>${x.access === 'simulation' ? T('eng.access_sim') : T(x.access === 'read_write' ? 'eng.access_rw' : 'eng.access_r')}</td><td>${x.historize ? T('common.yes') : ''}</td><td>${x.log_deadband ?? ''}</td><td>${x.mqtt_topic ? `<code>${esc(x.mqtt_topic)}</code>${x.publish_deadband ? ` (±${x.publish_deadband})` : ''}` : ''}</td><td>${esc(x.scan_group)}</td><td>${x.alarms || ''}</td></tr>`).join('')}</tbody></table></div>`;
+    el.innerHTML = `<p class="muted" style="margin:0 0 6px">${esc(T('eng.path', { path: t.path }))}</p><div class="wide"><table><thead><tr><th>${T('eng.col.tag')}</th><th>${T('eng.col.type')}</th><th>${T('eng.f.plc')}</th><th>${T('eng.col.address')}</th><th>${T('eng.col.access')}</th><th>${T('eng.col.log')}</th><th>${T('eng.col.deadband')}</th><th>${T('eng.col.mqtt_topic')}</th><th>${T('eng.col.scan_group')}</th><th>${T('eng.col.alarms')}</th></tr></thead><tbody>${t.tags.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.data_type)}</td><td>${esc(x.calc ? T('nodes.calculated') : x.device || '–')}</td><td><code>${esc(x.calc ? `= ${x.calc.formula}` : x.address || '–')}</code>${x.calc ? ` <span class="muted">${esc(T('eng.calc_each', { s: x.calc.every_s }))}</span>` : ''}${x.io_tag ? ` <span class="muted">@${esc(x.io_tag)}</span>` : ''}</td><td>${x.access === 'simulation' ? T('eng.access_sim') : T(x.access === 'read_write' ? 'eng.access_rw' : 'eng.access_r')}</td><td>${x.historize ? T('common.yes') : ''}</td><td>${x.log_deadband ?? ''}</td><td>${x.mqtt_topic ? `<code>${esc(x.mqtt_topic)}</code>${x.publish_deadband ? ` (±${x.publish_deadband})` : ''}` : ''}</td><td>${esc(x.scan_group)}</td><td>${x.alarms || ''}</td></tr>`).join('')}</tbody></table></div>`;
   } catch (e) { el.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 }
 

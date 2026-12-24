@@ -15,6 +15,7 @@ bevat de code.
 | `crates/skipper-core`   | Gedeelde typen: `Value`, `DataType`, `Quality`, `Sample`, SemVer-hulp  |
 | `crates/skipper-s7`     | S7Comm-driver voor S7-300/400 (en S7-1200/1500 met PUT/GET)            |
 | `crates/skipper-historian` | Procesdata naar PostgreSQL/TimescaleDB, bulk-writes, queries        |
+| `crates/skipper-analytics` | Formules over tags en tijd, voor berekende waarden                   |
 | `crates/skipper-audit`  | Audit trail in een aparte database, append-only met hashketen          |
 | `crates/skipper-model`  | Objectmodel: templates, instanties, ISA-88/95-hiërarchie, SemVer per object, deployplan, bulk-import |
 | `crates/skipper-alarms` | Alarmengine met ISA-18.2-toestanden en alarmjournaal                    |
@@ -309,6 +310,11 @@ per pen wijzigen.
   plaats van de objectnaam; kies daarna een ander object van hetzelfde template en de
   groep vinkt daar dezelfde tags aan. Groepen staan in de trendbibliotheek, eventueel
   gedeeld.
+- **Formule…** tekent een berekening over tags als pen, bv.
+  `avg(PA100100.Power, 1h) / avg(PA100100.Flow, 1h)`. Een engineer bewaart hem in hetzelfde
+  venster als tag; na de volgende deploy berekent en bewaart Skipper de waarde doorlopend en
+  is hij te gebruiken in trends, beelden, alarmen en rapporten. Zie
+  [calculations.md](calculations.md) (Engels).
 - **Trendbibliotheek** (*Trends…* en *Opslaan*): trends staan in de configuratiedatabase
   (`trend_set`) in mappen, dus op elke werkplek te vinden. Een operator of engineer kan
   een trend delen met iedereen; een gedeelde trend wijzigt alleen de eigenaar of een

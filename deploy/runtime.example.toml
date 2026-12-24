@@ -60,6 +60,12 @@ conn = "host=127.0.0.1 user=skipper password=${SKIPPER_DB_PASSWORD} dbname=skipp
 # python = "python3"   # of een pad naar een virtualenv: /opt/skipper/venv/bin/python
 # enabled = true
 
+# Berekende waarden (docs/calculations.md). Alleen nodig als de standaard niet past.
+# [calc]
+# lag_s = 5                        # zoveel seconden blijven uitkomsten achter op de klok
+# max_catch_up_h = 168             # na een langere stilstand verder vanaf nu
+# time_zone = "Europe/Amsterdam"   # wiens middernacht een dag, week of maand begint
+
 # Waarden en alarmen publiceren via MQTT (camerasysteem, dashboards, unified namespace).
 # Welke attributen gaan, stel je per attribuut in de template in (kolom MQTT in het
 # engineeringscherm), per instantie te overschrijven. Alleen de actieve node publiceert.

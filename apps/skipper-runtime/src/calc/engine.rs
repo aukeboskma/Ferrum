@@ -397,10 +397,11 @@ impl Engine {
             let s = inputs.series.entry(n.clone()).or_default();
             store::fill(s, rows.get(&id).map_or(&[], Vec::as_slice), &silences);
         }
-        inputs.upto = to;
+        // The moments up to `to` are still to be calculated.
         for (n, s) in &mut inputs.series {
-            s.forget_before(to - self.back[n]);
+            s.forget_before(inputs.upto - self.back[n]);
         }
+        inputs.upto = to;
         Ok(())
     }
 

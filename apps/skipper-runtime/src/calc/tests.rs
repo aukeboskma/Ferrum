@@ -189,7 +189,8 @@ async fn another_formula_counts_from_then_on() {
     note(&c, 50, 50).await;
     run(&mut e, &mut c, 201 + LAG).await;
     let x = stored(&c, "C.X").await;
-    assert_eq!(x, [(1, Some(1.0)), (101, Some(15.0))]);
+    // Where a repair ends the result is stored once more.
+    assert_eq!(x, [(1, Some(1.0)), (101, Some(15.0)), (201, Some(15.0))]);
 }
 
 #[tokio::test]
