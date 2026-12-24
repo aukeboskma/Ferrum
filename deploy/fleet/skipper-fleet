@@ -627,7 +627,8 @@ def cmd_backup(args):
             f.write(remote(fleet["vms"][name]["address"], "skipper-node backup").stdout)
         with tarfile.open(tmp) as t:
             sizes = {m.name: m.size for m in t.getmembers()}
-        if set(sizes) != {"skipper_config.dump", "skipper_audit.dump"} or not all(sizes.values()):
+        # A VM with an older package also sends the monitoring database.
+        if not all(sizes.get(f"{db}.dump") for db in ("skipper_config", "skipper_audit")):
             raise Failed("de back-up is niet compleet")
         tmp.replace(target)
     finally:

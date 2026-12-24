@@ -6,9 +6,12 @@ import importlib.machinery
 import importlib.util
 import io
 import sys
+import tarfile
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 
@@ -55,6 +58,45 @@ class Monitoring(unittest.TestCase):
         self.assertIn("dbname=skipper_monitor", t["monitor"]["conn"])
         del s["hosts"]["monitor"]  # settings from before the monitoring
         self.assertIn("host=conf-1", tomllib.loads(node.runtime_toml(s))["monitor"]["conn"])
+
+
+class Backup(unittest.TestCase):
+    def backup(self, *databases):
+        """`skipper-fleet backup` with these dumps from the VM; the names in the kept file."""
+        data = io.BytesIO()
+        with tarfile.open(fileobj=data, mode="w") as t:
+            for db in databases:
+                info = tarfile.TarInfo(f"{db}.dump")
+                info.size = 1
+                t.addfile(info, io.BytesIO(b"x"))
+        answer = mock.Mock(stdout=data.getvalue())
+        f = {"vms": {"conf-1": {"role": "conf", "address": "conf-1"}}}
+        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(
+            fleet, BACKUPS=Path(d), load=lambda: f, remote=lambda *a, **k: answer
+        ), contextlib.redirect_stdout(io.StringIO()):
+            fleet.cmd_backup(None)
+            (kept,) = Path(d).iterdir()
+            with tarfile.open(kept) as t:
+                return t.getnames()
+
+    def test_what_the_vm_sends_is_kept(self):
+        for role in ("conf", "db"):
+            dumps = []
+
+            def run(*cmd, **_):
+                dumps.extend(c for c in cmd if c.startswith("skipper_") and "." not in c)
+
+            with mock.patch.multiple(node, run=run, settings=lambda role=role: {"role": role}):
+                node.backup()
+            self.assertEqual(sorted(dumps), ["skipper_audit", "skipper_config"])
+            self.backup(*dumps)
+
+    def test_a_vm_with_an_older_package(self):
+        self.assertIn("skipper_monitor.dump", self.backup("skipper_config", "skipper_audit", "skipper_monitor"))
+
+    def test_an_incomplete_backup_is_refused(self):
+        with self.assertRaises(fleet.Failed):
+            self.backup("skipper_config")
 
 
 class Rolling(unittest.TestCase):

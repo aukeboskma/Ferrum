@@ -2237,6 +2237,7 @@
   },
   "params": {
     "title": "Parameters",
+    "elsewhere": "Every PLC server keeps the parameters of its own PLCs. Open this page on the active PLC server: {servers}.",
     "daily": "Daily backup",
     "enabled": "Every day at",
     "time": "Time",
@@ -2811,6 +2812,7 @@
       "lease_slow": "Renewing the lease of {group} took {ms} ms (at {fence_ms} ms without renewal the server stops its work)",
       "memory": "Memory {pct} % in use",
       "plc_back": "PLC {plc} connected again after {down_s} s",
+      "plc_dropped": "PLC {plc} is no longer read by this server",
       "plc_lost": "Connection to PLC {plc} lost",
       "script_compile": "Script {script} does not compile: {msg}",
       "script_error": "Script {script} failed: {msg}",
