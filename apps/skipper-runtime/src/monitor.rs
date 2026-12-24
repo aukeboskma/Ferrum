@@ -680,6 +680,11 @@ fn plc_dropped(name: &str) -> Event {
     .object(name)
 }
 
+/// The internal tags have a driver as well, but are no PLC.
+fn own_tags(driver: &str) -> bool {
+    skipper_model::internal::node_of(driver).is_some()
+}
+
 /// Health of this runtime in one line, and the facts behind it.
 fn health(live: &Live, node: &str) -> ComponentReport {
     let role = live.role.read().map(|r| *r).unwrap_or("unknown");
@@ -688,7 +693,7 @@ fn health(live: &Live, node: &str) -> ComponentReport {
         .read()
         .map(|d| {
             d.iter()
-                .filter(|(n, _)| !crate::snmp::follows(n))
+                .filter(|(n, _)| !crate::snmp::follows(n) && !own_tags(n))
                 .map(|(n, d)| {
                     (
                         n.clone(),
@@ -705,6 +710,7 @@ fn health(live: &Live, node: &str) -> ComponentReport {
         .read()
         .map(|d| {
             d.iter()
+                .filter(|(n, _)| !own_tags(n))
                 .map(|(n, d)| {
                     let s = d.status().borrow().clone();
                     json!({

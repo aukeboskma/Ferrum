@@ -3429,6 +3429,7 @@
       "package_edit": "Packages: make and publish",
       "package_test": "Packages: test",
       "phase_command": "Phases: start, hold, stop",
+      "procedure_run": "Procedures (database): run",
       "recipe_approve": "Recipes: approve",
       "recipe_download": "Recipes: put in PLC",
       "recipe_edit": "Recipes: change",

@@ -258,6 +258,10 @@ type Known = Arc<BTreeMap<String, Station>>;
 /// The workstations as last read. A process serves one configuration database.
 static CACHE: Mutex<Option<(Instant, Known)>> = Mutex::const_new(None);
 
+pub async fn migrate(c: &mut Client) -> Result<(), tokio_postgres::Error> {
+    crate::trendlib::migrate(c, "workstation", 7_202_618, MIGRATIONS).await
+}
+
 pub(crate) async fn connect(st: &ApiState) -> Result<Client, Response> {
     let unavailable = |e: String| (StatusCode::SERVICE_UNAVAILABLE, e).into_response();
     let Some(conn) = &st.config_conn else {
@@ -268,7 +272,7 @@ pub(crate) async fn connect(st: &ApiState) -> Result<Client, Response> {
     let mut c = skipper_historian::connect(conn)
         .await
         .map_err(|e| unavailable(e.to_string()))?;
-    crate::trendlib::migrate(&mut c, "workstation", 7_202_618, MIGRATIONS)
+    migrate(&mut c)
         .await
         .map_err(|e| unavailable(e.to_string()))?;
     Ok(c)
