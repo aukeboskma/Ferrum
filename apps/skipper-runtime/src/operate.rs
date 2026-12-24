@@ -459,6 +459,7 @@ mod tests {
                 None,
                 false,
             )),
+            closed: None,
             rights: crate::rights::Rights::new(false),
             audit: crate::Audit::new(Some(Arc::new(log)), Some(spool.clone()), "test".into()),
             audit_log: None,

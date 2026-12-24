@@ -279,6 +279,15 @@
       "too_many": "Not done: too many stored values in the period of the formula"
     }
   },
+  "closed": {
+    "title": "This server shows no screens",
+    "down": "This server reads PLCs. Operating and engineering is done on a screen server, but none answers now. This page keeps trying.",
+    "client": "This server reads PLCs. Operating and engineering is done on a screen server. Put its address in the settings of the client:",
+    "settings": "Client settings",
+    "engineer": "For engineers, when no screen server works:",
+    "maintenance": "log in on this server",
+    "note": "This server reads PLCs. Use it only when no screen server works. Your login here ends after an hour."
+  },
   "common": {
     "cancel": "Cancel",
     "close": "Close",
@@ -3061,7 +3070,7 @@
   },
   "params": {
     "title": "Parameters",
-    "elsewhere": "Every PLC server keeps the parameters of its own PLCs. Open this page on the active PLC server: {servers}.",
+    "node": "PLC servers",
     "daily": "Daily backup",
     "enabled": "Every day at",
     "time": "Time",
@@ -3431,6 +3440,7 @@
     "close": "Close"
   },
   "session": {
+    "engineer": "Only an engineer can log in on this server.",
     "title": "Log in to continue",
     "user": "User name",
     "password": "Password",

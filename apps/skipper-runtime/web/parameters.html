@@ -53,6 +53,7 @@
 <script src="/workspaces.js"></script>
 <main>
   <p class="err pad" id="err" hidden></p>
+  <label id="node-box" hidden><span data-i18n="params.node">PLC servers</span> <select id="node"></select></label>
   <section>
     <h2><span class="grow" data-i18n="params.daily">Daily backup</span></h2>
     <form class="bar" id="form">
@@ -105,21 +106,20 @@ async function api(path, opts) {
   if (!r.ok) throw Object.assign(new Error(text || r.status), { status: r.status });
   return text ? JSON.parse(text) : null;
 }
-// A screen server has no parameters of its own: say where they are.
-async function elsewhere() {
-  const nodes = await api('/api/links');
-  const names = nodes.filter(n => !n.scripts).flatMap(n => n.servers.filter(s => s.active).map(s => s.name));
-  document.querySelectorAll('main > section').forEach(s => { s.hidden = true; });
-  fail(null);
-  $('#err').hidden = false;
-  $('#err').textContent = T('params.elsewhere', { servers: names.join(', ') || '–' });
+// A screen server shows the parameters of every server pair, one pair at a time.
+const node = () => 'node=' + encodeURIComponent($('#node').value);
+function renderNodes() {
+  $('#node-box').hidden = S.nodes.length < 2;
+  $('#node').innerHTML = S.nodes.map(n => `<option>${esc(n)}</option>`).join('');
+  $('#node').value = S.node;
 }
 function fail(e) { $('#err').hidden = !e; $('#err').textContent = e ? T('common.error', { msg: e.message }) : ''; }
 
 async function load() {
   try {
-    const d = await api('/api/parameters');
+    const d = await api('/api/parameters?' + node());
     S = { ...S, ...d };
+    renderNodes();
     $('#meta').textContent = T('params.count', { count: d.parameters }) + (d.without_value ? ' · ' + T('params.without_value', { count: d.without_value }) : '');
     $('#f-enabled').checked = d.settings.enabled;
     $('#f-time').value = d.settings.time;
@@ -133,9 +133,7 @@ async function load() {
     $('#next').textContent = d.next && d.parameters ? T('params.next', { time: I18n.dateTime(d.next) }) : '';
     renderBackups();
     await loadRows();
-  } catch (e) {
-    if (e.status === 409) await elsewhere().catch(fail); else fail(e);
-  }
+  } catch (e) { fail(e); }
 }
 
 function renderBackups() {
@@ -162,7 +160,7 @@ async function loadRows() {
   $('#picked').hidden = !b; $('#picked').textContent = b ? I18n.dateTime(b.ts) : '';
   $('#all').hidden = S.sel === null; $('#source').hidden = values;
   $('#csv').hidden = values && !b;
-  const p = new URLSearchParams({ q: $('#q').value });
+  const p = new URLSearchParams({ q: $('#q').value, node: S.node });
   if (id != null) p.set('backup', id);
   if (!values) p.set('source', $('#source').value);
   const url = '/api/parameters/' + (values ? 'values' : 'changes') + '?' + p;
@@ -186,17 +184,18 @@ async function loadRows() {
 $('#form').addEventListener('submit', async ev => {
   ev.preventDefault();
   try {
-    await api('/api/parameters/settings', { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ enabled: $('#f-enabled').checked, time: $('#f-time').value, time_zone: $('#f-zone').value }) });
+    await api('/api/parameters/settings?' + node(), { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ enabled: $('#f-enabled').checked, time: $('#f-time').value, time_zone: $('#f-zone').value }) });
     fail(null); await load();
   } catch (e) { fail(e); }
 });
 $('#run').onclick = async () => {
   $('#run').disabled = true;
-  try { const s = await api('/api/parameters/run', { method:'POST' }); S.sel = s ? s.id : null; $('#view').value = 'changes'; fail(null); await load(); }
+  try { const s = await api('/api/parameters/run?' + node(), { method:'POST' }); S.sel = s ? s.id : null; $('#view').value = 'changes'; fail(null); await load(); }
   catch (e) { fail(e); $('#run').disabled = false; }
 };
 $('#all').onclick = () => { S.sel = null; renderBackups(); loadRows(); };
 $('#view').onchange = $('#source').onchange = loadRows;
+$('#node').onchange = () => { S.sel = null; load(); };
 let typing; $('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(loadRows, 250); };
 
 (async () => { await I18n.init(); $('#lang').appendChild(I18n.picker()); load(); })();

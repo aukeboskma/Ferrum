@@ -75,8 +75,9 @@ pub fn spawn(cfg: &Config, api: &ApiConfig, environments: Arc<Environments>) {
         return;
     };
     let script_server = cfg.config_db.as_ref().is_some_and(|c| c.scripts);
-    // A script server has no screens to show, and nobody reaches a loopback address.
-    if !api.discovery || script_server || bind.ip().is_loopback() {
+    // No screens to show on a script server or a closed one ([`crate::closed`]), and nobody
+    // reaches a loopback address.
+    if !api.discovery || script_server || !api.screens.is_empty() || bind.ip().is_loopback() {
         return;
     }
     let screen = cfg.config_db.as_ref().is_some_and(|c| c.screen);

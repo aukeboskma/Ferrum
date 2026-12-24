@@ -26,6 +26,7 @@
 //! [`FAILURE_WINDOW`], logging in as that user is refused for [`LOCKOUT`].
 
 use crate::api::ApiState;
+use crate::auth::Role;
 use argon2::password_hash::rand_core::{OsRng, RngCore};
 use axum::body::Body;
 use axum::extract::{Request, State};
@@ -229,7 +230,7 @@ impl Sessions {
         });
     }
 
-    async fn create(&self, user: &str, station: Option<String>) -> String {
+    pub(crate) async fn create(&self, user: &str, station: Option<String>) -> String {
         let mut raw = [0u8; 32];
         OsRng.fill_bytes(&mut raw);
         let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(raw);
@@ -389,12 +390,12 @@ pub async fn layer(State(st): State<St>, req: Request, next: Next) -> Response {
         }
         st.sessions.touch_later(&t);
     }
-    let wants_page = req.method() == Method::GET
-        && req
-            .headers()
-            .get(header::ACCEPT)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|a| a.contains("text/html"));
+    if let Some(c) = &st.closed {
+        if let Some(refusal) = c.refuse(&st, req.method(), req.uri(), req.headers()).await {
+            return refusal;
+        }
+    }
+    let wants_page = req.method() == Method::GET && wants_html(req.headers());
     let next_path = req
         .uri()
         .path_and_query()
@@ -409,6 +410,14 @@ pub async fn layer(State(st): State<St>, req: Request, next: Next) -> Response {
             .unwrap_or_default();
     }
     res
+}
+
+/// A browser that opens a page, not a script of one.
+pub(crate) fn wants_html(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|a| a.contains("text/html"))
 }
 
 fn url_encode(s: &str) -> String {
@@ -512,11 +521,24 @@ async fn login(State(st): State<St>, headers: HeaderMap, Json(req): Json<LoginRe
     };
     st.sessions.succeeded(&user);
     let user = name;
+    if st.closed.is_some() && role < Role::Engineer {
+        st.audit
+            .record(
+                AuditEvent::new(Category::Security, "login", user)
+                    .details(json!({ "client": client, "maintenance": true }))
+                    .failed("this server is for engineers only"),
+            )
+            .await;
+        return (StatusCode::FORBIDDEN, Json(json!({ "error": "engineer" }))).into_response();
+    }
     let token = st.sessions.create(&user, station(&headers)).await;
+    if let Some(c) = &st.closed {
+        c.permit(&token);
+    }
     st.audit
         .record(
             AuditEvent::new(Category::Security, "login", user.clone())
-                .details(json!({ "role": role })),
+                .details(json!({ "role": role, "maintenance": st.closed.is_some() })),
         )
         .await;
     let mut res = Json(json!({ "ok": true, "user": user, "role": role })).into_response();

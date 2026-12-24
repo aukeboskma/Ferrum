@@ -21,6 +21,8 @@ that is too much or too little.
 Open **Parameters** from Engineering, or `/parameters`. Everyone who can log in may look;
 changing the schedule and *Back up now* need the engineer role.
 
+- **PLC servers:** on a [screen server](schermserver.md) with several pairs, choose the pair.
+  Every pair backs up its own PLCs and has its own schedule.
 - **Daily backup:** time and time zone. When the runtime was down at that time, the backup
   is made after the start. If some parameters have no value yet, it waits up to ten
   minutes and then goes on without them. With redundancy only the active node does it.

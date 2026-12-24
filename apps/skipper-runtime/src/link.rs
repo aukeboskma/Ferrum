@@ -34,6 +34,7 @@ use tracing::warn;
 
 /// Raise this when an older screen server or server would misread the messages.
 pub const PROTOCOL: u32 = 1;
+pub const ROUTE: &str = "/api/link/ws";
 pub const TOKEN_HEADER: &str = "x-skipper-link";
 /// Without a message for this long the connection is dead.
 pub const SILENCE: Duration = Duration::from_secs(3);
@@ -246,7 +247,7 @@ fn reachable(bind: &str, own: Option<std::net::IpAddr>) -> String {
 type St = Arc<ApiState>;
 
 pub fn routes() -> Router<St> {
-    Router::new().route("/api/link/ws", get(ws))
+    Router::new().route(ROUTE, get(ws))
 }
 
 async fn ws(State(st): State<St>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {

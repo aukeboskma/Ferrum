@@ -188,6 +188,8 @@ def node_settings(fleet, name):
         }  # fmt: skip
     if vm["role"] == "plc":
         s.update(pair=pair_of(name), demo_plc=host_of(fleet, "plc-sim"))
+        # With these a PLC server shows no screens itself.
+        s["screens"] = [f"https://{address_of(fleet, n)}:8443" for n in sorted(by_role(fleet, "scherm"))]
     if vm["role"] == "script":
         s["pair"] = pair_of(name)
     if vm["role"] == "scherm":

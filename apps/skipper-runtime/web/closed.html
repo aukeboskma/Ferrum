@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --accent:#6c9cff; --accent-fill:#3a6ce0; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  main { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:28px; width:480px; max-width:92vw; }
+  h1 { font-size:20px; margin:0 0 12px; }
+  p { margin:0 0 12px; }
+  ul { margin:0 0 12px; padding-left:20px; }
+  a { color:var(--accent); }
+  .muted { color:var(--muted); font-size:13px; margin:18px 0 0; }
+  button { background:var(--accent-fill, var(--accent)); color:#fff; border:0; border-radius:6px; padding:8px 14px; cursor:pointer; font:inherit; }
+</style>
+</head>
+<body>
+<main id="box" hidden>
+  <h1 data-i18n="closed.title">This server shows no screens</h1>
+  <p id="why"></p>
+  <ul id="screens"></ul>
+  <button type="button" id="settings" data-i18n="closed.settings" hidden>Client settings</button>
+  <p class="muted" id="engineer" hidden><span data-i18n="closed.engineer">For engineers, when no screen server works:</span>
+    <a href="/maintenance" data-i18n="closed.maintenance">log in on this server</a></p>
+</main>
+<script src="/i18n.js"></script>
+<script>
+"use strict";
+// Filled in by the server: the page on a screen server that answers, and all screen servers.
+const D = /*DATA*/null;
+const $ = s => document.querySelector(s);
+const native = window.skipperClient || window.ferrumClient;
+const tell = msg => window.ipc?.postMessage(JSON.stringify(msg));
+if (D.up && !native) location.replace(D.up);
+else (async () => {
+  await I18n.init();
+  $('#why').textContent = T(!D.up ? 'closed.down' : 'closed.client');
+  for (const s of D.screens) {
+    const li = document.createElement('li'), a = document.createElement(native ? 'span' : 'a');
+    a.textContent = s; if (!native) a.href = s;
+    li.append(a); $('#screens').append(li);
+  }
+  $('#engineer').hidden = !!native;
+  $('#box').hidden = false;
+  if (native) {
+    $('#settings').hidden = !!native.locked;
+    $('#settings').onclick = () => tell({ cmd: 'settings' });
+    // As a standby server: the client then goes to another one of its list by itself.
+    const alive = () => tell({ cmd: 'alive', role: 'standby' });
+    tell({ cmd: 'show' }); alive(); setInterval(alive, 5000);
+  }
+  // Goes to the screen server as soon as it is back.
+  if (!D.up) setTimeout(() => location.reload(), 10000);
+})();
+</script>
+</body>
+</html>

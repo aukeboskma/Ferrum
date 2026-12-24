@@ -276,6 +276,15 @@
       "too_many": "Niet gedaan: te veel bewaarde waarden in de periode van de formule"
     }
   },
+  "closed": {
+    "title": "Deze server toont geen schermen",
+    "down": "Deze server leest PLC's. Bedienen en ontwikkelen doe je op een schermserver, maar er antwoordt er nu geen. Deze pagina blijft het proberen.",
+    "client": "Deze server leest PLC's. Bedienen en ontwikkelen doe je op een schermserver. Zet het adres daarvan in de instellingen van de client:",
+    "settings": "Clientinstellingen",
+    "engineer": "Voor engineers, als er geen schermserver werkt:",
+    "maintenance": "log in op deze server",
+    "note": "Deze server leest PLC's. Gebruik hem alleen als er geen schermserver werkt. Je login stopt hier na een uur."
+  },
   "common": {
     "cancel": "Annuleren",
     "close": "Sluiten",
@@ -3058,7 +3067,7 @@
   },
   "params": {
     "title": "Parameters",
-    "elsewhere": "Elke PLC-server bewaart de parameters van zijn eigen PLC's. Open deze pagina op de actieve PLC-server: {servers}.",
+    "node": "PLC-servers",
     "daily": "Dagelijkse back-up",
     "enabled": "Elke dag om",
     "time": "Tijd",
@@ -3428,6 +3437,7 @@
     "close": "Sluiten"
   },
   "session": {
+    "engineer": "Alleen een engineer kan op deze server inloggen.",
     "title": "Log in om verder te gaan",
     "user": "Gebruikersnaam",
     "password": "Wachtwoord",
