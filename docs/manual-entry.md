@@ -1,6 +1,6 @@
 # Manual entry
 
-Operators can fill in a value by hand and write it to the PLC, for example a laboratory result
+Operators can fill in a value by hand and write it to the PLC, or to an internal tag, for example a laboratory result
 that normally comes in by itself. An engineer decides per value whether that is possible. Every
 other value stays as it was.
 
@@ -50,5 +50,12 @@ There is one value, and the last one to write wins:
 * **The laboratory system writes to the PLC:** make that same address available for manual entry.
   The next automatic result replaces what was filled in.
 * **Skipper reads the result from the laboratory system** ([rest-sql.md](rest-sql.md)): that
-  attribute is read-only. Make a second attribute in the PLC for manual entry, and let a template
-  script copy every new result into it. The rest of the plant uses the second attribute.
+  attribute (`LabResult`) is read-only. Make a second attribute for manual entry, in the PLC or as
+  an [internal tag](scripts.md) without a PLC, and use that one everywhere else. A template script
+  that starts on a change of `LabResult` copies every new result:
+
+  ```python
+  me.Moisture = me.LabResult
+  ```
+
+  What an operator filled in stays until the next result with another value, also after a restart.
