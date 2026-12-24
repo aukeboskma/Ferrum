@@ -193,7 +193,7 @@ fn stats(q: &Question, points: &[HistoryPoint]) -> Json {
         "op": "answer",
         "columns": ["average", "minimum", "maximum", "first", "last", "increase", "starts", "on_seconds", "good_seconds"],
         "rows": [[
-            (sums.known > 0.0).then(|| sums.integral / sums.known),
+            (sums.known > 0.0).then_some(sums.integral / sums.known),
             extremes.map(|e| e.0),
             extremes.map(|e| e.1),
             points.iter().find(good).and_then(|p| p.value_num),
