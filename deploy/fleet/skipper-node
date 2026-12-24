@@ -36,6 +36,8 @@ ETC = Path("/etc/skipper")
 SETTINGS = ETC / "node.json"
 ENV = ETC / "skipper.env"
 RUNTIME = ETC / "runtime.toml"
+# For the passwords in the configuration database.
+SECRET = ETC / "secret.key"
 CACHE = Path("/var/cache/skipper")
 SHARE = Path("/usr/share/skipper")
 SIM_PORTS = (10103, 10104)
@@ -118,12 +120,21 @@ def votes_here(s):
     return s["name"] in s.get("votes", {}).get("members", {})
 
 
-def pair():
-    """skipper_pair.py: databases on two VMs, and the votes."""
-    spec = importlib.util.spec_from_file_location("skipper_pair", SHARE / "skipper_pair.py")
+def part(name):
+    spec = importlib.util.spec_from_file_location(name, SHARE / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def pair():
+    """skipper_pair.py: databases on two VMs, and the votes."""
+    return part("skipper_pair")
+
+
+def tls():
+    """skipper_tls.py: certificates, and which stage of the change-over this VM is in."""
+    return part("skipper_tls")
 
 
 # --- databases ---------------------------------------------------------------
@@ -192,10 +203,18 @@ def apply_database(s):
     hba = Path(psql("SHOW hba_file"))
     # Only the VMs that need the databases get in.
     lines = [x for x in hba.read_text().splitlines() if not x.endswith("# skipper-fleet")]
-    lines += [f"host all skipper {ip}/32 scram-sha-256 # skipper-fleet" for ip in s["allow"]]
+    host = "hostssl" if tls().only(s) else "host"
+    lines += [f"{host} all skipper {ip}/32 scram-sha-256 # skipper-fleet" for ip in s["allow"]]
     if hba.read_text().splitlines() != lines:
         hba.write_text("\n".join(lines) + "\n")
         run("systemctl", "reload", "postgresql")
+    if tls().offers(s):
+        # A file of its own: this needs no restart.
+        changed = tls().install(s, "postgres")
+        text = "".join(f"{k} = '{v}'\n" for k, v in tls().postgres_settings().items())
+        if write(conf.parent / "conf.d" / "skipper-tls.conf", f"# {MARK}\n{text}", 0o644) or changed:
+            run("systemctl", "reload", "postgresql")
+        tls().check_database(sys.modules[__name__], s)
     listen = conf.parent / "conf.d" / "skipper.conf"
     if write(listen, f"# {MARK}\nlisten_addresses = '*'\n", 0o644):
         run("systemctl", "restart", "postgresql")
@@ -213,6 +232,7 @@ def conn(s, name):
     host = "127.0.0.1" if name == "dwh" else s["hosts"][name]
     # Of two servers the one that accepts changes.
     host += " target_session_attrs=read-write" if "," in host else ""
+    host += tls().conn_words(s) if name != "dwh" else ""
     return f"host={host} user=skipper password={s['db_password']} dbname=skipper_{name}"
 
 
@@ -230,7 +250,7 @@ def monitor_host(s):
 
 def runtime_toml(s):
     q = json.dumps  # a JSON string is a valid TOML basic string
-    db = lambda n: q(f"host={s['hosts'][n] if n != 'monitor' else monitor_host(s)} user=skipper password=${{SKIPPER_DB_PASSWORD}} dbname=skipper_{n}")  # noqa: E731
+    db = lambda n: q(f"host={s['hosts'][n] if n != 'monitor' else monitor_host(s)} user=skipper password=${{SKIPPER_DB_PASSWORD}} dbname=skipper_{n}{tls().conn_words(s)}")  # noqa: E731
     if s["role"] == "scherm":
         does = f"node = {q(s['name'])}\nscreen = true"
     else:
@@ -238,6 +258,10 @@ def runtime_toml(s):
         does = f"node = {q(s['pair'])}\n{only}\n[redundancy]\ngroup = {q(s['pair'])}\nnode_id = {q(s['name'])}\nttl_ms = 3000"
         if votes := s.get("votes"):
             does += f"\nvotes = {q([a + ':2379' for a in votes['members'].values()])}"
+            if tls().uses(s):
+                files = {"ca": tls().CA, "cert": tls().CERT, "key": tls().key_of("skipper")}
+                does += f"\nvotes_tls = {{ {', '.join(f'{k} = {q(str(v))}' for k, v in files.items())} }}"
+    secrets = f"\n[secrets]\nkey_file = {q(str(SECRET))}\n" if s.get("secret_key") else ""
     return f"""# {MARK}: change it on the management VM.
 [historian]
 conn = {db("history")}
@@ -265,7 +289,7 @@ name = {q(s["user"]["name"])}
 password_hash = {q(s["user"]["hash"])}
 role = "engineer"
 language = "nl"
-
+{secrets}
 {s.get("extra", "")}"""
 
 
@@ -294,7 +318,9 @@ def apply_demo(s):
 
 def apply_runtime(s):
     apt("install", "postgresql-client")
+    tls().install(s, "skipper")
     changed = write(ENV, env_text(s, PLC_CONNECTIONS))
+    changed |= bool(s.get("secret_key")) and write(SECRET, s["secret_key"] + "\n")
     changed |= write(RUNTIME, runtime_toml(s))
     if s.get("demo_plc"):
         apply_demo(s)
@@ -323,7 +349,7 @@ AGENT = ETC / "agent.toml"
 def agent_toml(s):
     """The agent on every VM: which services must run here, and where to report."""
     q = json.dumps
-    conn = f"host={monitor_host(s)} user=skipper password=" + s["db_password"] + " dbname=skipper_monitor"
+    conn = f"host={monitor_host(s)} user=skipper password=" + s["db_password"] + " dbname=skipper_monitor" + tls().conn_words(s)
     units = ", ".join(q(u) for u in services(s))
     text = f"""# {MARK}: change it on the management VM. Holds the database password.
 node = {q(s["name"])}
@@ -343,6 +369,7 @@ def apply_agent(s):
     if not monitor_host(s) or not shutil.which("skipper-agent"):
         return
     try:
+        tls().install(s)
         changed = write(AGENT, agent_toml(s))
         run("systemctl", "enable", "-q", "skipper-agent")
         if changed or output("systemctl", "is-active", "skipper-agent") != "active":
@@ -379,6 +406,8 @@ def apply():
 def changes():
     """Only asked for a server of a pair: applying a change there means a switch-over."""
     s = json.load(sys.stdin)
+    if s.get("cluster"):
+        return print("yes" if pair().needs_restart(s) else "no")
     files = {ENV: env_text(s, PLC_CONNECTIONS), RUNTIME: runtime_toml(s)}
     same = all(p.exists() and p.read_text() == text for p, text in files.items())
     print("no" if same else "yes")
@@ -434,10 +463,10 @@ def version():
 
 
 def status():
-    out = {"version": version(), "role": None, "reboot": Path("/run/reboot-required").exists()}
+    out = {"version": version(), "role": None, "reboot": Path("/run/reboot-required").exists(), "tls": None}
     if SETTINGS.exists():
         s = settings()
-        out.update(name=s["name"], role=s["role"])
+        out.update(name=s["name"], role=s["role"], tls=tls().stage(s))
         out["down"] = [x for x in services(s) if output("systemctl", "is-active", x) != "active"]
         if s["role"] in ("plc", "script"):
             out["holder"] = lease_holder(s)

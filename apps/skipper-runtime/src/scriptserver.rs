@@ -20,7 +20,7 @@ use crate::config::{expand_env, Config};
 use crate::link::screen::Screen;
 use crate::monitor::{self, LeaseWatch};
 use crate::scripts::{self, ScriptEvent, ScriptHost};
-use crate::votes::{Keeper, Look, Pair};
+use crate::votes::{Keeper, Look, Pair, Servers};
 use crate::Audit;
 use anyhow::{Context, Result};
 use skipper_audit::{AuditEvent, Category};
@@ -125,7 +125,7 @@ pub async fn start(
         Some(r) => Some(Lease {
             // Its own connection: reading a deployment must not hold up the lease.
             store: Arc::new(ConfigStore::connect(&expand_env(&db.conn)?).await?),
-            votes: r.votes.clone(),
+            votes: Servers::new(r)?,
             keeper: None,
             group: r.group.clone(),
             ttl: Duration::from_millis(r.ttl_ms.max(500)),
@@ -156,7 +156,7 @@ pub async fn start(
 struct Lease {
     store: Arc<ConfigStore>,
     /// Three votes that decide instead of the configuration database, when there are any.
-    votes: Vec<String>,
+    votes: Servers,
     /// Asks the votes, as long as this server wants to be active.
     keeper: Option<Arc<Keeper>>,
     group: String,

@@ -281,10 +281,34 @@ sudo skipper-fleet apply
 | `niet bereikbaar` in de lijst | Staat de VM aan in Proxmox? |
 | `gestopt: skipper-runtime` | Op die VM, via de **Console** in Proxmox: `sudo journalctl -u skipper-runtime -n 50 --no-pager` |
 | `configuratiedatabase antwoordt niet` | Draait `conf-1`? |
+| `certificate`, `UnknownIssuer` of `no encryption` in een logboek | Geef `sudo skipper-fleet apply`. Helpt dat niet: klopt de klok van die VM? |
 | `TimescaleDB is not available here` | Geen fout: de historian werkt, maar comprimeert oude waarden niet |
 
 ## Veiligheid
 
 De beheer-VM kan op alle andere VM's alles. Geef dus weinig mensen toegang. De sleutel werkt
 alleen vanaf het adres van de beheer-VM, en de databases laten alleen de VM's binnen die ze nodig
-hebben. Het verkeer naar de databases is nog niet versleuteld: houd deze VM's in een eigen netwerk.
+hebben.
+
+Het verkeer naar de databases en tussen de VM's is versleuteld. Je hoeft daar niets voor te doen:
+
+- De beheer-VM maakt voor elke VM een certificaat, en `apply` vernieuwt het ruim voor het verloopt.
+  Een VM controleert dat certificaat voordat hij verbinding maakt, en de databases weigeren verkeer
+  dat niet versleuteld is.
+- Een opstelling van voor deze versie gaat vanzelf over bij de gewone
+  [update](#skipper-bijwerken). Dat duurt een paar minuten langer dan normaal en elk paar
+  schakelt een keer extra om. Stopt het halverwege, dan blijft alles werken en gaat dezelfde
+  opdracht verder waar het bleef.
+- Een VM die uitstaat, houdt de overgang tegen. `sudo skipper-fleet list` zegt het als het verkeer
+  nog niet helemaal versleuteld is.
+- De klok van de VM's moet ongeveer goed staan. Loopt er een meer dan een week achter, dan weigert hij
+  nieuwe certificaten.
+
+Het verkeer met de PLC's zelf (S7) is niet versleuteld, want dat kan het protocol niet. Houd de VM's en
+de PLC's daarom in een eigen netwerk.
+
+Wachtwoorden die Skipper zelf nodig heeft, zoals dat van de mailserver, staan versleuteld in de
+configuratiedatabase. De sleutel staat op de servers en op de beheer-VM, niet in de database.
+
+De certificaten en de sleutel staan op de beheer-VM in `/etc/skipper-fleet`. Ze zitten dus in de
+Proxmox-back-up van `beheer-1`, en niet in de back-up van de configuratie.

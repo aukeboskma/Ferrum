@@ -11,18 +11,22 @@
 //! The lease table in the configuration database still shows who is active, for the screens
 //! and for `skipper-node`. A server whose settings do not have the votes yet also respects it.
 
+use crate::config::{Redundancy, VotesTls};
 use anyhow::{anyhow, bail, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use futures_util::future::{select_ok, FutureExt};
+use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer, ServerName};
 use serde_json::{json, Value};
 use skipper_config::{ConfigStore, LeaseOutcome};
 use std::hash::{BuildHasher, Hasher};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::Notify;
 use tokio::time::Instant;
+use tokio_rustls::TlsConnector;
 use tracing::{debug, error, warn};
 
 /// The main loop is stuck when it has not asked for this long: let the other server do it.
@@ -42,9 +46,55 @@ pub struct Look {
 
 /// Client for the JSON interface of etcd.
 struct Etcd {
-    /// `address:port`
-    servers: Vec<String>,
+    servers: Servers,
     timeout: Duration,
+}
+
+/// Where the votes are, and how to talk to them.
+#[derive(Clone)]
+pub struct Servers {
+    /// `address:port`
+    addresses: Vec<String>,
+    /// Encrypted, with a certificate on both sides.
+    tls: Option<TlsConnector>,
+}
+
+impl Servers {
+    pub fn new(r: &Redundancy) -> Result<Servers> {
+        let tls = r.votes_tls.as_ref().map(connector).transpose();
+        Ok(Servers {
+            addresses: r.votes.clone(),
+            tls: tls.context("[redundancy] votes_tls")?,
+        })
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.addresses.is_empty()
+    }
+}
+
+fn connector(files: &VotesTls) -> Result<TlsConnector> {
+    let (ca, cert, key) = (&files.ca, &files.cert, &files.key);
+    let mut roots = rustls::RootCertStore::empty();
+    for c in certificates(ca)? {
+        roots.add(c)?;
+    }
+    let key = PrivateKeyDer::from_pem_file(key).with_context(|| key.display().to_string())?;
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()?
+        .with_root_certificates(roots)
+        .with_client_auth_cert(certificates(cert)?, key)?;
+    Ok(Arc::new(config).into())
+}
+
+fn certificates(file: &Path) -> Result<Vec<CertificateDer<'static>>> {
+    let all = CertificateDer::pem_file_iter(file).and_then(|l| l.collect::<Result<Vec<_>, _>>());
+    let all = all.with_context(|| file.display().to_string())?;
+    if all.is_empty() {
+        bail!("{}: no certificate in this file", file.display());
+    }
+    Ok(all)
 }
 
 impl Etcd {
@@ -52,9 +102,10 @@ impl Etcd {
     /// no time that way. Every request here may be handled more than once.
     async fn call(&self, path: &str, body: Value) -> Result<Value> {
         let body = body.to_string();
-        let tries = self.servers.iter().map(|s| {
+        let tls = self.servers.tls.as_ref();
+        let tries = self.servers.addresses.iter().map(|s| {
             let body = &body;
-            async move { post(s, path, body).await.with_context(|| s.clone()) }.boxed()
+            async move { post(s, tls, path, body).await.with_context(|| s.clone()) }.boxed()
         });
         let first = tokio::time::timeout(self.timeout, select_ok(tries)).await;
         match first {
@@ -122,8 +173,21 @@ fn number(v: &Value) -> i64 {
         .unwrap_or(0)
 }
 
-async fn post(server: &str, path: &str, body: &str) -> Result<Value> {
-    let mut s = tokio::net::TcpStream::connect(server).await?;
+async fn post(server: &str, tls: Option<&TlsConnector>, path: &str, body: &str) -> Result<Value> {
+    let tcp = tokio::net::TcpStream::connect(server).await?;
+    let Some(tls) = tls else {
+        return exchange(tcp, server, path, body).await;
+    };
+    let host = server.rsplit_once(':').map_or(server, |(h, _)| h);
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let name = ServerName::try_from(host.to_string())?;
+    exchange(tls.connect(name, tcp).await?, server, path, body).await
+}
+
+async fn exchange<S>(mut s: S, server: &str, path: &str, body: &str) -> Result<Value>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
     // HTTP/1.0: one answer in one piece, and then the server closes the connection.
     let request = format!(
         "POST /v3/{path} HTTP/1.0\r\nHost: {server}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
@@ -174,7 +238,7 @@ pub struct Pair {
 }
 
 impl Keeper {
-    pub fn spawn(servers: Vec<String>, pair: Pair, store: Arc<ConfigStore>) -> Arc<Keeper> {
+    pub fn spawn(servers: Servers, pair: Pair, store: Arc<ConfigStore>) -> Arc<Keeper> {
         let now = Instant::now();
         let keeper = Arc::new(Keeper {
             state: Mutex::new(State {
@@ -432,9 +496,22 @@ mod tests {
         }
     }
 
+    /// With SKIPPER_TEST_ETCD_TLS: the directory with ca.crt, node.crt and node.key.
     fn etcd(servers: String) -> Etcd {
+        let tls = std::env::var("SKIPPER_TEST_ETCD_TLS").ok().map(|dir| {
+            let dir = Path::new(&dir);
+            connector(&VotesTls {
+                ca: dir.join("ca.crt"),
+                cert: dir.join("node.crt"),
+                key: dir.join("node.key"),
+            })
+            .expect("certificates")
+        });
         Etcd {
-            servers: servers.split(',').map(String::from).collect(),
+            servers: Servers {
+                addresses: servers.split(',').map(String::from).collect(),
+                tls,
+            },
             timeout: Duration::from_millis(500),
         }
     }

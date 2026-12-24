@@ -46,6 +46,8 @@ EXTRA = ETC / "runtime-extra.toml"
 KEY = ETC / "id_ed25519"
 DATA = Path("/var/lib/skipper-fleet")
 PACKAGE = DATA / "skipper.deb"
+SHARE = Path("/usr/share/skipper")
+TLS = ETC / "tls"
 BACKUPS = DATA / "backups"
 KEEP_BACKUPS = 30
 USER = "skipper-fleet"
@@ -174,6 +176,8 @@ def node_settings(fleet, name):
         members = {n: address_of(fleet, n) for n in votes}
         clients = [address_of(fleet, n) for n in fleet["vms"] if switches(fleet, n) and n not in votes]
         s["votes"] = {"members": members, "clients": clients, "join": bool(fleet.get("votes_formed"))}
+    if stage := fleet.get("tls"):
+        s["tls"] = {"stage": stage, **encryption().for_node(TLS, name, vm["address"])}
     if names := database_pair(fleet, name):
         s["cluster"] = {
             "scope": pair_of(name), "password": fleet["cluster_password"],
@@ -186,6 +190,8 @@ def node_settings(fleet, name):
     if vm["role"] in ("plc", "script", "scherm"):
         s["user"] = fleet["user"]
         s["extra"] = EXTRA.read_text() if EXTRA.exists() else ""
+        if "secret_key" in fleet:
+            s["secret_key"] = fleet["secret_key"]
     return s
 
 
@@ -402,13 +408,21 @@ def forget_key(address):
         subprocess.run(["ssh-keygen", "-q", "-R", address, "-f", str(ETC / "known_hosts")], capture_output=True)
 
 
-def creator():
-    """skipper_create.py: makes VMs on a Proxmox server."""
-    path = "/usr/share/skipper/skipper_create.py"
-    spec = importlib.util.spec_from_file_location("skipper_create", path)
+def part(name):
+    spec = importlib.util.spec_from_file_location(name, SHARE / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def creator():
+    """skipper_create.py: makes VMs on a Proxmox server."""
+    return part("skipper_create")
+
+
+def encryption():
+    """skipper_tls.py: certificates for the traffic between the VMs."""
+    return part("skipper_tls")
 
 
 def cmd_create(args):
@@ -439,6 +453,7 @@ def cmd_remove(args):
     if fleet["vms"].pop(args.name, None) is None:
         raise Failed(f"{args.name} staat niet in de lijst")
     save(fleet)
+    encryption().forget(TLS, args.name)
     print(f"{args.name} staat niet meer in de lijst. De VM zelf draait nog; zet hem uit in Proxmox.")
 
 
@@ -462,12 +477,55 @@ def votes(fleet, install):
     print("klaar")
 
 
+def stages(fleet):
+    """What still has to be done for encrypted traffic; the last one is also the normal state.
+    None: not now."""
+    steps = encryption().STAGES
+    if fleet.get("tls") == steps[-1]:
+        return steps[-1:]
+    sts = {n: status(vm) for n, vm in fleet["vms"].items()}
+    if away := [n for n, st in sts.items() if st.get("error") == "niet bereikbaar"]:
+        print(f"Het verkeer tussen de VM's wordt pas versleuteld als alles aanstaat; niet bereikbaar: {', '.join(away)}")
+        return [None]
+    if old := [n for n, st in sts.items() if "error" not in st and "tls" not in st]:
+        print(f"Het verkeer tussen de VM's wordt pas versleuteld na: sudo skipper-fleet update (nog oud: {', '.join(old)})")
+        return [None]
+    if not any(st.get("role") for st in sts.values()):
+        return steps[-1:]  # nothing runs yet
+    return steps[steps.index(fleet["tls"]) if fleet.get("tls") else 0 :]
+
+
 def cmd_apply(args):
     fleet = load()
     check_list(fleet)
     if any(vm.get("fresh") for vm in fleet["vms"].values()):
         creator().finish(sys.modules[__name__], fleet)
-    names = order(fleet, args.names)
+    if "secret_key" not in fleet:
+        # For passwords in the configuration database: every server needs the same one.
+        fleet["secret_key"] = secrets.token_hex(32)
+        save(fleet)
+    todo = stages(fleet)
+    change = len(todo) > 1
+    if change:
+        print("Het verkeer tussen de VM's wordt versleuteld. Dat gaat in stappen; alles blijft draaien.")
+    for stage in todo:
+        if change:
+            say({"offer": "Versleutelen 1/3: databases nemen het aan", "use": "Versleutelen 2/3: alles gebruikt het",
+                 "only": "Versleutelen 3/3: databases weigeren de rest"}[stage])  # fmt: skip
+        if stage and fleet.get("tls") != stage:
+            fleet["tls"] = stage
+            save(fleet)
+        # In between only the databases change.
+        names = args.names if not change else None if stage == "use" else by_role(fleet, *DATABASE_ROLES, "stem")
+        apply_all(fleet, names, stage if change else None)
+    say("Klaar")
+    for n in by_role(fleet, "scherm") or by_role(fleet, "plc"):
+        print(f"Scherm van {n}: https://{fleet['vms'][n]['address']}:8443/")
+
+
+def apply_all(fleet, names, stage=None):
+    """`stage`: of a change-over to encrypted traffic."""
+    names = order(fleet, names)
     # The databases admit VMs by address, so a new VM also changes them.
     names = order(fleet, set(names) | set(by_role(fleet, *DATABASE_ROLES, "stem")))
 
@@ -489,35 +547,37 @@ def cmd_apply(args):
     package_version()  # there must be one
     votes(fleet, install)
     databases = by_role(fleet, *DATABASE_ROLES, "stem")
-    # Of a new pair the first one makes the databases; then the other one copies them.
-    for n in names:
-        if n in databases:
-            work(n)
-    # What does not run yet goes first: a mistake in the settings then stops here, before it
-    # reaches a server that is active.
-    fresh = [n for n in names if n not in databases and problem(status(fleet["vms"][n]))]
-    for n in fresh:
-        work(n)
 
     def interrupts(name):
         data = json.dumps(node_settings(fleet, name)).encode()
         return remote(fleet["vms"][name]["address"], "skipper-node changes", data=data).stdout.strip() != b"no"
 
+    if stage == "use":
+        # The databases of a pair restart for this, so the copy goes first.
+        rolling(fleet, [n for n in names if n in databases], work, interrupts)
+    else:
+        # Of a new pair the first one makes the databases; then the other one copies them.
+        for n in names:
+            if n in databases:
+                work(n)
+    # What does not run yet goes first: a mistake in the settings then stops here, before it
+    # reaches a server that is active.
+    fresh = [n for n in names if n not in databases and problem(status(fleet["vms"][n]))]
+    for n in fresh:
+        work(n)
     rolling(fleet, [n for n in names if n not in databases and n not in fresh], work, interrupts)
-    say("Klaar")
-    for n in by_role(fleet, "scherm") or by_role(fleet, "plc"):
-        print(f"Scherm van {n}: https://{fleet['vms'][n]['address']}:8443/")
 
 
 def cmd_list(args):
     fleet = load()
     rows = [("NAAM", "ROL", "ADRES", "STAAT", "VERSIE")]
     newest = package_version() if PACKAGE.exists() else None
-    bad = False
+    bad = runs = False
     for n in order(fleet):
         vm = fleet["vms"][n]
         st = status(vm)
         text = problem(st)
+        runs |= bool(st.get("role"))
         bad |= text is not None
         if text is None:
             text = "ok" if not switches(fleet, n) else ("actief" if st["holder"] == n else "kopie" if "copy" in st else "stand-by")
@@ -530,6 +590,8 @@ def cmd_list(args):
         print("  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
     if newest:
         print(f"\nNieuwste pakket: {newest}")
+    if runs and fleet.get("tls") != "only":
+        print("Het verkeer tussen de VM's is nog niet helemaal versleuteld; dat doet: sudo skipper-fleet update")
     return 1 if bad else 0
 
 
@@ -564,6 +626,9 @@ def cmd_update(args):
         return fleet["vms"][name]["role"] in PAIRS and status(fleet["vms"][name]).get("version") != newest
 
     rolling(fleet, order(fleet), work, interrupts)
+    if fleet.get("tls") != "only":
+        # Set up by a version without encryption.
+        cmd_apply(argparse.Namespace(names=[]))
     say("Alle VM's zijn bij")
 
 

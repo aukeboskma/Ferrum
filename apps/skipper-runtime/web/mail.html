@@ -77,7 +77,7 @@
       <div><label for="s-port" data-i18n="mail.port"></label><input id="s-port" type="number" min="1" max="65535"></div>
       <div><label for="s-from" data-i18n="mail.from"></label><input id="s-from" placeholder="scada@example.com" spellcheck="false"></div>
       <div><label for="s-user" data-i18n="mail.user"></label><input id="s-user" autocomplete="off" spellcheck="false"><p class="help" data-i18n="mail.user_help"></p></div>
-      <div><label for="s-pw" data-i18n="mail.password"></label><input id="s-pw" type="password" autocomplete="new-password"></div>
+      <div><label for="s-pw" data-i18n="mail.password"></label><input id="s-pw" type="password" autocomplete="new-password"><p class="help err" id="s-pw-note" role="status"></p></div>
       <div><label for="s-url" data-i18n="mail.url"></label><input id="s-url" spellcheck="false"></div>
       <div><label for="s-zone" data-i18n="mail.zone"></label><input id="s-zone" list="zones" spellcheck="false"><datalist id="zones"></datalist></div>
       <div><label for="s-share" data-i18n="mail.share"></label><input id="s-share" data-i18n-title="mail.share_help" placeholder="example.com" spellcheck="false"></div>
@@ -141,6 +141,7 @@ function showServer() {
   const s = D.server, fresh = !s.host;
   $('#s-enabled').checked = s.enabled; $('#s-host').value = s.host; $('#s-port').value = s.port; $('#s-security').value = s.security; $('#s-user').value = s.user;
   $('#s-from').value = s.from; $('#s-ca').value = s.ca_pem; $('#s-pw').value = ''; $('#s-pw').placeholder = D.has_password ? T('mail.password_keep') : '';
+  $('#s-pw-note').textContent = D.password_error ? T('mail.password_error', { why: D.password_error }) : D.password_readable ? T('mail.password_readable') : '';
   $('#s-url').value = fresh ? location.origin : s.url;
   $('#s-share').value = (s.share_domains || []).join(', ');
   $('#s-zone').value = fresh ? Intl.DateTimeFormat().resolvedOptions().timeZone : s.zone;

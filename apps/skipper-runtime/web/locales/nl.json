@@ -2089,6 +2089,8 @@
     "user_help": "Leeg: de mailserver vraagt geen wachtwoord.",
     "password": "Wachtwoord",
     "password_keep": "opgeslagen; leeg laten om te houden",
+    "password_error": "Het opgeslagen wachtwoord is niet te gebruiken: {why}",
+    "password_readable": "Deze server heeft geen sleutel om het wachtwoord te versleutelen: het staat leesbaar in de configuratiedatabase. Zie de handleiding over e-mail.",
     "from": "Afzender",
     "url": "Adres van de schermen, voor de link",
     "share": "Screenshots mogen ook naar deze domeinen",
@@ -2928,6 +2930,7 @@
       "work_plc": "PLC's lezen",
       "work_scripts": "scripts uitvoeren",
       "cause": {
+        "certificate": "geen beveiligde verbinding",
         "closed": "verbinding verbroken",
         "db_restart": "database start opnieuw",
         "login": "inloggen geweigerd",
@@ -3086,6 +3089,7 @@
       "switchover": "{node} is nu actief voor {group}"
     },
     "cause": {
+      "certificate": "de versleutelde verbinding is geweigerd: een certificaat of de klok van een server klopt niet, of deze server versleutelt nog niet.",
       "cleared": "weer normaal.",
       "closed": "de verbinding is verbroken; kijk naar de server aan de andere kant en naar het netwerk.",
       "core-dump": "het programma is gecrasht (core dump).",

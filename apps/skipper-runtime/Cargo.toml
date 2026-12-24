@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 anyhow.workspace = true
 argon2.workspace = true
+aws-lc-rs = "1"
 axum.workspace = true
 base64.workspace = true
 bytes.workspace = true

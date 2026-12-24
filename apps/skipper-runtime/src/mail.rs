@@ -24,6 +24,7 @@ pub use task::spawn;
 
 use crate::api::{require, ApiState};
 use crate::auth::Role;
+use crate::secrets::{is_encrypted, Secrets};
 use anyhow::Context;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -64,6 +65,9 @@ const CONFIG_MIGRATIONS: &[(i32, &str)] = &[(
     COMMENT ON TABLE mail_rule IS 'Who gets a mail about which alarms';
     COMMENT ON COLUMN mail_rule.since IS 'Alarms from before this moment are not mailed';
     "#,
+), (
+    2,
+    "COMMENT ON TABLE mail_server IS 'Mail server for the mails about alarms. The password is encrypted with a key that is on the servers';",
 )];
 
 const HISTORY_MIGRATIONS: &[(i32, &str)] = &[
@@ -333,8 +337,19 @@ impl Rule {
 /// The settings as the task uses them.
 #[derive(Clone, Default)]
 struct Loaded {
+    /// With the password itself; empty when there is a `problem`.
     server: Option<(Server, String)>,
+    /// The password as it is in the database, see [`crate::secrets`].
+    stored: String,
+    /// Why the stored password cannot be used.
+    problem: Option<String>,
     rules: Vec<Rule>,
+}
+
+impl Loaded {
+    fn is_readable(&self) -> bool {
+        !self.stored.is_empty() && !is_encrypted(&self.stored)
+    }
 }
 
 async fn config(st: &ApiState) -> anyhow::Result<Client> {
@@ -345,32 +360,57 @@ async fn config(st: &ApiState) -> anyhow::Result<Client> {
     Ok(c)
 }
 
-async fn read(c: &Client) -> anyhow::Result<Loaded> {
+async fn read(c: &Client, secrets: &Secrets) -> anyhow::Result<Loaded> {
     let server = c
         .query_opt("SELECT settings, password FROM mail_server", &[])
         .await?;
-    let server = match server {
-        Some(r) => Some((serde_json::from_value(r.get(0))?, r.get(1))),
-        None => None,
-    };
+    let mut loaded = Loaded::default();
+    if let Some(r) = server {
+        loaded.stored = r.get(1);
+        let password = secrets
+            .open(PASSWORD, &loaded.stored)
+            .map_err(|e| loaded.problem = Some(e.to_string()));
+        let server = serde_json::from_value(r.get(0))?;
+        loaded.server = Some((server, password.unwrap_or_default()));
+    }
     let rows = c
         .query(
             "SELECT id, definition, since FROM mail_rule ORDER BY id",
             &[],
         )
         .await?;
-    let mut rules = Vec::new();
     for r in rows {
         let mut rule: Rule = serde_json::from_value(r.get(1))?;
         rule.id = r.get(0);
         rule.since = r.get(2);
-        rules.push(rule);
+        loaded.rules.push(rule);
     }
-    Ok(Loaded { server, rules })
+    Ok(loaded)
+}
+
+/// Where the password belongs, for [`crate::secrets`].
+const PASSWORD: &str = "mail_server.password";
+
+/// Encrypt a password that was stored readable, by a version without encryption or before
+/// this server had a key.
+async fn protect(st: &ApiState, set: &mut Loaded) -> anyhow::Result<()> {
+    if !set.is_readable() || !st.secrets.has_key() {
+        return Ok(());
+    }
+    let closed = st.secrets.close(PASSWORD, &set.stored)?;
+    let c = config(st).await?;
+    let sql = "UPDATE mail_server SET password = $1 WHERE password = $2";
+    if c.execute(sql, &[&closed, &set.stored]).await? > 0 {
+        // The old text stays in the file of the table until it is written anew.
+        c.batch_execute("VACUUM FULL mail_server").await?;
+        tracing::info!("the password of the mail server is now stored encrypted");
+    }
+    set.stored = closed;
+    Ok(())
 }
 
 async fn load(st: &ApiState) -> anyhow::Result<Loaded> {
-    read(&config(st).await?).await
+    read(&config(st).await?, &st.secrets).await
 }
 
 pub fn routes() -> Router<St> {
@@ -431,14 +471,15 @@ async fn show(State(st): State<St>, headers: HeaderMap) -> Response {
         Ok(s) => s,
         Err(e) => return no_database(e),
     };
-    let (server, password) = set.server.unzip();
     let (log, log_error) = match sent(&st).await {
         Ok(l) => (l, None),
         Err(e) => (Vec::new(), Some(e.to_string())),
     };
     Json(json!({
-        "server": server.unwrap_or_default(),
-        "has_password": password.is_some_and(|p| !p.is_empty()),
+        "has_password": !set.stored.is_empty(),
+        "password_readable": set.is_readable(),
+        "password_error": set.problem,
+        "server": set.server.map(|(s, _)| s).unwrap_or_default(),
         "rules": set.rules,
         "sent": log,
         "sent_error": log_error,
@@ -462,7 +503,11 @@ struct ServerReq {
 impl ServerReq {
     /// The settings and the password to use. The stored password is only for the server and
     /// the user that it was given for.
-    async fn complete(self, c: &Client) -> anyhow::Result<Result<(Server, String), String>> {
+    async fn complete(
+        self,
+        c: &Client,
+        secrets: &Secrets,
+    ) -> anyhow::Result<Result<(Server, String), String>> {
         let server = self.server.tidy();
         if let Err(e) = server.check() {
             return Ok(Err(e));
@@ -473,7 +518,11 @@ impl ServerReq {
         if let Some(p) = self.password.filter(|p| !p.is_empty()) {
             return Ok(Ok((server, p)));
         }
-        Ok(match read(c).await?.server {
+        let old = read(c, secrets).await?;
+        if let Some(e) = old.problem {
+            return Ok(Err(format!("password: {e}")));
+        }
+        Ok(match old.server {
             Some((old, p))
                 if !p.is_empty() && old.host == server.host && old.user == server.user =>
             {
@@ -495,30 +544,36 @@ async fn save_server(
     };
     let stored = async {
         let c = config(&st).await?;
-        let old = read(&c).await?.server;
-        let (server, password) = match req.complete(&c).await? {
+        let old = read(&c, &st.secrets).await?;
+        let (server, password) = match req.complete(&c, &st.secrets).await? {
             Ok(x) => x,
             Err(e) => return Ok(Err(e)),
+        };
+        // The same password stays as it is stored.
+        let same =
+            old.problem.is_none() && old.server.as_ref().is_some_and(|(_, p)| *p == password);
+        let stored = if same && !old.is_readable() {
+            old.stored
+        } else {
+            st.secrets.close(PASSWORD, &password)?
         };
         c.execute(
             "INSERT INTO mail_server (settings, password, changed_by) VALUES ($1, $2, $3)
              ON CONFLICT (only_row) DO UPDATE
                 SET settings = $1, password = $2, changed_by = $3, changed_at = now()",
-            &[&json!(server), &password, &user],
+            &[&json!(server), &stored, &user],
         )
         .await?;
-        anyhow::Ok(Ok((old, server, password)))
+        anyhow::Ok(Ok((old.server, server, same)))
     };
-    let (old, new, password) = match stored.await {
+    let (old, new, same) = match stored.await {
         Ok(Ok(x)) => x,
         Ok(Err(e)) => return bad(e),
         Err(e) => return no_database(e),
     };
-    let (old, old_password) = old.unzip();
-    let changed = old_password.unwrap_or_default() != password;
     let e = AuditEvent::new(Category::Engineering, "mail_server_changed", user)
-        .change(old.map(|o| json!(o)), Some(json!(new)))
-        .details(json!({ "password_changed": changed }));
+        .change(old.map(|(o, _)| json!(o)), Some(json!(new)))
+        .details(json!({ "password_changed": !same }));
     st.audit.record(e).await;
     Json(json!({ "ok": true })).into_response()
 }
@@ -532,7 +587,7 @@ async fn test(State(st): State<St>, headers: HeaderMap, Json(req): Json<ServerRe
     if let Err(e) = send::address(&to) {
         return bad(e);
     }
-    let complete = async { req.complete(&config(&st).await?).await };
+    let complete = async { req.complete(&config(&st).await?, &st.secrets).await };
     let (server, password) = match complete.await {
         Ok(Ok(x)) => x,
         Ok(Err(e)) => return bad(e),
@@ -569,7 +624,7 @@ async fn save_rule(State(st): State<St>, headers: HeaderMap, Json(new): Json<Rul
     }
     let stored = async {
         let c = config(&st).await?;
-        let rules = read(&c).await?.rules;
+        let rules = read(&c, &st.secrets).await?.rules;
         let def = json!(new);
         if new.id == 0 {
             if rules.len() >= MAX_RULES {

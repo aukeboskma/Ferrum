@@ -119,5 +119,8 @@ Zet nooit twee stemmen tegelijk uit. `os-update` let daar zelf op.
   sluit het programma zichzelf af voordat de ander kan overnemen.
 - Is de kopie weg, dan gaat de actieve database na enkele seconden alleen verder. Valt die daarna ook
   uit, dan neemt een kopie die achterloopt niet vanzelf over: anders zouden er gegevens verdwijnen.
-- Het verkeer is niet versleuteld. Een firewall laat alleen de VM's toe die de stemmen nodig hebben.
-  Houd deze VM's in een eigen netwerk.
+- Al het verkeer is versleuteld, ook het kopiëren van de databases en dat tussen de stemmen. De
+  stemmen vragen van iedereen een certificaat. Een firewall laat bovendien alleen de VM's toe die ze
+  nodig hebben. Zie [beheer-vm.md](beheer-vm.md#veiligheid).
+- Zonder `skipper-fleet` zet je de certificaten bij `votes_tls` in `[redundancy]`, en achter de
+  databaseverbinding `sslmode=verify-full sslrootcert=<bestand>`.

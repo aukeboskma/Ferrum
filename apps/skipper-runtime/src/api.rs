@@ -380,6 +380,8 @@ pub struct ApiState {
     pub mqtt_prefix: Option<String>,
     /// This environment, and the manager of the others.
     pub environments: Arc<crate::environments::Environments>,
+    /// For passwords in the database that Skipper has to use itself.
+    pub secrets: crate::secrets::Secrets,
 }
 
 type St = Arc<ApiState>;

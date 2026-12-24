@@ -116,6 +116,8 @@ pub(super) struct Mailer {
     client: Option<Client>,
     /// The last mail failed: say so once.
     failing: bool,
+    /// Why the password for the mail server cannot be used.
+    problem: Option<String>,
 }
 
 impl Mailer {
@@ -290,7 +292,10 @@ impl Mailer {
         if !self.queue.iter().any(|m| m.next <= now) {
             return;
         }
-        let sender = Sender::new(server, password);
+        let sender = match &self.problem {
+            None => Sender::new(server, password),
+            Some(e) => Err(format!("password: {e}")),
+        };
         let mut reached = true;
         let mut left = Vec::new();
         for mut m in std::mem::take(&mut self.queue) {
@@ -393,6 +398,13 @@ pub fn spawn(st: Arc<ApiState>) {
                     }
                     Err(_) => {}
                 }
+                // During an update the active server may be one that cannot decrypt yet.
+                let sends = st.live.role.read();
+                if sends.is_ok_and(|r| matches!(*r, "single" | "active")) {
+                    if let Err(e) = super::protect(&st, &mut set).await {
+                        warn!(error = %e, "password of the mail server not encrypted yet");
+                    }
+                }
             }
             let standby = st.live.role.read().is_ok_and(|r| *r == "standby");
             let Some((server, password)) =
@@ -429,6 +441,7 @@ pub fn spawn(st: Arc<ApiState>) {
             if let Err(e) = m.save(&st).await {
                 tracing::debug!(error = %e, "mails not stored");
             }
+            m.problem = set.problem.clone();
             m.send(&st, &server, &password).await;
         }
     });

@@ -3,14 +3,18 @@ Part of `skipper-node`; runs on the VM itself, as root.
 
 * The votes are etcd, on both VMs of the configuration database and on a VM with the role
   `stem`. The PLC servers use the same votes to decide who of a pair reads.
+* Between the votes, and to them, everything is encrypted with the certificates of
+  skipper_tls.py; the stages of a change-over are explained there.
 * Patroni runs PostgreSQL: one VM is active, the other one follows. A change counts only when
   both have it, so a switch-over loses nothing. When the copy is away, the active one goes on
   alone after a few seconds.
 """
 
 import base64
+import importlib.util
 import json
 import os
+import ssl
 import pwd
 import subprocess
 import sys
@@ -22,7 +26,19 @@ from pathlib import Path
 ETC = Path("/etc/skipper-votes")
 VOTES_DATA = Path("/var/lib/skipper-votes/data")
 PATRONI = Path("/etc/patroni/config.yml")
-API = "http://127.0.0.1:8008"
+API = "127.0.0.1:8008"
+# Between the votes. Encrypted has its own port: both are open during a change-over.
+PEERS, PEERS_TLS = 2380, 2381
+
+
+def load_tls():
+    spec = importlib.util.spec_from_file_location("skipper_tls", Path(__file__).with_name("skipper_tls.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+tls = load_tls()
 
 
 def write(path, text, mode=0o644, owner="root"):
@@ -46,7 +62,7 @@ def write(path, text, mode=0o644, owner="root"):
 def firewall_text(s):
     votes, clients = s["votes"]["members"].values(), s["votes"]["clients"]
     pair = s.get("cluster", {}).get("members", {}).values()
-    allowed = {2380: votes, 2379: [*votes, *clients], 8008: pair}
+    allowed = {PEERS: votes, PEERS_TLS: votes, 2379: [*votes, *clients], 8008: pair}
     rules = "".join(
         f"        tcp dport {port} " + (f"ip saddr {{ {', '.join(sorted(set(who)))} }} accept\n" if who else "drop\n")
         for port, who in allowed.items()
@@ -58,7 +74,7 @@ table inet skipper_fleet {{
     chain input {{
         type filter hook input priority 0; policy accept;
         iif lo accept
-{rules}        tcp dport {{ 2379, 2380, 8008 }} drop
+{rules}        tcp dport {{ 2379, {PEERS}, {PEERS_TLS}, 8008 }} drop
     }}
 }}
 """
@@ -73,16 +89,34 @@ def firewall(node, s):
 # --- votes ---------------------------------------------------------------------
 
 
+def scheme(s):
+    """How to talk to the votes in this stage."""
+    return "https" if tls.uses(s) else "http"
+
+
+def peer_url(s, address):
+    return f"https://{address}:{PEERS_TLS}" if tls.uses(s) else f"http://{address}:{PEERS}"
+
+
 def etcd_config(s, join):
     members, own = s["votes"]["members"], s["votes"]["members"][s["name"]]
+    clients, peers, security = [], [], {}
+    if not tls.only(s):
+        clients, peers = ["http://0.0.0.0:2379"], [f"http://0.0.0.0:{PEERS}"]
+    if tls.offers(s):
+        clients, peers = [*clients, "https://0.0.0.0:2379"], [*peers, f"https://0.0.0.0:{PEERS_TLS}"]
+        files = {"cert-file": str(tls.CERT), "key-file": str(tls.key_of("etcd")),
+                 "trusted-ca-file": str(tls.CA), "client-cert-auth": True}  # fmt: skip
+        security = {"client-transport-security": files, "peer-transport-security": files}
     return json.dumps({
         "name": s["name"],
         "data-dir": str(VOTES_DATA),
-        "listen-client-urls": "http://0.0.0.0:2379",
-        "advertise-client-urls": f"http://{own}:2379",
-        "listen-peer-urls": "http://0.0.0.0:2380",
-        "initial-advertise-peer-urls": f"http://{own}:2380",
-        "initial-cluster": ",".join(f"{n}=http://{a}:2380" for n, a in members.items()),
+        "listen-client-urls": ",".join(clients),
+        # Patroni takes the addresses from here: encrypted once everybody can.
+        "advertise-client-urls": f"{'https' if tls.only(s) else 'http'}://{own}:2379",
+        "listen-peer-urls": ",".join(peers),
+        "initial-advertise-peer-urls": peer_url(s, own),
+        "initial-cluster": ",".join(f"{n}={peer_url(s, a)}" for n, a in members.items()),
         "initial-cluster-token": "skipper",
         "initial-cluster-state": "existing" if join else "new",
         # Patroni and the PLC servers use this; it is off by default with a settings file.
@@ -94,13 +128,15 @@ def etcd_config(s, join):
         "auto-compaction-retention": "1h",
         "logger": "zap",
         "log-level": "warn",
+        **security,
     }, indent=2) + "\n"  # fmt: skip
 
 
-def etcdctl(addresses, *args):
-    endpoints = ",".join(f"http://{a}:2379" for a in addresses)
+def etcdctl(scheme, addresses, *args):
+    endpoints = ",".join(f"{scheme}://{a}:2379" for a in addresses)
+    files = ["--cacert", tls.CA, "--cert", tls.CERT, "--key", tls.key_of("etcd")] if scheme == "https" else []
     return subprocess.run(
-        ["etcdctl", "--endpoints", endpoints, "--command-timeout", "4s", *args],
+        ["etcdctl", "--endpoints", endpoints, *map(str, files), "--command-timeout", "4s", *args],
         text=True, capture_output=True, env={**os.environ, "ETCDCTL_API": "3"},
     )  # fmt: skip
 
@@ -109,19 +145,19 @@ def take_place(node, s):
     """A new VM instead of a lost one: tell the other two."""
     members, own = s["votes"]["members"], s["votes"]["members"][s["name"]]
     others = [a for n, a in members.items() if n != s["name"]]
-    r = etcdctl(others, "member", "list", "-w", "json")
+    r = etcdctl(scheme(s), others, "member", "list", "-w", "json")
     if r.returncode:
         raise node.Failed("the other two votes do not answer; both must run before a vote can be replaced")
     known = json.loads(r.stdout)["members"]
     for m in known:
         urls = m.get("peerURLs", [])
-        if any(u == f"http://{a}:2380" for a in others for u in urls):
+        if any(f"//{a}:" in u for a in others for u in urls):
             continue
-        if etcdctl(others, "member", "remove", f"{m['ID']:x}").returncode:
+        if etcdctl(scheme(s), others, "member", "remove", f"{m['ID']:x}").returncode:
             raise node.Failed("could not remove the lost vote")
     # The others refuse a new member for a few seconds after a change.
     for _ in range(10):
-        if etcdctl(others, "member", "add", s["name"], f"--peer-urls=http://{own}:2380").returncode == 0:
+        if etcdctl(scheme(s), others, "member", "add", s["name"], f"--peer-urls={peer_url(s, own)}").returncode == 0:
             return
         time.sleep(2)
     raise node.Failed("could not add the new vote")
@@ -132,6 +168,7 @@ def setup_votes(node, s):
     node.run("systemctl", "mask", "-q", "etcd")
     node.apt("install", "etcd-server", "etcd-client", "nftables")
     firewall(node, s)
+    tls.install(s, "etcd")
     config = ETC / "etcd.json"
     if not VOTES_DATA.exists():
         join = s["votes"]["join"]
@@ -143,18 +180,64 @@ def setup_votes(node, s):
     else:
         # After the start only its own address counts, and that stays.
         old = json.loads(config.read_text())
-        own = f"http://{s['votes']['members'][s['name']]}:2379"
-        if old["advertise-client-urls"] != own:
+        own = s["votes"]["members"][s["name"]]
+        if f"//{own}:" not in old["advertise-client-urls"]:
             raise node.Failed("the address of a vote cannot change; use a new VM for it")
-        # Other settings count from the next restart: never restart two votes at the same time.
-        write(config, etcd_config(s, old["initial-cluster-state"] == "existing"))
+        new = etcd_config(s, old["initial-cluster-state"] == "existing")
+        address = {"listen-client-urls", "listen-peer-urls", "advertise-client-urls"}
+        if any(old.get(k) != json.loads(new)[k] for k in address):
+            restart_vote(node, s, config, new)
+        else:
+            # Other settings count from the next restart: never restart two votes at the same time.
+            write(config, new)
+        if tls.uses(s):
+            move_peer(node, s)
     node.run("systemctl", "enable", "-q", "skipper-votes")
     # The first one waits for the second.
     node.run("systemctl", "start", "--no-block", "skipper-votes")
 
 
+def restart_vote(node, s, config, new):
+    """One at a time: with two of them away nobody can be active."""
+    others = [a for n, a in s["votes"]["members"].items() if n != s["name"]]
+    end = time.monotonic() + 60
+    # A vote that restarted just now may still have to catch up.
+    while any(etcdctl(scheme(s), [a], "endpoint", "health").returncode for a in others):
+        if time.monotonic() > end:
+            raise node.Failed("all three votes must run before one can restart")
+        time.sleep(1)
+    old = config.read_text()
+    write(config, new)
+    try:
+        node.run("systemctl", "restart", "--no-block", "skipper-votes")
+        time.sleep(1)
+        check_votes(node)
+    except node.Failed:
+        write(config, old)
+        node.run("systemctl", "restart", "--no-block", "skipper-votes")
+        raise
+
+
+def move_peer(node, s):
+    """From now on the other votes reach this one encrypted."""
+    everybody, own = s["votes"]["members"].values(), s["votes"]["members"][s["name"]]
+    r = etcdctl("https", everybody, "member", "list", "-w", "json")
+    if r.returncode:
+        raise node.Failed("the votes do not answer")
+    me = next(m for m in json.loads(r.stdout)["members"] if any(f"//{own}:" in u for u in m["peerURLs"]))
+    if me["peerURLs"] == [peer_url(s, own)]:
+        return
+    if etcdctl("https", everybody, "member", "update", f"{me['ID']:x}", f"--peer-urls={peer_url(s, own)}").returncode:
+        raise node.Failed("could not change the address of this vote")
+    # The others make a new connection now.
+    time.sleep(2)
+    check_votes(node)
+
+
 def vote_works():
-    return etcdctl(["127.0.0.1"], "endpoint", "health").returncode == 0
+    config = json.loads((ETC / "etcd.json").read_text())
+    own = "https" if "https:" in config["listen-client-urls"] else "http"
+    return etcdctl(own, ["127.0.0.1"], "endpoint", "health").returncode == 0
 
 
 def check_votes(node, wait=60):
@@ -192,6 +275,16 @@ def patroni_config(s, version, preload, memory_mb, disk_mb):
     c = s["cluster"]
     own, pair = s["address"], sorted(c["members"].values())
     parameters = {"unix_socket_directories": "/var/run/postgresql", **tuning(memory_mb, disk_mb)}
+    api, etcd, check = {}, {}, {}
+    if tls.offers(s):
+        parameters |= tls.postgres_settings()
+        etcd = {"cacert": str(tls.CA)}
+    if tls.uses(s):
+        files = {"cert": str(tls.CERT), "key": str(tls.key_of("postgres"))}
+        etcd |= {"protocol": "https", **files}
+        api = {"certfile": files["cert"], "keyfile": files["key"]}
+        check = {"sslmode": "verify-full", "sslrootcert": str(tls.CA)}
+    host = "hostssl" if tls.only(s) else "host"
     if preload:
         parameters |= {"shared_preload_libraries": "timescaledb", "timescaledb.telemetry_level": "off"}
     return {
@@ -202,8 +295,11 @@ def patroni_config(s, version, preload, memory_mb, disk_mb):
             "listen": "0.0.0.0:8008",
             "connect_address": f"{own}:8008",
             "authentication": {"username": "skipper-fleet", "password": c["password"]},
+            **api,
         },
-        "etcd3": {"hosts": [f"{a}:2379" for a in s["votes"]["members"].values()]},
+        # How Patroni looks at the other one.
+        **({"ctl": {"cacert": str(tls.CA)}} if tls.offers(s) else {}),
+        "etcd3": {"hosts": [f"{a}:2379" for a in s["votes"]["members"].values()], **etcd},
         "bootstrap": {
             "dcs": {
                 # Takes over after 20 seconds at most; meanwhile the PLC servers keep their values.
@@ -236,8 +332,8 @@ def patroni_config(s, version, preload, memory_mb, disk_mb):
             "use_unix_socket": True,
             "authentication": {
                 "superuser": {"username": "postgres"},
-                "replication": {"username": "replicator", "password": c["password"]},
-                "rewind": {"username": "rewind", "password": c["password"]},
+                "replication": {"username": "replicator", "password": c["password"], **check},
+                "rewind": {"username": "rewind", "password": c["password"], **check},
             },
             "parameters": parameters,
             # Without this, a new copy first waits up to 15 minutes for the next checkpoint.
@@ -248,20 +344,40 @@ def patroni_config(s, version, preload, memory_mb, disk_mb):
             "pg_hba": [
                 "local all all peer",
                 # Itself too: Patroni looks that way whether this database still fits the other one.
-                *[f"host replication replicator {a}/32 scram-sha-256" for a in ["127.0.0.1", *pair]],
-                *[f"host postgres rewind {a}/32 scram-sha-256" for a in pair],
-                *[f"host all skipper {a}/32 scram-sha-256" for a in ["127.0.0.1", *s["allow"]]],
+                "host replication replicator 127.0.0.1/32 scram-sha-256",
+                *[f"{host} replication replicator {a}/32 scram-sha-256" for a in pair],
+                *[f"{host} postgres rewind {a}/32 scram-sha-256" for a in pair],
+                "host all skipper 127.0.0.1/32 scram-sha-256",
+                *[f"{host} all skipper {a}/32 scram-sha-256" for a in s["allow"]],
             ],
         },
     }
 
 
+def patroni_now():
+    """The settings that Patroni has on this VM."""
+    try:
+        return json.loads(PATRONI.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def needs_restart(s):
+    """Patroni reads how to reach the votes only when it starts. The database stops with it."""
+    now = patroni_now().get("etcd3", {})
+    return bool(now) and (now.get("protocol") == "https") != tls.uses(s)
+
+
 def api(path, data=None, password=None, timeout=5):
-    request = urllib.request.Request(API + path, data=json.dumps(data).encode() if data is not None else None)
+    encrypted = "certfile" in patroni_now().get("restapi", {})
+    request = urllib.request.Request(f"{'https' if encrypted else 'http'}://{API}{path}", data=json.dumps(data).encode() if data is not None else None)
     if password:
         token = base64.b64encode(f"skipper-fleet:{password}".encode()).decode()
         request.add_header("Authorization", f"Basic {token}")
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    handlers = [urllib.request.ProxyHandler({})]
+    if encrypted:
+        handlers.append(urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=str(tls.CA))))
+    opener = urllib.request.build_opener(*handlers)
     with opener.open(request, timeout=timeout) as r:
         return r.read().decode()
 
@@ -305,15 +421,28 @@ def setup_database(node, s, databases):
     memory = int(next(x for x in Path("/proc/meminfo").read_text().splitlines() if x.startswith("MemTotal")).split()[1])
     disk = os.statvfs("/var/lib/postgresql")
     config = patroni_config(s, version, compressed, memory // 1024, disk.f_frsize * disk.f_blocks // 1048576)
+    certificate = tls.install(s, "postgres")
+    restart = needs_restart(s)
     changed = write(PATRONI, json.dumps(config, indent=2) + "\n", 0o600, "postgres")
     node.run("systemctl", "enable", "-q", "patroni")
     if node.output("systemctl", "is-active", "patroni") != "active":
         node.run("systemctl", "start", "patroni")
-    elif changed:
+    elif restart:
+        node.run("systemctl", "restart", "patroni")
+    elif changed or certificate:
         node.run("systemctl", "reload", "patroni")
     wait_ready(node, s)
+    if restart:
+        # The active one needs a few seconds more before this one may take over.
+        end = time.monotonic() + 60
+        while not status(s)["copy"]:
+            if time.monotonic() > end:
+                raise node.Failed("the copy does not keep up; see: journalctl -u patroni -n 50")
+            time.sleep(1)
     if leader() == s["name"]:
         node.make_databases(s, databases, compressed)
+    if tls.offers(s):
+        tls.check_database(node, s)
     if history and not compressed and node.psql("SELECT 1 FROM pg_extension WHERE extname = 'timescaledb'", "skipper_history"):
         # It would follow, and then fail once it is the active one.
         raise node.Failed("the other database has TimescaleDB, and it cannot be installed here; try again later")

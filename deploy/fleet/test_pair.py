@@ -22,6 +22,7 @@ def load(name, file):
 
 
 fleet, node, pair = load("fleet", "skipper-fleet"), load("node", "skipper-node"), load("pair", "skipper_pair.py")
+fleet.SHARE = node.SHARE = Path(__file__).parent
 
 
 class Pairs(unittest.TestCase):
@@ -85,6 +86,28 @@ class Pairs(unittest.TestCase):
         self.assertEqual(rules["2379"].count("192.0.2."), 7)  # not the screen server
         self.assertEqual(rules["8008"].count("192.0.2."), 2)
         self.assertIn("tcp dport 8008 drop", pair.firewall_text(self.settings("stem-1")))
+
+    def test_encrypted_votes_and_databases(self):
+        found = {}
+        for stage in (None, "offer", "use", "only"):
+            s = self.settings("conf-1a")
+            if stage:
+                s["tls"] = {"stage": stage}
+            votes, base = json.loads(pair.etcd_config(s, False)), pair.patroni_config(s, 16, False, 4096, 100000)
+            found[stage] = votes
+            hba = [x for x in base["postgresql"]["pg_hba"] if "192.0.2." in x]
+            self.assertEqual({x.split()[0] for x in hba}, {"hostssl" if stage == "only" else "host"})
+            self.assertEqual(base["postgresql"]["parameters"].get("ssl"), "on" if stage else None)
+            uses = stage in ("use", "only")
+            self.assertEqual("certfile" in base["restapi"], uses)
+            self.assertEqual(base["etcd3"].get("protocol"), "https" if uses else None)
+            self.assertEqual(base["postgresql"]["authentication"]["replication"].get("sslmode"), "verify-full" if uses else None)
+        self.assertNotIn("https", json.dumps(found[None]))
+        for stage in ("offer", "use"):  # both, for who has not changed over yet
+            self.assertEqual(found[stage]["listen-client-urls"], "http://0.0.0.0:2379,https://0.0.0.0:2379")
+            self.assertEqual(found[stage]["listen-peer-urls"], "http://0.0.0.0:2380,https://0.0.0.0:2381")
+        self.assertNotIn("http:", json.dumps(found["only"]))
+        self.assertTrue(found["only"]["client-transport-security"]["client-cert-auth"])
 
     def test_databases(self):
         config = pair.patroni_config(self.settings("hist-1b"), 16, True, 4096, 100000)

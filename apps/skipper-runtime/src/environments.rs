@@ -193,6 +193,10 @@ impl Basis {
         shared.insert("api".into(), a.into());
         shared.insert("i18n".into(), i18n.into());
         shared.insert("scripts".into(), scripts.into());
+        if let Some(f) = &cfg.secrets.key_file {
+            let secrets = toml::Table::from_iter([("key_file".to_string(), path(f))]);
+            shared.insert("secrets".into(), secrets.into());
+        }
         Some(Basis {
             historian: cfg.historian.conn.clone(),
             audit: cfg.audit.as_ref().map(|a| a.conn.clone()),
