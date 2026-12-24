@@ -15,11 +15,12 @@ axum.workspace = true
 base64.workspace = true
 bytes.workspace = true
 chrono.workspace = true
-chrono-tz = "0.10"
+chrono-tz = { version = "0.10", features = ["serde"] }
 futures-util = "0.3"
 clap = { workspace = true, features = ["env"] }
 calamine = "0.35"
 skipper-audit.workspace = true
+skipper-analytics.workspace = true
 skipper-aveva.workspace = true
 skipper-alarms.workspace = true
 tokio-postgres.workspace = true
@@ -34,8 +35,11 @@ skipper-historian.workspace = true
 skipper-monitor.workspace = true
 skipper-mqtt.workspace = true
 skipper-driver.workspace = true
+skipper-dali.workspace = true
 skipper-modbus.workspace = true
 skipper-s7.workspace = true
+skipper-opcua.workspace = true
+skipper-fetch.workspace = true
 skipper-spool.workspace = true
 skipper-step7.workspace = true
 # Windows accounts (Active Directory).

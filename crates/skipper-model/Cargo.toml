@@ -8,8 +8,10 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+skipper-analytics.workspace = true
 skipper-core.workspace = true
 skipper-driver.workspace = true
+skipper-dali.workspace = true
 skipper-modbus.workspace = true
 skipper-s7.workspace = true
 skipper-snmp.workspace = true

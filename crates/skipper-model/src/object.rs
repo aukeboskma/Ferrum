@@ -67,6 +67,9 @@ pub struct Attribute {
     /// `None` for attributes not connected to the PLC.
     #[serde(default)]
     pub io: Option<String>,
+    /// Calculated from other tags instead of read from a PLC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calc: Option<crate::calc::Calc>,
     /// Scan group (e.g. `fast`, `slow`) when connected.
     #[serde(default)]
     pub scan_group: Option<String>,
@@ -91,6 +94,7 @@ impl Attribute {
             role: None,
             parameter: false,
             io: None,
+            calc: None,
             scan_group: None,
             alarms: Vec::new(),
         }
@@ -335,6 +339,9 @@ impl Template {
 pub struct AttributeOverride {
     #[serde(default)]
     pub io: Option<String>,
+    /// Another formula for this one instance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calc: Option<crate::calc::Calc>,
     #[serde(default)]
     pub historize: Option<bool>,
     /// Per-instance historian deadband; `0` turns the template's deadband off.
@@ -436,6 +443,10 @@ impl Instance {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DeviceKind {
+    /// Sensors, cameras and other devices that publish to an MQTT broker.
+    Mqtt(crate::mqtt::MqttSettings),
+    /// Lamps on DALI, behind a router.
+    Dali(crate::dali::DaliSettings),
     /// Meters, drives and other devices over Modbus TCP.
     Modbus {
         /// IP address or host name, optionally with `:port`.
@@ -469,15 +480,26 @@ pub enum DeviceKind {
         #[serde(default)]
         pdu_size: Option<u16>,
     },
+    #[serde(rename = "opcua")]
+    OpcUa(crate::opcua::OpcUaSettings),
+    /// A web service of other software.
+    Rest(crate::fetch::RestSettings),
+    /// A database of other software.
+    Sql(crate::fetch::SqlSettings),
 }
 
 impl DeviceKind {
     /// What the addresses in this kind of device look like.
     pub fn address_kind(&self) -> crate::AddressKind {
         match self {
+            DeviceKind::Mqtt(_) => crate::AddressKind::Mqtt,
+            DeviceKind::Dali(_) => crate::AddressKind::Dali,
             DeviceKind::Modbus { .. } => crate::AddressKind::Modbus,
             DeviceKind::Snmp(_) => crate::AddressKind::Snmp,
             DeviceKind::S7 { .. } => crate::AddressKind::S7,
+            DeviceKind::OpcUa(_) => crate::AddressKind::OpcUa,
+            DeviceKind::Rest(_) => crate::AddressKind::Rest,
+            DeviceKind::Sql(_) => crate::AddressKind::Sql,
         }
     }
 }

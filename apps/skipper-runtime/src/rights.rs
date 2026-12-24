@@ -39,6 +39,7 @@ type St = Arc<ApiState>;
 const BUILT_IN: &[&str] = &[
     "valve.operate",
     "motor.operate",
+    "light.operate",
     "mode.manual",
     "mode.service",
     "fault.reset",

@@ -31,6 +31,9 @@ modules instead of loose tag lists.
 ## Features
 
 ### Connectivity
+- **DALI lighting** through an Ethernet router: switch, dim and recall scenes, with failed
+  lamps as alarms. Groups and scenes come from the router by name.
+  See [docs/dali.md](docs/dali.md).
 - **Modbus TCP** for energy meters, drives, weighing terminals and serial devices behind a
   gateway: read and write, scaling, word order, several units per gateway.
   See [docs/modbus.md](docs/modbus.md).
@@ -39,15 +42,26 @@ modules instead of loose tag lists.
 - **S7Comm driver** for S7-300/400 (and S7-1200/1500 with PUT/GET): STEP 7 addresses in
   English and German mnemonics, read optimisation that packs PDUs, per-item error
   isolation, real bit writes.
+- **OPC UA client** for the S7-1500 and other OPC UA servers: encrypted with an approved
+  server certificate, addresses by symbol, connection test and tag browser on the screen.
+  See [docs/opc-ua.md](docs/opc-ua.md).
+- **REST and SQL** to read from other software, such as a laboratory or ERP system: JSON web
+  services, SQL Server and PostgreSQL, with the answer shown on the screen to pick tags from.
+  See [docs/rest-sql.md](docs/rest-sql.md).
 - **MQTT publishing** of values and alarms in a unified namespace that follows the object
   hierarchy, with per-attribute selection, deadband, retained messages and TLS.
   See [docs/mqtt.md](docs/mqtt.md).
+- **MQTT receiving** from smart sensors, cameras and gateways: listen to a broker, pick the
+  values you need, and use them as ordinary tags. See [docs/mqtt-receive.md](docs/mqtt-receive.md).
 
 ### Data and logging
 - **Historian** on PostgreSQL/TimescaleDB with binary bulk writes, compression and
   **deadband logging** per attribute (with a maximum interval).
 - **Audit trail** in a separate database: append-only and protected with a hash chain.
   Old and new value, user and comment for every operator action.
+- **Calculated values:** try a formula over tags as a line in the trend tool, such as
+  `avg(PA100100.Power, 1h)`, and keep it as a tag that is calculated and stored all the time,
+  with catch-up after a standstill ([docs](docs/calculations.md)).
 - **Data warehouse** with time-weighted hourly and minute values, batches, steps and a
   KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC. Kinds and
   units come from the deployed model; ISA-95 equipment with history, alarm KPIs after
@@ -176,7 +190,6 @@ The user interface is currently in Dutch; English and other languages are on the
 
 - **ISA-88 batch phases** with a full step-text catalogue and phase control from the HMI.
 - **System monitoring** of servers, databases, PLC connections and runtime nodes.
-- **OPC UA client** for the S7-1500.
 - **TIA Portal bridge** (Windows, TIA Openness) to import projects directly.
 - **Multilingual UI**, with English as the default language.
 - **MQTT batch context** for camera and vision systems.
@@ -188,14 +201,18 @@ The user interface is currently in Dutch; English and other languages are on the
 |---|---|
 | `crates/skipper-core` | Shared types: values, data types, quality, samples, SemVer helpers |
 | `crates/skipper-driver` | What the drivers have in common |
+| `crates/skipper-dali` | Driver for DALI lighting routers |
 | `crates/skipper-modbus` | Modbus TCP driver |
 | `crates/skipper-s7` | S7Comm driver |
+| `crates/skipper-opcua` | OPC UA client driver |
+| `crates/skipper-fetch` | Reads from other software over REST and SQL |
 | `crates/skipper-historian` | Process data to PostgreSQL/TimescaleDB |
+| `crates/skipper-analytics` | Formulas over tags and time, for calculated values |
 | `crates/skipper-audit` | Audit trail in a separate database with a hash chain |
 | `crates/skipper-model` | ISA-88/95 object model, templates, deploy plans, bulk import |
 | `crates/skipper-config` | Versioned configuration database and deployments |
 | `crates/skipper-alarms` | ISA-18.2 alarm engine and journal |
-| `crates/skipper-mqtt` | MQTT publisher (unified namespace) |
+| `crates/skipper-mqtt` | MQTT publisher (unified namespace) and receiver |
 | `crates/skipper-dexpi` | DEXPI 2.0 import |
 | `crates/skipper-step7` | STEP 7 Classic symbol table and AWL import, unit objects ([docs](docs/plc-units.md)) |
 | `crates/skipper-aveva` | AVEVA System Platform (Galaxy dump) import |

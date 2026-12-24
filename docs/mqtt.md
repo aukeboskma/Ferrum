@@ -4,8 +4,10 @@ Skipper kan proceswaarden en alarmen publiceren naar een MQTT-broker. Elk systee
 MQTT spreekt, zoals het camerasysteem, een dashboard of een MES, leest daar wat het
 nodig heeft, zonder eigen koppeling met de PLC's. Dit heet een *unified namespace*.
 
-In deze eerste versie publiceert Skipper alleen (lezen voor afnemers). Schrijven naar de
+Hier gaat het om publiceren (lezen voor afnemers). Schrijven naar de
 PLC via MQTT komt er niet zonder audit en rechten per tag.
+
+Waarden van andere apparaten ontvangen kan ook, los hiervan: zie [mqtt-receive.md](mqtt-receive.md).
 
 ## Instellen in het engineeringscherm
 
@@ -205,6 +207,5 @@ bovenin, en de runtime logt hem bij elke statusregel.
 
 * Batchcontext per unit (workid, batchid, staptekst, fase) als eigen topic, voor een
   camera-overlay "Batch 1234, Verwarmen, 72,1 °C".
-* Camera-events terug in Skipper (persoon in zone, open luik) als tag of alarm.
 * Sparkplug B voor afnemers die dat verwachten.
 * Schrijven via MQTT, alleen met rechten per tag en audit.

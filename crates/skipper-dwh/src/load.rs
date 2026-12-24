@@ -39,7 +39,7 @@ use tracing::{debug, info};
 pub struct LoadConfig {
     /// An hour is loaded this long after it ended, so that samples still on
     /// their way to the historian are in. Must exceed the historian's
-    /// `late_after` (300 s): a sample that arrives later than that is recorded in
+    /// `late_after`: a sample that arrives later than that is recorded in
     /// `backfill_range` and its hour is loaded again, but one that arrives
     /// between `lag` and `late_after` after its time would otherwise be missed
     /// by an hour that was already loaded.

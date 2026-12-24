@@ -50,14 +50,20 @@ pub fn batch_units(model: &Model) -> Result<Vec<BatchUnit>, ModelError> {
 /// How to reach a device: one variant per kind.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Link {
+    Mqtt(crate::mqtt::MqttSettings),
+    Dali(skipper_dali::LinkConfig),
     Modbus(skipper_modbus::LinkConfig),
     Snmp(skipper_snmp::SnmpSettings),
     S7 { link: LinkConfig, max_gap: u32 },
+    OpcUa(crate::opcua::OpcUaSettings),
+    Fetch(crate::fetch::Source),
 }
 
 impl Link {
     fn of(dev: &Device) -> Result<Link, RuntimeError> {
         Ok(match &dev.kind {
+            DeviceKind::Mqtt(s) => Link::Mqtt(s.clone()),
+            DeviceKind::Dali(s) => Link::Dali(s.link()),
             DeviceKind::Modbus {
                 address,
                 unit,
@@ -90,6 +96,9 @@ impl Link {
                 }
                 Link::s7(link)
             }
+            DeviceKind::OpcUa(s) => Link::OpcUa(s.clone()),
+            DeviceKind::Rest(s) => Link::Fetch(crate::fetch::Source::Rest(s.clone())),
+            DeviceKind::Sql(s) => Link::Fetch(crate::fetch::Source::Sql(s.clone())),
         })
     }
 
@@ -99,18 +108,26 @@ impl Link {
 
     pub fn address_kind(&self) -> AddressKind {
         match self {
+            Link::Mqtt(_) => AddressKind::Mqtt,
+            Link::Dali(_) => AddressKind::Dali,
             Link::Modbus(_) => AddressKind::Modbus,
             Link::Snmp(_) => AddressKind::Snmp,
             Link::S7 { .. } => AddressKind::S7,
+            Link::OpcUa(_) => AddressKind::OpcUa,
+            Link::Fetch(s) => s.address_kind(),
         }
     }
 
     /// For people: where the device is.
     pub fn address(&self) -> String {
         match self {
+            Link::Mqtt(s) => s.address.clone(),
+            Link::Dali(link) => link.host(),
             Link::Modbus(link) => link.host(),
             Link::Snmp(s) => s.host(),
             Link::S7 { link, .. } => link.addr.to_string(),
+            Link::OpcUa(s) => s.address.clone(),
+            Link::Fetch(s) => s.address().to_string(),
         }
     }
 }
@@ -163,7 +180,7 @@ pub fn check_devices<'a>(
                     a.kind()
                 ),
             }),
-            _ => {}
+            _ => out.extend(crate::fetch::unknown_request(devices, t)),
         }
     }
     out

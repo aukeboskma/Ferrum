@@ -31,11 +31,11 @@ impl Placement {
             .map_or(self.default_node.as_str(), String::as_str)
     }
 
-    /// The node of a tag; a tag without a PLC goes with its object.
+    /// The node of a tag; a tag without a PLC goes with its object, unless it is calculated.
     fn owner_of<'a>(&'a self, t: &ResolvedTag) -> Option<&'a str> {
         t.device
             .as_deref()
-            .filter(|_| t.address.is_some())
+            .filter(|_| t.address.is_some() || t.calc.is_some())
             .map(|d| self.owner(d))
     }
 
@@ -47,7 +47,8 @@ impl Placement {
         tags: &[ResolvedTag],
     ) -> HashMap<&'a str, &'a str> {
         let mut count: HashMap<&str, BTreeMap<&str, usize>> = HashMap::new();
-        for t in tags {
+        // Where its values are calculated says nothing about where an object lives.
+        for t in tags.iter().filter(|t| t.calc.is_none()) {
             if let Some(o) = self.owner_of(t) {
                 *count
                     .entry(t.instance.as_str())

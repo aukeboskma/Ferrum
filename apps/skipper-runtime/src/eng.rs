@@ -162,7 +162,20 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(mut req): Json<Save
         },
         Err(r) => return r,
     };
+    let errors = crate::opcua::protect_all(&mut req.changes, &st.secrets);
+    if !errors.is_empty() {
+        let body = Json(json!({ "errors": errors }));
+        return (StatusCode::UNPROCESSABLE_ENTITY, body).into_response();
+    }
+    let errors = crate::fetch::protect_all(&mut req.changes, &st.secrets);
+    if !errors.is_empty() {
+        let body = Json(json!({ "errors": errors }));
+        return (StatusCode::UNPROCESSABLE_ENTITY, body).into_response();
+    }
     let comment = req.comment.as_deref().filter(|c| !c.trim().is_empty());
+    if let Err(r) = crate::mqtt_receive::protect_all(&mut req.changes, &st.secrets) {
+        return r;
+    }
     match store
         .save_with_io(&req.changes, &user, comment, false)
         .await
@@ -243,7 +256,7 @@ async fn tags(State(st): State<St>, headers: HeaderMap, Query(q): Query<InstQ>) 
                     });
                     json!({
                         "name": t.name, "attribute": t.attribute, "data_type": t.data_type.to_string(),
-                        "device": t.device, "address": t.address.as_ref().map(|a| a.to_string()), "io_tag": t.io_tag,
+                        "device": t.device, "address": t.address.as_ref().map(|a| a.to_string()), "io_tag": t.io_tag, "calc": t.calc,
                         "access": t.access, "historize": t.historize, "log_deadband": t.log_deadband,
                         "publish": t.publish, "publish_deadband": t.publish_deadband, "mqtt_topic": mqtt_topic,
                         "scan_group": t.scan_group, "unit": t.unit, "alarms": t.alarms.len(),

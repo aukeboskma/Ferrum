@@ -11,10 +11,14 @@ use std::sync::Arc;
 
 pub const SCRIPTS: &[(&str, &str)] = &[
     ("devices.js", include_str!("../web/devices.js")),
+    ("device-opcua.js", include_str!("../web/device-opcua.js")),
+    ("device-fetch.js", include_str!("../web/device-fetch.js")),
     // S7 stays first: a new device starts as the first kind.
     ("device-snmp.js", include_str!("../web/device-snmp.js")),
     ("device-s7.js", include_str!("../web/device-s7.js")),
+    ("device-dali.js", include_str!("../web/device-dali.js")),
     ("device-modbus.js", include_str!("../web/device-modbus.js")),
+    ("device-mqtt.js", include_str!("../web/device-mqtt.js")),
 ];
 
 pub fn routes() -> Router<Arc<ApiState>> {

@@ -131,13 +131,12 @@ pub fn hand_over(live: &Live, share: Option<&Share>) {
 pub async fn claim(
     store: &ConfigStore,
     node: &str,
-    drivers: &[DeviceConfig],
+    names: &[String],
     ttl: Duration,
     wait: Duration,
     before: &[String],
 ) -> Vec<String> {
-    let names: Vec<String> = drivers.iter().map(|d| d.name.clone()).collect();
-    let error = match tokio::time::timeout(wait, store.claim_devices(node, &names, ttl)).await {
+    let error = match tokio::time::timeout(wait, store.claim_devices(node, names, ttl)).await {
         Ok(Ok(taken)) => {
             for t in taken.iter().filter(|t| !before.contains(&t.device)) {
                 warn!(plc = %t.device, node = %t.node, "another node still reads this PLC: waiting for it");
@@ -206,7 +205,7 @@ async fn overview(store: &ConfigStore, node: &str) -> Result<serde_json::Value, 
     for n in &nodes {
         pending |= store.deployed_placement(&n.name).await?.as_ref() != Some(&placement);
     }
-    let devices: Vec<_> = model
+    let mut devices: Vec<_> = model
         .devices
         .iter()
         .map(|d| {
@@ -216,6 +215,15 @@ async fn overview(store: &ConfigStore, node: &str) -> Result<serde_json::Value, 
             })
         })
         .collect();
+    let calculated = tags.iter().filter(|t| t.calc.is_some()).count();
+    if calculated > 0 {
+        // Assigned like a PLC, so that a server can do nothing but calculate.
+        let name = skipper_model::calc::DEVICE;
+        devices.push(json!({
+            "name": name, "enabled": true, "calculated": true, "node": placement.owner(name),
+            "read_by": claims.get(name), "tags": calculated,
+        }));
+    }
     Ok(json!({
         "node": node,
         "nodes": nodes,
