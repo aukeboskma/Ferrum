@@ -112,10 +112,18 @@ class Demo(unittest.TestCase):
     def test_adds_only_what_is_missing(self):
         new = node.demo_changes(self.old, self.demo)
         self.assertEqual(new["devices"], [])
-        self.assertNotIn("TP_Tank", [t["name"] for t in new["templates"]])
+        tank = next(t for t in new["templates"] if t["name"] == "TP_Tank")
+        own = self.old["templates"][0]
+        self.assertEqual({**tank, "attributes": tank["attributes"][: len(own["attributes"])], "batch": None}, {**own, "batch": None})
+        self.assertEqual(tank["batch"]["batch_id"], "BatchID")
         self.assertNotIn("TA100100", [i["name"] for i in new["instances"]])
         self.assertIn("PV100101", [i["name"] for i in new["instances"]])
         self.assertFalse(any(node.demo_changes(self.demo, self.demo).values()))
+
+    def test_own_batches_stay(self):
+        for t in self.demo["templates"]:
+            t.get("batch", {}).pop("recipe", None)
+        self.assertFalse(any(node.demo_changes(self.demo, json.loads(json.dumps(self.demo))).values()))
 
     def test_empty_configuration(self):
         new = node.demo_changes({"devices": [], "templates": [], "instances": []}, self.demo)

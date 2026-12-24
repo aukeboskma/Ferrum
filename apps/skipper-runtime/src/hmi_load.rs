@@ -6,12 +6,15 @@
 //! { "documents": [ { "kind": "display", "name": "Overview", "doc": { } } ] }
 //! ```
 //!
+//! Next to `documents` the file can have `step_texts`, as in an import file of `skipper step7`.
+//!
 //! A document whose name exists stays as it is, also when it has other content. A new one is
 //! released at once. The standard layout and the start screen change what every operator sees, so
 //! with displays or layouts of the plant itself the new documents are loaded without those marks.
 
 use crate::config::{expand_env, Config};
 use crate::hmi::{check_name, migrate, put_release, validate, DocKind};
+use crate::steptext::{self, StepText};
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -25,6 +28,8 @@ const COMMENT: &str = "--load-displays";
 #[derive(Deserialize)]
 struct File {
     documents: Vec<Doc>,
+    #[serde(default)]
+    step_texts: Vec<StepText>,
 }
 
 #[derive(Deserialize)]
@@ -36,7 +41,7 @@ struct Doc {
 
 pub async fn run(cfg: &Config, file: &Path) -> Result<()> {
     let text = std::fs::read_to_string(file).with_context(|| file.display().to_string())?;
-    let docs = parse(&text)?;
+    let (docs, texts) = parse(&text)?;
     let conn = &cfg
         .config_db
         .as_ref()
@@ -46,6 +51,8 @@ pub async fn run(cfg: &Config, file: &Path) -> Result<()> {
     migrate(&mut c).await?;
     let total = docs.len();
     let new = load(&mut c, docs).await?;
+    steptext::migrate(&mut c).await?;
+    steptext::add_missing(&c, &texts, USER).await?;
     if let (Some(a), false) = (&cfg.audit, new.is_empty()) {
         let log = AuditLog::connect(&expand_env(&a.conn)?).await?;
         for (kind, name) in &new {
@@ -62,8 +69,11 @@ pub async fn run(cfg: &Config, file: &Path) -> Result<()> {
 }
 
 /// Reads and checks everything before the first one is saved.
-fn parse(text: &str) -> Result<Vec<Doc>> {
-    let docs = serde_json::from_str::<File>(text)?.documents;
+fn parse(text: &str) -> Result<(Vec<Doc>, Vec<StepText>)> {
+    let File {
+        documents: docs,
+        step_texts,
+    } = serde_json::from_str(text)?;
     for d in &docs {
         let errs = match check_name(&d.name) {
             Ok(()) => validate(d.kind, &d.doc).err().unwrap_or_default(),
@@ -73,7 +83,7 @@ fn parse(text: &str) -> Result<Vec<Doc>> {
             bail!("{} '{}': {}", d.kind.as_str(), d.name, errs.join("; "));
         }
     }
-    Ok(docs)
+    Ok((docs, step_texts))
 }
 
 /// Adds the documents that do not exist yet; returns kind and name of those.
@@ -155,8 +165,12 @@ mod tests {
             .into_iter()
             .map(|t| format!("{}.{}", t.instance, t.attribute))
             .collect();
-        let docs = parse(DISPLAYS).unwrap();
+        let (docs, texts) = parse(DISPLAYS).unwrap();
         let names: BTreeSet<&str> = docs.iter().map(|d| d.name.as_str()).collect();
+        for t in &texts {
+            let template = templates.iter().find(|x| x.name == t.scope).unwrap();
+            assert!(template.batch.is_some(), "{}", t.scope);
+        }
         for d in docs.iter().filter(|d| d.kind != DocKind::Faceplate) {
             let (mut objects, mut used) = (BTreeSet::new(), BTreeSet::new());
             strings(&d.doc, &["object", "objects"], &mut objects);
@@ -202,10 +216,10 @@ mod tests {
         )
         .await
         .unwrap();
-        let docs = parse(DISPLAYS).unwrap();
+        let (docs, texts) = parse(DISPLAYS).unwrap();
         let n = docs.len();
         assert_eq!(load(&mut c, docs).await.unwrap().len(), n - 1);
-        let again = load(&mut c, parse(DISPLAYS).unwrap()).await.unwrap();
+        let again = load(&mut c, parse(DISPLAYS).unwrap().0).await.unwrap();
         assert!(again.is_empty(), "{again:?}");
         let row = c
             .query_one(
@@ -219,6 +233,19 @@ mod tests {
         let count = |i: usize| row.get::<_, i64>(i);
         assert_eq!((count(0), count(1)), (1, 1));
         assert_eq!(count(2), i64::try_from(n).unwrap() - 1);
+        // A step text that somebody changed stays too.
+        steptext::migrate(&mut c).await.unwrap();
+        let own = StepText {
+            text: "Own".into(),
+            ..texts[0].clone()
+        };
+        steptext::put(&c, &own, "x").await.unwrap();
+        steptext::add_missing(&c, &texts, USER).await.unwrap();
+        let sql = "SELECT count(*), count(*) FILTER (WHERE text = 'Own') FROM step_text";
+        let row = c.query_one(sql, &[]).await.unwrap();
+        let count = |i: usize| row.get::<_, i64>(i);
+        assert_eq!(count(0), i64::try_from(texts.len()).unwrap());
+        assert_eq!(count(1), 1);
         c.batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
             .await
             .unwrap();

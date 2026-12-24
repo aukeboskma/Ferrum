@@ -6533,5 +6533,105 @@
     ]
    }
   }
+ ],
+ "step_texts": [
+  {
+   "scope": "Demo_Line",
+   "step_no": 10,
+   "lang": "en",
+   "text": "Start-up",
+   "phase": "Start-up"
+  },
+  {
+   "scope": "Demo_Line",
+   "step_no": 10,
+   "lang": "nl",
+   "text": "Opstarten",
+   "phase": "Opstarten"
+  },
+  {
+   "scope": "Demo_Line",
+   "step_no": 20,
+   "lang": "en",
+   "text": "Production",
+   "phase": "Production"
+  },
+  {
+   "scope": "Demo_Line",
+   "step_no": 20,
+   "lang": "nl",
+   "text": "Productie",
+   "phase": "Productie"
+  },
+  {
+   "scope": "Demo_Line",
+   "step_no": 30,
+   "lang": "en",
+   "text": "Push out product",
+   "phase": "Push out product"
+  },
+  {
+   "scope": "Demo_Line",
+   "step_no": 30,
+   "lang": "nl",
+   "text": "Product uitduwen",
+   "phase": "Product uitduwen"
+  },
+  {
+   "scope": "Demo_Line",
+   "step_no": 40,
+   "lang": "en",
+   "text": "Rinse",
+   "phase": "Rinse"
+  },
+  {
+   "scope": "Demo_Line",
+   "step_no": 40,
+   "lang": "nl",
+   "text": "Naspoelen",
+   "phase": "Naspoelen"
+  },
+  {
+   "scope": "TP_Tank",
+   "step_no": 10,
+   "lang": "en",
+   "text": "Fill",
+   "phase": "Fill"
+  },
+  {
+   "scope": "TP_Tank",
+   "step_no": 10,
+   "lang": "nl",
+   "text": "Vullen",
+   "phase": "Vullen"
+  },
+  {
+   "scope": "TP_Tank",
+   "step_no": 20,
+   "lang": "en",
+   "text": "Store",
+   "phase": "Store"
+  },
+  {
+   "scope": "TP_Tank",
+   "step_no": 20,
+   "lang": "nl",
+   "text": "Bewaren",
+   "phase": "Bewaren"
+  },
+  {
+   "scope": "TP_Tank",
+   "step_no": 30,
+   "lang": "en",
+   "text": "Empty",
+   "phase": "Empty"
+  },
+  {
+   "scope": "TP_Tank",
+   "step_no": 30,
+   "lang": "nl",
+   "text": "Legen",
+   "phase": "Legen"
+  }
  ]
 }

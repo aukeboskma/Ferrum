@@ -145,6 +145,24 @@ pub async fn list(
         .collect())
 }
 
+/// Insert the texts that do not exist yet.
+pub async fn add_missing(
+    client: &Client,
+    texts: &[StepText],
+    user: &str,
+) -> Result<(), tokio_postgres::Error> {
+    for t in texts {
+        client
+            .execute(
+                "INSERT INTO step_text (scope, step_no, lang, text, phase, changed_by)
+                 VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (scope, step_no, lang) DO NOTHING",
+                &[&t.scope, &t.step_no, &t.lang, &t.text, &t.phase, &user],
+            )
+            .await?;
+    }
+    Ok(())
+}
+
 /// Insert or replace one text; an empty text deletes it. Returns the previous one.
 pub async fn put(
     client: &Client,

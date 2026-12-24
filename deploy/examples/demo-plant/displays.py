@@ -1,6 +1,6 @@
 """The displays of the demo plant: writes demo-displays.json (see README.md)."""
 
-from model import nl, write
+from model import STEP_TEXTS, nl, write
 
 W, H = 1920, 856  # 1920 x 1000 with the menu of 144 on top
 RAW, DONE, HOT, STEAM, SIGNAL = "#2f7d8c", "#2b5fa8", "#b5651d", "#8a929a", "#5c6670"
@@ -380,4 +380,4 @@ def documents():
 
 
 if __name__ == "__main__":
-    write("demo-displays.json", {"documents": documents()})
+    write("demo-displays.json", {"documents": documents(), "step_texts": STEP_TEXTS})
