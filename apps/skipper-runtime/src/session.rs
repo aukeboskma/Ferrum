@@ -8,6 +8,7 @@
 //! | Route              | What                                              |
 //! |--------------------|---------------------------------------------------|
 //! | `GET /login`       | Login screen                                      |
+//! | `GET /login-flow.js` | Moving background of the login screen           |
 //! | `POST /api/login`  | `{user, password}` -> session cookie; audited     |
 //! | `POST /api/logout` | End the session; audited                          |
 //! | `GET /session.js`  | Log-out button and "back to login" for every screen |
@@ -424,7 +425,14 @@ fn url_encode(s: &str) -> String {
 pub fn routes() -> Router<St> {
     Router::new()
         .route("/login", get(page))
-        .route("/session.js", get(script))
+        .route(
+            "/login-flow.js",
+            get(|| script(include_str!("../web/login-flow.js"))),
+        )
+        .route(
+            "/session.js",
+            get(|| script(include_str!("../web/session.js"))),
+        )
         .route("/api/login", post(login))
         .route("/api/logout", post(logout))
 }
@@ -433,13 +441,13 @@ async fn page() -> Response {
     Html(include_str!("../web/login.html")).into_response()
 }
 
-async fn script() -> Response {
+async fn script(source: &'static str) -> Response {
     (
         [
             (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
             (header::CACHE_CONTROL, "no-cache"),
         ],
-        include_str!("../web/session.js"),
+        source,
     )
         .into_response()
 }
