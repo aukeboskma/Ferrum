@@ -32,6 +32,7 @@ trail and count on every node within ten seconds.
 | Function | For | Operator by default |
 |---|---|---|
 | `valve.operate`, `motor.operate` | open, close, start, stop in manual | yes |
+| `light.operate` | [lighting](dali.md): switch, dim, recall scenes | yes |
 | `mode.manual` | automatic / manual | yes |
 | `mode.service` | suppress alarms, simulate feedback | no |
 | `fault.reset` | reset a fault | yes |

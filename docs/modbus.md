@@ -5,7 +5,7 @@ other devices over Modbus TCP, next to the S7 PLCs. Their values are ordinary ta
 alarms, trends, displays, scripts and rights work the same as for a tag in a PLC.
 
 Serial devices (Modbus RTU) work through a Modbus gateway. So do other systems for which
-there is a gateway to Modbus TCP, DALI lighting for example.
+there is a gateway to Modbus TCP. DALI lighting can also work [without a gateway](dali.md).
 
 ## Add a device
 

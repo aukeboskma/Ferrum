@@ -320,6 +320,53 @@
         "simulation": "A simulation environment never connects to a real broker. Do this in another environment."
       }
     },
+    "dali": {
+      "label": "DALI lighting (router)",
+      "address": "Router",
+      "address_hint": "IP address or name, with :port when it is not 50000. One router answers for all routers in its workgroup.",
+      "fade": "Fade (s)",
+      "fade_hint": "how long lamps take to change after a command from Skipper",
+      "timeout": "Timeout (ms)",
+      "timeout_hint": "how long to wait for an answer",
+      "pick": "Choose groups and scenes…",
+      "pick_hint": "Asks the router which groups it has and makes an object of each one you choose. This also tests the connection.",
+      "title": "Groups of {router}",
+      "help": "Each group you choose becomes an object of the template {template}: on/off, level, scene, faults and power. They are unsaved changes until you save them.",
+      "search": "Search",
+      "parent": "Put under",
+      "top": "(top level)",
+      "asking": "Asking the router…",
+      "found": {
+        "one": "{count} group",
+        "other": "{count} groups"
+      },
+      "nothing": "The router has no groups.",
+      "all": "All",
+      "group": "Group",
+      "name": "Name in the router",
+      "scenes": "Scenes (block.scene)",
+      "object": "Object",
+      "exists": "already there: {name}",
+      "add": {
+        "one": "Make {count} object",
+        "other": "Make {count} objects"
+      },
+      "error": {
+        "router": "The router does not answer as expected. Check the address, and whether this server can reach TCP port 50000.",
+        "simulation": "A simulation environment never reaches a real router. Do this in another environment."
+      },
+      "attr": {
+        "template": "Group of lamps",
+        "on": "Lamps on",
+        "level": "Average level",
+        "scene": "Scene",
+        "fault": "Fault in a lamp or device",
+        "faults": "Number of devices with a fault",
+        "faultlist": "Devices with a fault",
+        "power": "Power",
+        "alarm": "Fault in the lighting"
+      }
+    },
     "modbus": {
       "address_hint": "optionally with :port, otherwise port 502; for a serial device the address of the gateway",
       "unit": "Unit (slave)",
@@ -3011,6 +3058,7 @@
       "alarm_ack": "Acknowledge alarms",
       "alarm_shelve": "Shelve alarms",
       "fault_reset": "Reset faults",
+      "light_operate": "Operate lighting",
       "mode_manual": "Automatic / manual",
       "mode_service": "Suppress alarms, simulate feedback",
       "motor_operate": "Operate motors and pumps",

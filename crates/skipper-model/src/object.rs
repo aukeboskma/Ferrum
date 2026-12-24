@@ -445,6 +445,8 @@ impl Instance {
 pub enum DeviceKind {
     /// Sensors, cameras and other devices that publish to an MQTT broker.
     Mqtt(crate::mqtt::MqttSettings),
+    /// Lamps on DALI, behind a router.
+    Dali(crate::dali::DaliSettings),
     /// Meters, drives and other devices over Modbus TCP.
     Modbus {
         /// IP address or host name, optionally with `:port`.
@@ -489,6 +491,7 @@ impl DeviceKind {
     pub fn address_kind(&self) -> crate::AddressKind {
         match self {
             DeviceKind::Mqtt(_) => crate::AddressKind::Mqtt,
+            DeviceKind::Dali(_) => crate::AddressKind::Dali,
             DeviceKind::Modbus { .. } => crate::AddressKind::Modbus,
             DeviceKind::S7 { .. } => crate::AddressKind::S7,
             DeviceKind::OpcUa(_) => crate::AddressKind::OpcUa,

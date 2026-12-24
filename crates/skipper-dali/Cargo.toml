@@ -1,0 +1,21 @@
+[package]
+name = "skipper-dali"
+description = "Skipper driver for DALI lighting behind an Ethernet router"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+bytes.workspace = true
+chrono.workspace = true
+skipper-core.workspace = true
+skipper-driver.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

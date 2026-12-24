@@ -345,6 +345,7 @@ mod tests {
                 "environments.html",
                 include_str!("../web/environments.html"),
             ),
+            ("eng-dali.js", include_str!("../web/eng-dali.js")),
             ("dashboard.html", include_str!("../web/dashboard.html")),
             ("diagnostics.html", include_str!("../web/diagnostics.html")),
             ("environment.js", include_str!("../web/environment.js")),
