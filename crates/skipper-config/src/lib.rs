@@ -362,6 +362,13 @@ impl ConfigStore {
                 return Err(ConfigError::Invalid(vec![ModelError::Name(d.name.clone())]));
             }
         }
+        let tags = r_new
+            .all_tags()
+            .map_err(|e| ConfigError::Invalid(vec![e]))?;
+        let errors = skipper_model::runtime::check_devices(&new.devices, &tags);
+        if !errors.is_empty() {
+            return Err(ConfigError::Invalid(errors));
+        }
         let r_old = Resolver::new(&old.templates, &old.instances)
             .map_err(|e| ConfigError::Invalid(vec![e]))?;
 

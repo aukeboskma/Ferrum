@@ -288,10 +288,11 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
 mod tests {
     use super::*;
     use crate::api::{Live, TagInfo};
+    use crate::drivers::Handle;
     use base64::Engine;
     use skipper_core::DataType;
     use skipper_model::Operate;
-    use skipper_s7::{DriverConfig, LinkConfig, S7Driver, ScanGroup, TagDef};
+    use skipper_s7::TagDef;
     use std::sync::Mutex;
     use std::time::Duration;
 
@@ -300,7 +301,7 @@ mod tests {
 
     struct Bench {
         st: St,
-        driver: S7Driver,
+        driver: Handle,
         spool: Arc<Mutex<skipper_spool::Spool>>,
         dir: std::path::PathBuf,
     }
@@ -359,21 +360,20 @@ mod tests {
             }
         });
         // Every write that gets through ends up in the memory of this PLC.
-        let mut dcfg = DriverConfig::new("PLC1", LinkConfig::new(([127, 0, 0, 1], 9).into(), 0, 2));
-        dcfg.groups.push(ScanGroup {
-            name: "default".into(),
-            interval: Duration::from_millis(20),
-            tags: tags
-                .iter()
-                .map(|t| TagDef::new(&t.name, ok(t.address.parse())))
-                .collect(),
-        });
+        let defs = tags
+            .iter()
+            .map(|t| TagDef::new(&t.name, ok(t.address.parse())))
+            .collect();
+        let dcfg = crate::test_support::device(
+            ([127, 0, 0, 1], 9).into(),
+            Duration::from_millis(20),
+            defs,
+        );
         // Without the devices behind the commands: the bench looks at the bare values.
         let sim = Box::leak(Box::new(crate::simplc::Simulator::default()));
-        let Some(dcfg) = sim.redirect(dcfg, &[]).await else {
+        let Some(driver) = crate::drivers::spawn(&dcfg, &[], Some(sim)).await else {
             panic!("no PLC")
         };
-        let driver = S7Driver::spawn(dcfg);
         let mut rx = driver.subscribe();
         live.install(tags.to_vec(), &[("PLC1".into(), driver.clone())], None);
         let l = live.clone();

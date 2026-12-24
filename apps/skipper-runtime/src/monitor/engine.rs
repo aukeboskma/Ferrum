@@ -3,9 +3,9 @@
 
 use super::{emit, report};
 use serde_json::{json, Value as Jv};
+use skipper_model::runtime::DeviceConfig;
 use skipper_monitor::engines;
 use skipper_monitor::{ComponentReport, Event, Health, Severity};
-use skipper_s7::DriverConfig;
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::RwLock;
@@ -37,7 +37,7 @@ pub fn group() -> Option<String> {
 }
 
 /// The PLCs of a (new) deployment with their scan groups and the objects in each.
-pub fn layout(drivers: &[DriverConfig]) {
+pub fn layout(drivers: &[DeviceConfig]) {
     let plcs: Vec<Jv> = drivers
         .iter()
         .map(|d| {
@@ -58,7 +58,7 @@ pub fn layout(drivers: &[DriverConfig]) {
                     })
                 })
                 .collect();
-            json!({ "name": d.name, "address": d.link.addr.to_string(), "scan_groups": groups })
+            json!({ "name": d.name, "address": d.link.address(), "scan_groups": groups })
         })
         .collect();
     let new = json!({ "plcs": plcs });

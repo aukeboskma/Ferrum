@@ -20,6 +20,8 @@ use bytes::Bytes;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use skipper_core::{BadReason, DataType, Quality, Sample, Value};
+use skipper_driver::{DeviceError, Driver};
+pub use skipper_driver::{DriverStatus, LinkState, TagUpdate};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
@@ -28,29 +30,8 @@ use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::time::Instant;
 use tracing::{debug, info, warn};
 
-/// A tag: a name and where it lives in the PLC.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TagDef {
-    pub name: String,
-    pub address: S7Address,
-}
-
-impl TagDef {
-    pub fn new(name: impl Into<String>, address: S7Address) -> Self {
-        Self {
-            name: name.into(),
-            address,
-        }
-    }
-}
-
-/// Tags polled at the same interval.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ScanGroup {
-    pub name: String,
-    pub interval: Duration,
-    pub tags: Vec<TagDef>,
-}
+pub type TagDef = skipper_driver::TagDef<S7Address>;
+pub type ScanGroup = skipper_driver::ScanGroup<S7Address>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DriverConfig {
@@ -75,49 +56,6 @@ impl DriverConfig {
             reconnect_max: Duration::from_secs(30),
         }
     }
-}
-
-/// A changed value.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TagUpdate {
-    pub device: Arc<str>,
-    pub tag: Arc<str>,
-    pub sample: Sample,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "state", rename_all = "snake_case")]
-pub enum LinkState {
-    Connecting,
-    Connected { pdu_size: u16 },
-    Disconnected { error: String, retry_in_ms: u64 },
-    Stopped,
-}
-
-/// Poll timing independent of whether the value changed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ScanStatus {
-    pub name: String,
-    pub requested_interval_ms: u64,
-    pub actual_interval_ms: Option<u64>,
-    pub last_completed: Option<chrono::DateTime<Utc>>,
-    pub last_good: Option<chrono::DateTime<Utc>>,
-    pub duration_us: u64,
-}
-
-/// Live diagnostics, published through a `watch` channel.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct DriverStatus {
-    pub scan_groups: Vec<ScanStatus>,
-    pub state: LinkState,
-    pub connects: u64,
-    pub cycles: u64,
-    /// Group cycles that started later than one interval after their due time.
-    pub overruns: u64,
-    pub jobs: u64,
-    pub item_errors: u64,
-    /// Duration of the last cycle per group, in microseconds.
-    pub last_cycle_us: Vec<(String, u64)>,
 }
 
 #[derive(Debug, Clone, Error, PartialEq)]
@@ -176,27 +114,10 @@ impl S7Driver {
     pub fn spawn(cfg: DriverConfig) -> S7Driver {
         let (cmd_tx, cmd_rx) = mpsc::channel(256);
         let (upd_tx, _) = broadcast::channel(1024);
-        let (st_tx, st_rx) = watch::channel(DriverStatus {
-            scan_groups: cfg
-                .groups
-                .iter()
-                .map(|g| ScanStatus {
-                    name: g.name.clone(),
-                    requested_interval_ms: g.interval.as_millis().max(10) as u64,
-                    actual_interval_ms: None,
-                    last_completed: None,
-                    last_good: None,
-                    duration_us: 0,
-                })
-                .collect(),
-            state: LinkState::Connecting,
-            connects: 0,
-            cycles: 0,
-            overruns: 0,
-            jobs: 0,
-            item_errors: 0,
-            last_cycle_us: Vec::new(),
-        });
+        let (st_tx, st_rx) = watch::channel(DriverStatus::new(
+            LinkState::Connecting,
+            cfg.groups.iter().map(|g| (g.name.as_str(), g.interval)),
+        ));
         let tags: HashMap<String, S7Address> = cfg
             .groups
             .iter()
@@ -270,6 +191,61 @@ impl S7Driver {
     /// Stop the driver and close the connection.
     pub async fn shutdown(&self) {
         let _ = self.cmd.send(Command::Shutdown).await;
+    }
+}
+
+impl From<WriteError> for DeviceError {
+    fn from(e: WriteError) -> Self {
+        match e {
+            WriteError::NotConnected => DeviceError::NotConnected,
+            WriteError::UnknownTag(t) => DeviceError::UnknownTag(t),
+            WriteError::Codec(e) => DeviceError::Value(e.to_string()),
+            WriteError::Plc(e) => DeviceError::Refused(e.to_string()),
+            WriteError::Link(e) => DeviceError::Link(e),
+            WriteError::Stopped => DeviceError::Stopped,
+        }
+    }
+}
+
+impl From<ReadError> for DeviceError {
+    fn from(e: ReadError) -> Self {
+        match e {
+            ReadError::NotConnected => DeviceError::NotConnected,
+            ReadError::Plc(e) => DeviceError::Refused(e.to_string()),
+            ReadError::Codec(e) => DeviceError::Value(e.to_string()),
+            ReadError::Link(e) => DeviceError::Link(e),
+            ReadError::Stopped => DeviceError::Stopped,
+        }
+    }
+}
+
+impl Driver for S7Driver {
+    type Address = S7Address;
+
+    fn subscribe(&self) -> broadcast::Receiver<Arc<Vec<TagUpdate>>> {
+        S7Driver::subscribe(self)
+    }
+
+    fn status(&self) -> watch::Receiver<DriverStatus> {
+        S7Driver::status(self)
+    }
+
+    async fn read(&self, addresses: Vec<S7Address>) -> Vec<Result<Value, DeviceError>> {
+        let rows = S7Driver::read(self, addresses).await;
+        rows.into_iter().map(|r| r.map_err(Into::into)).collect()
+    }
+
+    async fn write(&self, items: Vec<(S7Address, Value)>) -> Vec<Result<(), DeviceError>> {
+        let rows = S7Driver::write(self, items).await;
+        rows.into_iter().map(|r| r.map_err(Into::into)).collect()
+    }
+
+    async fn write_tag(&self, tag: &str, value: Value) -> Result<(), DeviceError> {
+        Ok(S7Driver::write_tag(self, tag, value).await?)
+    }
+
+    async fn shutdown(&self) {
+        S7Driver::shutdown(self).await
     }
 }
 
@@ -350,7 +326,7 @@ impl Worker {
                     first = false;
                     self.status.connects += 1;
                     self.status.state = LinkState::Connected {
-                        pdu_size: link.pdu_size(),
+                        pdu_size: Some(link.pdu_size()),
                     };
                     self.publish_status();
                     let now = Instant::now();

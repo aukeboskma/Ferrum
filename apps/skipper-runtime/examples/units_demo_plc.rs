@@ -199,8 +199,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let resolver = Resolver::new(&templates, &instances)?;
     let mut tags = HashMap::new();
     for t in resolver.all_tags()? {
-        if let Some(a) = t.address {
-            tags.insert((t.instance, t.attribute), a);
+        if let Some(a) = t.address.as_ref().and_then(|a| a.s7()) {
+            tags.insert((t.instance, t.attribute), a.clone());
         }
     }
     let p = Plc {

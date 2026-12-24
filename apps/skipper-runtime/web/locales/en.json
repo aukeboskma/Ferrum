@@ -257,6 +257,29 @@
     "save": "Save",
     "yes": "yes"
   },
+  "devices": {
+    "modbus": {
+      "address_hint": "optionally with :port, otherwise port 502; for a serial device the address of the gateway",
+      "unit": "Unit (slave)",
+      "unit_hint": "for addresses that do not name a unit; often 1 or 255 for a device with its own network connection",
+      "order": "32-bit numbers",
+      "order_hint": "order of the bytes over two registers; change this when a REAL or DINT shows a senseless value",
+      "abcd": "high word first (ABCD)",
+      "cdab": "low word first (CDAB)",
+      "badc": "high word first, bytes swapped (BADC)",
+      "dcba": "low word first, bytes swapped (DCBA)",
+      "timeout": "Timeout (ms)",
+      "timeout_hint": "a unit that does not answer in time is tried again after 10 s",
+      "pause": "Pause between requests (ms)",
+      "pause_hint": "only for slow serial gateways",
+      "max_registers": "Registers per request",
+      "max_registers_hint": "at most 125; lower for devices that cannot take that many",
+      "max_gap": "Read along",
+      "max_gap_hint": "registers between two tags that may be read along to save a request"
+    },
+    "s7": "Siemens S7",
+    "kind": "Kind of device"
+  },
   "diag": {
     "title": "Diagnostics",
     "summary": "{node} · {role} · running for {uptime} · {bad} of {known} values with bad quality · updated {time}",

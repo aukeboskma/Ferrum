@@ -18,17 +18,22 @@
 //!
 //! For a limited time every value can change, to see what the system can take: [`load`].
 //!
+//! A device of another kind than S7 is simulated in the same way, see [`places`].
+//!
 //! The memory survives a new deployment, not a restart of the runtime.
 
 mod behaviour;
 pub mod load;
+mod places;
 
 use crate::api::TagInfo;
 use behaviour::Behaviour;
 use bytes::{Buf, BufMut, Bytes, BytesMut};
+pub use places::Places;
 use skipper_core::{DataType, Value};
+use skipper_model::runtime::{DeviceConfig, Link};
 use skipper_model::TagRole;
-use skipper_s7::{codec, Area, DriverConfig, S7Address};
+use skipper_s7::{codec, Area, DriverConfig, LinkConfig, S7Address};
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -160,6 +165,8 @@ struct Plc {
     moving: Moving,
     behaviour: Arc<Mutex<Behaviour>>,
     values: Arc<Mutex<load::Values>>,
+    /// Where addresses of other kinds than S7 are.
+    places: Places,
 }
 
 /// The simulated PLCs of this process, one per device name.
@@ -179,7 +186,11 @@ impl Simulator {
 
     /// Point `cfg` at the simulated PLC for its device, starting that when needed.
     /// `None` when it cannot start: the driver must then not start at all.
-    pub async fn redirect(&self, mut cfg: DriverConfig, tags: &[TagInfo]) -> Option<DriverConfig> {
+    pub async fn redirect(
+        &self,
+        cfg: &DeviceConfig,
+        tags: &[TagInfo],
+    ) -> Option<(DriverConfig, Places)> {
         let mut plcs = self.plcs.lock().await;
         if !plcs.contains_key(&cfg.name) {
             match Plc::start(self.load.clone()).await {
@@ -194,6 +205,25 @@ impl Simulator {
             }
         }
         let plc = plcs.get(&cfg.name)?;
+        let mut link = match &cfg.link {
+            Link::S7 { link, .. } => link.clone(),
+            #[allow(unreachable_patterns)] // S7 may be the only kind
+            _ => LinkConfig::new(plc.addr, 0, 2),
+        };
+        link.addr = plc.addr;
+        let groups = cfg
+            .groups
+            .iter()
+            .map(|g| g.try_map(|a| plc.places.take(a).ok_or("no room in the simulated PLC")));
+        let groups = match groups.collect::<Result<Vec<_>, _>>() {
+            Ok(g) => g,
+            Err(e) => {
+                error!(device = %cfg.name, error = %e, "this device stays off");
+                return None;
+            }
+        };
+        let mut cfg = DriverConfig::new(cfg.name.clone(), link);
+        cfg.groups = groups;
         let info: HashMap<&str, &TagInfo> = tags.iter().map(|t| (t.name.as_str(), t)).collect();
         let mut moving = Vec::new();
         let known: Vec<_> = cfg
@@ -233,8 +263,8 @@ impl Simulator {
         if let Ok(mut b) = plc.behaviour.lock() {
             *b = behaviour;
         }
-        cfg.link.addr = plc.addr;
-        cfg.link.addr.ip().is_loopback().then_some(cfg)
+        let places = plc.places.clone();
+        cfg.link.addr.ip().is_loopback().then_some((cfg, places))
     }
 }
 
@@ -301,6 +331,7 @@ impl Plc {
             moving,
             behaviour,
             values,
+            places: Places::default(),
         })
     }
 }
@@ -493,7 +524,7 @@ fn write(param: &Bytes, mut data: Bytes, m: &Memory) -> Option<(Bytes, Bytes)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use skipper_s7::{LinkConfig, S7Driver, ScanGroup, TagDef};
+    use skipper_s7::{S7Driver, TagDef};
 
     pub(super) fn tag(name: &str, address: &str, writable: bool) -> (TagDef, TagInfo) {
         let a: S7Address = address.parse().unwrap_or_else(|e| panic!("{e}"));
@@ -536,15 +567,10 @@ mod tests {
         ]
         .into_iter()
         .unzip();
-        let mut cfg = DriverConfig::new("PLC1", LinkConfig::new(real_addr, 0, 2));
-        cfg.groups.push(ScanGroup {
-            name: "default".into(),
-            interval: Duration::from_millis(50),
-            tags: defs,
-        });
+        let cfg = crate::test_support::device(real_addr, Duration::from_millis(50), defs);
         let sim = Simulator::default();
-        let cfg = match sim.redirect(cfg, &infos).await {
-            Some(c) => c,
+        let cfg = match sim.redirect(&cfg, &infos).await {
+            Some((c, _)) => c,
             None => panic!("no simulated PLC"),
         };
         assert_ne!(cfg.link.addr, real_addr);

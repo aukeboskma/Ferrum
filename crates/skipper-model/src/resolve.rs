@@ -1,10 +1,10 @@
 //! From templates and instances to concrete tags.
 
+use crate::address::TagAddress;
 use crate::object::{Access, Attribute, Instance, Script, TagRole, Template, Trigger};
 use serde::Serialize;
 use skipper_core::alarm::MAX_PRIORITY;
 use skipper_core::DataType;
-use skipper_s7::S7Address;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use thiserror::Error;
 
@@ -76,7 +76,7 @@ pub struct ResolvedTag {
     pub attribute: String,
     pub data_type: DataType,
     pub device: Option<String>,
-    pub address: Option<S7Address>,
+    pub address: Option<TagAddress>,
     /// Name in the I/O list when the attribute is linked to it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub io_tag: Option<String>,
@@ -440,18 +440,17 @@ impl<'a> Resolver<'a> {
 }
 
 /// Address behind a link, read as the attribute's own data type.
-fn linked_address(l: &crate::io::IoLink, data_type: DataType) -> Result<S7Address, String> {
-    let point: S7Address = l
-        .address
-        .parse()
-        .map_err(|e: skipper_s7::AddressError| format!("I/O tag `{}`: {e}", l.tag))?;
-    if !crate::io::compatible(point.data_type, data_type) {
+fn linked_address(l: &crate::io::IoLink, data_type: DataType) -> Result<TagAddress, String> {
+    let point =
+        TagAddress::parse(&l.address, None).map_err(|e| format!("I/O tag `{}`: {e}", l.tag))?;
+    if !crate::io::compatible(point.data_type(), data_type) {
         return Err(format!(
             "I/O tag `{}` is {}, the attribute is {data_type}",
-            l.tag, point.data_type
+            l.tag,
+            point.data_type()
         ));
     }
-    Ok(S7Address { data_type, ..point })
+    Ok(point.with_data_type(data_type))
 }
 
 /// Tags of one instance.
@@ -497,13 +496,18 @@ pub fn resolve_instance(r: &Resolver<'_>, inst: &Instance) -> Result<Vec<Resolve
                         instance: inst.name.clone(),
                     });
                 }
-                let text = expand(&pattern, &inst.parameters).map_err(io_err)?;
-                // The attribute's data type wins; a type in the pattern must agree with it.
-                let base = text.split(':').next().unwrap_or(&text).to_string();
-                let addr: S7Address = format!("{base}:{}", a.data_type)
-                    .parse()
-                    .map_err(|e: skipper_s7::AddressError| io_err(e.to_string()))?;
-                Some(addr)
+                // `{name}` is the object itself, as in links to the I/O list.
+                let text = if pattern.contains("{name") {
+                    let mut params = inst.parameters.clone();
+                    params
+                        .entry("name".to_string())
+                        .or_insert_with(|| inst.name.clone());
+                    expand(&pattern, &params)
+                } else {
+                    expand(&pattern, &inst.parameters)
+                }
+                .map_err(io_err)?;
+                Some(TagAddress::parse(&text, Some(a.data_type)).map_err(io_err)?)
             }
             _ => None,
         };

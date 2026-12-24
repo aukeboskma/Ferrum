@@ -443,7 +443,7 @@ mod tests {
             ("i18n.js", JS),
         ];
         let mut unknown = Vec::new();
-        for (name, src) in pages {
+        for (name, src) in pages.iter().chain(crate::devices::SCRIPTS).copied() {
             for pat in [
                 "T('",
                 "I18n.t('",

@@ -2,7 +2,7 @@ use super::*;
 use crate::test_support::{body, headers, state};
 use skipper_core::DataType;
 use skipper_model::Operate;
-use skipper_s7::{DriverConfig, LinkConfig, ScanGroup, TagDef};
+use skipper_s7::{DriverConfig, LinkConfig, S7Driver, ScanGroup, TagDef};
 use snap7_server::{DataStore, S7Server, ServerConfig};
 
 fn proposal(tags: &[&str], value: &str) -> Proposal {
@@ -83,7 +83,7 @@ async fn sets_validate_persist_execute_once_and_stop_on_conflict() {
             })
             .collect(),
     });
-    let d = S7Driver::spawn(cfg);
+    let d = crate::drivers::Handle::from(S7Driver::spawn(cfg));
     let mut updates = d.subscribe();
     tokio::time::timeout(Duration::from_secs(5), updates.recv())
         .await

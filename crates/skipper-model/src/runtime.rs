@@ -3,9 +3,11 @@
 use crate::deploy::Model;
 use crate::object::DeviceKind;
 use crate::resolve::{ModelError, ResolvedScript, ResolvedTag, Resolver};
-use skipper_s7::{DriverConfig, LinkConfig, ScanGroup, TagDef};
-use std::collections::BTreeMap;
-use std::net::ToSocketAddrs;
+use crate::{AddressKind, Device, TagAddress};
+use skipper_driver::{ScanGroup, TagDef};
+use skipper_s7::LinkConfig;
+use std::collections::{BTreeMap, HashMap};
+use std::net::{SocketAddr, ToSocketAddrs};
 use std::time::Duration;
 use thiserror::Error;
 
@@ -45,10 +47,128 @@ pub fn batch_units(model: &Model) -> Result<Vec<BatchUnit>, ModelError> {
     Ok(out)
 }
 
+/// How to reach a device: one variant per kind.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Link {
+    Modbus(skipper_modbus::LinkConfig),
+    S7 { link: LinkConfig, max_gap: u32 },
+}
+
+impl Link {
+    fn of(dev: &Device) -> Result<Link, RuntimeError> {
+        Ok(match &dev.kind {
+            DeviceKind::Modbus {
+                address,
+                unit,
+                order,
+                max_registers,
+                max_gap,
+                timeout_ms,
+                pause_ms,
+            } => {
+                let mut link = skipper_modbus::LinkConfig::new(address);
+                link.unit = *unit;
+                link.order = *order;
+                link.max_registers = *max_registers;
+                link.max_gap = *max_gap;
+                link.request_timeout = Duration::from_millis((*timeout_ms).max(50));
+                link.pause = Duration::from_millis(*pause_ms);
+                Link::Modbus(link)
+            }
+            DeviceKind::S7 {
+                address,
+                rack,
+                slot,
+                pdu_size,
+            } => {
+                let sock = resolve(dev, address, 102)?;
+                let mut link = LinkConfig::new(sock, *rack, *slot);
+                if let Some(p) = pdu_size {
+                    link.pdu_size = *p;
+                }
+                Link::s7(link)
+            }
+        })
+    }
+
+    pub fn s7(link: LinkConfig) -> Link {
+        Link::S7 { link, max_gap: 32 }
+    }
+
+    pub fn address_kind(&self) -> AddressKind {
+        match self {
+            Link::Modbus(_) => AddressKind::Modbus,
+            Link::S7 { .. } => AddressKind::S7,
+        }
+    }
+
+    /// For people: where the device is.
+    pub fn address(&self) -> String {
+        match self {
+            Link::Modbus(link) => link.host(),
+            Link::S7 { link, .. } => link.addr.to_string(),
+        }
+    }
+}
+
+/// What the driver of one device needs, whatever kind it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeviceConfig {
+    pub name: String,
+    pub link: Link,
+    pub groups: Vec<ScanGroup<TagAddress>>,
+}
+
+fn resolve(dev: &Device, address: &str, port: u16) -> Result<SocketAddr, RuntimeError> {
+    let host = if address.contains(':') {
+        address.to_string()
+    } else {
+        format!("{address}:{port}")
+    };
+    host.to_socket_addrs()
+        .ok()
+        .and_then(|mut a| a.next())
+        .ok_or_else(|| RuntimeError::Address {
+            device: dev.name.clone(),
+            address: address.to_string(),
+        })
+}
+
+/// Tags with an address that their device does not understand. Devices that do not exist
+/// (yet) are not looked at.
+pub fn check_devices<'a>(
+    devices: &[Device],
+    tags: impl IntoIterator<Item = &'a ResolvedTag>,
+) -> Vec<ModelError> {
+    let kinds: HashMap<&str, AddressKind> = devices
+        .iter()
+        .map(|d| (d.name.as_str(), d.kind.address_kind()))
+        .collect();
+    let mut out = Vec::new();
+    for t in tags {
+        let (Some(a), Some(d)) = (&t.address, &t.device) else {
+            continue;
+        };
+        match kinds.get(d.as_str()) {
+            Some(k) if *k != a.kind() => out.push(ModelError::Io {
+                instance: t.instance.clone(),
+                attribute: t.attribute.clone(),
+                msg: format!(
+                    "`{}` is an address for {}, but `{d}` is a device for {k}",
+                    a.text(),
+                    a.kind()
+                ),
+            }),
+            _ => {}
+        }
+    }
+    out
+}
+
 /// Driver configs for every enabled device, plus all resolved tags.
 pub fn driver_configs(
     model: &Model,
-) -> Result<(Vec<DriverConfig>, Vec<ResolvedTag>), RuntimeError> {
+) -> Result<(Vec<DeviceConfig>, Vec<ResolvedTag>), RuntimeError> {
     let r = Resolver::new(&model.templates, &model.instances)?;
     let tags = r.all_tags()?;
     let mut per_device: BTreeMap<&str, Vec<&ResolvedTag>> = BTreeMap::new();
@@ -67,31 +187,15 @@ pub fn driver_configs(
         if !dev.enabled {
             continue;
         }
-        let DeviceKind::S7 {
-            address,
-            rack,
-            slot,
-            pdu_size,
-        } = &dev.kind;
-        let host = if address.contains(':') {
-            address.clone()
-        } else {
-            format!("{address}:102")
-        };
-        let sock = host
-            .to_socket_addrs()
-            .ok()
-            .and_then(|mut a| a.next())
-            .ok_or_else(|| RuntimeError::Address {
-                device: dev.name.clone(),
-                address: address.clone(),
-            })?;
-        let mut link = LinkConfig::new(sock, *rack, *slot);
-        if let Some(p) = pdu_size {
-            link.pdu_size = *p;
+        if let Some(e) = check_devices(std::slice::from_ref(dev), dtags.iter().copied()).pop() {
+            return Err(e.into());
         }
-        let mut cfg = DriverConfig::new(dev.name.clone(), link);
-        let mut groups: BTreeMap<String, Vec<TagDef>> = BTreeMap::new();
+        let mut cfg = DeviceConfig {
+            name: dev.name.clone(),
+            link: Link::of(dev)?,
+            groups: Vec::new(),
+        };
+        let mut groups: BTreeMap<String, Vec<TagDef<TagAddress>>> = BTreeMap::new();
         for t in dtags {
             let known =
                 t.scan_group == PARAMETER_GROUP || dev.scan_groups.contains_key(&t.scan_group);
@@ -178,5 +282,37 @@ mod tests {
             driver_configs(&model),
             Err(RuntimeError::UnknownDevice(_))
         ));
+    }
+
+    /// A Modbus device next to the PLC, and an address on the wrong one.
+    #[test]
+    fn every_device_gets_its_own_kind_of_address() {
+        use crate::{Attribute, EquipmentLevel, Instance, Template};
+        use skipper_core::DataType;
+        let device: Device = serde_json::from_value(serde_json::json!({
+            "name": "METER1", "kind": "modbus", "address": "192.0.2.20", "unit": 3, "order": "cdab"
+        }))
+        .unwrap_or_else(|e| panic!("{e}"));
+        let mut model = Model {
+            templates: vec![Template::new("Meter", EquipmentLevel::ControlModule)
+                .attr(Attribute::new("U", DataType::Real).io("HR{base+1}(INT*0.1)"))],
+            instances: vec![Instance::new("EM100100", "Meter")
+                .on_device("METER1")
+                .param("base", "10")],
+            devices: vec![device],
+        };
+        let (cfgs, _) = driver_configs(&model).unwrap_or_else(|e| panic!("{e}"));
+        let Link::Modbus(link) = &cfgs[0].link else {
+            panic!("{:?}", cfgs[0].link)
+        };
+        assert_eq!((link.host().as_str(), link.unit), ("192.0.2.20:502", 3));
+        assert_eq!(link.order, skipper_modbus::WordOrder::Cdab);
+        let address = &cfgs[0].groups[0].tags[0].address;
+        assert_eq!(address.to_string(), "HR11(INT*0.1):REAL");
+
+        model.templates[0].attributes[0].io = Some("DB1.DBD0".into());
+        let e = driver_configs(&model).err().map(|e| e.to_string());
+        assert!(e.is_some_and(|e| e.contains("METER1")));
+        assert!(crate::deploy::plan(&Model::default(), &model).is_err());
     }
 }

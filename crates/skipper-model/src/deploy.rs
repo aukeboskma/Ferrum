@@ -79,6 +79,10 @@ pub fn plan(deployed: &Model, configured: &Model) -> Result<DeployPlan, Vec<Mode
     rc.validate()?;
     let rd = Resolver::new(&deployed.templates, &deployed.instances).map_err(|e| vec![e])?;
     let new_tags = tags_by_instance(&rc, &configured.instances).map_err(|e| vec![e])?;
+    let errors = crate::runtime::check_devices(&configured.devices, new_tags.values().flatten());
+    if !errors.is_empty() {
+        return Err(errors);
+    }
     let old_tags = tags_by_instance(&rd, &deployed.instances).map_err(|e| vec![e])?;
 
     let old: BTreeMap<&str, &Instance> = deployed
