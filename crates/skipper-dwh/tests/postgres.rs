@@ -104,7 +104,7 @@ async fn simulated_plant_into_warehouse() {
 
     // 3. Load the six hours.
     let rep = loader
-        .run_once(t0 + Duration::hours(6) + Duration::minutes(5))
+        .run_once(t0 + Duration::hours(6) + Duration::minutes(10))
         .await
         .expect("run 1");
     assert_eq!(rep.hours, 6, "{rep:?}");
@@ -253,7 +253,7 @@ async fn simulated_plant_into_warehouse() {
     .await;
     late.flush().await;
     let rep = loader
-        .run_once(t0 + Duration::hours(6) + Duration::minutes(6))
+        .run_once(t0 + Duration::hours(6) + Duration::minutes(11))
         .await
         .expect("run 2");
     assert_eq!(rep.reloaded_hours, 1, "{rep:?}");
@@ -272,7 +272,7 @@ async fn simulated_plant_into_warehouse() {
 
     // 7. Loading again changes nothing.
     let rep = loader
-        .run_once(t0 + Duration::hours(6) + Duration::minutes(7))
+        .run_once(t0 + Duration::hours(6) + Duration::minutes(12))
         .await
         .expect("run 3");
     assert_eq!((rep.hours, rep.reloaded_hours, rep.events), (0, 0, 0));

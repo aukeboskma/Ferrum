@@ -308,7 +308,7 @@ async fn model_equipment_alarms_and_shifts() {
 
     // 2. Load everything.
     let rep = loader
-        .run_once(t0 + Duration::hours(6) + Duration::minutes(5))
+        .run_once(t0 + Duration::hours(6) + Duration::minutes(10))
         .await
         .expect("run 1");
     assert_eq!(rep.hours, 6, "{rep:?}");
@@ -466,7 +466,7 @@ async fn model_equipment_alarms_and_shifts() {
     )
     .await;
     let rep = loader
-        .run_once(t0 + Duration::hours(6) + Duration::minutes(6))
+        .run_once(t0 + Duration::hours(6) + Duration::minutes(11))
         .await
         .expect("run 2");
     assert_eq!(rep.alarms, 1, "{rep:?}");
@@ -510,7 +510,7 @@ async fn model_equipment_alarms_and_shifts() {
                         + (SELECT count(*) FROM dim_time)";
     let before: i64 = one(d, counts).await;
     let rep = loader
-        .run_once(t0 + Duration::hours(6) + Duration::minutes(7))
+        .run_once(t0 + Duration::hours(6) + Duration::minutes(12))
         .await
         .expect("run 3");
     assert_eq!((rep.hours, rep.alarms, rep.events), (0, 0, 0), "{rep:?}");
