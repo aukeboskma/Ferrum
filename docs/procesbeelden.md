@@ -91,6 +91,40 @@ hierboven. Animaties werken alleen in het operatorbeeld en in *Voorbeeld*.
 In de editor staan ze onder *Animaties* in het eigenschappenpaneel; kleurregels typ je
 als `Draait == true: #5cb85c`, één per regel.
 
+### Tijdkiezer en alarmhistorie
+
+Met de **tijdkiezer** (gereedschap *Tijdkiezer*) kies je op een beeld een periode: knoppen
+zoals 1 u, 8 u, 24 u en 7 d, een eigen van–tot, ◀ ▶ voor de vorige of volgende periode en
+**Nu** om met de klok mee te lopen. Andere elementen op hetzelfde beeld volgen die periode:
+
+- **Alarmhistorie** (gereedschap *Alarmhistorie*): alle alarmen van die periode met
+  prioriteit, object, melding, tijden van komen, accepteren en gaan, en wie accepteerde.
+  Met *Object* alleen dat object en alles eronder. Zonder tijdkiezer toont de lijst de
+  laatste 24 uur (of de periode bij *Periode zonder tijdkiezer*).
+- **Trends** met *Volg de tijdkiezer* aan.
+- **Webpagina's** met `{from}` en `{to}` in het adres (ISO-tijd; `{from_ms}`/`{to_ms}` in
+  milliseconden), bijvoorbeeld een Grafana-dashboard.
+
+Een pagina met alarmhistorie teken je dus zelf: een tijdkiezer, een alarmhistorie eronder en
+eventueel een trend die de tijdkiezer volgt.
+
+### Webpagina in een beeld
+
+Het element **Webpagina** toont een webpagina in het beeld: een camerabeeld, een handleiding,
+een dashboard of een pagina van Skipper zelf (`/trend?tag=…`, `/alarms?view=history`). Het
+adres stel je in de editor in, met `{object}` voor het object van het element. *Herladen
+elke (s)* ververst pagina's die dat zelf niet doen. Rechtsboven zit een ↗ om de pagina in een
+eigen tabblad te openen.
+
+- Alleen engineers zetten het adres in een beeld (opslaan gaat via de audit trail);
+  operators kunnen het niet veranderen. De server accepteert alleen `https://`, `http://` en
+  paden van Skipper zelf, geen `javascript:` of `data:`.
+- Pagina's van een andere server draaien in een sandbox, zonder je Skipper-login.
+- Draait Skipper op https, dan blokkeert de browser een `http://`-pagina. Het beeld en de
+  editor melden dat; gebruik dan `https://`.
+- Sommige sites weigeren zich in een andere pagina te tonen. De browser laat dan een
+  foutpagina zien; open de site met ↗ in een eigen tabblad.
+
 ### Tagnamen tonen
 
 In het operatorscherm zet de knop **Tags** (rechtsonder, naast de zoomknoppen, of

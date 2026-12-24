@@ -879,6 +879,19 @@
     "object_trend": "Trend van dit object",
     "open_faceplate": "Faceplate openen",
     "preview_banner": "Voorbeeld van versie {version} (vrijgegeven: {released}). Operators zien alleen de vrijgegeven versie.",
+    "period": {
+      "count": "{count} alarmen van {from} tot {to}",
+      "days": "{n} d",
+      "earlier": "Vorige periode",
+      "hours": "{n} u",
+      "label": "Periode",
+      "later": "Volgende periode",
+      "live": "Nu",
+      "live_tip": "Volg de klok: de periode eindigt nu",
+      "minutes": "{n} min",
+      "more": "Meer",
+      "weeks": "{n} wk"
+    },
     "process_display": "procesbeeld",
     "script_close": "script bij sluiten van {name}",
     "script_failed": "Script {what} gestopt: {msg}",
@@ -891,6 +904,14 @@
       "copied": "{name} gekopieerd",
       "copy": "{name} (klik om te kopiëren)",
       "tip": "Toon de object- en tagnamen op het beeld (Alt+T)"
+    },
+    "web": {
+      "bad": "Geen webadres: gebruik https://, http:// of een pad zoals /trend.",
+      "empty": "Webpagina: nog geen adres",
+      "mixed": "De browser toont geen http://-pagina binnen Skipper op https. Gebruik https:// voor deze pagina.",
+      "open_tab": "Open in een eigen tabblad (voor sites die niet in een andere pagina getoond willen worden)",
+      "other_hint": "Pagina van een andere server, in een sandbox. Sommige sites weigeren zich in een andere pagina te tonen; controleer met Voorbeeld.",
+      "own_hint": "Pagina van deze Skipper-server."
     },
     "cip": {
       "activity": {
@@ -1221,6 +1242,21 @@
     "saved_group": "Opgeslagen",
     "saved_released": "Opgeslagen als v{version} en vrijgegeven",
     "saved_v": "v{version}",
+    "period": {
+      "alarm_history": "Alarmhistorie",
+      "follows": "volgt de tijdkiezer",
+      "object_help": "Alleen dit object en alles eronder. Leeg = hele fabriek.",
+      "own_span": "Periode zonder tijdkiezer",
+      "own_span_help": "Staat er een tijdkiezer op het beeld, dan toont de lijst die periode.",
+      "presets": "Knoppen",
+      "presets_help": "Periodes als knoppen, bijv. 15m,1h,8h,24h,7d,4w.",
+      "start_span": "Begin met",
+      "start_span_help": "De periode bij het openen van het beeld: tot nu.",
+      "time_range": "Tijdkiezer",
+      "time_range_help": "Stelt de periode in voor het hele beeld: alarmhistorie, trends met \"Volg de tijdkiezer\" en webpagina's met {from}/{to}.",
+      "trend_follow": "Volg de tijdkiezer",
+      "trend_follow_help": "Toon de periode van de tijdkiezer op dit beeld."
+    },
     "script": {
       "confirm_help": "Vraag voor elke schrijfactie. Uit: schrijven zonder extra bevestiging volgens de rechten gaat meteen.",
       "doc_title": "Scripts",
@@ -1318,6 +1354,20 @@
     "versions_of": "Versies van",
     "visible_help": "Leeg = altijd. Bij een symbool met object mag je attribuutnamen gebruiken.",
     "visible_when": "Alleen tonen als",
+    "web": {
+      "help": "Alleen engineers stellen het adres in; operators kunnen het niet wijzigen. {from} en {to} zijn de periode van de tijdkiezer.",
+      "kind_bad": "Niet toegestaan: gebruik https://, http:// of een pad van deze server (/…).",
+      "kind_empty": "Adres van de pagina, bijv. /trend?tag=TA100100.Niveau of https://….",
+      "kind_mixed": "http:// werkt niet zolang Skipper op https draait: de browser blokkeert het. Gebruik https://.",
+      "kind_other": "Andere server: getoond in een sandbox zonder je Skipper-login. Weigert de site, dan krijgen operators een ↗ om hem in een eigen tabblad te openen.",
+      "kind_own": "Pagina van deze Skipper-server, met de eigen rechten van de operator.",
+      "object_help": "Vult {object} in het adres.",
+      "refresh": "Herladen elke (s)",
+      "refresh_help": "Voor pagina's die zichzelf niet bijwerken, bijv. een camerabeeld. 0 = nooit.",
+      "title": "Webpagina",
+      "url": "Adres",
+      "zoom": "Zoom"
+    },
     "what_changed": "Wat is er veranderd? (komt in de versiegeschiedenis en audit trail)",
     "when": "Als",
     "width_px": "Breedte (px)",

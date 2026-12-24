@@ -33,6 +33,7 @@ mod hmi;
 mod hmi_layout;
 mod hmi_manage;
 mod hmi_object;
+mod hmi_web;
 mod i18n;
 mod ide;
 mod io;

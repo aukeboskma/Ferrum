@@ -93,6 +93,9 @@
     alarm_list: box(2, 2, 16, 16, '#fff', K.k) + `<rect x="3.5" y="4" width="2.5" height="2.5" fill="${K.r}"/><rect x="3.5" y="8.7" width="2.5" height="2.5" fill="${K.a}"/><rect x="3.5" y="13.4" width="2.5" height="2.5" fill="#e6c700"/>` + ln('M8 5.2h8M8 10h8M8 14.6h8', K.gr, 1.2),
     system_nodes: box(2, 2, 7, 7, K.grl, K.k) + box(11, 2, 7, 7, K.grl, K.k) + box(2, 11, 7, 7, K.grl, K.k) + box(11, 11, 7, 7, K.grl, K.k) + `<rect x="2.6" y="2.6" width="1.6" height="5.8" fill="${K.g}"/><rect x="11.6" y="2.6" width="1.6" height="5.8" fill="${K.g}"/><rect x="2.6" y="11.6" width="1.6" height="5.8" fill="${K.g}"/><rect x="11.6" y="11.6" width="1.6" height="5.8" fill="${K.a}"/>`,
     system_engines: box(2, 3, 16, 6, '#fff', K.k) + box(2, 11, 16, 6, '#fff', K.k) + `<circle cx="5" cy="6" r="1.4" fill="${K.g}"/><circle cx="5" cy="14" r="1.4" fill="${K.gr}"/>` + ln('M8.5 6h7M8.5 14h7', K.gr, 1.3),
+    time_range: box(1.5, 4, 17, 12, '#fff', K.k) + box(1.5, 4, 17, 3.5, K.b, K.k) + `<circle cx="10" cy="12" r="3.2" fill="none" stroke="${K.k}" stroke-width="1.2"/><path d="M10 10.2V12l1.3.9" fill="none" stroke="${K.r}" stroke-width="1.2" stroke-linecap="round"/>`,
+    alarm_history: box(2, 2, 16, 16, '#fff', K.k) + `<rect x="3.5" y="4" width="2.5" height="2.5" fill="${K.r}"/><rect x="3.5" y="8.7" width="2.5" height="2.5" fill="${K.a}"/><path d="M7.5 5.2h5M7.5 9.9h4" stroke="${K.k}" stroke-width="1.1"/><circle cx="14" cy="14" r="3.4" fill="#fff" stroke="${K.b}" stroke-width="1.2"/><path d="M14 12.3V14h1.4" fill="none" stroke="${K.b}" stroke-width="1.1"/>`,
+    web: `<circle cx="10" cy="10" r="7.5" fill="#eaf2fd" stroke="${K.b}" stroke-width="1.4"/><ellipse cx="10" cy="10" rx="3.2" ry="7.5" fill="none" stroke="${K.b}" stroke-width="1.1"/><path d="M2.5 10h15M4 6h12M4 14h12" stroke="${K.b}" stroke-width="1"/>`,
     alarm_areas: box(2, 2, 7, 5, K.grl, K.k) + box(10, 8, 8, 4, '#fff', K.k) + box(10, 14, 8, 4, '#fff', K.k) + ln('M5.5 7v9h4.5M5.5 10h4.5', K.gr, 1.2) + `<circle cx="16" cy="10" r="1.3" fill="${K.r}"/>`,
     button: `<rect x="2" y="5" width="16" height="10" rx="2.5" fill="${K.grl}" stroke="${K.k}" stroke-width="1.2"/>` + ln('M3.5 13.5h13', '#fff', 1.2) + ln('M6 10h8', K.k, 1.6),
     card: box(3, 2, 14, 16, '#fff', K.k) + `<rect x="3.6" y="2.6" width="12.8" height="3.6" fill="${K.b}"/>` + ln('M5.5 9.5h9M5.5 12.5h9M5.5 15.5h6', K.gr, 1.3),
@@ -450,7 +453,7 @@
   }
 
   // ------------------------------------------------------------------ automatic names
-  const BASE = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', value: 'Value', bar: 'Bar', alarm_line: 'AlarmLine', alarm_list: 'AlarmList', alarm_areas: 'AlarmAreas', system_nodes: 'Servers', system_engines: 'Engines', button: 'Button', card: 'Card', image: 'Image' };
+  const BASE = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', value: 'Value', bar: 'Bar', alarm_line: 'AlarmLine', alarm_list: 'AlarmList', alarm_areas: 'AlarmAreas', system_nodes: 'Servers', system_engines: 'Engines', time_range: 'TimeRange', alarm_history: 'AlarmHistory', web: 'WebPage', button: 'Button', card: 'Card', image: 'Image' };
   const baseName = e => e.type === 'line' ? (e.pipe ? 'Pipe' : e.closed ? 'Polygon' : 'Line') : e.type === 'symbol' ? (e.object ? e.object + '_' : '') + 'Symbol' : BASE[e.type] || 'Element';
   function nextName(e, taken) {
     const b = baseName(e); let n = 1;
