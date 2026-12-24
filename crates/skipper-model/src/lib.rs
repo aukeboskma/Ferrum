@@ -23,7 +23,6 @@
 
 pub mod address;
 pub mod bulk;
-pub mod dali;
 pub mod deploy;
 pub mod hierarchy;
 pub mod io;
@@ -34,6 +33,8 @@ pub mod placement;
 pub mod resolve;
 pub mod runtime;
 pub mod versioning;
+
+pub mod dali;
 
 pub use address::{AddressKind, TagAddress};
 pub use hierarchy::EquipmentLevel;
