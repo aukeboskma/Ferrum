@@ -9,12 +9,14 @@
 //! * [`schema`] creates the tables.
 //! * [`Sink`] writes in the background and buffers on disk while the database is away, so
 //!   the events of an outage arrive afterwards instead of being lost.
+//! * [`logs`] keeps the technical logs of all VMs together.
 //! * [`read`] answers the page.
 //! * [`cause`] turns error texts into a cause that a person understands.
 
 pub mod alarms;
 pub mod cause;
 pub mod engines;
+pub mod logs;
 pub mod network;
 pub mod read;
 pub mod schema;

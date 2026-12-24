@@ -25,6 +25,8 @@ pub struct Config {
     #[serde(default)]
     pub retention: Retention,
     #[serde(default)]
+    pub logs: Logs,
+    #[serde(default)]
     pub limits: Limits,
     /// A local PostgreSQL to report on (connections, sizes, replication), e.g.
     /// `host=127.0.0.1 user=skipper password=${SKIPPER_DB_PASSWORD} dbname=postgres`.
@@ -50,6 +52,29 @@ impl Default for Retention {
             raw_days: 30,
             minute_days: 365,
             event_days: 365,
+        }
+    }
+}
+
+/// The journal of this VM, for the page *Logs*; see [`crate::journal`].
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Logs {
+    pub enabled: bool,
+    pub days: u32,
+    /// Of this VM; beyond this the oldest go sooner.
+    pub max_lines: u32,
+    /// Per service. What a service writes beyond this is counted, not copied.
+    pub max_per_minute: u32,
+}
+
+impl Default for Logs {
+    fn default() -> Self {
+        Logs {
+            enabled: true,
+            days: 14,
+            max_lines: 1_000_000,
+            max_per_minute: 1000,
         }
     }
 }
@@ -113,6 +138,7 @@ mod tests {
         let c: Config = toml::from_str("conn = \"x\"").expect("test value");
         assert_eq!(c.interval_s, 10);
         assert_eq!(c.retention.raw_days, 30);
+        assert!(c.logs.enabled);
         assert_eq!(c.limits.disk_fault_pct, 95.0);
     }
 }

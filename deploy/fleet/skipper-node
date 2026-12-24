@@ -216,6 +216,8 @@ def apply_database(s):
         if write(conf.parent / "conf.d" / "skipper-tls.conf", f"# {MARK}\n{text}", 0o644) or changed:
             run("systemctl", "reload", "postgresql")
         tls().check_database(sys.modules[__name__], s)
+    if write(conf.parent / "conf.d" / "skipper-log.conf", f"# {MARK}\n{POSTGRES_LOG}", 0o644):
+        run("systemctl", "reload", "postgresql")
     listen = conf.parent / "conf.d" / "skipper.conf"
     if write(listen, f"# {MARK}\nlisten_addresses = '*'\n", 0o644):
         run("systemctl", "restart", "postgresql")
@@ -242,6 +244,10 @@ def env_text(s, names):
     text += f"SKIPPER_DB_PASSWORD={s['db_password']}\n"
     text += "".join(f'SKIPPER_{n.upper()}_DB="{conn(s, n)}"\n' for n in names)
     return text
+
+
+# Also to the journal, where the agent finds it for the page Logs. One message stays one line there.
+POSTGRES_LOG = "log_destination = 'stderr,syslog'\nsyslog_sequence_numbers = off\nsyslog_split_messages = off\n"
 
 
 def monitor_host(s):
@@ -304,18 +310,28 @@ def runtime_env():
 
 
 def demo_changes(model, demo):
-    """What the configuration lacks of the demo plant. Never anything that is there already."""
+    """What the configuration lacks of the demo plant. Never anything that is there already.
+
+    A demo from before the batches gets them: the attributes that a unit needs for its batches
+    are added to the template, the rest of it stays."""
     have = {d["name"]: d for d in model["devices"]}
     for d in demo["devices"]:
         # A real PLC would get addresses that mean something else there.
         if model["devices"] and have.get(d["name"], {}).get("address") != d["address"]:
             raise Failed(f"{d['name']} in this Skipper is not the simulated PLC at {d['address']}; nothing added")
     old = {t["name"]: t for t in model["templates"]}
+    more = []
     for t in demo["templates"]:
-        own = {a["name"] for a in old.get(t["name"], t)["attributes"]}
-        if missing := [a["name"] for a in t["attributes"] if a["name"] not in own]:
-            raise Failed(f"template {t['name']} is different here (without {', '.join(missing)}); nothing added")
-    return {k: [x for x in demo[k] if x["name"] not in {y["name"] for y in model[k]}] for k in ("devices", "templates", "instances")}
+        mine, batch = old.get(t["name"], t), t.get("batch") or {}
+        own = {a["name"] for a in mine["attributes"]}
+        missing = [a for a in t["attributes"] if a["name"] not in own]
+        if other := [a["name"] for a in missing if a["name"] not in batch.values()]:
+            raise Failed(f"template {t['name']} is different here (without {', '.join(other)}); nothing added")
+        if batch and not mine.get("batch"):
+            more.append({**mine, "attributes": mine["attributes"] + missing, "batch": batch})
+    new = {k: [x for x in demo[k] if x["name"] not in {y["name"] for y in model[k]}] for k in ("devices", "templates", "instances")}
+    new["templates"] += more
+    return new
 
 
 def apply_demo(s, only_empty=True):
@@ -336,7 +352,7 @@ def apply_demo(s, only_empty=True):
             f.flush()
             run("skipper", "import", f.name, "--comment", "Demo", env=env, quiet=True)
         run("skipper", "deploy", "--node", s["pair"], "--comment", "Demo", env=env, quiet=True)
-    print(f"demo: {len(new['instances'])} objects added")
+    print(f"demo: {len(new['instances'])} objects and {len(new['templates'])} templates added or extended")
     run("skipper-runtime", "--load-displays", str(SHARE / "demo-displays.json"), env=env, quiet=True)
 
 

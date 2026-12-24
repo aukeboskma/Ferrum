@@ -96,8 +96,61 @@
      "data_type": "D_INT",
      "io": "DB{db}.DBD24",
      "access": "read_write"
+    },
+    {
+     "name": "BatchID",
+     "data_type": "D_INT",
+     "io": "DB{db}.DBD28",
+     "historize": true,
+     "role": "identity",
+     "description": "Number of the batch, 0 without one"
+    },
+    {
+     "name": "WorkID",
+     "data_type": "D_INT",
+     "io": "DB{db}.DBD32",
+     "role": "identity",
+     "description": "Number of the work order"
+    },
+    {
+     "name": "StepNo",
+     "data_type": "INT",
+     "io": "DB{db}.DBW36",
+     "historize": true,
+     "role": "state",
+     "description": "Step of the batch"
+    },
+    {
+     "name": "Product",
+     "data_type": {
+      "STRING": 20
+     },
+     "io": "DB{db}.DBB38",
+     "role": "identity"
+    },
+    {
+     "name": "Recipe",
+     "data_type": {
+      "STRING": 20
+     },
+     "io": "DB{db}.DBB60",
+     "role": "identity"
+    },
+    {
+     "name": "AnyPhaseHeld",
+     "data_type": "BOOL",
+     "io": "DB{db}.DBX82.0",
+     "historize": true
     }
-   ]
+   ],
+   "batch": {
+    "batch_id": "BatchID",
+    "step": "StepNo",
+    "work_id": "WorkID",
+    "product": "Product",
+    "recipe": "Recipe",
+    "held": "AnyPhaseHeld"
+   }
   },
   {
    "name": "Demo_Valve",
@@ -461,6 +514,14 @@
     "db"
    ],
    "description": "Pasteuriser of the demo plant",
+   "batch": {
+    "batch_id": "BatchID",
+    "step": "StepNo",
+    "work_id": "WorkID",
+    "product": "Product",
+    "recipe": "Recipe",
+    "held": "AnyPhaseHeld"
+   },
    "attributes": [
     {
      "name": "Prod_State",
@@ -520,6 +581,45 @@
      "historize": true,
      "log_deadband": 0.1,
      "role": "analog"
+    },
+    {
+     "name": "BatchID",
+     "data_type": "D_INT",
+     "io": "DB{db}.DBD14",
+     "historize": true,
+     "role": "identity",
+     "description": "Number of the batch, 0 without one"
+    },
+    {
+     "name": "WorkID",
+     "data_type": "D_INT",
+     "io": "DB{db}.DBD18",
+     "role": "identity",
+     "description": "Number of the work order"
+    },
+    {
+     "name": "StepNo",
+     "data_type": "INT",
+     "io": "DB{db}.DBW22",
+     "historize": true,
+     "role": "state",
+     "description": "Step of the batch"
+    },
+    {
+     "name": "Product",
+     "data_type": {
+      "STRING": 20
+     },
+     "io": "DB{db}.DBB24",
+     "role": "identity"
+    },
+    {
+     "name": "Recipe",
+     "data_type": {
+      "STRING": 20
+     },
+     "io": "DB{db}.DBB46",
+     "role": "identity"
     }
    ]
   }

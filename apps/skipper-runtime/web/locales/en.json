@@ -2585,6 +2585,56 @@
     "write_short": "Write…",
     "write_value": "Write value…"
   },
+  "logs": {
+    "title": "Logs",
+    "machine": "Machine",
+    "source": "Service",
+    "severity": "Severity",
+    "period": "Period",
+    "time": "Time",
+    "message": "Message",
+    "from": "from",
+    "to": "to",
+    "search": "Search",
+    "search_hint": "words, \"exact text\", -without",
+    "search_help": "Every word must be in the line. Text between quotes stays together, a word with - in front must not be there.",
+    "live": "Follow",
+    "clear": "Clear filters",
+    "save": "Save as file",
+    "save_help": "The lines of these filters as text, 20,000 at most",
+    "more": "Older lines",
+    "help": "Newest first. Click a line for the whole text and for what the other machines wrote at that moment.",
+    "none": "No lines with these filters.",
+    "too_much": "This search takes too long. Choose a shorter period or a machine.",
+    "around": "All machines around this moment",
+    "only": "Only {source} on {node}",
+    "pid": "process {pid}",
+    "all_machines": "all machines",
+    "ours": "Skipper and databases",
+    "others": "Ubuntu",
+    "all_sources": "all services",
+    "sev": {
+      "all": "everything",
+      "from_warning": "warnings and worse",
+      "from_error": "errors and worse",
+      "critical": "critical only"
+    },
+    "last": {
+      "m15": "last 15 minutes",
+      "h1": "last hour",
+      "h24": "last 24 hours",
+      "d7": "last 7 days",
+      "all": "everything kept",
+      "own": "from … to …"
+    },
+    "note": {
+      "silent": "{node} reports nothing now: the last lines of this machine are missing. They come in when it is back.",
+      "no_right": "{node}: the agent may only read a part of the log. Update Skipper on this machine.",
+      "error": "{node}: the log cannot be read: {error}",
+      "never": "{node} does not send its log. Update Skipper on this machine.",
+      "behind": "{node} is behind: its log is here until {time}."
+    }
+  },
   "mail": {
     "title": "E-mail",
     "simulation": "This is a simulation. Mails about simulated alarms are sent for real when you switch this on.",
@@ -2696,6 +2746,7 @@
     "io": "I/O list",
     "layout": "Screen layout",
     "live": "Live",
+    "logs": "Logs",
     "mail": "E-mail",
     "objects": "Objects",
     "nodes": "Servers",
@@ -3840,6 +3891,7 @@
     "tile_mem_disk": "Memory {mem} · fullest disk {disk}",
     "tile_services": "Services running: {up} of {expected}",
     "title": "System",
+    "to_logs": "Logs of all machines around this moment",
     "trend": {
       "core": "Busiest core (%)",
       "cpu": "CPU (%)",

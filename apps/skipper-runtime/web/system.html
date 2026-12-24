@@ -40,6 +40,7 @@
   .sev { font-size:11px; font-weight:600; text-transform:uppercase; }
   .sev.info { color:var(--muted); } .sev.warning { color:var(--warn); } .sev.error, .sev.critical { color:var(--bad); }
   .cause { color:var(--muted); }
+  tr.more a { color:var(--accent); }
   pre { margin:0; padding:8px 10px; background:var(--bg); border-radius:6px; font-size:12px; white-space:pre-wrap; }
   input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
   .btn { background:var(--accent-fill, var(--accent)); color:#fff; border:0; border-radius:6px; padding:5px 12px; cursor:pointer; font:inherit; }
@@ -127,6 +128,7 @@ const span = s => s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.floor(s / 6
 const clean = p => Object.fromEntries(Object.entries(p || {}).map(([k, v]) => [k, v == null || v === '' ? '–' : v]));
 const txt = (key, params, fallback) => I18n.has(key) ? T(key, clean(params)) : fallback;
 
+let engineer = false;   // the logs are for engineers
 let overview = null, selected = new URLSearchParams(location.search).get('node'), events = [], lastEventId = null;
 
 /** A VM is "unknown" when its agent has not reported for three rounds. */
@@ -228,7 +230,7 @@ function renderEvents() {
       return `<tr class="ev" data-i="${i}"><td class="nw">${esc(I18n.dateTime(e.ts))}${times ? `<div class="muted">${esc(times)}</div>` : ''}</td>
         <td class="nw">${esc(e.node)}<div class="muted">${esc(e.component)}</div></td><td><span class="sev ${esc(e.severity)}">${esc(T('system.sev.' + e.severity))}</span></td>
         <td>${esc(what)}${why ? `<div class="cause">${esc(T('system.because', { why }))}</div>` : ''}</td></tr>
-        <tr class="more" data-for="${i}" hidden><td colspan="4"><p class="pad">${esc(e.message)}</p>${Object.keys(e.details || {}).length ? `<pre>${esc(JSON.stringify(e.details, null, 2))}</pre>` : ''}</td></tr>`;
+        <tr class="more" data-for="${i}" hidden><td colspan="4"><p class="pad">${esc(e.message)}${engineer ? ` · <a href="/logs?at=${encodeURIComponent(e.ts)}">${esc(T('system.to_logs'))}</a>` : ''}</p>${Object.keys(e.details || {}).length ? `<pre>${esc(JSON.stringify(e.details, null, 2))}</pre>` : ''}</td></tr>`;
     }).join('') + '</tbody></table>';
   for (const r of document.querySelectorAll('tr.ev')) r.onclick = () => { const m = document.querySelector(`tr.more[data-for="${r.dataset.i}"]`); m.hidden = !m.hidden; };
 }
@@ -273,7 +275,7 @@ $('#more').onclick = async () => {
   events = events.concat(older); $('#more').hidden = older.length < 100; renderEvents();
 };
 setInterval(() => { if (selected) drawTrends(); }, 60000);
-(async () => { await I18n.init(); $('#lang').appendChild(I18n.picker()); refresh(); })();
+(async () => { await I18n.init(); $('#lang').appendChild(I18n.picker()); engineer = await api('/api/info').then(i => i.can_engineer, () => false); refresh(); })();
 </script>
 <script src="/system-network.js"></script>
 <script src="/system-alarms.js"></script>

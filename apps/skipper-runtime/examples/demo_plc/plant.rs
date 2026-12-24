@@ -5,13 +5,15 @@
 //!   the valve closed or the pump stopped (by hand, or a fault) the level stands still.
 //! * The pasteuriser runs while its phase does. Below 71.5 °C the diversion valve sends the
 //!   product back to the balance tank, with an alarm; the setpoint of `TIC150160` can be changed.
+//! * Batches: see `batches.rs`.
 //! * Every quarter of an hour one device fails for a minute and a half, or until its reset.
 //! * Commands work as on the control modules of a real program: `ManMode`, `SimMode` and
 //!   `AlarmSupressMode` toggle, `ManMain1` and `ManRun` count in manual mode.
 //!
 //! With two PLCs there are two of these programs, that do not see each other's commands.
 
-use super::{hash, Phase, Plc, HELD, IDLE, RUNNING};
+use super::batches::Batches;
+use super::{hash, Phase, Plc, COMPLETE, HELD, IDLE, RUNNING};
 use skipper_model::Instance;
 use std::collections::HashMap;
 
@@ -32,6 +34,7 @@ struct Device {
 pub struct Plant {
     devices: HashMap<String, Device>,
     names: Vec<String>,
+    batches: Batches,
     next_fault: f64,
 }
 
@@ -47,6 +50,7 @@ pub fn start(p: &Plc, instances: &[Instance], phases: &mut Vec<Phase>) -> Option
         p.set(t, "Fill_State", f64::from(fill));
         p.set(t, "Empt_State", f64::from(empt));
         p.set(t, "Level", level);
+        p.set(t, "WorkID", 1.0); // the numbers come from `batches.rs`
     };
     state(RAW[0], RUNNING, IDLE, 35.0);
     state(RAW[1], IDLE, RUNNING, 75.0);
@@ -94,6 +98,7 @@ pub fn start(p: &Plc, instances: &[Instance], phases: &mut Vec<Phase>) -> Option
     Some(Plant {
         devices,
         names,
+        batches: Batches::new(LINE, &[RAW, STORAGE].concat()),
         next_fault: 300.0,
     })
 }
@@ -228,8 +233,12 @@ impl Plant {
             near(tag, to, 2.0)
         };
 
+        self.batches.tick(p, dt);
+
         // Intake.
         let runs = p.get(LINE, "Prod_State") == f64::from(RUNNING);
+        // Between two batches it circulates, so that the next one does not start cold.
+        let warmed = runs || p.get(LINE, "Prod_State") == f64::from(COMPLETE);
         let intake = self.device(p, "PU100010", any(RAW, "Fill_State"), dt);
         let feed = self.device(p, "PU100050", runs && any(RAW, "Empt_State"), dt);
         let [filling, feeding] = self.tanks(p, RAW, [intake, feed], dt, t);
@@ -237,8 +246,8 @@ impl Plant {
         near("TT100030", 5.2 + ripple("TT100030", 0.2), 5.0);
 
         // Pasteuriser.
-        let pump = self.device(p, "PU150120", runs, dt);
-        let heat = self.device(p, "PU150200", runs, dt);
+        let pump = self.device(p, "PU150120", warmed, dt);
+        let heat = self.device(p, "PU150200", warmed, dt);
         flow("FT150130", f64::from(u8::from(pump)));
         let sp = p.get("TIC150160", "SP");
         let hot = if pump && heat {

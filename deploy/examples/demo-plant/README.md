@@ -7,7 +7,7 @@ when there is a VM with the role `plc-sim`; see `docs/beheer-vm.md`.
 | File | What |
 |---|---|
 | `demo-plant.json` | Devices, templates and objects, for `skipper import` |
-| `demo-displays.json` | Displays, faceplates and the screen layout, for `skipper-runtime --load-displays` |
+| `demo-displays.json` | Displays, faceplates, the screen layout and the texts of the batch steps, for `skipper-runtime --load-displays` |
 | `model.py`, `displays.py` | Make these two files |
 
 The JSON files are generated. Change the scripts and run them:
@@ -28,6 +28,9 @@ Start it a second time on port 10104 for `PLC2`.
 What there is to see:
 
 - The tanks fill and empty in turn; valves, pumps and flow lines follow.
+- *Batches* (`/batches`): the pasteuriser makes a batch in 14 minutes and starts the next one a
+  minute later; a tank has a batch from filling until it is empty. Batches of the same two hours
+  share a work order. The numbers come from `demo_plc/batches.rs`.
 - Every 15 minutes a device goes into fault, for a minute and a half or until you reset it.
 - Lower the setpoint of `TIC150160` below 71.5 °C: the pasteuriser raises an alarm and sends the
   milk back to the balance tank.

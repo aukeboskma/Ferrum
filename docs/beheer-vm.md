@@ -129,12 +129,18 @@ sudo skipper-fleet demo
 
 - Alleen wat er nog niet is, komt erbij. Wat al bestaat, blijft zoals het is, ook als je het hebt
   aangepast. Je kunt de opdracht dus herhalen.
+- Is je demo nog van voor de batches, dan krijgen de templates `Demo_Line` en `TP_Tank` er de
+  attributen voor de batch bij. De rest van die templates verandert niet.
 - Staan er wijzigingen klaar die nog niet gedeployd zijn, dan stopt de opdracht zonder iets te
   doen. Deploy die eerst.
 - Heb je zelf al beelden of een schermindeling, dan blijven je eigen indeling en
   startscherm gelden. Je opent de demo met het menu dan op `/hmi?layout=Demo&d=Demo%20overview`. Wil je hem voor iedereen, zet dan in
   **Schermindeling** (`/hmi/layout`) de indeling *Demo* als standaard.
 - De opdracht werkt alleen als `PLC1` en `PLC2` de gesimuleerde PLC's op `plc-sim` zijn.
+
+De pasteur maakt elk kwartier een batch en elke tank die gevuld wordt heeft er ook een, met product,
+recept en stappen. Je ziet ze op **Batches** (`/batches`), ook in een rapport als pdf. De lijst
+begint op het moment dat de demo erin staat.
 
 De twee gesimuleerde PLC's rekenen elk voor zich. Een klep die je in de ontvangst dichtzet, houdt
 de pasteur dus niet tegen.
