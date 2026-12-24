@@ -2582,6 +2582,56 @@
     "write_short": "Schrijven…",
     "write_value": "Waarde schrijven…"
   },
+  "logs": {
+    "title": "Logs",
+    "machine": "Machine",
+    "source": "Service",
+    "severity": "Ernst",
+    "period": "Periode",
+    "time": "Tijd",
+    "message": "Melding",
+    "from": "van",
+    "to": "tot",
+    "search": "Zoeken",
+    "search_hint": "woorden, \"exacte tekst\", -zonder",
+    "search_help": "Elk woord moet in de regel staan. Tekst tussen aanhalingstekens blijft bij elkaar, een woord met - ervoor mag er niet in staan.",
+    "live": "Meelopen",
+    "clear": "Filters wissen",
+    "save": "Opslaan als bestand",
+    "save_help": "De regels van deze filters als tekst, maximaal 20.000",
+    "more": "Oudere regels",
+    "help": "Nieuwste bovenaan. Klik op een regel voor de hele tekst en voor wat de andere machines op dat moment schreven.",
+    "none": "Geen regels met deze filters.",
+    "too_much": "Deze zoekopdracht duurt te lang. Kies een kortere periode of een machine.",
+    "around": "Alle machines rond dit moment",
+    "only": "Alleen {source} op {node}",
+    "pid": "proces {pid}",
+    "all_machines": "alle machines",
+    "ours": "Skipper en databases",
+    "others": "Ubuntu",
+    "all_sources": "alle services",
+    "sev": {
+      "all": "alles",
+      "from_warning": "waarschuwingen en erger",
+      "from_error": "fouten en erger",
+      "critical": "alleen kritiek"
+    },
+    "last": {
+      "m15": "laatste 15 minuten",
+      "h1": "laatste uur",
+      "h24": "laatste 24 uur",
+      "d7": "laatste 7 dagen",
+      "all": "alles wat bewaard is",
+      "own": "van … tot …"
+    },
+    "note": {
+      "silent": "{node} meldt nu niets: de laatste regels van deze machine ontbreken. Ze komen binnen als hij terug is.",
+      "no_right": "{node}: de agent mag maar een deel van het log lezen. Werk Skipper op deze machine bij.",
+      "error": "{node}: het log kan niet gelezen worden: {error}",
+      "never": "{node} stuurt zijn log niet. Werk Skipper op deze machine bij.",
+      "behind": "{node} loopt achter: het log is hier tot {time}."
+    }
+  },
   "mail": {
     "title": "E-mail",
     "simulation": "Dit is een simulatie. Zet je dit aan, dan worden mails over gesimuleerde alarmen echt verstuurd.",
@@ -2693,6 +2743,7 @@
     "io": "IO-lijst",
     "layout": "Schermindeling",
     "live": "Live",
+    "logs": "Logs",
     "mail": "E-mail",
     "objects": "Objecten",
     "nodes": "Servers",
@@ -3837,6 +3888,7 @@
     "tile_mem_disk": "Geheugen {mem} · volste schijf {disk}",
     "tile_services": "Services actief: {up} van {expected}",
     "title": "Systeem",
+    "to_logs": "Logs van alle machines rond dit moment",
     "trend": {
       "core": "Drukste core (%)",
       "cpu": "CPU (%)",

@@ -8,6 +8,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=skipper
+# To read the log of the whole VM, for the page Logs.
+SupplementaryGroups=systemd-journal
 ExecStart=/usr/local/bin/skipper-agent --config /etc/skipper/agent.toml
 Restart=always
 RestartSec=5

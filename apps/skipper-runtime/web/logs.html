@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper · Logs</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --warn:#9a6700; --accent:#2457c5; --mark:#ffe58a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --warn:#e3b341; --accent:#6c9cff; --accent-fill:#3a6ce0; --mark:#6b5a12; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  main { padding:16px; display:grid; gap:12px; grid-template-columns:minmax(0, 1fr); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:12px; }
+  .bar label { display:flex; gap:6px; align-items:center; }
+  .bar .grow { flex:1 1 260px; } .bar .grow input { flex:1; min-width:0; }
+  input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .btn { font:inherit; font-size:13px; color:var(--text); background:none; border:1px solid var(--line); border-radius:6px; padding:5px 12px; cursor:pointer; text-decoration:none; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .muted { color:var(--muted); } .err { color:var(--bad); }
+  .pad { padding:10px 12px; margin:0; }
+  .notes { border-left:5px solid var(--warn); } .notes p { margin:0; padding:6px 12px; }
+  #list { overflow-x:auto; border-top:1px solid var(--line); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:4px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:12px; white-space:nowrap; }
+  td.nw { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  tr.l { cursor:pointer; } tr.l:hover td { background:var(--bg); }
+  tr.l td:first-child { border-left:4px solid transparent; }
+  tr.warning td:first-child { border-left-color:var(--warn); } tr.error td:first-child, tr.critical td:first-child { border-left-color:var(--bad); }
+  .sev { font-size:11px; font-weight:600; text-transform:uppercase; color:var(--muted); }
+  .warning .sev { color:var(--warn); } .error .sev, .critical .sev { color:var(--bad); }
+  .msg { font:12.5px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space:pre-wrap; overflow-wrap:anywhere; min-width:320px; }
+  .msg div { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+  tr.open .msg div { display:block; }
+  tr.more td { background:var(--bg); }
+  tr.more .bar { padding:4px 0; }
+  mark { background:var(--mark); color:inherit; border-radius:2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="logs.title">Logs</h1>
+  <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <span id="lang"></span>
+</header>
+<script src="/workspaces.js"></script>
+<main>
+  <p class="err pad" id="err" role="alert" hidden></p>
+  <section class="notes" id="notes" hidden></section>
+  <section>
+    <div class="bar">
+      <label><span data-i18n="logs.machine">Machine</span> <select id="f-node"></select></label>
+      <label><span data-i18n="logs.source">Service</span> <select id="f-source"></select></label>
+      <label><span data-i18n="logs.severity">Severity</span>
+        <select id="f-sev">
+          <option value="" data-i18n="logs.sev.all">everything</option>
+          <option value="warning" data-i18n="logs.sev.from_warning">warnings and worse</option>
+          <option value="error" data-i18n="logs.sev.from_error">errors and worse</option>
+          <option value="critical" data-i18n="logs.sev.critical">critical</option>
+        </select></label>
+      <label><span data-i18n="logs.period">Period</span>
+        <select id="f-period">
+          <option value="15" data-i18n="logs.last.m15">last 15 minutes</option>
+          <option value="60" data-i18n="logs.last.h1">last hour</option>
+          <option value="1440" data-i18n="logs.last.h24">last 24 hours</option>
+          <option value="10080" data-i18n="logs.last.d7">last 7 days</option>
+          <option value="all" data-i18n="logs.last.all">everything kept</option>
+          <option value="own" data-i18n="logs.last.own">from … to …</option>
+        </select></label>
+      <span id="own" class="bar" style="padding:0" hidden>
+        <label><span data-i18n="logs.from">from</span> <input type="datetime-local" step="1" id="f-from"></label>
+        <label><span data-i18n="logs.to">to</span> <input type="datetime-local" step="1" id="f-to"></label>
+      </span>
+      <label class="grow"><span data-i18n="logs.search">Search</span>
+        <input type="search" id="f-q" data-i18n-ph="logs.search_hint" data-i18n-title="logs.search_help"></label>
+      <label><input type="checkbox" id="live" checked> <span data-i18n="logs.live">Follow</span></label>
+      <button class="btn" id="clear" data-i18n="logs.clear">Clear filters</button>
+      <button class="btn" id="save" data-i18n="logs.save" data-i18n-title="logs.save_help">Save as file</button>
+    </div>
+    <div id="list"></div>
+    <div class="bar"><button class="btn" id="more" data-i18n="logs.more" hidden>Older lines</button>
+      <span class="muted" data-i18n="logs.help"></span></div>
+  </section>
+</main>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PAGE = 200;
+const FILTERS = { node: '#f-node', source: '#f-source', severity: '#f-sev', period: '#f-period', from: '#f-from', to: '#f-to', q: '#f-q' };
+let lines = [], open = new Set(), known = { nodes: [], sources: [] }, turn = 0, atEnd = false;
+
+async function api(path) {
+  const r = await fetch(path, { cache: 'no-store' });
+  const text = await r.text();
+  let body = null; try { body = JSON.parse(text); } catch { /* not JSON */ }
+  if (!r.ok) { const e = new Error(body?.error || text || r.status); e.body = body; throw e; }
+  return body;
+}
+function problem(e) {
+  const b = e.body || {}, cause = 'system.cause.' + b.cause;
+  $('#err').textContent = b.error === 'no_monitor' ? T('system.no_monitor')
+    : b.error === 'too_much' ? T('logs.too_much')
+    : b.error === 'unavailable' ? T('system.unavailable', { why: I18n.has(cause) ? T(cause) : b.cause })
+    : T('system.stale_page', { msg: e.message });
+  $('#err').hidden = false;
+}
+
+const severity = p => p <= 2 ? 'critical' : p === 3 ? 'error' : p === 4 ? 'warning' : 'info';
+/** Local time as a field of the browser wants it. */
+const field = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+
+function query(extra) {
+  const q = new URLSearchParams(), period = $('#f-period').value;
+  for (const k of ['node', 'source', 'severity', 'q']) { const v = $(FILTERS[k]).value.trim(); if (v) q.set(k, v); }
+  if (period === 'own') {
+    for (const k of ['from', 'to']) { const v = $(FILTERS[k]).value; if (v) q.set(k, new Date(v).toISOString()); }
+  } else if (period !== 'all') q.set('from', new Date(Date.now() - period * 60000).toISOString());
+  for (const [k, v] of Object.entries(extra || {})) q.set(k, v);
+  return q;
+}
+
+/** The words that are searched for, as in skipper_monitor::logs::words. */
+function searched() {
+  const out = [];
+  for (const m of $('#f-q').value.matchAll(/(-?)(?:"([^"]*)"?|(\S+))/g)) if (!m[1] && (m[2] ?? m[3])?.trim()) out.push(m[2] ?? m[3]);
+  return out;
+}
+function marked(text) {
+  const words = searched();
+  if (!words.length) return esc(text);
+  const re = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+  let out = '', at = 0;
+  for (const m of text.matchAll(re)) { out += esc(text.slice(at, m.index)) + `<mark>${esc(m[0])}</mark>`; at = m.index + m[0].length; }
+  return out + esc(text.slice(at));
+}
+
+function draw() {
+  $('#more').hidden = atEnd || !lines.length;
+  if (!lines.length) { $('#list').innerHTML = `<p class="pad muted">${esc(T('logs.none'))}</p>`; return; }
+  $('#list').innerHTML = `<table><thead><tr>${['time', 'machine', 'source', 'severity', 'message'].map(k => `<th>${esc(T('logs.' + k))}</th>`).join('')}</tr></thead><tbody>` + lines.map(l => {
+    const sev = severity(l.priority), is = open.has(l.id), ms = String(new Date(l.ts).getMilliseconds()).padStart(3, '0');
+    return `<tr class="l ${sev}${is ? ' open' : ''}" data-id="${l.id}"><td class="nw">${esc(I18n.dateTime(l.ts))}<span class="muted">.${ms}</span></td><td class="nw">${esc(l.node)}</td><td class="nw">${esc(l.source)}</td>
+      <td><span class="sev">${esc(T('system.sev.' + sev))}</span></td><td class="msg"><div>${marked(l.message)}</div></td></tr>` +
+      (is ? `<tr class="more"><td colspan="5"><div class="bar"><button class="btn" data-around="${l.id}">${esc(T('logs.around'))}</button>
+        <button class="btn" data-only="${l.id}">${esc(T('logs.only', { source: l.source, node: l.node }))}</button>${l.pid ? `<span class="muted">${esc(T('logs.pid', { pid: l.pid }))}</span>` : ''}</div></td></tr>` : '');
+  }).join('') + '</tbody></table>';
+}
+
+/** Read the first page again. `quiet` = by itself, while following. */
+async function load(quiet) {
+  const mine = ++turn;
+  if (!quiet) address();
+  try {
+    const got = await api('/api/system/logs?' + query({ limit: PAGE }));
+    if (mine !== turn) return;
+    $('#err').hidden = true;
+    $('#meta').textContent = T('system.updated', { time: I18n.time(new Date()) });
+    if (quiet && got.length === lines.length && got[0]?.id === lines[0]?.id && got.at(-1)?.id === lines.at(-1)?.id) return;
+    lines = got; atEnd = got.length < PAGE;
+    draw();
+  } catch (e) { if (mine === turn) problem(e); }
+}
+/** The filters are in the address, so a search can be kept or sent. */
+function address() {
+  const q = new URLSearchParams();
+  for (const [k, sel] of Object.entries(FILTERS)) {
+    const v = $(sel).value.trim();
+    if (v && !(k === 'period' && v === '60') && !(['from', 'to'].includes(k) && $('#f-period').value !== 'own')) q.set(k, v);
+  }
+  history.replaceState(null, '', q.size ? '?' + q : location.pathname);
+}
+
+// The parts of Ubuntu are many and seldom of interest: they come after these.
+const OURS = /^(skipper|postgresql|patroni|etcd)/;
+function options(select, first, values, split) {
+  const cur = select.value || select.dataset.want || '';
+  if (cur && !values.includes(cur)) values = [...values, cur];
+  const list = v => v.map(x => `<option>${esc(x)}</option>`).join(''), ours = split ? values.filter(v => OURS.test(v)) : [];
+  select.innerHTML = `<option value="">${esc(first)}</option>` + (ours.length
+    ? `<optgroup label="${esc(T('logs.ours'))}">${list(ours)}</optgroup><optgroup label="${esc(T('logs.others'))}">${list(values.filter(v => !OURS.test(v)))}</optgroup>` : list(values));
+  select.value = cur; delete select.dataset.want;
+}
+function filters() {
+  const node = $('#f-node').value || $('#f-node').dataset.want;
+  options($('#f-node'), T('logs.all_machines'), known.nodes.map(n => n.node));
+  options($('#f-source'), T('logs.all_sources'), [...new Set(known.sources.filter(s => !node || s.node === node).map(s => s.source))], true);
+}
+/** The VMs of which the log is missing or behind, and why. */
+function notes() {
+  const out = [];
+  for (const n of known.nodes) {
+    if (n.agent_age_s > 60) out.push(T('logs.note.silent', { node: n.node }));
+    else if (n.error) out.push(T(/not seeing messages|insufficient permissions/i.test(n.error) ? 'logs.note.no_right' : 'logs.note.error', { node: n.node, error: n.error }));
+    else if (!n.sends) out.push(T('logs.note.never', { node: n.node }));
+    else if (n.age_s > 120) out.push(T('logs.note.behind', { node: n.node, time: n.last_ts ? I18n.dateTime(n.last_ts) : '–' }));
+  }
+  $('#notes').hidden = !out.length;
+  $('#notes').innerHTML = out.map(t => `<p>${esc(t)}</p>`).join('');
+}
+async function machines() {
+  try { known = await api('/api/system/logs/sources'); if (document.activeElement !== $('#f-node') && document.activeElement !== $('#f-source')) filters(); notes(); } catch { /* load() tells */ }
+}
+
+function period() { $('#own').hidden = $('#f-period').value !== 'own'; }
+/** Everything on all machines from a minute before to a minute after. */
+function around(ts) {
+  const t = new Date(ts).getTime();
+  for (const k of ['node', 'source', 'severity', 'q']) $(FILTERS[k]).value = '';
+  $('#f-period').value = 'own'; period();
+  $('#f-from').value = field(new Date(t - 60000)); $('#f-to').value = field(new Date(t + 60000));
+  $('#live').checked = false; filters();
+}
+
+$('#list').onclick = ev => {
+  const b = ev.target.closest('button'), row = ev.target.closest('tr.l');
+  if (b) {
+    const l = lines.find(x => String(x.id) === (b.dataset.around || b.dataset.only));
+    if (b.dataset.around) { around(l.ts); open = new Set([l.id]); load().then(() => document.querySelector(`tr[data-id="${l.id}"]`)?.scrollIntoView({ block: 'center' })); }
+    else { $('#f-node').value = l.node; filters(); $('#f-source').value = l.source; load(); }
+  } else if (row && !String(getSelection())) {
+    const id = Number(row.dataset.id);
+    if (!open.delete(id)) open.add(id);
+    draw();
+  }
+};
+for (const s of ['#f-node', '#f-source', '#f-sev', '#f-from', '#f-to']) $(s).onchange = () => { if (s === '#f-node') filters(); load(); };
+$('#f-period').onchange = () => {
+  if ($('#f-period').value === 'own' && !$('#f-from').value) { $('#f-from').value = field(new Date(Date.now() - 3600000)); $('#f-to').value = field(new Date()); }
+  period(); load();
+};
+let typing = null;
+$('#f-q').oninput = () => { clearTimeout(typing); typing = setTimeout(load, 350); };
+$('#live').onchange = () => { if ($('#live').checked) load(); };
+$('#clear').onclick = () => { for (const s of Object.values(FILTERS)) $(s).value = ''; $('#f-period').value = '60'; $('#live').checked = true; period(); filters(); load(); };
+$('#save').onclick = () => { location.href = '/api/system/logs/file?' + query(); };
+$('#more').onclick = async () => {
+  const last = lines.at(-1), mine = ++turn;
+  $('#live').checked = false; $('#more').disabled = true;
+  try {
+    const older = await api('/api/system/logs?' + query({ limit: PAGE, before_ts: last.ts, before_id: last.id }));
+    if (mine === turn) { lines = lines.concat(older); atEnd = older.length < PAGE; draw(); }
+  } catch (e) { problem(e); }
+  $('#more').disabled = false;
+};
+
+(async () => {
+  await I18n.init(); $('#lang').appendChild(I18n.picker());
+  const q = new URLSearchParams(location.search);
+  for (const k of ['node', 'source']) if (q.get(k)) $(FILTERS[k]).dataset.want = q.get(k);
+  for (const k of ['severity', 'q', 'from', 'to']) if (q.get(k)) $(FILTERS[k]).value = q.get(k);
+  $('#f-period').value = q.get('period') || '60';
+  if (!$('#f-period').value) $('#f-period').value = '60';
+  if (q.get('at')) around(q.get('at'));
+  period(); filters(); await machines(); await load();
+  setInterval(machines, 15000);
+  // Not while somebody selects text in the list: that would be gone.
+  // A search that takes long is repeated less often, to spare the database.
+  const follow = async () => {
+    const t = Date.now();
+    if ($('#live').checked && !document.hidden && !String(getSelection())) await load(true);
+    setTimeout(follow, Math.max(3000, (Date.now() - t) * 10));
+  };
+  setTimeout(follow, 3000);
+})();
+</script>
+<script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>

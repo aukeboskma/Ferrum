@@ -22,7 +22,7 @@
         ['/packages', 'nav.packages', { packages: true }], ['/hmi/layout', 'nav.layout'], ['/#live', 'workspace.live_tags']] },
     { id: 'administration', color: '#18212b', engineer: true, icon: '<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01M12 7h5M12 17h5"/>',
       groups: [
-        ['workspace.monitoring', [['/dashboard', 'sysv.title', { all: true }], ['/system', 'nav.system', { all: true }], ['/diagnostics', 'nav.diagnostics']]],
+        ['workspace.monitoring', [['/dashboard', 'sysv.title', { all: true }], ['/system', 'nav.system', { all: true }], ['/logs', 'nav.logs'], ['/diagnostics', 'nav.diagnostics']]],
         ['nav.nodes', [['/nodes', 'nodes.title'], ['/environments', 'envs.title', { all: true }], ['/simulation', 'workspace.simulation', { sim: true }]]],
         ['workspace.access', [['/users', 'nav.users'], ['/rights', 'nav.rights'], ['/directory', 'nav.directory']]],
         ['workspace.settings', [['/stations', 'nav.stations'], ['/mail', 'nav.mail']]],
