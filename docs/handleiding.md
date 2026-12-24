@@ -204,6 +204,9 @@ scherm de knop *Uitloggen*. De runtime onthoudt het inloggen met een sessiecooki
 (`HttpOnly`, `SameSite=Strict`, met HTTPS ook `Secure`); uitloggen beëindigt de sessie op
 de server, dus een gekopieerde cookie is daarna niets meer waard.
 
+De achtergrond van het inlogscherm beweegt langzaam. Staan de animatie-effecten van
+Windows uit (*Instellingen > Toegankelijkheid > Visuele effecten*), dan staat hij stil.
+
 ```toml
 [api]
 session_idle_minutes = 720   # sessie vervalt na 12 uur niet gebruiken (standaard)
@@ -729,7 +732,10 @@ goed (`good_pct`).
 
 **Laat binnenkomende data.** Schrijft de historian samples die meer dan 5 minuten oud
 zijn (bijvoorbeeld na een storing uit de buffer), dan noteert hij dat tijdvak in
-`backfill_range`. `skipper-dwh` laadt die uren en de stappen erin opnieuw. Een uur laden
+`backfill_range`. `skipper-dwh` laadt die uren en de stappen erin opnieuw. Daarom laadt
+`skipper-dwh` een uur pas 6 minuten na afloop (`--lag-s`, standaard 360): korter dan die
+5 minuten mag niet, want een sample dat daartussen binnenkomt zou dan in geen van beide
+terechtkomen. Een uur laden
 vervangt het altijd in zijn geheel, dus twee keer laden geeft hetzelfde resultaat.
 
 **Batches.** De tabel `batch_event` in de historian-database (crate `skipper-events`)

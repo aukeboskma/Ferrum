@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 skipper-core.workspace = true
 skipper-driver.workspace = true
+skipper-modbus.workspace = true
 skipper-s7.workspace = true
 semver.workspace = true
 serde.workspace = true

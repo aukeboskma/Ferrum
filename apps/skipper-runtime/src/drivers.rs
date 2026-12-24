@@ -8,6 +8,7 @@ use crate::api::TagInfo;
 use crate::simplc::Simulator;
 use skipper_core::Value;
 use skipper_driver::{DeviceError, Driver, DriverStatus, ScanGroup, TagUpdate};
+use skipper_modbus::ModbusDriver;
 use skipper_model::runtime::{DeviceConfig, Link};
 use skipper_model::TagAddress;
 use skipper_s7::{DriverConfig, S7Driver};
@@ -173,6 +174,11 @@ fn groups<A>(
 
 fn connect(cfg: &DeviceConfig) -> Result<Handle, String> {
     Ok(match &cfg.link {
+        Link::Modbus(link) => {
+            let mut c = skipper_modbus::DriverConfig::new(cfg.name.clone(), link.clone());
+            c.groups = groups(cfg, |a| a.modbus().cloned())?;
+            Handle::new(ModbusDriver::spawn(c), |a| a.modbus().cloned())
+        }
         Link::S7 { link, max_gap } => {
             let mut c = DriverConfig::new(cfg.name.clone(), link.clone());
             c.max_gap = *max_gap;
@@ -199,4 +205,54 @@ pub async fn spawn(
     connect(cfg)
         .map_err(|e| error!(device = %cfg.name, error = %e, "driver not started"))
         .ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skipper_driver::TagDef;
+    use std::time::Duration;
+
+    /// A Modbus device in a simulation environment: nothing goes to its real address, and
+    /// what is written is read back, by tag and by address.
+    #[tokio::test]
+    async fn other_kinds_are_simulated_too() {
+        let real = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .unwrap_or_else(|e| panic!("{e}"));
+        let at = real.local_addr().unwrap_or_else(|e| panic!("{e}"));
+        let a = |s: &str| TagAddress::parse(s, None).unwrap_or_else(|e| panic!("{e}"));
+        let cfg = DeviceConfig {
+            name: "METER1".into(),
+            link: Link::Modbus(skipper_modbus::LinkConfig::new(at.to_string())),
+            groups: vec![ScanGroup {
+                name: "default".into(),
+                interval: Duration::from_millis(20),
+                tags: vec![
+                    TagDef::new("M.SP", a("HR0(INT*0.1)")),
+                    TagDef::new("M.On", a("CO7")),
+                    TagDef::new("M.Bit", a("HR9.3")),
+                ],
+            }],
+        };
+        let sim = Simulator::default();
+        let Some(d) = spawn(&cfg, &[], Some(&sim)).await else {
+            panic!("no simulated device")
+        };
+        let mut rx = d.subscribe();
+        let first = tokio::time::timeout(Duration::from_secs(5), rx.recv()).await;
+        assert!(matches!(first, Ok(Ok(b)) if b.len() == 3));
+        assert_eq!(d.write_tag("M.SP", Value::Real(12.5)).await, Ok(()));
+        let on = vec![(a("CO7"), Value::Bool(true))];
+        assert_eq!(d.write(on).await, [Ok(())]);
+        let read = d
+            .read(vec![a("HR0(INT*0.1)"), a("HR55"), a("CO7"), a("HR9.3")])
+            .await;
+        assert_eq!(read[0], Ok(Value::Real(12.5)));
+        assert!(read[1].is_err(), "not a tag of this device");
+        assert_eq!(read[2..], [Ok(Value::Bool(true)), Ok(Value::Bool(false))]);
+        let none = tokio::time::timeout(Duration::from_millis(100), real.accept()).await;
+        assert!(none.is_err(), "the real device must not see a connection");
+        d.shutdown().await;
+    }
 }

@@ -4445,6 +4445,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "skipper-modbus"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "chrono",
+ "serde",
+ "skipper-core",
+ "skipper-driver",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "skipper-model"
 version = "0.1.0"
 dependencies = [
@@ -4453,6 +4467,7 @@ dependencies = [
  "serde_json",
  "skipper-core",
  "skipper-driver",
+ "skipper-modbus",
  "skipper-s7",
  "thiserror 2.0.21",
 ]
@@ -4554,6 +4569,7 @@ dependencies = [
  "skipper-events",
  "skipper-fetch",
  "skipper-historian",
+ "skipper-modbus",
  "skipper-model",
  "skipper-monitor",
  "skipper-mqtt",

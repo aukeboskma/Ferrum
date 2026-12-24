@@ -31,6 +31,9 @@ modules instead of loose tag lists.
 ## Features
 
 ### Connectivity
+- **Modbus TCP** for energy meters, drives, weighing terminals and serial devices behind a
+  gateway: read and write, scaling, word order, several units per gateway.
+  See [docs/modbus.md](docs/modbus.md).
 - **S7Comm driver** for S7-300/400 (and S7-1200/1500 with PUT/GET): STEP 7 addresses in
   English and German mnemonics, read optimisation that packs PDUs, per-item error
   isolation, real bit writes.
@@ -184,6 +187,8 @@ The user interface is currently in Dutch; English and other languages are on the
 | Component | Purpose |
 |---|---|
 | `crates/skipper-core` | Shared types: values, data types, quality, samples, SemVer helpers |
+| `crates/skipper-driver` | What the drivers have in common |
+| `crates/skipper-modbus` | Modbus TCP driver |
 | `crates/skipper-s7` | S7Comm driver |
 | `crates/skipper-opcua` | OPC UA client driver |
 | `crates/skipper-historian` | Process data to PostgreSQL/TimescaleDB |

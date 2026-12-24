@@ -30,8 +30,9 @@ struct Args {
     /// Data warehouse database (libpq connection string).
     #[arg(long, env = "SKIPPER_DWH_DB", global = true, default_value = "")]
     dwh: String,
-    /// Load an hour this many seconds after it ended.
-    #[arg(long, default_value_t = 120, global = true)]
+    /// Load an hour this many seconds after it ended. Must be longer than the
+    /// historian's late_after (300 s), or samples that arrive that late are missed.
+    #[arg(long, default_value_t = 360, global = true)]
     lag_s: i64,
     /// Seconds a logged value stays in effect without a newer sample; must be
     /// longer than the runtime's `max_interval_s`.
@@ -249,6 +250,18 @@ async fn main() -> Result<()> {
 }
 
 fn loader_cfg(args: &Args) -> Result<LoadConfig> {
+    let late_after = skipper_historian::HistorianConfig::new("").late_after;
+    let min_lag =
+        chrono::Duration::from_std(late_after).unwrap_or_default() + skipper_dwh::load::LAG_MARGIN;
+    if chrono::Duration::seconds(args.lag_s) < min_lag {
+        warn!(
+            lag_s = args.lag_s,
+            "--lag-s is shorter than the historian's late_after ({} s) plus a margin: samples that arrive \
+             that late can be missing from the hourly values; use at least {} s",
+            late_after.as_secs(),
+            min_lag.num_seconds()
+        );
+    }
     Ok(LoadConfig {
         lag: chrono::Duration::seconds(args.lag_s),
         max_hold: chrono::Duration::seconds(args.max_hold_s),

@@ -50,6 +50,7 @@ pub fn batch_units(model: &Model) -> Result<Vec<BatchUnit>, ModelError> {
 /// How to reach a device: one variant per kind.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Link {
+    Modbus(skipper_modbus::LinkConfig),
     S7 { link: LinkConfig, max_gap: u32 },
     OpcUa(crate::opcua::OpcUaSettings),
     Fetch(crate::fetch::Source),
@@ -58,6 +59,24 @@ pub enum Link {
 impl Link {
     fn of(dev: &Device) -> Result<Link, RuntimeError> {
         Ok(match &dev.kind {
+            DeviceKind::Modbus {
+                address,
+                unit,
+                order,
+                max_registers,
+                max_gap,
+                timeout_ms,
+                pause_ms,
+            } => {
+                let mut link = skipper_modbus::LinkConfig::new(address);
+                link.unit = *unit;
+                link.order = *order;
+                link.max_registers = *max_registers;
+                link.max_gap = *max_gap;
+                link.request_timeout = Duration::from_millis((*timeout_ms).max(50));
+                link.pause = Duration::from_millis(*pause_ms);
+                Link::Modbus(link)
+            }
             DeviceKind::S7 {
                 address,
                 rack,
@@ -83,6 +102,7 @@ impl Link {
 
     pub fn address_kind(&self) -> AddressKind {
         match self {
+            Link::Modbus(_) => AddressKind::Modbus,
             Link::S7 { .. } => AddressKind::S7,
             Link::OpcUa(_) => AddressKind::OpcUa,
             Link::Fetch(s) => s.address_kind(),
@@ -92,6 +112,7 @@ impl Link {
     /// For people: where the device is.
     pub fn address(&self) -> String {
         match self {
+            Link::Modbus(link) => link.host(),
             Link::S7 { link, .. } => link.addr.to_string(),
             Link::OpcUa(s) => s.address.clone(),
             Link::Fetch(s) => s.address().to_string(),
@@ -270,5 +291,37 @@ mod tests {
             driver_configs(&model),
             Err(RuntimeError::UnknownDevice(_))
         ));
+    }
+
+    /// A Modbus device next to the PLC, and an address on the wrong one.
+    #[test]
+    fn every_device_gets_its_own_kind_of_address() {
+        use crate::{Attribute, EquipmentLevel, Instance, Template};
+        use skipper_core::DataType;
+        let device: Device = serde_json::from_value(serde_json::json!({
+            "name": "METER1", "kind": "modbus", "address": "192.0.2.20", "unit": 3, "order": "cdab"
+        }))
+        .unwrap_or_else(|e| panic!("{e}"));
+        let mut model = Model {
+            templates: vec![Template::new("Meter", EquipmentLevel::ControlModule)
+                .attr(Attribute::new("U", DataType::Real).io("HR{base+1}(INT*0.1)"))],
+            instances: vec![Instance::new("EM100100", "Meter")
+                .on_device("METER1")
+                .param("base", "10")],
+            devices: vec![device],
+        };
+        let (cfgs, _) = driver_configs(&model).unwrap_or_else(|e| panic!("{e}"));
+        let Link::Modbus(link) = &cfgs[0].link else {
+            panic!("{:?}", cfgs[0].link)
+        };
+        assert_eq!((link.host().as_str(), link.unit), ("192.0.2.20:502", 3));
+        assert_eq!(link.order, skipper_modbus::WordOrder::Cdab);
+        let address = &cfgs[0].groups[0].tags[0].address;
+        assert_eq!(address.to_string(), "HR11(INT*0.1):REAL");
+
+        model.templates[0].attributes[0].io = Some("DB1.DBD0".into());
+        let e = driver_configs(&model).err().map(|e| e.to_string());
+        assert!(e.is_some_and(|e| e.contains("METER1")));
+        assert!(crate::deploy::plan(&Model::default(), &model).is_err());
     }
 }
