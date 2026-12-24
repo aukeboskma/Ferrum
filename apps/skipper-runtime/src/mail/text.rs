@@ -20,7 +20,7 @@ fn message(t: &Texts, l: &Line) -> String {
     if m.is_empty() { &l.key.1 } else { m }.to_string()
 }
 
-fn escape(s: &str) -> String {
+pub(super) fn escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -28,7 +28,7 @@ fn escape(s: &str) -> String {
 }
 
 /// On one line, and not too long for a subject.
-fn short(s: &str) -> String {
+pub(super) fn short(s: &str) -> String {
     let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
     match s.char_indices().nth(120) {
         Some((i, _)) => format!("{}…", &s[..i]),

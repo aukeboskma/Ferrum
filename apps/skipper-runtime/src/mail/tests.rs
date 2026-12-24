@@ -11,19 +11,19 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
 #[derive(Default)]
-struct Mailbox {
+pub(super) struct Mailbox {
     got: Mutex<Vec<String>>,
     busy: AtomicBool,
 }
 
 impl Mailbox {
-    fn take(&self) -> Vec<String> {
+    pub(super) fn take(&self) -> Vec<String> {
         std::mem::take(&mut self.got.lock().expect("lock"))
     }
 }
 
 /// A mail server that keeps what it gets, refuses `wrong@…`, and can be too busy.
-async fn mail_server() -> (u16, Arc<Mailbox>) {
+pub(super) async fn mail_server() -> (u16, Arc<Mailbox>) {
     let l = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let port = l.local_addr().expect("address").port();
     let mails = Arc::new(Mailbox::default());
@@ -96,7 +96,7 @@ fn raise(st: &ApiState, tag: &str) {
     e.restore([alarm(tag)]);
 }
 
-async fn database(schema: &str) -> Option<(Client, St)> {
+pub(super) async fn database(schema: &str) -> Option<(Client, St)> {
     let Ok(conn) = std::env::var("SKIPPER_TEST_PG") else {
         eprintln!("SKIPPER_TEST_PG not set, skipping");
         return None;
@@ -110,7 +110,7 @@ async fn database(schema: &str) -> Option<(Client, St)> {
     Some((admin, st))
 }
 
-async fn put_server(st: &St, server: &Server, password: Option<&str>) -> Response {
+pub(super) async fn put_server(st: &St, server: &Server, password: Option<&str>) -> Response {
     let req = ServerReq {
         server: server.clone(),
         password: password.map(Into::into),

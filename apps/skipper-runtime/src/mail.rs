@@ -15,6 +15,7 @@
 //! wake up anybody by itself.
 
 mod send;
+mod share;
 mod task;
 mod text;
 mod watch;
@@ -65,9 +66,10 @@ const CONFIG_MIGRATIONS: &[(i32, &str)] = &[(
     "#,
 )];
 
-const HISTORY_MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    r#"
+const HISTORY_MIGRATIONS: &[(i32, &str)] = &[
+    (
+        1,
+        r#"
     CREATE TABLE mail_out (
         id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
         node      text NOT NULL,
@@ -98,7 +100,15 @@ const HISTORY_MIGRATIONS: &[(i32, &str)] = &[(
     );
     COMMENT ON TABLE mail_told IS 'Alarms in the list now that a rule has mailed already';
     "#,
-)];
+    ),
+    (
+        2,
+        r#"
+    ALTER TABLE mail_out ADD COLUMN user_name text;
+    COMMENT ON COLUMN mail_out.user_name IS 'Who sent it from the screens; empty for a rule';
+    "#,
+    ),
+];
 
 async fn migrate_history(c: &mut Client) -> Result<(), tokio_postgres::Error> {
     crate::trendlib::migrate(c, "mail_out", 7_202_652, HISTORY_MIGRATIONS).await
@@ -130,6 +140,10 @@ struct Server {
     url: String,
     /// Time zone of the times in a mail and of the hours in a rule.
     zone: String,
+    /// Domains that users may mail screenshots to, next to that of the sender. Left out when
+    /// empty: a server with an older version then still reads the settings.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    share_domains: Vec<String>,
 }
 
 impl Default for Server {
@@ -144,6 +158,7 @@ impl Default for Server {
             ca_pem: String::new(),
             url: String::new(),
             zone: "UTC".into(),
+            share_domains: Vec::new(),
         }
     }
 }
@@ -163,6 +178,10 @@ impl Server {
         ] {
             *s = s.trim().to_string();
         }
+        for d in &mut self.share_domains {
+            *d = d.trim().trim_start_matches('@').to_lowercase();
+        }
+        self.share_domains.retain(|d| !d.is_empty());
         self
     }
 
@@ -174,6 +193,9 @@ impl Server {
             && !(self.url.starts_with("https://") || self.url.starts_with("http://"))
         {
             return Err("address of the screens: start with https:// or http://".into());
+        }
+        for d in &self.share_domains {
+            share::check_domain(d)?;
         }
         if self.security == Security::None && !self.user.is_empty() {
             return Err("a password only goes over an encrypted connection".into());
@@ -359,6 +381,7 @@ pub fn routes() -> Router<St> {
         .route("/api/mail/test", post(test))
         .route("/api/mail/rules", put(save_rule))
         .route("/api/mail/rules/{id}", delete(remove_rule))
+        .merge(share::routes())
 }
 
 async fn page(State(st): State<St>, headers: HeaderMap) -> Response {

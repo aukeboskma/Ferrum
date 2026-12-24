@@ -405,6 +405,10 @@ mod tests {
             ("recipes.html", include_str!("../web/recipes.html")),
             ("rights.html", include_str!("../web/rights.html")),
             ("screenshot.js", include_str!("../web/screenshot.js")),
+            (
+                "screenshot-mail.js",
+                include_str!("../web/screenshot-mail.js"),
+            ),
             ("screenshots.html", include_str!("../web/screenshots.html")),
             ("script-memory.js", include_str!("../web/script-memory.js")),
             ("session.js", include_str!("../web/session.js")),
