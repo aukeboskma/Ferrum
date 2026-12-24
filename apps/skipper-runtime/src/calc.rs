@@ -70,7 +70,7 @@ pub fn set_zone(cfg: &CalcConfig) {
     let _ = ZONE.set(cfg.time_zone);
 }
 
-fn zone() -> chrono_tz::Tz {
+pub(crate) fn zone() -> chrono_tz::Tz {
     ZONE.get()
         .copied()
         .unwrap_or_else(|| CalcConfig::default().time_zone)

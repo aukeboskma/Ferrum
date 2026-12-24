@@ -4,7 +4,7 @@
 
 use serde_json::json;
 use skipper_core::{DataType, Value};
-use skipper_fetch::{Client, Data, Fault};
+use skipper_fetch::{run, Arg, Client, Data, Fault, Filled};
 use skipper_model::fetch::{steps, Source, SqlServer, SqlSettings, Tls};
 use std::time::{Duration, Instant};
 
@@ -206,4 +206,198 @@ async fn reads_from_sql_server() {
         .fetch("SELECT 1 AS a")
         .await
         .expect("not encrypted");
+}
+
+fn one(v: serde_json::Value) -> Filled {
+    Filled::Value(Arg::from_json(&v).expect("one value"))
+}
+
+fn text(s: &str) -> Filled {
+    Filled::Text(s.into())
+}
+
+/// Values go beside the text, whatever is in them.
+async fn values(s: &SqlSettings) {
+    let nasty = "x'); DROP TABLE t; -- {me}";
+    let mut c = Client::new(&Source::Sql(s.clone()));
+    let (int, float) = match s.server {
+        SqlServer::Postgres => ("::int", "::float8"),
+        SqlServer::SqlServer => ("", ""),
+    };
+    let query = [
+        text("SELECT "),
+        one(json!(nasty)),
+        text(" AS a, "),
+        one(json!(5)),
+        text(&format!("{int} + 1 AS b, ")),
+        one(json!(0.1)),
+        text(&format!("{float} AS c, CAST(")),
+        one(json!("2026-03-01")),
+        text(" AS date) AS d, "),
+        one(json!(null)),
+        text(" AS e"),
+    ];
+    let Ok(Data::Table(t)) = c.ask(&query).await else {
+        panic!("no table: {:?}", c.ask(&query).await)
+    };
+    assert_eq!(t.columns, ["a", "b", "c", "d", "e"]);
+    let want = json!([nasty, 6, 0.1, "2026-03-01", null]);
+    assert_eq!(json!(t.rows[0]), want);
+}
+
+async fn count(s: &SqlSettings, table: &str) -> serde_json::Value {
+    let q = [text(&format!("SELECT count(*) AS n FROM {table}"))];
+    run(s, &q, false).await.expect("count").rows[0][0].clone()
+}
+
+#[tokio::test]
+async fn runs_in_postgres() {
+    let Some(s) = postgres() else {
+        return eprintln!("SKIPPER_TEST_PG not set, skipping");
+    };
+    values(&s).await;
+    for sql in [
+        "DROP TABLE IF EXISTS skipper_run",
+        "CREATE TABLE skipper_run (batch text, n int)",
+        "CREATE OR REPLACE PROCEDURE skipper_report(b text, INOUT n int) LANGUAGE plpgsql AS $$ BEGIN INSERT INTO skipper_run VALUES (b, n); n := n + 1; END $$",
+    ] {
+        run(&s, &[text(sql)], true).await.expect(sql);
+    }
+    let call = |b: &str| {
+        [
+            text("CALL skipper_report("),
+            one(json!(b)),
+            text(", "),
+            one(json!(7)),
+            text(")"),
+        ]
+    };
+    let t = run(&s, &call("B1"), true).await.expect("runs");
+    assert_eq!(
+        (t.columns.as_slice(), &t.rows[0][0]),
+        (&["n".to_string()][..], &json!(8))
+    );
+    run(&s, &call("B2"), false).await.expect("tried");
+    assert_eq!(count(&s, "skipper_run").await, json!(1), "a try is undone");
+    // Reading cannot start it.
+    let e = Client::new(&Source::Sql(s.clone())).ask(&call("B3")).await;
+    assert_eq!(e.expect_err("read only").fault, Fault::Answer);
+    // All types that a result can have.
+    let q = [
+        text("SELECT 12.50::numeric(9,2), -0.0005::numeric, 123456789.1::numeric, 10000::numeric, 0::numeric, 'NaN'::numeric, 1.5::float4, '2026-03-01 12:00'::timestamp, '{\"a\":1}'::jsonb, '00000000-0000-0000-0000-00000000000a'::uuid, 'x'::char(3), "),
+        one(json!(true)),
+        text("::bool"),
+    ];
+    let t = run(&s, &q, true).await.expect("types");
+    let want = json!([
+        12.50,
+        -0.0005,
+        123456789.1,
+        10000,
+        0,
+        null,
+        1.5,
+        "2026-03-01 12:00:00",
+        "{\"a\":1}",
+        "00000000-0000-0000-0000-00000000000a",
+        "x  ",
+        true
+    ]);
+    assert_eq!(serde_json::to_value(&t.rows[0]).expect("json"), want);
+    // Too slow: PostgreSQL undoes it, and that is known.
+    let slow = "WITH a AS (INSERT INTO skipper_run VALUES ('slow', 1)) SELECT pg_sleep(5)";
+    let e = run(&s, &[text(slow)], true).await.expect_err("slow");
+    assert_eq!((e.error.fault, e.again), (Fault::Timeout, false));
+    assert!(!e.error.text.contains("check whether"), "{}", e.error);
+    assert_eq!(count(&s, "skipper_run").await, json!(1));
+    nobody(&s).await;
+    run(&s, &[text("DROP TABLE skipper_run")], true)
+        .await
+        .expect("drop");
+}
+
+/// Without a connection it was certainly not carried out.
+async fn nobody(s: &SqlSettings) {
+    let mut away = s.clone();
+    away.address = "127.0.0.1:1".into();
+    let e = run(&away, &[text("SELECT 1")], true).await;
+    let e = e.expect_err("nobody");
+    assert_eq!((e.error.fault, e.again), (Fault::Unreachable, true));
+}
+
+#[tokio::test]
+async fn runs_in_sql_server() {
+    let Some(s) = server() else {
+        return eprintln!("SKIPPER_TEST_MSSQL not set, skipping");
+    };
+    values(&s).await;
+    for sql in [
+        "DROP TABLE IF EXISTS skipper_run",
+        "CREATE TABLE skipper_run (batch nvarchar(40), n int, at datetime)",
+        "CREATE OR ALTER PROCEDURE skipper_report @batch nvarchar(40), @n int, @at datetime = NULL AS BEGIN SET NOCOUNT ON; INSERT skipper_run VALUES (@batch, @n, @at); SELECT @n + 1 AS n; RETURN 5 END",
+        "CREATE OR ALTER PROCEDURE skipper_log @batch nvarchar(40) AS INSERT skipper_run VALUES (@batch, 0, NULL)",
+        "CREATE OR ALTER PROCEDURE skipper_wrong AS BEGIN SELECT 1 AS a; THROW 50001, 'no such batch', 1 END",
+        "CREATE OR ALTER PROCEDURE skipper_open AS BEGIN BEGIN TRAN; INSERT skipper_run VALUES ('open', 0, NULL) END",
+    ] {
+        run(&s, &[text(sql)], true).await.expect(sql);
+    }
+    let call = |b: &str| {
+        [
+            text("EXEC skipper_report @batch = "),
+            one(json!(b)),
+            text(", @n = "),
+            one(json!(7)),
+            text(", @at = "),
+            one(json!("2026-03-01")),
+        ]
+    };
+    let t = run(&s, &call("B1"), true).await.expect("runs");
+    assert_eq!(json!(t), json!({ "columns": ["n"], "rows": [[8]] }));
+    run(&s, &call("B2"), false).await.expect("tried");
+    assert_eq!(count(&s, "skipper_run").await, json!(1), "a try is undone");
+    let read = Client::new(&Source::Sql(s.clone())).ask(&call("B3")).await;
+    read.expect("reads its answer");
+    assert_eq!(
+        count(&s, "skipper_run").await,
+        json!(1),
+        "reading is undone"
+    );
+    // The value a procedure returns, and one without rows.
+    let returned = [
+        text("DECLARE @r int; EXEC @r = skipper_log "),
+        one(json!("B4")),
+        text("; SELECT @r AS result"),
+    ];
+    let t = run(&s, &returned, true).await.expect("returned");
+    assert_eq!(json!(t.rows), json!([[0]]));
+    let log = [text("EXEC skipper_log "), one(json!("B5"))];
+    let t = run(&s, &log, true).await.expect("no rows");
+    assert!(t.columns.is_empty());
+    assert_eq!(count(&s, "skipper_run").await, json!(3));
+
+    // An error after the first rows is an error.
+    let e = run(&s, &[text("EXEC skipper_wrong")], true).await;
+    let e = e.expect_err("throws");
+    assert!(e.error.text.contains("no such batch"), "{}", e.error);
+    assert!(!e.again);
+    let e = run(&s, &[text("EXEC skipper_open")], true).await;
+    let e = e.expect_err("open transaction");
+    // SQL Server says so itself when the procedure was called with values.
+    assert!(
+        e.error.text.to_lowercase().contains("transaction"),
+        "{}",
+        e.error
+    );
+    assert_eq!(count(&s, "skipper_run").await, json!(3));
+    let slow = [text("WAITFOR DELAY '00:00:05'")];
+    let e = run(&s, &slow, true).await.expect_err("slow");
+    assert_eq!((e.error.fault, e.again), (Fault::Timeout, false));
+    assert!(e.error.text.contains("check whether"), "{}", e.error);
+    nobody(&s).await;
+    for sql in [
+        "DROP PROCEDURE skipper_report, skipper_log, skipper_wrong, skipper_open",
+        "DROP TABLE skipper_run",
+    ] {
+        run(&s, &[text(sql)], true).await.expect(sql);
+    }
 }

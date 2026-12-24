@@ -115,6 +115,8 @@ pub struct Live {
     pub script_memory: Arc<crate::scripts::memory::Store>,
     /// Deployed objects (instances) for the object view.
     pub objects: RwLock<Vec<ObjectInfo>>,
+    /// What can be run in other databases.
+    pub procedures: crate::procedures::Procedures,
     /// Set on a screen server: values, alarms and commands go by the servers of the nodes.
     pub screen: std::sync::OnceLock<Arc<crate::link::screen::Screen>>,
     /// MQTT publisher status while it runs (active node with `[mqtt]`).
@@ -206,6 +208,7 @@ impl Live {
             objects: RwLock::new(Vec::new()),
             mqtt: RwLock::new(None),
             param_writes: Default::default(),
+            procedures: Default::default(),
             screen: Default::default(),
             tx,
         })
@@ -434,6 +437,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::packages::routes())
         .merge(crate::parameter_sets::routes())
         .merge(crate::parameters::routes())
+        .merge(crate::procedures::api::routes())
         .merge(crate::recipes::routes())
         .merge(crate::rights::routes())
         .merge(crate::screenshots::routes())

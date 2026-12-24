@@ -88,6 +88,7 @@ fn settings(address: String) -> RestSettings {
     let request = |n: &str| Request {
         name: n.into(),
         text: format!("/{n}"),
+        ..Default::default()
     };
     RestSettings {
         address,

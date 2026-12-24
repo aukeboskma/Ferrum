@@ -198,8 +198,13 @@ pub fn driver_configs(
             per_device.entry(d.as_str()).or_default().push(t);
         }
     }
-    // The system monitoring wants the state of these, with or without tags.
-    let monitored = |d: &&Device| matches!(d.kind, DeviceKind::Snmp(_));
+    // The system monitoring wants the state of these, with or without tags; and a database
+    // can have procedures only.
+    let monitored = |d: &&Device| match &d.kind {
+        DeviceKind::Snmp(_) => true,
+        DeviceKind::Sql(s) => s.requests.iter().any(|r| r.run.is_some()),
+        _ => false,
+    };
     for d in model.devices.iter().filter(monitored) {
         per_device.entry(d.name.as_str()).or_default();
     }

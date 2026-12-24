@@ -62,6 +62,7 @@ mod operate;
 mod packages;
 mod parameter_sets;
 mod parameters;
+mod procedures;
 mod recipes;
 mod rights;
 mod screenshots;
@@ -437,6 +438,8 @@ async fn main() -> Result<()> {
         .simulation()
         .then(|| simplc::Simulator::new(live.load.clone()));
     let _ = live.diagnostics.historian.set(historian.stats());
+    live.procedures.audit(&audit);
+    fetch::connect(&live);
     storage::spawn_alarm_journal(
         &live,
         historian_conn.clone(),
@@ -1079,6 +1082,7 @@ async fn demote(handles: &mut Vec<(String, drivers::Handle)>, live: &api::Live, 
 struct Workers {
     scripts: Option<scripts::ScriptHost>,
     calc: Option<calc::Calculator>,
+    procedures: Option<procedures::start::Starts>,
 }
 
 /// Start what the deployment has of it, when this node is active.
@@ -1098,13 +1102,20 @@ fn start_workers(
         let max_interval = Duration::from_secs(cfg.historian.max_interval_s.max(1));
         calc::Calculator::start(&cfg.calc, &plan.calc, conn, max_interval, live.clone())
     });
+    live.procedures.install(&plan.drivers);
     Workers {
         scripts: start_scripts(plan, &cfg.scripts, active, live, events),
         calc,
+        procedures: active
+            .then(|| procedures::start::Starts::spawn(live, &plan.objects, calc::zone()))
+            .flatten(),
     }
 }
 
 async fn stop_workers(w: &mut Workers) {
+    if let Some(p) = w.procedures.take() {
+        p.stop().await;
+    }
     if let Some(c) = w.calc.take() {
         c.stop().await;
     }

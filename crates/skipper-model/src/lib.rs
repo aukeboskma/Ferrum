@@ -14,6 +14,7 @@
 //!   from what changed, so the runtime can always say which version runs.
 //! * [`io`] is the central I/O list that attributes can link to by tag name.
 //! * [`operate`] is the security class of an attribute: right, confirmation, allowed values.
+//! * [`procedure`] is what goes along with a request to a database, and what starts it.
 //! * [`calc`] is an attribute with a formula instead of a PLC address.
 //! * [`resolve`] turns instances into concrete tags (name + S7 address).
 //! * [`deploy`] compares what runs with what is configured and produces a
@@ -36,6 +37,7 @@ pub mod opcua;
 pub mod operate;
 pub mod partial;
 pub mod placement;
+pub mod procedure;
 pub mod resolve;
 pub mod runtime;
 pub mod versioning;

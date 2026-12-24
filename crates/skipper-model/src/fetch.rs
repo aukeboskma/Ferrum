@@ -5,6 +5,7 @@
 //! What an answer looks like for each path is in the crate `skipper-fetch`.
 
 use crate::object::{Device, DeviceKind};
+use crate::procedure::{self, Run};
 use crate::resolve::{ModelError, ResolvedTag};
 use crate::AddressKind;
 use serde::{Deserialize, Serialize};
@@ -29,8 +30,12 @@ pub enum Tls {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Request {
     pub name: String,
-    /// Path after the address (`/orders?state=open`), or the SQL query.
+    /// Path after the address (`/orders?state=open`), or the SQL query. With values, see
+    /// [`crate::procedure`].
     pub text: String,
+    /// On command instead of with the scan. SQL only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<Run>,
 }
 
 /// How to log in to a web service.
@@ -173,6 +178,15 @@ impl Source {
             if matches!(self, Source::Sql(_)) && r.text.trim().is_empty() {
                 return Err(format!("request `{}` has no query", r.name));
             }
+            let sql = matches!(self, Source::Sql(_));
+            if r.run.is_some() && !sql {
+                return Err(format!(
+                    "request `{}`: only a database can run something on command",
+                    r.name
+                ));
+            }
+            procedure::check(&r.text, sql, r.run.as_ref())
+                .map_err(|e| format!("request `{}`: {e}", r.name))?;
         }
         Ok(())
     }
@@ -185,13 +199,14 @@ pub(crate) fn unknown_request(devices: &[Device], tag: &ResolvedTag) -> Option<M
         .iter()
         .find(|d| Some(&d.name) == tag.device.as_ref())?;
     let source = Source::of(&device.kind)?;
-    if source.requests().iter().any(|r| r.name == a.request) {
-        return None;
-    }
+    let msg = match source.requests().iter().find(|r| r.name == a.request) {
+        None => format!("`{}` has no request `{}`", device.name, a.request),
+        Some(r) => a.fits(r).err()?,
+    };
     Some(ModelError::Io {
         instance: tag.instance.clone(),
         attribute: tag.attribute.clone(),
-        msg: format!("`{}` has no request `{}`", device.name, a.request),
+        msg,
     })
 }
 
@@ -212,11 +227,37 @@ pub enum Step {
     Where(String, String),
     /// `count()`: how many there are in a list.
     Count,
+    /// How the last run went, for a request that runs on command.
+    Last(Last),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Last {
+    /// `ok()`: whether it worked.
+    Ok,
+    /// `error()`: why it did not; empty when it did.
+    Error,
+    /// `time()`: when it was ready.
+    Time,
+}
+
+impl Last {
+    fn parse(s: &str) -> Option<Last> {
+        Some(match s {
+            "ok()" => Last::Ok,
+            "error()" => Last::Error,
+            "time()" => Last::Time,
+            _ => return None,
+        })
+    }
 }
 
 /// Read a path such as `orders[line=L1].product` or `orders.count()`. Empty: the answer
 /// itself.
 pub fn steps(path: &str) -> Result<Vec<Step>, String> {
+    if let Some(l) = Last::parse(path) {
+        return Ok(vec![Step::Last(l)]);
+    }
     let mut out = Vec::new();
     let mut rest = path.chars();
     while let Some(c) = rest.clone().next() {
@@ -286,9 +327,19 @@ fn choice(rest: &mut Chars<'_>) -> Option<Step> {
 pub struct FetchAddress {
     pub sql: bool,
     pub request: String,
+    /// `sql:order@PL100100#product`: the request for this object (`{me}` in its text).
+    pub object: Option<String>,
     /// As written, see [`steps`].
     pub path: String,
     pub data_type: DataType,
+}
+
+/// `order`, or `order@PL100100` for an object.
+pub fn key(request: &str, object: Option<&str>) -> String {
+    match object {
+        Some(o) => format!("{request}@{o}"),
+        None => request.to_string(),
+    }
 }
 
 const REST: &str = "rest:";
@@ -314,7 +365,14 @@ impl FetchAddress {
         let sql = is_sql(text);
         let rest = after(text, if sql { SQL } else { REST }).unwrap_or(text);
         let (request, path) = rest.split_once('#').unwrap_or((rest, ""));
+        let (request, object) = match request.split_once('@') {
+            Some((r, o)) => (r, Some(o.trim())),
+            None => (request, None),
+        };
         let (request, path) = (request.trim(), path.trim());
+        if object.is_some_and(|o| !is_name(o)) {
+            return Err(format!("`{text}`: after `@` comes the name of an object"));
+        }
         if !is_name(request) {
             return Err(format!(
                 "`{text}`: after `{}` comes the name of a request, such as {}",
@@ -330,6 +388,7 @@ impl FetchAddress {
         Ok(FetchAddress {
             sql,
             request: request.to_string(),
+            object: object.map(str::to_string),
             path: path.to_string(),
             data_type,
         })
@@ -343,13 +402,39 @@ impl FetchAddress {
         }
     }
 
+    /// What is asked: the request, and for which object.
+    pub fn key(&self) -> String {
+        key(&self.request, self.object.as_deref())
+    }
+
     /// Without the data type.
     pub fn text(&self) -> String {
         let start = if self.sql { SQL } else { REST };
         match self.path.as_str() {
-            "" => format!("{start}{}", self.request),
-            path => format!("{start}{}#{path}", self.request),
+            "" => format!("{start}{}", self.key()),
+            path => format!("{start}{}#{path}", self.key()),
         }
+    }
+
+    fn fits(&self, r: &Request) -> Result<(), String> {
+        let last = matches!(steps(&self.path).as_deref(), Ok([Step::Last(_)]));
+        if last && r.run.is_none() {
+            return Err(format!(
+                "`{}` is only for a request that runs on command",
+                self.path
+            ));
+        }
+        let pieces = procedure::pieces(&r.text, self.sql).unwrap_or_default();
+        let needs = procedure::params(&pieces)
+            .iter()
+            .any(|p| p.name.needs_object());
+        if needs && self.object.is_none() {
+            return Err(format!(
+                "request `{}` is asked for an object: write `{}@{{name}}`",
+                r.name, r.name
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -387,6 +472,7 @@ mod tests {
             (r#""a.b"."count()""#, vec![f("a.b"), f("count()")]),
             ("open.count()", vec![f("open"), Step::Count]),
             ("count()", vec![Step::Count]),
+            ("ok()", vec![Step::Last(Last::Ok)]),
         ] {
             assert_eq!(steps(path), Ok(want), "{path}");
         }
@@ -424,6 +510,11 @@ mod tests {
                 AddressKind::Sql,
             ),
             ("sql:count:DINT", "sql:count:DINT", AddressKind::Sql),
+            (
+                "sql:order @ PL100100 #ok():BOOL",
+                "sql:order@PL100100#ok():BOOL",
+                AddressKind::Sql,
+            ),
         ] {
             assert_eq!(AddressKind::of(text), kind);
             let ty = if shown.ends_with("REAL") {
@@ -435,7 +526,15 @@ mod tests {
             assert_eq!((a.to_string().as_str(), a.kind()), (shown, kind));
             assert_eq!(TagAddress::parse(&a.to_string(), None), Ok(a));
         }
-        for text in ["rest:", "rest:#a", "sql:a b#c", "sql:a#b[", "rest:a"] {
+        for text in [
+            "rest:",
+            "rest:#a",
+            "sql:a b#c",
+            "sql:a#b[",
+            "rest:a",
+            "sql:a@#b:INT",
+            "sql:a@b.c#d:INT",
+        ] {
             assert!(TagAddress::parse(text, None).is_err(), "{text}");
         }
         assert_eq!(AddressKind::of("DB1.DBW0"), AddressKind::S7);
@@ -446,7 +545,7 @@ mod tests {
         let rest = |address: &str, names: &[&str]| {
             let requests = names.iter().map(|n| Request {
                 name: n.to_string(),
-                text: String::new(),
+                ..Default::default()
             });
             Source::Rest(RestSettings {
                 address: address.into(),
@@ -488,6 +587,24 @@ mod tests {
             configs[0].groups[0].tags[0].address.text(),
             "sql:order#[line=PL100100].p"
         );
+        // One request for all lines, each with its own values.
+        let set = |m: &mut crate::deploy::Model, text: &str, io: &str| {
+            let kind = &mut m.devices[0].kind;
+            if let DeviceKind::Sql(s) = kind {
+                s.requests[0].text = text.into();
+            }
+            m.templates[0].attributes[0].io = Some(io.into());
+        };
+        let text = "SELECT p FROM o WHERE line = {me} AND batch = {me.Batch}";
+        for (io, ok) in [
+            ("sql:order@{name}#p", true),
+            ("sql:order#p", false),
+            ("sql:order@{name}#ok()", false),
+        ] {
+            let mut m = model.clone();
+            set(&mut m, text, io);
+            assert_eq!(crate::runtime::driver_configs(&m).is_ok(), ok, "{io}");
+        }
         model.instances[0].parameters.insert("q".into(), "x".into());
         let e = crate::runtime::driver_configs(&model)
             .expect_err("unknown")

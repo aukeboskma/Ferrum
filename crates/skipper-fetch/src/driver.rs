@@ -5,16 +5,21 @@
 //! * Only changed values (or qualities) are published.
 //! * A request that fails makes its own tags bad; they keep their last value. The others go
 //!   on.
+//! * A request that runs on command is not asked here. Who runs it tells how it went
+//!   ([`FetchDriver::ran`]), and that goes to its tags.
 //! * When nothing answers, or the login is refused, all tags turn bad and the driver tries
 //!   again, waiting longer each time. After a refused login it waits longer still, so that it
 //!   does not lock the account.
 
+use crate::arg::{fill, Lookup};
 use crate::{convert, Client, Data, Fault, FetchError};
-use chrono::Utc;
-use skipper_core::{BadReason, Quality, Sample, Value};
+use chrono::{Local, Utc};
+use serde_json::Value as Json;
+use skipper_core::{BadReason, DataType, Quality, Sample, Value};
 use skipper_driver::{DeviceError, Driver, DriverStatus, LinkState, ScanGroup, TagUpdate};
-use skipper_model::fetch::{steps, FetchAddress, Source, Step};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use skipper_model::fetch::{steps, FetchAddress, Last, Source, Step};
+use skipper_model::procedure::{pieces, Piece};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
@@ -23,6 +28,12 @@ use tracing::{info, warn};
 
 /// Other software is not a PLC: never ask more often than this.
 const FASTEST: Duration = Duration::from_secs(1);
+/// Without anything to read: look now and then whether the database is there.
+const LOOK: Duration = Duration::from_secs(60);
+const LOOK_TEXT: &str = "SELECT 1 AS ok";
+/// After the start the values that go along may still have to come from a PLC.
+const WARM_UP: Duration = Duration::from_secs(60);
+const SOON: Duration = Duration::from_secs(3);
 
 pub struct FetchConfig {
     /// Device name; used in updates and logs.
@@ -30,6 +41,8 @@ pub struct FetchConfig {
     /// With a readable password, or the reason why it cannot be used.
     pub source: Result<Source, String>,
     pub groups: Vec<ScanGroup<FetchAddress>>,
+    /// Current values, for requests that need some.
+    pub values: Lookup,
     /// First and longest wait after no connection.
     pub retry: (Duration, Duration),
     /// The same after a refused login.
@@ -42,6 +55,7 @@ impl FetchConfig {
             name: name.into(),
             source,
             groups: Vec::new(),
+            values: Arc::new(|_| None),
             retry: (Duration::from_secs(2), Duration::from_secs(60)),
             retry_login: (Duration::from_secs(60), Duration::from_secs(600)),
         }
@@ -52,7 +66,16 @@ type Reply = oneshot::Sender<Vec<Result<Value, DeviceError>>>;
 
 enum Command {
     Read(Vec<FetchAddress>, Reply),
+    Ran(Ran),
     Shutdown,
+}
+
+/// How a request that runs on command went.
+#[derive(Debug, Clone)]
+pub struct Ran {
+    pub request: String,
+    pub object: Option<String>,
+    pub result: Result<Data, FetchError>,
 }
 
 /// Handle to a running driver. Cheap to clone.
@@ -68,22 +91,52 @@ impl FetchDriver {
     pub fn spawn(cfg: FetchConfig) -> FetchDriver {
         let (cmd, commands) = mpsc::channel(64);
         let (updates, _) = broadcast::channel(1024);
-        let intervals = cfg
-            .groups
-            .iter()
-            .map(|g| (g.name.as_str(), g.interval.max(FASTEST)));
+        let sql = matches!(cfg.source, Ok(Source::Sql(_)));
+        let texts = |s: &Source| -> HashMap<String, Result<Vec<Piece>, String>> {
+            let all = s.requests().iter().filter(|r| r.run.is_none());
+            all.map(|r| (r.name.clone(), pieces(&r.text, sql)))
+                .collect()
+        };
+        let mut texts = cfg.source.as_ref().map(texts).unwrap_or_default();
+        let on_command: HashSet<String> = cfg.source.as_ref().map_or_else(
+            |_| HashSet::new(),
+            |s| {
+                let all = s.requests().iter().filter(|r| r.run.is_some());
+                all.map(|r| r.name.clone()).collect()
+            },
+        );
+        let mut results = Vec::new();
+        let mut groups = Vec::new();
+        for mut g in cfg.groups {
+            let (own, polled) = g
+                .tags
+                .into_iter()
+                .partition::<Vec<_>, _>(|t| on_command.contains(&t.address.request));
+            results.extend(own.into_iter().map(Tag::new));
+            g.tags = polled;
+            if !g.tags.is_empty() {
+                groups.push(g);
+            }
+        }
+        let now = Instant::now();
+        let mut groups: Vec<Group> = groups.into_iter().map(|g| Group::new(g, now)).collect();
+        if !on_command.is_empty() && groups.is_empty() {
+            let look = vec![Piece::Text(LOOK_TEXT.into())];
+            texts.insert(String::new(), Ok(look));
+            groups.push(Group::look(now));
+        }
+        let intervals = groups.iter().map(|g| (g.name.as_str(), g.interval));
         let status = DriverStatus::new(LinkState::Connecting, intervals);
         let (status_tx, status_rx) = watch::channel(status.clone());
-        let texts = |s: &Source| -> HashMap<String, String> {
-            let all = s.requests().iter();
-            all.map(|r| (r.name.clone(), r.text.clone())).collect()
-        };
-        let now = Instant::now();
         let worker = Worker {
             device: Arc::from(cfg.name.as_str()),
-            texts: cfg.source.as_ref().map(texts).unwrap_or_default(),
+            texts,
+            values: cfg.values,
+            results,
+            runs: Vec::new(),
+            begin: now,
             client: cfg.source.as_ref().map(Client::new).map_err(Clone::clone),
-            groups: cfg.groups.into_iter().map(|g| Group::new(g, now)).collect(),
+            groups,
             retry: cfg.retry,
             retry_login: cfg.retry_login,
             failures: 0,
@@ -101,6 +154,13 @@ impl FetchDriver {
             updates,
             status: status_rx,
         }
+    }
+}
+
+impl FetchDriver {
+    /// Tell the tags of a request that runs on command how it went.
+    pub async fn ran(&self, ran: Ran) {
+        let _ = self.cmd.send(Command::Ran(ran)).await;
     }
 }
 
@@ -140,7 +200,7 @@ impl Driver for FetchDriver {
 }
 
 fn read_only() -> DeviceError {
-    DeviceError::Refused("Skipper only reads from other software".into())
+    DeviceError::Refused("a tag of other software is read only".into())
 }
 
 struct Tag {
@@ -148,6 +208,18 @@ struct Tag {
     address: FetchAddress,
     path: Vec<Step>,
     last: Option<Sample>,
+}
+
+impl Tag {
+    fn new(t: skipper_driver::TagDef<FetchAddress>) -> Tag {
+        Tag {
+            name: Arc::from(t.name.as_str()),
+            // The model has checked it.
+            path: steps(&t.address.path).unwrap_or_default(),
+            address: t.address,
+            last: None,
+        }
+    }
 }
 
 struct Group {
@@ -166,22 +238,28 @@ impl Group {
     fn new(g: ScanGroup<FetchAddress>, now: Instant) -> Group {
         let mut requests: Vec<String> = Vec::new();
         for t in &g.tags {
-            if !requests.contains(&t.address.request) {
-                requests.push(t.address.request.clone());
+            let key = t.address.key();
+            if !requests.contains(&key) {
+                requests.push(key);
             }
         }
-        let tags = g.tags.into_iter().map(|t| Tag {
-            name: Arc::from(t.name.as_str()),
-            // The model has checked it.
-            path: steps(&t.address.path).unwrap_or_default(),
-            address: t.address,
-            last: None,
-        });
         Group {
             name: g.name,
             interval: g.interval.max(FASTEST),
-            tags: tags.collect(),
+            tags: g.tags.into_iter().map(Tag::new).collect(),
             requests,
+            due: now,
+            started: None,
+            failing: 0,
+        }
+    }
+
+    fn look(now: Instant) -> Group {
+        Group {
+            name: "connection".into(),
+            interval: LOOK,
+            tags: Vec::new(),
+            requests: vec![String::new()],
             due: now,
             started: None,
             failing: 0,
@@ -195,8 +273,14 @@ struct Stop;
 struct Worker {
     device: Arc<str>,
     client: Result<Client, String>,
-    /// Text per request.
-    texts: HashMap<String, String>,
+    /// Text per request, for those that are read with the scan.
+    texts: HashMap<String, Result<Vec<Piece>, String>>,
+    values: Lookup,
+    /// Tags with the result of a request that runs on command.
+    results: Vec<Tag>,
+    /// Told while a request was running.
+    runs: Vec<Ran>,
+    begin: Instant,
     groups: Vec<Group>,
     retry: (Duration, Duration),
     retry_login: (Duration, Duration),
@@ -217,11 +301,15 @@ impl Worker {
     async fn run(mut self) {
         while self.step().await.is_ok() {}
         self.all_bad(BadReason::OutOfService);
+        self.results_gone();
         self.status.state = LinkState::Stopped;
         self.publish_status();
     }
 
     async fn step(&mut self) -> Result<(), Stop> {
+        for r in std::mem::take(&mut self.runs) {
+            self.ran(r);
+        }
         if let Some((addresses, reply)) = self.waiting.pop_front() {
             let results = self.read(&addresses).await?;
             let _ = reply.send(results);
@@ -245,30 +333,47 @@ impl Worker {
                     self.waiting.push_back((a, reply));
                     Ok(())
                 }
+                Some(Command::Ran(r)) => {
+                    self.ran(r);
+                    Ok(())
+                }
                 Some(Command::Shutdown) | None => Err(Stop),
             },
             i = due => self.poll(i).await,
         }
     }
 
-    /// Ask one request, and stop at once when the driver must stop.
-    async fn fetch(&mut self, request: &str) -> Result<Result<Data, FetchError>, Stop> {
+    /// Ask one request (`order@PL100100`), and stop at once when the driver must stop.
+    async fn fetch(&mut self, key: &str) -> Result<Result<Data, FetchError>, Stop> {
+        if let Err(e) = &self.client {
+            return Ok(Err(FetchError::new(Fault::Settings, e)));
+        }
+        let wrong = |e: String| Ok(Err(FetchError::new(Fault::Answer, e)));
+        let (request, object) = match key.split_once('@') {
+            Some((r, o)) => (r, Some(o)),
+            None => (key, None),
+        };
+        let text = match self.texts.get(request) {
+            Some(Ok(t)) => match fill(t, object, &self.values) {
+                Ok(t) => t,
+                Err(e) => return wrong(e),
+            },
+            Some(Err(e)) => return wrong(e.clone()),
+            None => return wrong(format!("there is no request `{request}` to read")),
+        };
         let client = match &mut self.client {
             Ok(c) => c,
             Err(e) => return Ok(Err(FetchError::new(Fault::Settings, e))),
         };
-        let Some(text) = self.texts.get(request) else {
-            let e = format!("there is no request `{request}`");
-            return Ok(Err(FetchError::new(Fault::Answer, e)));
-        };
         self.status.jobs += 1;
-        let asking = client.fetch(text);
+        let asking = client.ask(&text);
         tokio::pin!(asking);
         loop {
             tokio::select! {
                 r = &mut asking => return Ok(r),
                 c = self.cmd.recv() => match c {
                     Some(Command::Read(a, reply)) => self.waiting.push_back((a, reply)),
+                    Some(Command::Ran(r)) => self.runs.push(r),
                     Some(Command::Shutdown) | None => return Err(Stop),
                 },
             }
@@ -343,7 +448,7 @@ impl Worker {
         let (mut failing, mut bad, mut example) = (0, 0, None);
         for t in &mut g.tags {
             let ty = t.address.data_type;
-            let result = match answers.get(&t.address.request) {
+            let result = match answers.get(&t.address.key()) {
                 Some(Ok(d)) => d.find(&t.path).map_err(|e| (BadReason::DeviceFailure, e)),
                 // The request itself is in the log already.
                 _ => Err((BadReason::DeviceFailure, String::new())),
@@ -404,6 +509,9 @@ impl Worker {
         g.started = Some(started);
         // Skip missed cycles instead of catching up.
         g.due += g.interval;
+        if !good && self.begin.elapsed() < WARM_UP {
+            g.due = g.due.min(Instant::now() + SOON);
+        }
         if g.due < Instant::now() {
             self.status.overruns += 1;
             g.due = Instant::now() + g.interval;
@@ -455,22 +563,23 @@ impl Worker {
         &mut self,
         addresses: &[FetchAddress],
     ) -> Result<Vec<Result<Value, DeviceError>>, Stop> {
-        let mut answers: HashMap<&str, Result<Data, DeviceError>> = HashMap::new();
+        let mut answers: HashMap<String, Result<Data, DeviceError>> = HashMap::new();
         let mut out = Vec::with_capacity(addresses.len());
         for a in addresses {
             if self.down {
                 out.push(Err(DeviceError::NotConnected));
                 continue;
             }
-            if !answers.contains_key(a.request.as_str()) {
-                let r = self.fetch(&a.request).await?;
+            let key = a.key();
+            if !answers.contains_key(&key) {
+                let r = self.fetch(&key).await?;
                 let r = r.map_err(|e| match e.fault {
                     Fault::Answer => DeviceError::Refused(e.text),
                     _ => DeviceError::Link(e.text),
                 });
-                answers.insert(&a.request, r);
+                answers.insert(key.clone(), r);
             }
-            out.push(match &answers[a.request.as_str()] {
+            out.push(match &answers[&key] {
                 Ok(d) => steps(&a.path)
                     .and_then(|p| d.value(&p, a.data_type))
                     .map_err(DeviceError::Value),
@@ -478,6 +587,58 @@ impl Worker {
             });
         }
         Ok(out)
+    }
+
+    /// A request that runs on command was run.
+    fn ran(&mut self, r: Ran) {
+        let ts = Utc::now();
+        let mut batch = Vec::new();
+        for t in &mut self.results {
+            let a = &t.address;
+            if a.request != r.request || (a.object.is_some() && a.object != r.object) {
+                continue;
+            }
+            let value = match (t.path.as_slice(), &r.result) {
+                ([Step::Last(l)], result) => last(*l, result.as_ref().err(), a.data_type),
+                (path, Ok(d)) => d.value(path, a.data_type),
+                (_, Err(e)) => Err(e.text.clone()),
+            };
+            let sample = match value {
+                Ok(v) => Sample::good(v, ts),
+                Err(e) => {
+                    if r.result.is_ok() {
+                        warn!(device = %self.device, tag = %t.name, error = %e, "no value in the result");
+                    }
+                    let last = t.last.as_ref().and_then(|s| s.value.clone());
+                    Sample::bad(last, Quality::Bad(BadReason::DeviceFailure), ts)
+                }
+            };
+            batch.push(TagUpdate {
+                device: self.device.clone(),
+                tag: t.name.clone(),
+                sample: sample.clone(),
+            });
+            t.last = Some(sample);
+        }
+        if !batch.is_empty() {
+            let _ = self.updates.send(Arc::new(batch));
+        }
+    }
+
+    fn results_gone(&mut self) {
+        let ts = Utc::now();
+        let q = Quality::Bad(BadReason::OutOfService);
+        let batch = self.results.iter().filter_map(|t| {
+            Some(TagUpdate {
+                device: self.device.clone(),
+                tag: t.name.clone(),
+                sample: Sample::bad(t.last.as_ref()?.value.clone(), q, ts),
+            })
+        });
+        let batch: Vec<TagUpdate> = batch.collect();
+        if !batch.is_empty() {
+            let _ = self.updates.send(Arc::new(batch));
+        }
     }
 
     fn all_bad(&mut self, reason: BadReason) {
@@ -504,4 +665,25 @@ impl Worker {
     fn publish_status(&self) {
         let _ = self.status_tx.send(self.status.clone());
     }
+}
+
+fn last(what: Last, error: Option<&FetchError>, ty: DataType) -> Result<Value, String> {
+    let v = match what {
+        Last::Ok => Json::Bool(error.is_none()),
+        Last::Error => {
+            let text = error.map_or("", |e| &e.text);
+            let most = match ty {
+                DataType::String(n) => n as usize,
+                _ => usize::MAX,
+            };
+            // Better a part of it than nothing.
+            text.chars().take(most).collect::<String>().into()
+        }
+        Last::Time => Local::now()
+            .naive_local()
+            .format("%Y-%m-%dT%H:%M:%S%.3f")
+            .to_string()
+            .into(),
+    };
+    convert(&v, ty)
 }

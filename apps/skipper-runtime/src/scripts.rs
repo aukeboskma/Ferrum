@@ -26,6 +26,7 @@ mod trigger;
 
 const HOST_PY: &str = concat!(
     include_str!("scripts/memory.py"),
+    include_str!("scripts/call.py"),
     include_str!("scripthost.py")
 );
 
@@ -205,7 +206,7 @@ impl Drop for Session {
 async fn session(
     python: &str,
     scripts: &[ResolvedScript],
-    live: &Live,
+    live: &Arc<Live>,
     events: &mpsc::Sender<ScriptEvent>,
     stop: &mut watch::Receiver<bool>,
 ) -> Result<(), (String, Option<String>, Option<Json>)> {
@@ -265,7 +266,7 @@ impl From<&str> for Ended {
 async fn session_inner(
     python: &str,
     scripts: &[ResolvedScript],
-    live: &Live,
+    live: &Arc<Live>,
     events: &mpsc::Sender<ScriptEvent>,
     stop: &mut watch::Receiver<bool>,
 ) -> Result<(), Ended> {
@@ -371,6 +372,9 @@ async fn session_inner(
     let mut running: Option<(&str, Instant)> = None;
     let mut running_trigger: Option<String> = None;
     let far = || Instant::now() + Duration::from_secs(3600);
+    // Answers of procedures. The time a script waits for one does not count.
+    let (answered, mut answers) = mpsc::unbounded_channel::<Json>();
+    let mut left = Duration::ZERO;
 
     loop {
         if running.is_none() {
@@ -411,6 +415,13 @@ async fn session_inner(
                 return Ok(());
             }
             Ok(id) = forgotten.recv() => send(&mut stdin, &json!({ "op": "forget", "id": id })).await?,
+            Some(mut answer) = answers.recv() => {
+                answer["left_ms"] = json!(left.as_millis() as u64);
+                if let Some(r) = &mut running {
+                    r.1 = Instant::now() + left;
+                }
+                send(&mut stdin, &answer).await?;
+            }
             _ = sleep_until(deadline), if running.is_some() => {
                 let id = running.map(|r| r.0).unwrap_or_default();
                 // The stack dump was written at 80 % of the timeout; give the reader a moment.
@@ -468,6 +479,20 @@ async fn session_inner(
                 let s = |k: &str| msg[k].as_str().unwrap_or_default().to_string();
                 let ev = match msg["op"].as_str() {
                     Some("write") => ScriptEvent::Write { script: s("script"), tag: s("tag"), value: msg["value"].clone() },
+                    Some("run") => {
+                        let answer = (msg["wait"] != false).then(|| answered.clone());
+                        if let (Some(r), Some(_)) = (&mut running, &answer) {
+                            left = r.1.saturating_duration_since(Instant::now());
+                            r.1 = far();
+                        }
+                        let live = live.clone();
+                        // On its own: once it is sent, it is also written down.
+                        tokio::spawn(async move {
+                            let a = crate::procedures::from_script(&live, &msg).await;
+                            answer.map(|tx| tx.send(a))
+                        });
+                        continue;
+                    }
                     Some("log") => ScriptEvent::Log { script: s("script"), msg: s("msg"), level: msg["level"].as_str().unwrap_or("info").to_string() },
                     Some("done") => {
                         running = None;
