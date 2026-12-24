@@ -12,7 +12,8 @@
   skipper-fleet demo                          de demofabriek met zijn beelden toevoegen (met plc-sim)
   skipper-fleet switch <paar>                 de reserve actief maken, bijvoorbeeld plc-1
   skipper-fleet backup                        back-up van configuratie en audit trail
-  skipper-fleet restore <bestand>             configuratie terugzetten; met --audit ook de audit trail
+  skipper-fleet restore <bestand>             configuratie terugzetten; met --audit ook de audit trail,
+                                              met --environment <omgeving> die van een extra omgeving
   skipper-fleet password                      ander wachtwoord voor de eerste gebruiker
 
 Rollen: conf (configuratie en audit trail), hist (historian), db (die twee samen, voor een
@@ -189,6 +190,8 @@ def node_settings(fleet, name):
         s.update(pair=pair_of(name), demo_plc=host_of(fleet, "plc-sim"))
     if vm["role"] == "script":
         s["pair"] = pair_of(name)
+    if vm["role"] == "scherm":
+        s["databases"] = {address_of(fleet, n): n for n in sorted(by_role(fleet, "db", "conf", "hist"))}
     if vm["role"] in ("plc", "script", "scherm"):
         s["user"] = fleet["user"]
         s["extra"] = EXTRA.read_text() if EXTRA.exists() else ""
@@ -747,10 +750,21 @@ def cmd_restore(args):
     if not path.is_file():
         raise Failed(f"{path} bestaat niet; de back-ups staan in {BACKUPS}")
     address = address_of(fleet, active_database(fleet))
-    servers = order(fleet, by_role(fleet, "plc", "script", "scherm"))
-    dbs = "skipper_config" + (" skipper_audit" if args.audit else "")
-    print(f"Dit zet {dbs.replace(' ', ' en ')} terug naar {path.name}.")
-    print("Tijdens het terugzetten leest geen enkele server de PLC's, ongeveer een halve minuut.")
+    env = f"_{args.environment}" if args.environment else ""
+    if not re.fullmatch(r"(_[a-z][a-z0-9_]*)?", env):
+        raise Failed("een omgeving heet zoals achter skipper_config_ in de back-up, bijvoorbeeld simulatie")
+    wanted = [f"skipper_config{env}"] + ([f"skipper_audit{env}"] if args.audit else [])
+    with tarfile.open(path) as t:
+        if missing := [db for db in wanted if f"{db}.dump" not in t.getnames()]:
+            raise Failed(f"in deze back-up zit geen {' en geen '.join(missing)}")
+    # Extra environments run on the screen servers.
+    servers = by_role(fleet, "scherm") if env else order(fleet, by_role(fleet, "plc", "script", "scherm"))
+    if not servers:
+        raise Failed("extra omgevingen draaien op een schermserver, en die staat niet in de lijst")
+    dbs = " ".join(wanted)
+    print(f"Dit zet {' en '.join(wanted)} terug naar {path.name}.")
+    print("Tijdens het terugzetten werken de schermservers niet, ongeveer een halve minuut." if env else
+          "Tijdens het terugzetten leest geen enkele server de PLC's, ongeveer een halve minuut.")
     if input("Typ ja om door te gaan: ").strip().lower() != "ja":
         raise Failed("niets gedaan")
     try:
@@ -763,8 +777,8 @@ def cmd_restore(args):
             remote(fleet["vms"][n]["address"], "systemctl start skipper-runtime", check=False)
     for n in servers:
         remote(fleet["vms"][n]["address"], "skipper-node check")
-    print("Teruggezet. Wat er stond, is op de databaseserver bewaard als skipper_config_old"
-          + (" en skipper_audit_old." if args.audit else "."))
+    print("Teruggezet. Wat er stond, is op de databaseserver bewaard als "
+          + " en ".join(f"{db}_old" for db in wanted) + ".")
 
 
 def main():
@@ -789,6 +803,7 @@ def main():
     commands["remove"][0].add_argument("name")
     commands["restore"][0].add_argument("file")
     commands["restore"][0].add_argument("--audit", action="store_true")
+    commands["restore"][0].add_argument("--environment", metavar="omgeving")
     commands["switch"][0].add_argument("pair")
     for c in ("apply", "os-update"):
         commands[c][0].add_argument("names", nargs="*")

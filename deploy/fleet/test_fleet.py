@@ -63,6 +63,26 @@ class Monitoring(unittest.TestCase):
         self.assertIn("host=conf-1", tomllib.loads(node.runtime_toml(s))["monitor"]["conn"])
 
 
+class ScreenServer(unittest.TestCase):
+    def toml(self, name, extra=""):
+        vms = {**VMS, "scherm-1": "scherm"}
+        f = {"vms": {n: {"role": r, "address": f"addr-{n}"} for n, r in vms.items()}, "db_password": "pw",
+             "user": {"name": "u", "hash": "h"}}  # fmt: skip
+        with mock.patch.object(fleet, "EXTRA", mock.Mock(exists=lambda: True, read_text=lambda: extra)):
+            return tomllib.loads(node.runtime_toml(fleet.node_settings(f, name)))
+
+    def test_dutch_and_names_of_the_database_servers(self):
+        t = self.toml("scherm-1")
+        self.assertEqual(t["i18n"], {"default_language": "nl"})
+        self.assertEqual(t["environments"]["servers"], {"addr-conf-1": "conf-1", "addr-hist-1": "hist-1"})
+        # A change there means a switch-over.
+        self.assertNotIn("i18n", self.toml("plc-1a"))
+
+    def test_own_settings_win(self):
+        t = self.toml("scherm-1", '[i18n]\ndefault_language = "de"\n[environments]\nenabled = false\n')
+        self.assertEqual((t["i18n"]["default_language"], t["environments"]), ("de", {"enabled": False}))
+
+
 class Backup(unittest.TestCase):
     def backup(self, *databases):
         """`skipper-fleet backup` with these dumps from the VM; the names in the kept file."""
@@ -89,10 +109,39 @@ class Backup(unittest.TestCase):
             def run(*cmd, **_):
                 dumps.extend(c for c in cmd if c.startswith("skipper_") and "." not in c)
 
-            with mock.patch.multiple(node, run=run, settings=lambda role=role: {"role": role}):
+            there = ["skipper_audit", "skipper_audit_sim", "skipper_config", "skipper_config_new", "skipper_config_old",
+                     "skipper_config_sim", "skipper_config_sim_old", "skipper_history_sim", "skipper_monitor"]  # fmt: skip
+            with mock.patch.multiple(node, run=run, psql=lambda _: "\n".join(there), settings=lambda role=role: {"role": role}):
                 node.backup()
-            self.assertEqual(sorted(dumps), ["skipper_audit", "skipper_config"])
+            self.assertEqual(sorted(dumps), ["skipper_audit", "skipper_audit_sim", "skipper_config", "skipper_config_sim"])
             self.backup(*dumps)
+
+    def restore(self, environment, *databases, audit=False):
+        """What `skipper-fleet restore` asks of which VM."""
+        asked = []
+        f = {"vms": {n: {"role": r, "address": n} for n, r in {**VMS, "scherm-1": "scherm"}.items()}}
+        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(
+            fleet, BACKUPS=Path(d), load=lambda: f, remote=lambda a, c, **_: asked.append((a, c)), check_list=lambda _: None
+        ), mock.patch("builtins.input", return_value="ja"), contextlib.redirect_stdout(io.StringIO()):
+            with tarfile.open(Path(d) / "x.tar", "w") as t:
+                for db in databases:
+                    t.addfile(tarfile.TarInfo(f"{db}.dump"))
+            fleet.cmd_restore(mock.Mock(file="x.tar", audit=audit, environment=environment))
+        return asked
+
+    def test_restore(self):
+        asked = self.restore(None, "skipper_config", "skipper_audit")
+        self.assertIn(("conf-1", "skipper-node restore skipper_config"), asked)
+        self.assertIn(("plc-1a", "systemctl stop skipper-runtime"), asked)
+
+    def test_an_extra_environment_leaves_the_plc_servers_alone(self):
+        dumps = [f"skipper_{x}" for x in ("config", "audit", "config_sim", "audit_sim")]
+        asked = self.restore("sim", *dumps, audit=True)
+        self.assertIn(("conf-1", "skipper-node restore skipper_config_sim skipper_audit_sim"), asked)
+        self.assertEqual({a for a, _ in asked}, {"conf-1", "scherm-1"})
+        for wrong in ("other", "sim; reboot"):
+            with self.assertRaises(fleet.Failed):
+                self.restore(wrong, *dumps)
 
     def test_a_vm_with_an_older_package(self):
         self.assertIn("skipper_monitor.dump", self.backup("skipper_config", "skipper_audit", "skipper_monitor"))

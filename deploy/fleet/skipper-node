@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import urllib.request
 from pathlib import Path
 
@@ -255,11 +256,25 @@ def monitor_host(s):
     return s["hosts"].get("monitor") or s["hosts"].get("config")
 
 
+def screen_extras(s):
+    """Dutch unless somebody chooses another language, and the names of the database servers for
+    the page Environments. Only here: on a PLC server a change means a switch-over."""
+    try:
+        own = tomllib.loads(s.get("extra", ""))
+    except tomllib.TOMLDecodeError:
+        return ""  # the runtime says what is wrong with it
+    text = "" if "i18n" in own else '\n\n[i18n]\ndefault_language = "nl"'
+    if s.get("databases") and "environments" not in own:
+        names = "".join(f"\n{json.dumps(a)} = {json.dumps(n)}" for a, n in s["databases"].items())
+        text += f"\n\n[environments.servers]{names}"
+    return text
+
+
 def runtime_toml(s):
     q = json.dumps  # a JSON string is a valid TOML basic string
     db = lambda n: q(f"host={s['hosts'][n] if n != 'monitor' else monitor_host(s)} user=skipper password=${{SKIPPER_DB_PASSWORD}} dbname=skipper_{n}{tls().conn_words(s)}")  # noqa: E731
     if s["role"] == "scherm":
-        does = f"node = {q(s['name'])}\nscreen = true"
+        does = f"node = {q(s['name'])}\nscreen = true{screen_extras(s)}"
     else:
         only = "scripts = true\n" if s["role"] == "script" else ""
         does = f"node = {q(s['pair'])}\n{only}\n[redundancy]\ngroup = {q(s['pair'])}\nnode_id = {q(s['name'])}\nttl_ms = 3000"
@@ -571,11 +586,20 @@ def release():
     check(s)
 
 
+# What a backup holds: the configuration and the audit trail, also of extra environments
+# (`skipper_config_<environment>`). `_old` and `_new` are left by a restore. The other databases
+# are far too large; see the guide.
+KEPT = re.compile(r"skipper_(config|audit)(_(?!(.*_)?(old|new)$)[a-z][a-z0-9_]*)?")
+
+
 def backup():
+    own = DATABASES[settings()["role"]]
+    there = psql("SELECT datname FROM pg_database WHERE datname LIKE 'skipper%' ORDER BY datname").split()
     with tempfile.TemporaryDirectory() as d:
         os.chmod(d, 0o755)
-        for db in DATABASES[settings()["role"]]:
-            if db in ("skipper_config", "skipper_audit"):  # the others are far too large; see the guide
+        # The own ones always: when one is missing, this must fail.
+        for db in [*own, *[x for x in there if x not in own]]:
+            if KEPT.fullmatch(db):
                 with open(f"{d}/{db}.dump", "wb") as f:
                     run("sudo", "-u", "postgres", "pg_dump", "-Fc", db, stdout=f, cwd="/")
         run("tar", "-C", d, "-c", *sorted(os.listdir(d)))
@@ -583,7 +607,7 @@ def backup():
 
 def restore(*dbs):
     """Fills new databases first, and swaps them in only when that worked."""
-    if not dbs or not set(dbs) <= {"skipper_config", "skipper_audit"} & set(DATABASES[settings()["role"]]):
+    if not dbs or "skipper_config" not in DATABASES[settings()["role"]] or not all(map(KEPT.fullmatch, dbs)):
         raise Failed("nothing to restore on this VM")
     with tempfile.TemporaryDirectory() as d:
         run("tar", "-C", d, "-x", "--no-same-owner", *[f"{db}.dump" for db in dbs], stdin=sys.stdin.buffer)
@@ -594,8 +618,11 @@ def restore(*dbs):
                 run("sudo", "-u", "postgres", "pg_restore", "--exit-on-error", "-d", f"{db}_new", stdin=f, cwd="/")
     for db in dbs:
         psql(f"DROP DATABASE IF EXISTS {db}_old WITH (FORCE)")
+        # On a new VM an extra environment has no databases yet.
+        there = psql(f"SELECT 1 FROM pg_database WHERE datname = '{db}'")
+        rename = f"ALTER DATABASE {db} RENAME TO {db}_old;" if there else ""
         psql(f"""SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{db}';
-            ALTER DATABASE {db} RENAME TO {db}_old;
+            {rename}
             ALTER DATABASE {db}_new RENAME TO {db};""")
 
 

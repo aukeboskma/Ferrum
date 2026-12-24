@@ -247,6 +247,8 @@ lege historian, tenzij je de VM uit een Proxmox-back-up terugzet.
 
 ### Extra instellingen
 
+De schermserver is standaard Nederlands. Elke gebruiker kan een andere taal kiezen.
+
 Eigen instellingen voor de PLC-servers, zoals MQTT, zet je op de beheer-VM in
 `/etc/skipper-fleet/runtime-extra.toml`. Daarna `sudo skipper-fleet apply`. Verander niets in
 `/etc/skipper` op de VM's zelf: dat wordt overschreven.
@@ -255,7 +257,7 @@ Eigen instellingen voor de PLC-servers, zoals MQTT, zet je op de beheer-VM in
 
 | Wat | Hoe |
 |---|---|
-| Configuratie en audit trail | Elke nacht om 02:30 vanzelf, de laatste 30 blijven bewaard op de beheer-VM |
+| Configuratie en audit trail, ook van [extra omgevingen](omgevingen.md) | Elke nacht om 02:30 vanzelf, de laatste 30 blijven bewaard op de beheer-VM |
 | `beheer-1` (sleutels, wachtwoorden en de back-ups) | Proxmox: **Datacenter > Backup**, op een andere schijf of server |
 | `hist-1` (meetwaarden) | Proxmox: **Datacenter > Backup**, op een andere schijf of server |
 
@@ -275,6 +277,13 @@ sudo skipper-fleet restore 2026-12-23_023000.tar
 Dit zet alleen de configuratie terug. De audit trail blijft zoals hij is, zodat er geen regels
 verdwijnen. Is `conf-1` een nieuwe, lege VM, zet er dan `--audit` achter. Wat er stond, blijft op
 `conf-1` bewaard als `skipper_config_old`.
+
+Een extra omgeving zet je apart terug, met de naam achter `skipper_config_`. De PLC-servers lezen dan
+gewoon door; alleen de schermservers zijn even weg:
+
+```bash
+sudo skipper-fleet restore 2026-12-23_023000.tar --environment simulatie
+```
 
 ## Zonder Proxmox-script
 

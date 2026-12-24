@@ -3,9 +3,11 @@
 use super::{EnvKind, Meta};
 use crate::config::expand_env;
 use anyhow::{bail, Context, Result};
+use serde::Serialize;
 use serde_json::Value;
 use skipper_config::{Changes, ConfigStore};
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 use tokio_postgres::Client;
 
 /// Tables that belong to one environment and are never copied: logins, what is or was
@@ -81,17 +83,104 @@ async fn connect(conn: &str) -> Result<Client> {
     Ok(skipper_historian::connect(&c).await?)
 }
 
-/// The command that lets the role of `conn` make databases, when it cannot yet.
-pub async fn missing_right(conn: &str) -> Result<Option<String>> {
+/// A database server on which the role cannot make databases yet, or that gives no answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Missing {
+    /// Name of the server, or else its address; `None`: this server itself.
+    pub server: Option<String>,
+    pub databases: Vec<String>,
+    /// The command to give there; `None` when it does not answer.
+    pub sql: Option<String>,
+}
+
+/// Every server behind `conns` where environments cannot be made yet. They can be different
+/// ones: the history often has its own.
+pub async fn missing_rights(conns: &[&str], names: &BTreeMap<String, String>) -> Vec<Missing> {
+    let mut out: Vec<Missing> = Vec::new();
+    for conn in conns {
+        let ask = tokio::time::timeout(Duration::from_secs(5), server_right(conn));
+        let (address, port, sql) = match ask.await {
+            Ok(Ok(r)) if r.allowed => continue,
+            Ok(Ok(r)) => (r.address, r.port, Some(r.sql)),
+            failed => {
+                let error = match failed {
+                    Ok(Err(e)) => format!("{e:#}"),
+                    _ => "no answer".into(),
+                };
+                tracing::warn!(database = ?name(conn), %error, "environments: cannot check the rights");
+                (host(conn), String::new(), None)
+            }
+        };
+        let server = address.map(|a| match names.get(&a) {
+            Some(n) if *n != a => format!("{n} ({a}{port})"),
+            _ => a + &port,
+        });
+        let database = name(conn).unwrap_or_default();
+        match (out.iter_mut()).find(|m| m.server == server && m.sql == sql) {
+            Some(m) => m.databases.push(database),
+            None => out.push(Missing {
+                server,
+                databases: vec![database],
+                sql,
+            }),
+        }
+    }
+    out
+}
+
+struct ServerRight {
+    /// `None`: this server.
+    address: Option<String>,
+    /// `:5433`; empty for the usual one.
+    port: String,
+    /// The role can make databases.
+    allowed: bool,
+    /// The command that lets it.
+    sql: String,
+}
+
+async fn server_right(conn: &str) -> Result<ServerRight> {
     let row = connect(conn)
         .await?
         .query_one(
-            "SELECT rolcreatedb OR rolsuper, format('ALTER ROLE %I CREATEDB', rolname)
+            "SELECT host(inet_server_addr()), rolcreatedb OR rolsuper,
+                    format('ALTER ROLE %I CREATEDB', rolname), inet_server_port()
                FROM pg_roles WHERE rolname = current_user",
             &[],
         )
         .await?;
-    Ok((!row.get::<_, bool>(0)).then(|| row.get(1)))
+    let address: Option<String> = row.get(0);
+    let port: Option<i32> = row.get(3);
+    Ok(ServerRight {
+        address: address.filter(|a| !local(a)),
+        port: port
+            .filter(|p| *p != 5432)
+            .map_or_else(String::new, |p| format!(":{p}")),
+        allowed: row.get(1),
+        sql: row.get(2),
+    })
+}
+
+fn local(address: &str) -> bool {
+    address == "localhost"
+        || address.starts_with('/')
+        || address
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|a| a.is_loopback())
+}
+
+/// The host as it stands in the connection string.
+fn host(conn: &str) -> Option<String> {
+    let h = match conn.split_once("://") {
+        Some((_, rest)) => {
+            let server = rest.split(['/', '?']).next()?;
+            server.rsplit('@').next()?.split(':').next()?
+        }
+        None => conn
+            .split_whitespace()
+            .find_map(|w| w.strip_prefix("host="))?,
+    };
+    (!h.is_empty() && !local(h)).then(|| h.to_string())
 }
 
 /// Whether any database of environment `id` exists.
@@ -109,8 +198,9 @@ pub async fn exist(conns: &[&str], id: &str) -> Result<bool> {
     Ok(false)
 }
 
-/// Make the databases of environment `id`; `made` gets what was made, also on an error.
-pub async fn create(conns: &[&str], id: &str, made: &mut Vec<String>) -> Result<()> {
+/// Make the databases of environment `id`; `made` gets what was made (where, and
+/// the name), also on an error.
+pub async fn create(conns: &[&str], id: &str, made: &mut Vec<(String, String)>) -> Result<()> {
     for conn in conns {
         let db = name(&for_env(conn, id)?).context("no database name")?;
         // Plain letters, digits, - and _ (checked in `for_env`), so quoting is enough.
@@ -119,15 +209,15 @@ pub async fn create(conns: &[&str], id: &str, made: &mut Vec<String>) -> Result<
             .batch_execute(&format!("CREATE DATABASE \"{db}\" TEMPLATE template0"))
             .await
             .with_context(|| format!("make database {db}"))?;
-        made.push(db);
+        made.push((conn.to_string(), db));
     }
     Ok(())
 }
 
 /// Drop databases that [`create`] just made for an environment that failed.
-pub async fn drop_new(conn: &str, made: &[String]) {
-    let Ok(c) = connect(conn).await else { return };
-    for db in made {
+pub async fn drop_new(made: &[(String, String)]) {
+    for (conn, db) in made {
+        let Ok(c) = connect(conn).await else { continue };
         if let Err(e) = c
             .batch_execute(&format!("DROP DATABASE IF EXISTS \"{db}\" WITH (FORCE)"))
             .await
@@ -327,6 +417,21 @@ mod tests {
     use skipper_model::{Attribute, Device, DeviceKind, EquipmentLevel, Instance, Template};
 
     #[test]
+    fn hosts() {
+        let h = |c: &str| host(c);
+        assert_eq!(h("host=192.0.2.4 dbname=x").as_deref(), Some("192.0.2.4"));
+        let url = "postgres://u:${PW}@db.example:5432/x?sslmode=require";
+        assert_eq!(h(url).as_deref(), Some("db.example"));
+        for here in [
+            "host=127.0.0.1 dbname=x",
+            "host=/run/postgresql",
+            "dbname=x",
+        ] {
+            assert_eq!(h(here), None, "{here}");
+        }
+    }
+
+    #[test]
     fn database_names() {
         let c = "host=h password=dbname=x dbname=skipper_config user=u";
         assert_eq!(name(c).as_deref(), Some("skipper_config"));
@@ -426,7 +531,7 @@ mod tests {
             Ok(())
         }
         .await;
-        drop_new(&base, &made).await;
+        drop_new(&made).await;
         result
     }
 }

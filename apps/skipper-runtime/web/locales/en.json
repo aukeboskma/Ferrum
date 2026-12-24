@@ -1132,13 +1132,18 @@
       "kind_fixed": "A simulation stays a simulation, and another environment cannot become one.",
       "name": "Give a name of at most 40 characters.",
       "no_manager": "Environments are managed from the first environment.",
+      "only_simulation": "On a screen server only a simulation can be made.",
       "unknown": "This environment does not exist (any more)."
     },
-    "grant": "Skipper may not make databases yet. Give this command once on the server, then reload this page:",
-    "grant_done": "Reload",
+    "grant": {
+      "one": "To make an extra environment, Skipper must be allowed to make databases. Give this command once, on the server named here. Your present environment does not need it.",
+      "other": "To make an extra environment, Skipper must be allowed to make databases. Give each command once, on the server named with it. Your present environment does not need it."
+    },
+    "grant_done": "Check again",
     "help": "Environments share nothing: no templates, objects, displays, IO, history or users. You log in per environment.",
     "here": "you are here",
     "intro_child": "Environments are managed from the first environment.",
+    "intro_pair": "This server is one of a pair and cannot manage environments. Do that on the screen server.",
     "kind": {
       "none": "Kind not set",
       "production": "Production",
@@ -1155,10 +1160,12 @@
     "name": "Name",
     "name_ph": "For example Simulation, Test PLC or Department 2",
     "new": "New environment",
+    "no_answer": "This server does not answer.",
     "note": {
       "devices_off": "The PLCs in the copy are switched off, so two environments do not talk to the same PLC. Switch them on under Engineering > PLCs.",
       "not_deployed": "The copied objects could not be deployed. Look under Engineering > Deploy."
     },
+    "only_simulation": "This is a screen server, so only a simulation can be made here. For a test with real PLCs, use a separate Skipper.",
     "open": "Open",
     "open_eng": "Engineering",
     "open_hmi": "Operate",
@@ -1173,6 +1180,7 @@
       "stopped": "stopped"
     },
     "stop": "Stop",
+    "this_server": "This server",
     "title": "Environments"
   },
   "event": {

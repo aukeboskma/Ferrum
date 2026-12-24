@@ -40,12 +40,25 @@ waarden van alle gesimuleerde PLC's bij elke scan veranderen, desgewenst met een
 Zo zie je wat de server, de database en de schermen aankunnen. De belasting stopt vanzelf en zet
 de simulatie daarna terug zoals ze was. Zie [performance.md](performance.md).
 
+## Meerdere VM's
+
+Met [skipper-fleet](beheer-vm.md) beheer je extra omgevingen op de [schermserver](schermserver.md).
+
+- Geef de commando's die het scherm toont op `conf-1` **en** op `hist-1`.
+- Een extra omgeving draait als extra proces op de schermserver zelf. Je kunt er daarom alleen een
+  **simulatie** maken. Een schermserver heeft geen reserve en hoort geen PLC's te lezen. Voor een test
+  met echte PLC's gebruik je een aparte Skipper.
+- De configuratie en audit trail van extra omgevingen zitten in de back-up van skipper-fleet. De lijst
+  met omgevingen niet: die staat op de schermserver, in `/var/lib/skipper/environments`.
+- De schermserver moet bereikbaar zijn op poort 8444 en hoger.
+
 ## Techniek
 
 - De runtime die systemd start is de eerste omgeving. Een bestaande installatie wordt dat
   vanzelf, zonder wijziging. Hij start de andere als eigen proces, en herstart ze na een crash.
 - Databases heten `<naam>_<omgeving>`, bijvoorbeeld `skipper_config_simulatie`. De databaserol
-  heeft daarvoor eenmalig `CREATEDB` nodig; het scherm toont het commando als dat ontbreekt.
+  heeft daarvoor eenmalig `CREATEDB` nodig op elke databaseserver. Ontbreekt dat, dan toont
+  **Nieuwe omgeving** per server het commando. Voor de bestaande omgeving is het niet nodig.
 - **Verwijderen** haalt een omgeving uit de lijst. De databases blijven staan.
 - Stopt de eerste omgeving, dan stoppen de andere ook. Zet productie daarom op een eigen server.
 - Met `[redundancy]` staat het beheer van omgevingen uit.

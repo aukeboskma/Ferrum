@@ -1129,13 +1129,18 @@
       "kind_fixed": "Een simulatie blijft een simulatie, en een andere omgeving kan er geen worden.",
       "name": "Geef een naam van hoogstens 40 tekens.",
       "no_manager": "Omgevingen beheer je vanuit de eerste omgeving.",
+      "only_simulation": "Op een schermserver kun je alleen een simulatie maken.",
       "unknown": "Deze omgeving bestaat niet (meer)."
     },
-    "grant": "Skipper mag nog geen databases maken. Geef dit commando één keer op de server en laad deze pagina daarna opnieuw:",
-    "grant_done": "Opnieuw laden",
+    "grant": {
+      "one": "Voor een extra omgeving moet Skipper databases mogen maken. Geef dit commando één keer, op de server die erbij staat. Voor je huidige omgeving is het niet nodig.",
+      "other": "Voor een extra omgeving moet Skipper databases mogen maken. Geef elk commando één keer, op de server die erbij staat. Voor je huidige omgeving is het niet nodig."
+    },
+    "grant_done": "Opnieuw controleren",
     "help": "Omgevingen delen niets: geen templates, objecten, procesbeelden, IO, historie of gebruikers. Je logt per omgeving in.",
     "here": "hier ben je nu",
     "intro_child": "Omgevingen beheer je vanuit de eerste omgeving.",
+    "intro_pair": "Deze server hoort bij een paar en kan geen omgevingen beheren. Doe dat op de schermserver.",
     "kind": {
       "none": "Soort niet ingesteld",
       "production": "Productie",
@@ -1152,10 +1157,12 @@
     "name": "Naam",
     "name_ph": "Bijvoorbeeld Simulatie, Test-PLC of Afdeling 2",
     "new": "Nieuwe omgeving",
+    "no_answer": "Deze server geeft geen antwoord.",
     "note": {
       "devices_off": "De PLC's in de kopie staan uit, zodat niet twee omgevingen met dezelfde PLC praten. Zet ze aan onder Engineering > PLC's.",
       "not_deployed": "De gekopieerde objecten konden niet gedeployd worden. Kijk onder Engineering > Deploy."
     },
+    "only_simulation": "Dit is een schermserver. Daarom kun je hier alleen een simulatie maken. Gebruik voor een test met echte PLC's een aparte Skipper.",
     "open": "Openen",
     "open_eng": "Engineering",
     "open_hmi": "Bedienen",
@@ -1170,6 +1177,7 @@
       "stopped": "gestopt"
     },
     "stop": "Stoppen",
+    "this_server": "Deze server",
     "title": "Omgevingen"
   },
   "event": {

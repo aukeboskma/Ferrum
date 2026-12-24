@@ -53,6 +53,7 @@ conn = "host=127.0.0.1 user=skipper password=${SKIPPER_DB_PASSWORD} dbname=skipp
 # [environments]
 # enabled = true
 # dir = "/var/lib/skipper/environments"
+# servers = { "192.0.2.10" = "conf-1" }   # namen van de databaseservers, voor op het scherm
 # first_port = 8444     # standaard de poort na [api] bind
 
 # Python-scripts uit de templates (alleen op de actieve node).
