@@ -56,10 +56,10 @@
   .fa-color .fa-row.unacked .fa-prio { box-shadow:inset 0 0 0 1px var(--pi); }
   .fa-color .fa-row .fa-btn { color:var(--text, #1d2329); }
   .fa-color .fa-row:hover { filter:brightness(1.06); }
-  .fa-btn { background:var(--fa-panel, #fff); color:inherit; border:1px solid var(--fa-line, #dde1e6); border-radius:5px; padding:1px 8px; font:inherit; font-size:12px; font-weight:400; cursor:pointer; white-space:nowrap; }
+  .fa-btn { background:var(--fa-panel, var(--panel, #fff)); color:inherit; border:1px solid var(--fa-line, var(--line, #dde1e6)); border-radius:5px; padding:1px 8px; font:inherit; font-size:12px; font-weight:400; cursor:pointer; white-space:nowrap; }
   .fa-btn:hover:not(:disabled) { border-color:currentColor; }
   .fa-btn:disabled { opacity:.45; cursor:default; }
-  .fa-btn.pri { background:var(--accent, #2457c5); border-color:var(--accent, #2457c5); color:#fff; }
+  .fa-btn.pri { background:var(--accent-fill, var(--accent, #2457c5)); border-color:var(--accent-fill, var(--accent, #2457c5)); color:#fff; }
   .fa-empty { padding:14px 10px; color:var(--fa-muted); }
   .fa-dlg { border:1px solid var(--line, #dde1e6); border-radius:8px; background:var(--panel, #fff); color:var(--text, #1d2329); width:440px; max-width:94vw; font:14px/1.4 system-ui, sans-serif; }
   .fa-dlg ul { margin:6px 0 10px; padding-left:18px; color:var(--muted, #66707a); font-size:13px; }

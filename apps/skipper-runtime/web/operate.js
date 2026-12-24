@@ -83,7 +83,7 @@
       .op-dlg .op-err { color:var(--bad); font-size:13px; min-height:1.3em; margin-top:8px; }
       .op-dlg .op-row { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
       .op-dlg button { font:inherit; border:1px solid var(--line); border-radius:6px; padding:6px 14px; background:none; color:var(--text); cursor:pointer; }
-      .op-dlg button.pri { background:var(--accent); border-color:var(--accent); color:#fff; }`;
+      .op-dlg button.pri { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }`;
     document.head.append(style);
     const d = document.createElement('dialog');
     d.className = 'op-dlg';
