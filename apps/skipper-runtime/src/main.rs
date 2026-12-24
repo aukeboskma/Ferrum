@@ -24,6 +24,7 @@ mod batch;
 mod batchreport;
 mod brand;
 mod calc;
+mod checkout;
 mod client_program;
 mod closed;
 mod collecting;

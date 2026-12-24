@@ -10,7 +10,7 @@
 //
 // The tab tells the development environment what happens in it with messages
 // { skipper: 'dirty' | 'saved' | 'changed' | 'open' | 'new-visual' | 'variant', ... } and listens to
-// { skipper: 'save' | 'reload' }.
+// { skipper: 'save' | 'reload' | 'discard' }.
 'use strict';
 (() => {
   const q = new URLSearchParams(location.search);
@@ -70,11 +70,13 @@
       bar.append(find); body.before(bar); show(part); narrow();
     }
 
+    // True when nothing is left to save.
     async function save() {
       const kind = S.tab, fresh = S.isNew, err = $('#ed-err');
       if (!S.draft) return;
+      if (SkipperCheckout.locked()) { toast(T('checkout.first')); return; }
       readForm(kind);
-      if (!fresh && canon(S.draft) === base) { toast(T('ide.no_changes')); dirtyIs(false); return; }
+      if (!fresh && canon(S.draft) === base) { toast(T('ide.no_changes')); dirtyIs(false); return true; }
       err.textContent = '';
       apply(kind);
       if (err.isConnected && err.textContent) return;   // the form is not complete
@@ -85,9 +87,11 @@
         $('#apply').disabled = true;
         const r = await post('/api/eng/save', { changes: changes(), comment });
         clear(); comment = '';
+        if (fresh) await SkipperCheckout.out(kind, name).catch(() => {});   // to go on with it
         await reload();
         tell('saved', { kind, name });
         toast(T('eng.saved_toast', { count: r.saved.length }));
+        return true;
       } catch (e) {
         clear(); S.draft = mine; S.isNew = fresh; if (fresh) S.sel = null;
         renderEditor(); $('#ed-err').textContent = e.message; dirtyIs(true);
@@ -95,9 +99,14 @@
     }
 
     const load0 = load, render0 = renderEditor;
-    async function reload() { await load0(); pristine(); pictures(); }
+    async function reload() { await load0(); pristine(); SkipperCheckout.show(); pictures(); }
+    if (one) Object.assign(SkipperCheckout.hooks, {
+      save, dirty: () => isDirty, done: async () => { await reload(); tell('changed'); },
+      // Now, not after the short wait of `check`.
+      unsaved: () => { if (!S.isNew) { readForm(S.tab); dirtyIs(canon(S.draft) !== base); } return isDirty; },
+    });
     // Own and inherited visuals; the box outlives a redraw of the form.
-    const gallery = document.createElement('div');
+    const gallery = document.createElement('div'); gallery.className = 'ide-visuals';
     let shown = '';
     async function pictures(again) {
       if (!one || S.tab === 'devices' || !S.draft) return;
@@ -143,7 +152,7 @@
     for (const e of ['input', 'change', 'click']) document.addEventListener(e, check);
     document.addEventListener('keydown', ev => { if (one && (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); save(); } });
     if (one) window.addEventListener('beforeunload', e => { if (isDirty) { e.preventDefault(); e.returnValue = ''; } });
-    listen({ save: () => one && save(), reload: () => { if (!isDirty && !pendingCount() && !S.isNew) reload().catch(() => {}); } });
+    listen({ save: () => one && save(), reload: () => { if (!isDirty && !pendingCount() && !S.isNew) reload().catch(() => {}); else if (one) SkipperCheckout.refresh().then(SkipperCheckout.show).catch(() => {}); }, discard: () => { if (one) reload().catch(() => {}); } });
   }
 
   // ------------------------------------------------------------------ /hmi/edit

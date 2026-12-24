@@ -47,7 +47,7 @@
 
   // ------------------------------------------------------------------ data
   async function load() {
-    const [m, h, f] = await Promise.all([api('/api/eng/model'), api('/api/hmi/list'), api('/api/ide/folders')]);
+    const [m, h, f] = await Promise.all([api('/api/eng/model'), api('/api/hmi/list'), api('/api/ide/folders'), checkout.load()]);
     D.node = m.node; D.model = m.model; D.deployed = m.deployed; D.docs = h.docs.filter(d => VISUALS.includes(d.kind)); D.folders = f;
     for (const k of ENG) by[k] = new Map(D.model[k].map(o => [o.name, o]));
     index(); draw(); describe();
@@ -183,6 +183,7 @@
       row.append(tw);
       if (n.state !== undefined) row.append(el('span', { className: 'dot ' + n.state }));
       row.append(icon(n.icon), el('span', { textContent: n.label }));
+      const co = checkout.mark(n.ref); if (co) row.append(co);
       if (n.sub) row.append(el('span', { className: 'sub', textContent: n.sub }));
       const i = p.rows.length; p.rows.push({ n, row, open, toggle });
       row.onclick = ev => { activePane = p.name; choose(p, i, ev); };
@@ -411,7 +412,7 @@
       const list = refs.slice(0, 15).map(r => r.name).join(', ') + (refs.length > 15 ? ' …' : '');
       const gone = await ask({
         title: T('ide.remove_title', { count: refs.length }), text: `${list}\n\n${T('ide.remove_text')}`, ok: T('ide.remove'), danger: true,
-        check: async () => { await api('/api/eng/save', { changes: Object.fromEntries(ENG.map(k => ['delete_' + k, refs.filter(r => r.kind === k).map(r => r.name)])) }); },
+        check: async () => { await api('/api/eng/save', { changes: Object.fromEntries(ENG.map(k => ['delete_' + k, refs.filter(r => r.kind === k).map(r => r.name)])), take: true }); },
       });
       if (!gone) return;
       for (const r of refs) { const t = tabs.find(x => same(x, r)); if (t) close(t, true); }
@@ -437,6 +438,13 @@
     async refresh() { await load(); send(null, 'reload'); },
     new(ev) { const b = ev.currentTarget.getBoundingClientRect(); menu(b.left, b.bottom + 2, newItems()); },
   };
+  const checkout = IdeCheckout({
+    api, ask, el, isDirty: r => tabs.some(t => t.dirty && same(t, r)),
+    async changed(undone) {
+      await load();
+      for (const t of tabs) send(t, undone.some(r => same(t, r)) ? 'discard' : 'reload');
+    },
+  });
   const live = IdeDeploy({ api, ask, el, toast, model: () => D.model, deployed: () => D.deployed, kids: () => kids });
   async function putLive(op) {
     const refs = live.can(picked)[op], unsaved = op === 'deploy' && refs.find(r => tabs.some(t => t.dirty && same(t, r)));
@@ -514,10 +522,10 @@
     const open = { label: T('ide.open'), run: ACT.open }, dup = { label: T('ide.duplicate') + '…', run: ACT.duplicate }, rm = { label: T('ide.remove') + '…', run: ACT.remove }, exp = { label: T('ide.export'), run: ACT.export };
     if (!picked.length) return tree ? [...(tree === 'templates' ? [newItems()[1]] : newItems().filter(i => ['display', 'faceplate', 'symbol'].includes(i.icon))), { icon: 'folder', label: T('ide.new_folder'), run: () => newFolder(tree) }] : newItems().slice(0, 1);
     if (picked.some(x => x.kind === 'gone')) return liveItems();
-    if (!r) return [...liveItems(), open, exp, ...(picked.every(x => ENG.includes(x.kind)) || picked.every(x => VISUALS.includes(x.kind)) ? ['-', rm] : [])];
+    if (!r) return [...liveItems(), open, ...checkout.items(picked), exp, ...(picked.every(x => ENG.includes(x.kind)) || picked.every(x => VISUALS.includes(x.kind)) ? ['-', rm] : [])];
     if (r.kind === 'node') return [{ icon: 'deploy', label: T('ide.deploy_all'), run: ACT.deploy_all }, { icon: 'devices', label: T('ide.new_device'), run: newDevice }];
     if (r.kind === 'folder') return [...(r.tree === 'templates' ? [newItems()[1]] : newItems().filter(i => ['display', 'faceplate', 'symbol'].includes(i.icon))), { icon: 'folder', label: T('ide.new_folder'), run: () => newFolder(r.tree) }, '-', { label: T('ide.rename') + '…', run: ACT.rename }, exp, rm];
-    out.push(open, ...liveItems(), '-');
+    out.push(open, ...checkout.items(picked), ...liveItems(), '-');
     if (r.kind === 'templates') out.push({ icon: 'instances', label: T('ide.new_object'), run: () => newObject(r.name) }, { icon: 'templates', label: T('ide.derive', { name: r.name }), run: () => newTemplate(r.name) }, { icon: 'faceplate', label: T('hmie.new_faceplate'), run: () => newVisual('faceplate', r.name) }, { icon: 'display', label: T('hmie.new_display'), run: () => newVisual('display', r.name) }, '-');
     if (r.kind === 'instances') out.push({ icon: 'instances', label: T('ide.new_under'), run: () => newObject('', r.name) }, { icon: 'templates', label: T('ide.open_template'), run: () => { const ref = { kind: 'templates', name: by.instances.get(r.name).template }; reveal(ref); openRef(ref); } }, '-');
     if (r.kind === 'display') out.push({ icon: 'display', label: T('ide.show'), run: () => window.open(`/hmi?d=${encodeURIComponent(r.name)}&version=latest`, '_blank') }, '-');
@@ -565,7 +573,7 @@
         const changes = Object.fromEntries(ENG.map(k => [k, chosen.filter(r => r.k === k).map(r => r.o)]));
         const visuals = chosen.filter(r => r.k === 'visuals');
         for (const r of visuals) if (!/^[\p{L}\p{N} _\-.+()&/]{1,80}$/u.test(r.name.value.trim())) return `${r.name.value}: ${T('hmie.name_rule')}`;
-        if (ENG.some(k => changes[k].length)) await api('/api/eng/save', { changes, comment: T('ide.imp.comment') });
+        if (ENG.some(k => changes[k].length)) await api('/api/eng/save', { changes, comment: T('ide.imp.comment'), take: true });
         for (const r of visuals) {
           const name = r.name.value.trim();
           try { await api('/api/hmi/save', { kind: r.kind, name, doc: r.o.doc, comment: T('ide.imp.comment') }); }
@@ -616,6 +624,7 @@
     const i = tabs.indexOf(t); if (i < 0) return;
     tabs.splice(i, 1); t.frame?.remove();
     if (current === t) show(tabs[Math.min(i, tabs.length - 1)] || null); else drawTabs();
+    if (!sure && !t.fresh) fails(checkout.closed(t).then(done => { if (done) { draw(); toast(T('checkout.closed', { name: t.title })); } }));
   }
   const send = (t, what) => { for (const x of t ? [t] : tabs) x.frame?.contentWindow.postMessage({ skipper: what }, location.origin); };
   addEventListener('message', async ev => {

@@ -30,6 +30,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
 use skipper_audit::{AuditEvent, Category};
+use skipper_config::checkout::Need;
 use skipper_config::{Changes, ConfigError, ConfigStore, Kind, Saved};
 use skipper_model::resolve::{resolve_instance, Resolver};
 use std::collections::BTreeMap;
@@ -86,6 +87,16 @@ pub fn fail(e: ConfigError) -> Response {
             Json(json!({ "errors": [e.to_string()] })),
         )
             .into_response(),
+        ConfigError::CheckedOut(ref l) => {
+            let names: Vec<_> = l.iter().map(|(n, by)| format!("{n} ({by})")).collect();
+            let body = json!({ "code": "checked_out", "names": names, "errors": [e.to_string()] });
+            (StatusCode::CONFLICT, Json(body)).into_response()
+        }
+        ConfigError::NotCheckedOut(ref names) => {
+            let body =
+                json!({ "code": "not_checked_out", "names": names, "errors": [e.to_string()] });
+            (StatusCode::CONFLICT, Json(body)).into_response()
+        }
         other => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "errors": [other.to_string()] })),
@@ -141,6 +152,10 @@ struct SaveReq {
     changes: Changes,
     #[serde(default)]
     comment: Option<String>,
+    /// For imports and deleting: enough that nobody else has checked the objects out.
+    /// Otherwise the user must have done that.
+    #[serde(default)]
+    take: bool,
 }
 
 async fn preview(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>) -> Response {
@@ -176,10 +191,11 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(mut req): Json<Save
     if let Err(r) = crate::mqtt_receive::protect_all(&mut req.changes, &st.secrets) {
         return r;
     }
-    match store
-        .save_with_io(&req.changes, &user, comment, false)
-        .await
-    {
+    let need = match req.take {
+        true => Need::Free,
+        false => Need::CheckedOut,
+    };
+    match store.save_with(&req.changes, &user, comment, need).await {
         Ok((saved, io)) => {
             crate::io::audit_saved(&st, &io, &user, comment).await;
             audit_saved(&st, &saved, &user, comment).await;

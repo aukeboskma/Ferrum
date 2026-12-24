@@ -13,6 +13,7 @@
 //! object from what changed (see `skipper_model::versioning`). A template
 //! change bumps every instance whose tags change because of it.
 
+pub mod checkout;
 pub mod io;
 pub mod nodes;
 pub mod partial;
@@ -21,6 +22,7 @@ mod recreate;
 
 pub mod priorities;
 
+use checkout::Need;
 use chrono::{DateTime, Utc};
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -49,6 +51,12 @@ pub enum ConfigError {
     Invalid(Vec<ModelError>),
     #[error("{kind} `{name}` does not exist")]
     NotFound { kind: &'static str, name: String },
+    /// Object and who has it.
+    #[error("checked out by somebody else: {}", .0.iter().take(20)
+        .map(|(name, by)| format!("{name} ({by})")).collect::<Vec<_>>().join(", "))]
+    CheckedOut(Vec<(String, String)>),
+    #[error("not checked out: {}", .0.iter().take(20).cloned().collect::<Vec<_>>().join(", "))]
+    NotCheckedOut(Vec<String>),
 }
 
 /// Kinds of versioned objects.
@@ -267,13 +275,17 @@ impl ConfigStore {
 
     /// Validate and save a batch of changes. Versions are computed here; versions
     /// in the input are ignored. Returns every object that got a new version.
+    /// Refused when somebody else has checked out one of the objects, see [`checkout`].
     pub async fn save(
         &self,
         changes: &Changes,
         user: &str,
         comment: Option<&str>,
     ) -> Result<Vec<Saved>, ConfigError> {
-        Ok(self.save_inner(changes, user, comment, false).await?.0)
+        Ok(self
+            .save_inner(changes, user, comment, false, Need::Free)
+            .await?
+            .0)
     }
 
     /// Like [`ConfigStore::save`] (or [`ConfigStore::preview`] with `dry_run`), and also
@@ -285,12 +297,27 @@ impl ConfigStore {
         comment: Option<&str>,
         dry_run: bool,
     ) -> Result<(Vec<Saved>, Vec<io::IoSaved>), ConfigError> {
-        self.save_inner(changes, user, comment, dry_run).await
+        self.save_inner(changes, user, comment, dry_run, Need::Free)
+            .await
+    }
+
+    /// Like [`ConfigStore::save_with_io`], and says what `user` must have checked out.
+    pub async fn save_with(
+        &self,
+        changes: &Changes,
+        user: &str,
+        comment: Option<&str>,
+        need: Need,
+    ) -> Result<(Vec<Saved>, Vec<io::IoSaved>), ConfigError> {
+        self.save_inner(changes, user, comment, false, need).await
     }
 
     /// Validate `changes` and return what [`ConfigStore::save`] would save, without writing.
     pub async fn preview(&self, changes: &Changes) -> Result<Vec<Saved>, ConfigError> {
-        Ok(self.save_inner(changes, "", None, true).await?.0)
+        Ok(self
+            .save_inner(changes, "", None, true, Need::Free)
+            .await?
+            .0)
     }
 
     async fn save_inner(
@@ -299,6 +326,7 @@ impl ConfigStore {
         user: &str,
         comment: Option<&str>,
         dry_run: bool,
+        need: Need,
     ) -> Result<(Vec<Saved>, Vec<io::IoSaved>), ConfigError> {
         let old = self.configured().await?;
         let mut new = old.clone();
@@ -505,6 +533,7 @@ impl ConfigStore {
         let tx = c.transaction().await?;
         tx.execute("SELECT pg_advisory_xact_lock(7_202_614)", &[])
             .await?;
+        checkout::guard(&tx, &saved, &old, &new, user, need).await?;
         // Prepared once: a bulk import writes thousands of rows.
         let st_version = tx
             .prepare(
@@ -897,5 +926,6 @@ async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
     priorities::migrate(&tx).await?;
     io::migrate(&tx).await?;
     nodes::migrate(&tx).await?;
+    checkout::migrate(&tx).await?;
     tx.commit().await
 }
