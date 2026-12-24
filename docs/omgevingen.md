@@ -11,7 +11,7 @@ heeft een eigen poort (8444, 8445, ...) en je logt er apart in.
 
 Met **Nieuwe omgeving** kies je een naam, een soort en de inhoud: leeg, of een kopie van een
 bestaande omgeving. Een kopie bevat alles wat een engineer gemaakt heeft plus de accounts,
-maar geen historie.
+maar geen historie. Ook berichten, e-mailinstellingen en de Windows-client gaan niet mee.
 
 | Soort | PLC's |
 |---|---|

@@ -3506,6 +3506,7 @@
       "package_edit": "Pakketten: maken en publiceren",
       "package_test": "Pakketten: testen",
       "phase_command": "Fases: start, hold, stop",
+      "procedure_run": "Procedures (database): uitvoeren",
       "recipe_approve": "Recepten: goedkeuren",
       "recipe_download": "Recepten: naar de PLC",
       "recipe_edit": "Recepten: wijzigen",

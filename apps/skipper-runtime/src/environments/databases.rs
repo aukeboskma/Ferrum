@@ -15,6 +15,8 @@ use tokio_postgres::Client;
 const NOT_COPIED: &[&str] = &[
     "app_session",
     "app_user",
+    // Large, and handed out by the original.
+    "client_program",
     // Copied together with the accounts, see `fill`. Who is logged in stays here.
     "directory_setting",
     "directory_user",
@@ -26,9 +28,14 @@ const NOT_COPIED: &[&str] = &[
     // A copy must not mail anybody by itself.
     "mail_rule",
     "mail_server",
+    // The certificate that the PLCs know as the original.
+    "opcua_identity",
     // Copied together with the accounts, see `fill`.
     "operate_function",
     "operate_right",
+    // Messages between the operators of the original.
+    "operator_notice",
+    "operator_notice_read",
     "runtime_device",
     "runtime_lease",
     "runtime_node",
@@ -249,7 +256,9 @@ pub async fn fill(
         crate::hmi::migrate(c).await?;
         crate::hmi_object::migrate(c).await?;
         crate::ide::migrate(c).await?;
+        crate::recipes::migrate(c).await?;
         crate::rights::migrate(c).await?;
+        crate::stations::migrate(c).await?;
         crate::steptext::migrate(c).await?;
         crate::trendlib::migrate_sets(c).await?;
     }
@@ -492,6 +501,15 @@ mod tests {
             };
             store.save(&changes, "eng", None).await?;
             store.deploy("demo", "eng", None, false).await?;
+            // Tables that a page makes when it is first opened.
+            let mut c = connect(&from).await?;
+            crate::stations::migrate(&mut c).await?;
+            crate::recipes::migrate(&mut c).await?;
+            c.batch_execute(
+                "INSERT INTO workstation (name) VALUES ('PC1');
+                 INSERT INTO client_program VALUES (true, '1', 'x', 1, 'x', 'eng', now())",
+            )
+            .await?;
 
             for (kind, suffix) in [(EnvKind::Simulation, "s"), (EnvKind::Test, "t")] {
                 let id = format!("{run}_{suffix}");
@@ -512,6 +530,10 @@ mod tests {
                 assert_eq!(m.instances.len(), 1);
                 assert_eq!(copy.io_points().await?, store.io_points().await?);
                 assert_eq!(copy.io_points().await?.len(), 1);
+                let count = "SELECT (SELECT count(*) FROM workstation),
+                                    (SELECT count(*) FROM client_program)";
+                let r = connect(&to).await?.query_one(count, &[]).await?;
+                assert_eq!((r.get(0), r.get(1)), (1i64, 0i64));
                 assert!(copy.latest_deployment("demo").await?.is_none());
                 if kind == EnvKind::Simulation {
                     // Runs at once; the PLC keeps its settings, the runtime redirects it.

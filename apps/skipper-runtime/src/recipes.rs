@@ -29,6 +29,8 @@ mod definition;
 mod plc;
 mod store;
 
+pub use store::migrate;
+
 use crate::api::{identify, require, ApiState};
 use crate::auth::Role;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
