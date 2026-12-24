@@ -70,6 +70,8 @@ pub const EVENT_KINDS: &[&str] = &[
     "script_host",
     "plc_lost",
     "plc_back",
+    "plc_dropped",
+    "started",
 ];
 
 /// A system alarm as it should be.
@@ -262,7 +264,7 @@ fn from_event(s: &Settings, e: &EventRow) -> Option<Step> {
             )
             .map(Step::Raise)
         }
-        "plc_back" => {
+        "plc_back" | "plc_dropped" => {
             let plc = e
                 .object
                 .clone()
@@ -324,7 +326,33 @@ pub fn plan(
             });
         }
     }
-    steps.extend(events.iter().filter_map(|e| from_event(s, e)));
+    // What events raised and did not clear yet, also earlier in this list.
+    let mut open: Vec<(String, String)> = current
+        .iter()
+        .filter(|c| FROM_EVENTS.contains(&c.kind.as_str()))
+        .map(|c| (c.node.clone(), c.what.clone()))
+        .collect();
+    for e in events {
+        if e.kind == "started" && e.component == "runtime" {
+            // The runtime before this one cannot say any more that it is over. The new one
+            // reports again what is still wrong.
+            open.retain(|(node, what)| {
+                let mine = *node == e.node;
+                if mine {
+                    steps.push(Step::Clear {
+                        node: node.clone(),
+                        what: what.clone(),
+                    });
+                }
+                !mine
+            });
+        }
+        let step = from_event(s, e);
+        if let Some(Step::Raise(w)) = &step {
+            open.push((w.node.clone(), w.what.clone()));
+        }
+        steps.extend(step);
+    }
     steps
 }
 
@@ -875,6 +903,41 @@ mod tests {
                 what: "buffering".into()
             }]
         );
+    }
+
+    #[test]
+    fn a_restart_ends_what_the_old_runtime_reported() {
+        let mut s = Settings::default();
+        s.alarms.get_mut("plc_lost").expect("kind").on = true;
+        let lost = EventRow {
+            object: Some("PLC1".into()),
+            ..event("plc_lost", Some("refused"), json!({}))
+        };
+        let cur = |node: &str| Current {
+            node: node.into(),
+            what: "buffering".into(),
+            kind: "buffering".into(),
+        };
+        let clear = |what: &str| Step::Clear {
+            node: "plc-1b".into(),
+            what: what.into(),
+        };
+        let events = [
+            lost.clone(),
+            event("started", None, json!({})),
+            event("buffering_start", Some("refused"), json!({})),
+        ];
+        let steps = plan(&s, &[], &events, &[cur("plc-1b"), cur("plc-2a")]);
+        assert!(matches!(&steps[0], Step::Raise(w) if w.what == "plc:PLC1"));
+        assert_eq!(steps[1..3], [clear("buffering"), clear("plc:PLC1")]);
+        assert!(matches!(&steps[3], Step::Raise(w) if w.what == "buffering"));
+        assert_eq!(steps.len(), 4);
+        // Standby, or the PLC moved to another server.
+        let dropped = EventRow {
+            kind: "plc_dropped".into(),
+            ..lost
+        };
+        assert_eq!(plan(&s, &[], &[dropped], &[]), [clear("plc:PLC1")]);
     }
 
     #[test]

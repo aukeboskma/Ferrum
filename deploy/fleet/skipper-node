@@ -499,7 +499,7 @@ def backup():
     with tempfile.TemporaryDirectory() as d:
         os.chmod(d, 0o755)
         for db in DATABASES[settings()["role"]]:
-            if db != "skipper_history":  # far too large for this; see the guide
+            if db in ("skipper_config", "skipper_audit"):  # the others are far too large; see the guide
                 with open(f"{d}/{db}.dump", "wb") as f:
                     run("sudo", "-u", "postgres", "pg_dump", "-Fc", db, stdout=f, cwd="/")
         run("tar", "-C", d, "-c", *sorted(os.listdir(d)))

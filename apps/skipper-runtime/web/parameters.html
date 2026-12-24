@@ -104,8 +104,17 @@ let S = { backups: [], sel: null };
 async function api(path, opts) {
   const r = await fetch(path, opts);
   const text = await r.text();
-  if (!r.ok) throw new Error(text || r.status);
+  if (!r.ok) throw Object.assign(new Error(text || r.status), { status: r.status });
   return text ? JSON.parse(text) : null;
+}
+// A screen server has no parameters of its own: say where they are.
+async function elsewhere() {
+  const nodes = await api('/api/links');
+  const names = nodes.filter(n => !n.scripts).flatMap(n => n.servers.filter(s => s.active).map(s => s.name));
+  document.querySelectorAll('main > section').forEach(s => { s.hidden = true; });
+  fail(null);
+  $('#err').hidden = false;
+  $('#err').textContent = T('params.elsewhere', { servers: names.join(', ') || '–' });
 }
 function fail(e) { $('#err').hidden = !e; $('#err').textContent = e ? T('common.error', { msg: e.message }) : ''; }
 
@@ -127,7 +136,9 @@ async function load() {
     $('#next').textContent = d.next && d.parameters ? T('params.next', { time: I18n.dateTime(d.next) }) : '';
     renderBackups();
     await loadRows();
-  } catch (e) { fail(e); }
+  } catch (e) {
+    if (e.status === 409) await elsewhere().catch(fail); else fail(e);
+  }
 }
 
 function renderBackups() {

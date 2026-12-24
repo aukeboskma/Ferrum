@@ -2486,6 +2486,7 @@
   },
   "params": {
     "title": "Parameters",
+    "elsewhere": "Elke PLC-server bewaart de parameters van zijn eigen PLC's. Open deze pagina op de actieve PLC-server: {servers}.",
     "daily": "Dagelijkse back-up",
     "enabled": "Elke dag om",
     "time": "Tijd",
@@ -3064,6 +3065,7 @@
       "lease_slow": "Verlengen van de lease van {group} duurde {ms} ms (bij {fence_ms} ms zonder verlenging stopt de server met zijn werk)",
       "memory": "Geheugen {pct} % in gebruik",
       "plc_back": "PLC {plc} weer verbonden na {down_s} s",
+      "plc_dropped": "PLC {plc} wordt niet meer door deze server gelezen",
       "plc_lost": "Verbinding met PLC {plc} verbroken",
       "script_compile": "Script {script} compileert niet: {msg}",
       "script_error": "Script {script} gaf een fout: {msg}",

@@ -472,7 +472,14 @@ impl Watch {
                     .collect()
             })
             .unwrap_or_default();
-        self.plcs.retain(|n, _| now.iter().any(|(m, _)| m == n));
+        self.plcs.retain(|n, s| {
+            let here = now.iter().any(|(m, _)| m == n);
+            if !here && s.reported {
+                // Without this the alarm about it would never end.
+                emit(plc_dropped(n));
+            }
+            here
+        });
         for (name, state) in now {
             let s = self.plcs.entry(name.clone()).or_insert_with(|| PlcState {
                 since: Some(Instant::now()),
@@ -540,8 +547,19 @@ impl Watch {
         let h = rx.borrow().clone();
         let started = *self.started.get_or_insert_with(Instant::now);
         if historian_idle(live, &h) {
-            // A standby writes nothing, so it has no connection: that is not buffering.
-            self.hist_down = None;
+            // Nothing to write, so no connection: that is not buffering.
+            if let (Some((t, since, ..)), true) = (self.hist_down.take(), self.hist_reported) {
+                emit(
+                    Event::new(
+                        "historian",
+                        "buffering_end",
+                        Severity::Info,
+                        "nothing is waiting for the historian any more",
+                    )
+                    .cause("cleared")
+                    .params(json!({ "since": since, "duration_s": t.elapsed().as_secs(), "spooled": 0, "waiting_mb": 0 })),
+                );
+            }
             self.hist_reported = false;
         } else if !h.connected {
             let down =
@@ -636,12 +654,26 @@ impl Watch {
     }
 }
 
-/// A standby with nothing to write keeps no historian connection.
+/// The writer connects at the first sample. A standby has none, and neither has an active
+/// server without PLCs.
 fn historian_idle(live: &Live, h: &skipper_historian::HistorianStats) -> bool {
     !h.connected
         && h.buffered == 0
         && h.spool_bytes == 0
-        && live.role.read().is_ok_and(|r| *r == "standby")
+        && (h.last_error.is_none() || live.role.read().is_ok_and(|r| *r == "standby"))
+}
+
+/// A PLC that was lost, and that this server no longer reads: standby, or moved by a deploy.
+fn plc_dropped(name: &str) -> Event {
+    Event::new(
+        format!("plc:{name}"),
+        "plc_dropped",
+        Severity::Info,
+        format!("PLC {name} is no longer read by this server"),
+    )
+    .cause("cleared")
+    .params(json!({ "plc": name }))
+    .object(name)
 }
 
 /// Health of this runtime in one line, and the facts behind it.
