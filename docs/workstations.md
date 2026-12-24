@@ -33,7 +33,7 @@ with access to Windows itself.
 
 ## Setting up the monitors
 
-Open *Workstations* (`/stations`, engineers) from the engineering screen. A PC appears there
+Open *Workstations* (`/stations`, engineers) in the workspace *Administration*. A PC appears there
 after its first login, with its monitors as they stand on the desk. Click a monitor:
 
 | Setting | Meaning |

@@ -9,7 +9,7 @@
   const page = pane ? window.top : window;
   const toLogin = () => {
     if (page.location.pathname === '/login') return;
-    page.location.href = '/login?next=' + encodeURIComponent(page.location.pathname + page.location.search);
+    page.location.href = '/login?next=' + encodeURIComponent(page.location.pathname + page.location.search + page.location.hash);
   };
   if (pane) document.head.append(Object.assign(document.createElement('script'), { src: '/station-pane.js' }));
 

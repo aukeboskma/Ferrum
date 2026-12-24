@@ -93,7 +93,7 @@ result is marked uncertain. Texts cannot be used.
 
 ## Which server calculates
 
-On **Engineering > Servers** (`/nodes`) *Calculated values* is a row between the PLCs. Choose the
+On **Administration > PLCs per server pair** (`/nodes`) *Calculated values* is a row between the PLCs. Choose the
 server or pair that calculates them, and deploy. By default that is the pair that new PLCs go
 to. To keep heavy formulas away from the servers that read PLCs, add a pair of the same kind,
 give it no PLCs and choose it here:

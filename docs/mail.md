@@ -1,7 +1,7 @@
 # E-mail about alarms
 
 Skipper mails alarms, and messages about itself, to who must know. An engineer sets it up on
-*E-mail* (`/mail`, link in `/ide`).
+*E-mail* (`/mail`, workspace *Administration*).
 
 ![E-mail](images/mail.png)
 

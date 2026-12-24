@@ -35,7 +35,7 @@ begint het geheugen weer op nul.
 
 ### Zware belasting
 
-Op `/simulation` (de link *Belasting* naast de naam van de omgeving) laat een engineer alle
+Op `/simulation` (*Beheer > Belasting simulatie*, alleen in een simulatie) laat een engineer alle
 waarden van alle gesimuleerde PLC's bij elke scan veranderen, desgewenst met een alarmstorm.
 Zo zie je wat de server, de database en de schermen aankunnen. De belasting stopt vanzelf en zet
 de simulatie daarna terug zoals ze was. Zie [performance.md](performance.md).

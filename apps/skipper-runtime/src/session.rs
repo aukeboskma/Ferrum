@@ -433,6 +433,10 @@ pub fn routes() -> Router<St> {
             "/session.js",
             get(|| script(include_str!("../web/session.js"))),
         )
+        .route(
+            "/workspaces.js",
+            get(|| script(include_str!("../web/workspaces.js"))),
+        )
         .route("/api/login", post(login))
         .route("/api/logout", post(logout))
 }

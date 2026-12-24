@@ -14,8 +14,6 @@
   header { display:flex; gap:16px; align-items:center; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:16px; margin:0; white-space:nowrap; }
   .grow, header .spacer { flex:1; }
-  header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; }
-  header nav a.on { color:var(--text); background:var(--bg); }
   .meta, .muted { color:var(--muted); font-size:12px; }
   a { color:var(--accent); }
   input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; min-width:0; }
@@ -43,9 +41,9 @@
 <header>
   <h1><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
   <span class="spacer"></span>
-  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/notices" class="on" data-i18n="nav.notices">Messages</a><a href="/packages" id="nav-packages" hidden data-i18n="nav.packages">Packages</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
+<script src="/workspaces.js"></script>
 <main>
   <div class="row"><input id="q" type="search" maxlength="100" class="grow" data-i18n-ph="notices.search" data-i18n-title="notices.search"><button id="all-read" data-i18n="notices.all_read"></button><button class="pri" id="new" hidden data-i18n="notices.new"></button></div>
   <p class="bad" id="err" role="alert"></p>
@@ -131,8 +129,7 @@ $('#new').onclick = () => ask({ title: T('notices.new'), text: T('notices.new_he
 
 (async () => {
   await I18n.init(); $('#lang').appendChild(I18n.picker());
-  const info = await api('/api/info'); $('#who').textContent = info.user; $('#nav-eng').hidden = !info.can_engineer;
-  api('/api/packages').then(() => { $('#nav-packages').hidden = false; }, () => { /* no right */ });
+  const info = await api('/api/info'); $('#who').textContent = info.user;
   await load();
   document.getElementById(location.hash.slice(1))?.scrollIntoView();
 })().catch(fail);

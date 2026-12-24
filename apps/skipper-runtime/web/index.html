@@ -73,9 +73,10 @@
   <h1 style="white-space:nowrap"><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
   <span class="meta" id="meta" data-i18n="live.connecting">connecting…</span>
   <span class="spacer"></span>
-  <nav><button class="on" data-view="live" data-i18n="nav.live">Live</button><button data-view="objects" id="tab-objects" hidden data-i18n="nav.objects">Objects</button><button data-view="audit" id="tab-audit" hidden data-i18n="nav.audit">Audit</button><a href="/hmi" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.displays">Process displays</a><a href="/alarms" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.alarms">Alarms</a><a href="/batches" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.batches">Batches</a><a href="/recipes" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.recipes">Recipes</a><a href="/trend" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.trend">Trend</a><a href="/screenshots" style="padding:6px 10px; color:var(--muted); text-decoration:none" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="tab-eng" hidden style="padding:6px 10px; color:var(--accent); text-decoration:none" data-i18n="nav.engineering">Engineering</a></nav>
+  <nav id="views"><button class="on" data-view="live" data-i18n="nav.live">Live</button><button data-view="objects" id="tab-objects" hidden data-i18n="nav.objects">Objects</button><button data-view="audit" id="tab-audit" hidden data-i18n="nav.audit">Audit</button></nav>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
+<script src="/workspaces.js"></script>
 <main id="view-live">
   <section>
     <h2><span data-i18n="live.tags">Tags</span> <input id="filter" data-i18n-ph="live.filter" placeholder="Filter, e.g. P101" style="margin-left:auto;width:220px"></h2>
@@ -305,6 +306,9 @@ function showView(v) {
   for (const k of ['live', 'objects', 'audit']) $('#view-' + k).hidden = k !== v;
   if (v === 'audit') loadAudit();
 }
+// In the workspace bar every view has its own address: /#live, /#objects and /#audit.
+function viewOfAddress() { const v = location.hash.slice(1); if (['live', 'objects', 'audit'].includes(v)) showView(v); }
+addEventListener('hashchange', viewOfAddress);
 
 async function start() {
   try {
@@ -312,8 +316,8 @@ async function start() {
     const [list] = await Promise.all([api('/api/tags'), SkipperOperate.init()]); tags.clear(); list.forEach(t => tags.set(t.name, t));
     const devs = info.devices.map(d => `<span class="dot" style="background:${d.status.state.state === 'connected' ? 'var(--good)' : 'var(--bad)'}"></span>${esc(d.name)}`).join(' ');
     $('#meta').innerHTML = esc(T('live.meta', { node: info.node, role: info.role && info.role !== 'single' ? ` (${T(info.role === 'active' ? 'node.active' : 'node.standby')})` : '', version: info.version, deployment: String(info.deployment ?? '–'), tags: info.tags })) + ` · ${devs}${info.mqtt ? ` · <span class="dot" style="background:${info.mqtt.connected ? 'var(--good)' : 'var(--bad)'}" title="${esc(info.mqtt.last_error || info.mqtt.broker)}"></span>${esc(T('live.mqtt', { topics: info.mqtt.topics, published: info.mqtt.published }))}` : ''}`;
-    $('#who').textContent = info.user; $('#tab-audit').hidden = !info.can_audit; $('#tab-eng').hidden = !info.can_engineer; SkipperScriptMemory.may = info.can_engineer;
-    render(); connect(); loadObjects();
+    $('#who').textContent = info.user; $('#tab-audit').hidden = !info.can_audit; SkipperScriptMemory.may = info.can_engineer;
+    render(); connect(); loadObjects(); viewOfAddress();
   } catch (e) { $('#meta').textContent = T('common.error', { msg: e.message }); setTimeout(start, 5000); }
 }
 $('#filter').oninput = render; $('#range').onchange = trend; $('#audit-reload').onclick = loadAudit;

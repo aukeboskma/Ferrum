@@ -43,7 +43,7 @@ bij hun poort 8443 kunnen.
 
 Een nieuwe scriptserver doet nog niets.
 
-1. Open **Engineering > Servers** (`/nodes`).
+1. Open **Beheer > PLC's per serverpaar** (`/nodes`).
 2. Kies bij **Scripts draaien op** de scriptserver.
 3. Klik op **Deploy**.
 

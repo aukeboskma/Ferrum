@@ -26,6 +26,7 @@
     if (!r.ok) return;
     const env = await r.json();
     await texts();
+    dispatchEvent(new CustomEvent('skipper-environment', { detail: { kind: env.kind, list: url(env) } }));
     const color = COLORS[env.kind] || '#66707a';
     const login = document.getElementById('env');
     const a = document.createElement(login ? 'span' : 'a');
@@ -37,12 +38,8 @@
     if (login) { login.append(a); login.style.margin = '6px 0 10px'; }
     else {
       const h = document.querySelector('header h1');
-      if (env.kind === 'simulation' && h && location.pathname !== '/simulation') {
-        const l = Object.assign(document.createElement('a'), { href: '/simulation', textContent: T('simload.open'), title: T('simload.title') });
-        l.style.cssText = `color:${color};font-size:12px;white-space:nowrap`;
-        h.after(l);
-      }
-      if (h) h.after(a); else { a.style.cssText += ';position:fixed;right:8px;top:8px;z-index:50'; document.body.append(a); }
+      const bar = document.querySelector('header.ws #who');   // the bar of /workspaces.js
+      if (bar) { a.style.cssText += ';flex:none;border:1px solid #fff'; bar.before(a); } else if (h) h.after(a); else { a.style.cssText += ';position:fixed;right:8px;top:8px;z-index:50'; document.body.append(a); }
     }
     if (env.kind === 'simulation' || env.kind === 'test') (document.querySelector('header') || document.body).style.borderTop = `3px solid ${color}`;
     document.title = `${env.name} · ${document.title}`;

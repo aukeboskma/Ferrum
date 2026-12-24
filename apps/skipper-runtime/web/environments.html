@@ -48,6 +48,7 @@
   <span class="spacer"></span>
   <span class="meta" id="who"></span><span id="lang"></span>
 </header>
+<script src="/workspaces.js"></script>
 <main>
   <div class="top">
     <div><h2 data-i18n="envs.choose">Choose an environment</h2><span class="muted" data-i18n="envs.help"></span></div>
@@ -136,7 +137,7 @@ function render() {
     <div class="env ${esc(e.kind || '')}" data-id="${esc(e.id)}">
       <div class="what"><b>${esc(e.name)}</b> ${e.this ? `<span class="muted">(${T('envs.here')})</span>` : ''}<br>
         <span class="muted">${T('envs.kind.' + (e.kind || 'none'))}</span> · <span class="${esc(e.state)}">${T('envs.state.' + e.state)}</span></div>
-      ${e.state === 'running' ? `<a class="btn" href="${esc(link(e, '/eng'))}">${T('envs.open_eng')}</a><a class="btn sec" href="${esc(link(e, '/'))}">${T('envs.open_hmi')}</a>` : ''}
+      ${e.state === 'running' ? `<a class="btn" href="${esc(link(e, '/ide'))}">${T('envs.open_eng')}</a><a class="btn sec" href="${esc(link(e, '/'))}">${T('envs.open_hmi')}</a>` : ''}
       ${e.state === 'running' && e.kind === 'simulation' ? `<a class="btn sec" href="${esc(link(e, '/simulation'))}">${T('simload.open')}</a>` : ''}
       ${eng() && !e.this ? `<button class="btn sec" data-do="${e.state === 'stopped' ? 'start' : 'stop'}">${T(e.state === 'stopped' ? 'envs.start' : 'envs.stop')}</button>` : ''}
       ${eng() ? `<button class="btn sec" data-do="edit">${T('envs.edit')}</button>` : ''}

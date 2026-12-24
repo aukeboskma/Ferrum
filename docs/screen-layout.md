@@ -10,7 +10,7 @@ Without a layout the operator screen keeps the tabs of Skipper.
 
 ## Setting it up
 
-Open *Screen layout* (`/hmi/layout`, engineers) from the engineering screen, or from the menu
+Open *Screen layout* (`/hmi/layout`, engineers) in the workspace *Engineering*, or from the menu
 *Special* of the display editor.
 
 1. Add a layout. It starts with a header of 80 and a footer of 60 pixels high; change the sizes

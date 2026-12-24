@@ -42,11 +42,9 @@
 <header>
   <h1 data-i18n="psets.title">Change sets</h1>
   <span class="spacer"></span>
-  <a href="/parameters" data-i18n="nav.parameters">Parameters</a>
-  <a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a>
-  <a href="/" data-i18n="nav.operator_screen">Operator screen</a>
   <span id="lang"></span>
 </header>
+<script src="/workspaces.js"></script>
 <main>
   <p class="err pad" id="err" role="alert" hidden></p>
   <section id="new" hidden>
@@ -183,7 +181,7 @@ $('#rule').onsubmit = ev => {
   await I18n.init(); $('#lang').appendChild(I18n.picker());
   try {
     info = await api('/api/info');
-    $('#new').hidden = !info.can_write; $('#rules').hidden = $('#nav-eng').hidden = !info.can_engineer;
+    $('#new').hidden = !info.can_write; $('#rules').hidden = !info.can_engineer;
     addRow(); await load();
     const id = Number(new URLSearchParams(location.search).get('id')); if (id) await show(id);
   } catch (e) { fail(e); }
