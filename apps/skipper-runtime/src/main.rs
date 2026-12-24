@@ -49,6 +49,7 @@ mod hmi_object;
 mod hmi_web;
 mod i18n;
 mod ide;
+mod internal;
 mod io;
 mod io_import;
 mod link;
@@ -146,6 +147,8 @@ struct Plan {
     batch: Vec<skipper_model::runtime::BatchUnit>,
     /// Tags of this node that are calculated.
     calc: Vec<skipper_model::ResolvedTag>,
+    /// Tags of this node that Skipper keeps itself.
+    internal: Vec<skipper_model::ResolvedTag>,
     /// With several nodes: what the others do.
     share: Option<nodes::Share>,
     /// PLCs of this node that another node still reads: no driver for them yet.
@@ -168,6 +171,7 @@ impl Plan {
     fn runs_the_same(&self, other: &Plan) -> bool {
         self.drivers == other.drivers
             && self.calc == other.calc
+            && self.internal == other.internal
             && self.tags == other.tags
             && self.historize == other.historize
             && self.scripts == other.scripts
@@ -192,6 +196,7 @@ async fn plan_from_db(
     // With several nodes on this configuration only the own part runs here. The objects of
     // the others stay known, for the object tree and the displays.
     let placement = store.deployed_placement(node).await?;
+    nodes::name_internal(placement.as_ref(), node, &model, &mut tags);
     let share = placement.filter(|_| !whole).map(|p| {
         nodes::Share::split(
             &p,
@@ -247,10 +252,10 @@ async fn plan_from_db(
             Some(api::TagInfo {
                 name: t.name.clone(),
                 device: t.device.clone()?,
-                address: match (&t.address, &t.calc) {
-                    (Some(a), _) => a.to_string(),
-                    (None, Some(_)) => String::new(),
-                    (None, None) => return None,
+                address: match &t.address {
+                    Some(a) => a.to_string(),
+                    None if t.calc.is_some() || t.internal.is_some() => String::new(),
+                    None => return None,
                 },
                 data_type: t.data_type,
                 writable: match t.access {
@@ -258,6 +263,7 @@ async fn plan_from_db(
                     skipper_model::Access::ReadWrite => true,
                     skipper_model::Access::Simulation => simulation,
                 },
+                internal: t.internal.is_some(),
                 sim_only: t.access == skipper_model::Access::Simulation,
                 operate: t.operate.clone(),
                 historize: t.historize,
@@ -281,6 +287,7 @@ async fn plan_from_db(
         objects,
         mqtt,
         batch,
+        internal: (tags.iter().filter(|t| t.internal.is_some()).cloned()).collect(),
         calc: tags.into_iter().filter(|t| t.calc.is_some()).collect(),
         share,
         withheld: Vec::new(),
@@ -358,6 +365,7 @@ async fn main() -> Result<()> {
                     address: t.address.to_string(),
                     data_type: t.address.data_type(),
                     writable: false,
+                    internal: false,
                     sim_only: false,
                     operate: None,
                     historize: true,
@@ -382,6 +390,7 @@ async fn main() -> Result<()> {
                 mqtt,
                 batch: Vec::new(),
                 calc: Vec::new(),
+                internal: Vec::new(),
                 share: None,
                 withheld: Vec::new(),
             }
@@ -916,14 +925,24 @@ async fn start(
     // Batch context tags of all drivers go to one tracker; it stops with the drivers.
     let (batch_tx, batch_rx) = tokio::sync::mpsc::channel(1024);
     let batch_tx = (!plan.batch.is_empty()).then_some(batch_tx);
-    for dcfg in plan
+    let devices = plan
         .drivers
         .iter()
-        .filter(|d| !plan.withheld.contains(&d.name))
-    {
-        let name = dcfg.name.clone();
-        let Some(driver) = drivers::spawn(dcfg, &plan.tags, simulator).await else {
-            continue;
+        .filter(|d| !plan.withheld.contains(&d.name));
+    // One more for the internal tags, when there are any.
+    let internal = plan.internal.first().and_then(|t| t.device.clone());
+    for dcfg in devices.map(Some).chain(internal.is_some().then_some(None)) {
+        let (name, driver, go) = match (dcfg, &internal) {
+            (Some(d), _) => match drivers::spawn(d, &plan.tags, simulator).await {
+                Some(driver) => (d.name.clone(), driver, None),
+                None => continue,
+            },
+            (None, Some(name)) => {
+                let memory = live.script_memory.clone();
+                let (driver, go) = internal::spawn(name, &plan.internal, memory);
+                (name.clone(), driver, Some(go))
+            }
+            (None, None) => continue,
         };
         if let Some(tx) = batch_tx.clone() {
             let mut rx = driver.subscribe();
@@ -977,6 +996,11 @@ async fn start(
             }
         });
 
+        if let Some(go) = go {
+            go.notify_one();
+            handles.push((name, driver));
+            continue;
+        }
         let mut st = driver.status();
         let audit = audit.clone();
         let dev = name.clone();
@@ -1142,7 +1166,7 @@ fn start_scripts(
     if let Ok(mut st) = live.scripts.write() {
         *st = scripts::not_run_yet(&plan.scripts);
     }
-    if !active || !cfg.enabled || plan.scripts.is_empty() {
+    if !active || !cfg.enabled || plan.scripts.iter().all(|s| s.shared) {
         return None;
     }
     scripts::announce(&plan.scripts);

@@ -113,6 +113,8 @@ fn script(id: &str, code: &str, interval: Option<u64>, change: Option<&str>) -> 
         interval_ms: interval,
         on_change: change.map(str::to_string),
         on_start: false,
+        clock: None,
+        shared: false,
         version: "1.0.0".into(),
         timeout_ms: 1000,
     }
@@ -125,6 +127,7 @@ fn tag(name: &str, device: &str) -> crate::api::TagInfo {
         address: "DB1.DBD0".into(),
         data_type: skipper_core::DataType::Real,
         writable: true,
+        internal: false,
         sim_only: false,
         operate: None,
         historize: false,

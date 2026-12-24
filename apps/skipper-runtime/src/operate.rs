@@ -403,6 +403,7 @@ mod tests {
                 },
                 // Also where it is wrongly marked as writable, `sim_only` must stop it.
                 writable: true,
+                internal: false,
                 sim_only: true,
                 operate: Some(operate.status(status)),
                 historize: false,

@@ -149,11 +149,10 @@ impl Screen {
             let e = "this script server is not the active one any more";
             return Err(WriteError::Remote(Refusal::unavailable(e)));
         }
-        let node = self
-            .placement
-            .read()
-            .map(|p| p.owner(&info.device).to_string())
-            .unwrap_or_default();
+        let node = match skipper_model::internal::node_of(&info.device) {
+            Some(node) => node.to_string(),
+            None => self.placement().owner(&info.device).to_string(),
+        };
         let command = Command::Write {
             tag: info.name.clone(),
             text: text.to_string(),

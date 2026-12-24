@@ -1,4 +1,4 @@
-//! The memory of a script, to look at and to empty.
+//! The memory of a script, to look at and to empty; and the files of the script editor.
 //!
 //! | Route                               | Role     | What                                      |
 //! |-------------------------------------|----------|-------------------------------------------|
@@ -21,16 +21,27 @@ type St = Arc<ApiState>;
 
 pub fn routes() -> Router<St> {
     Router::new()
-        .route("/script-memory.js", get(script))
+        .route(
+            "/script-memory.js",
+            get(|| js(include_str!("../../web/script-memory.js"))),
+        )
+        .route(
+            "/script-editor.js",
+            get(|| js(include_str!("../../web/script-editor.js"))),
+        )
+        .route(
+            "/eng/scripts.js",
+            get(|| js(include_str!("../../web/eng-scripts.js"))),
+        )
         .route("/api/scripts/memory", get(show).delete(empty))
 }
 
-async fn script() -> Response {
+async fn js(text: &'static str) -> Response {
     let headers = [
         (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
         (header::CACHE_CONTROL, "no-cache"),
     ];
-    (headers, include_str!("../../web/script-memory.js")).into_response()
+    (headers, text).into_response()
 }
 
 #[derive(Deserialize)]

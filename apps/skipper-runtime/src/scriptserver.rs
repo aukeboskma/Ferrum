@@ -426,9 +426,14 @@ impl Runner {
             let model = self.store.deployed(&self.node).await?;
             let (_, tags) = skipper_model::runtime::driver_configs(&model)?;
             let homes = placement.homes(&model, &tags);
-            for s in skipper_model::runtime::scripts(&model)? {
+            let all = skipper_model::runtime::scripts(&model)?;
+            let (shared, own): (Vec<_>, Vec<_>) = all.into_iter().partition(|s| s.shared);
+            for s in own {
                 let home = homes.get(s.instance.as_str()).copied().unwrap_or_default();
                 scripts.entry(home.to_string()).or_default().push(s);
+            }
+            for host in scripts.values_mut() {
+                host.extend(shared.iter().cloned());
             }
         }
         Ok(Plan {

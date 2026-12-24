@@ -83,7 +83,9 @@ modules instead of loose tag lists.
   and "what runs where" tracking. See [docs/versioning.md](docs/versioning.md).
 - **Bulk creation** of objects from CSV, JSON or numbered series.
 - **Browser-based engineering screen** for objects, templates, PLCs and deployments.
-- **Python scripts** on templates (interval or on change), run in a supervised script host.
+- **Python scripts** on templates (interval, on change of any tag, at a time), run in a supervised
+  script host. They read the history and the quality of values, share functions and keep tags
+  without a PLC; the editor colours the code ([docs](docs/scripts.md)).
   They keep their memory at a switch-over, and can run on a server pair of their own with the
   values of all PLCs ([docs](docs/scriptserver.md)).
 - **Imports:** DEXPI 2.0 P&IDs (equipment, instruments and valves as proposed objects),

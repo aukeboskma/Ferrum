@@ -534,6 +534,7 @@ mod tests {
             address: address.into(),
             data_type: a.data_type,
             writable,
+            internal: false,
             sim_only: false,
             operate: None,
             historize: false,

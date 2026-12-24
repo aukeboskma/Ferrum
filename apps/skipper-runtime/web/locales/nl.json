@@ -766,6 +766,8 @@
     "access_sim": "Sim",
     "add": "Toevoegen",
     "add_attr": "+ Attribuut",
+    "add_internal": "+ Eigen tag",
+    "add_internal_tip": "Een tag die Skipper zelf bijhoudt, zonder PLC. Het adres is := en de eerste waarde, bijvoorbeeld := 5.",
     "add_group": "+ Groep",
     "add_script": "+ Script",
     "alarm": {
@@ -1012,6 +1014,8 @@
     "import_tip": "Veel objecten tegelijk: Skipper-bestand (JSON/CSV) of AVEVA Galaxy dump",
     "import_title": "Objecten importeren",
     "inherited_attrs": "Geërfde attributen",
+    "internal": "eigen tag",
+    "internal_tip": "Of := en een eerste waarde voor een tag die Skipper zelf bijhoudt, bijvoorbeeld := 5.",
     "io_off_tip": "Adres alleen voor dit object, of @ en de naam van een tag uit de IO-lijst. Typ - om dit attribuut hier los te koppelen.",
     "last_deploys": "Laatste deploys",
     "level": {
@@ -1104,8 +1108,33 @@
     },
     "saved_v": "opgeslagen v{version}",
     "scan_groups": "Scangroepen",
+    "script_at_tip": "Een of meer tijden op de klok van de fabriek, bijvoorbeeld 06:00, 14:00, 22:00",
+    "script_help": {
+      "title": "Wat kan een script?",
+      "insert": "Zet bij de cursor in het script",
+      "me": "Waarde van een attribuut van dit object. Met me.SP = 10 schrijf je.",
+      "tag": "Waarde van elke tag.",
+      "write": "Schrijf naar elke tag.",
+      "is_good": "Is de waarde goed? Kan ook voor meer namen tegelijk.",
+      "quality": "Kwaliteit: good, uncertain, initial, not_connected, comm_failure, device_failure, config_error of out_of_service.",
+      "history": "Gelogde waarden, elk met .time, .value en .good. Ook met days, minutes, start en end.",
+      "stats": "Ook .minimum, .maximum, .first, .last, .increase, .starts en .on_seconds.",
+      "state": "Geheugen van dit script; blijft na een herstart.",
+      "first_scan": "True de eerste keer na een start of een deploy.",
+      "log": "Regel in de log.",
+      "warn": "Waarschuwing in de log; error() is een fout.",
+      "run": "Voer een opgeslagen procedure uit van een ingestelde database.",
+      "shared": "Gebruik functies uit een script met gedeelde functies."
+    },
     "script_name": "naam",
+    "script_on": {
+      "tag": "bij wijziging van een ander object",
+      "time": "op een tijdstip",
+      "shared": "gedeelde functies"
+    },
     "script_ph": "# me.PV lezen, me.SP = 10 schrijven, tag('X.Y'), write('X.Y', v), state, first_scan, log(...)",
+    "script_shared_tip": "Draait niet vanzelf. Gebruik het in andere scripts met",
+    "script_tag_tip": "Object en attribuut, bijvoorbeeld TA100100.PV. {name} is een parameter van de template.",
     "scripts": "Scripts (Python)",
     "search": "Zoeken…",
     "status": {
@@ -3455,6 +3484,9 @@
     "take": "Screenshot van dit scherm (F8 of Print Screen)",
     "untitled": "Scherm",
     "view": "Bekijken"
+  },
+  "script_editor": {
+    "unknown": "Geen attribuut van deze template: {names}"
   },
   "script_memory": {
     "show": "Geheugen",
