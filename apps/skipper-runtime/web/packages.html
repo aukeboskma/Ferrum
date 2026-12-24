@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper · Packages</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --warn:#8a5a00; --good:#2e7d4f; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --warn:#e0b050; --good:#6fc28f; --accent:#6c9cff; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; white-space:nowrap; }
+  .grow, header .spacer { flex:1; }
+  header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; }
+  header nav a.on { color:var(--text); background:var(--bg); }
+  .meta, .muted { color:var(--muted); font-size:12px; }
+  a { color:var(--accent); }
+  input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; min-width:0; }
+  button, a.btn { font:inherit; font-size:13px; color:var(--text); background:none; border:1px solid var(--line); border-radius:6px; padding:5px 12px; cursor:pointer; text-decoration:none; }
+  button.pri, a.btn.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  .ok { color:var(--good); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .note { margin:10px 0; padding:8px 12px; border-left:3px solid var(--warn); background:color-mix(in srgb, var(--warn) 9%, transparent); }
+  .note.err { border-color:var(--bad); background:color-mix(in srgb, var(--bad) 9%, transparent); }
+  .body { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .hint { padding:14px; color:var(--muted); }
+  dialog { border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); width:min(560px, 94vw); padding:16px; }
+  dialog h3 { margin:0; } dialog form { display:grid; gap:12px; } dialog p { margin:0; }
+  label.f { display:flex; flex-direction:column; gap:3px; } label.f > span { color:var(--muted); font-size:12px; }
+  html, body { height:100%; } body { display:flex; flex-direction:column; }
+  main { flex:1; min-height:0; display:grid; grid-template-columns:320px minmax(0, 1fr); gap:12px; padding:12px; }
+  aside, #package { background:var(--panel); border:1px solid var(--line); border-radius:8px; min-height:0; }
+  aside { display:flex; flex-direction:column; overflow:hidden; } #package { overflow:auto; padding:16px 20px; }
+  aside .row { padding:8px 10px; border-top:1px solid var(--line); } #list { flex:1; overflow:auto; }
+  .run { display:grid; grid-template-columns:1fr auto; gap:0 8px; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:8px 12px; }
+  .run:hover { background:color-mix(in srgb, var(--accent) 7%, transparent); } .run.on { background:color-mix(in srgb, var(--accent) 16%, transparent); }
+  .run b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .st-published { color:var(--good); } .st-in_review, .st-approved { color:var(--accent); } .st-open { color:var(--warn); } .st-rolled_back { color:var(--bad); } .st-discarded { color:var(--muted); }
+  .chip { border:1px solid currentColor; border-radius:99px; padding:1px 10px; font-size:12px; font-weight:600; }
+  h2 { margin:0; font-size:22px; } h3 { font-size:15px; margin:22px 0 6px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .steps { display:flex; gap:6px; margin:12px 0; padding:0; list-style:none; flex-wrap:wrap; }
+  .steps li { padding:3px 12px; border-radius:99px; background:var(--bg); color:var(--muted); font-size:12px; } .steps li.done { color:var(--good); } .steps li.now { background:var(--accent); color:#fff; font-weight:600; }
+  .item { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; display:grid; gap:6px; }
+  .item input { width:100%; } .diff { font-size:13px; overflow-wrap:anywhere; }
+  textarea { width:100%; resize:vertical; }
+  table { border-collapse:collapse; width:100%; font-size:13px; } td { text-align:left; padding:4px 10px 4px 0; border-bottom:1px solid var(--line); vertical-align:top; } td.t { white-space:nowrap; } td.w { overflow-wrap:anywhere; width:60%; }
+  #picks { max-height:50vh; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:4px 0; }
+  #picks label { display:flex; gap:8px; padding:4px 10px; } #picks .muted { margin-left:auto; text-align:right; }
+  @media (max-width: 800px) { main { grid-template-columns:1fr; grid-template-rows:220px minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
+  <span class="spacer"></span>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/notices" data-i18n="nav.notices">Messages</a><a href="/packages" id="nav-packages" class="on" data-i18n="nav.packages">Packages</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<main>
+  <aside>
+    <div id="list"></div>
+    <div class="row"><button class="pri" id="new" hidden data-i18n="packages.new"></button><button id="settings" hidden data-i18n="packages.settings"></button></div>
+  </aside>
+  <div id="package"></div>
+</main>
+<dialog id="pick"><form method="dialog"><h3 data-i18n="packages.add"></h3><p class="muted" data-i18n="packages.help.add"></p>
+  <input id="pick-q" type="search" data-i18n-ph="packages.search" data-i18n-title="packages.search"><label><input type="checkbox" id="pick-all"> <span data-i18n="packages.show_all"></span></label>
+  <div id="picks"></div><div class="row"><span class="grow"></span><button data-i18n="common.cancel" value="no"></button><button class="pri" value="ok" data-i18n="packages.add_ok"></button></div></form></dialog>
+<dialog id="ask"><form method="dialog"><h3></h3><p class="muted"></p><div id="ask-fields" style="display:grid; gap:12px"></div><p class="bad" role="alert"></p><div class="row"><span class="grow"></span><button type="button" id="ask-no" data-i18n="common.cancel">Cancel</button><button class="pri" id="ask-ok"></button></div></form></dialog>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), mk = window.SkipperAlarms.mk;
+const when = t => t ? I18n.dateTime(t) : '';
+async function api(path, method, body) {
+  const r = await fetch(path, { method: method || 'GET', cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const text = await r.text();
+  if (r.ok) return JSON.parse(text);
+  let e = null; try { e = JSON.parse(text); } catch { /* plain text */ }
+  throw new Error(e?.code && I18n.has('packages.err.' + e.code) ? T('packages.err.' + e.code, { name: e.name }) : e?.errors?.join('; ') || text || r.status);
+}
+/** A dialog with fields; `done` gets the answers and may throw. */
+function ask({ title, text, fields = [], ok }, done) {
+  const box = $('#ask'), form = box.querySelector('form'), [help, err] = form.querySelectorAll('p');
+  form.querySelector('h3').textContent = title; help.textContent = text || ''; help.hidden = !text; err.textContent = '';
+  const inputs = fields.map(f => {
+    const i = mk(f.type === 'long' ? 'textarea' : 'input', { rows: f.type === 'long' ? 4 : null, maxlength: f.max || null });
+    if (f.type && f.type !== 'long') i.type = f.type;
+    if (f.type === 'checkbox') i.checked = !!f.value; else i.value = f.value ?? '';
+    if (f.type === 'password') i.autocomplete = 'current-password';
+    i.required = !!f.required; i.disabled = !!f.disabled;
+    return i;
+  });
+  $('#ask-fields').replaceChildren(...fields.map((f, n) => f.type === 'checkbox' ? mk('label', {}, inputs[n], ' ' + f.label) : mk('label', { class: 'f' }, mk('span', {}, f.label), inputs[n])));
+  $('#ask-ok').textContent = ok; $('#ask-no').onclick = () => box.close();
+  form.onsubmit = async ev => {
+    ev.preventDefault(); $('#ask-ok').disabled = true; err.textContent = '';
+    try { await done(Object.fromEntries(fields.map((f, n) => [f.key, f.type === 'checkbox' ? inputs[n].checked : inputs[n].value]))); box.close(); }
+    catch (e) { err.textContent = T('common.error', { msg: e.message }); }
+    $('#ask-ok').disabled = false;
+  };
+  box.showModal();
+}
+let D = { packages: [], can: {} }, me = '';
+let P = null, E = null, dirty = false, opening = 0;   // the package on the right; E: what is being edited
+const STEPS = ['open', 'in_review', 'approved', 'published'];
+const same = (a, b) => a.kind === b.kind && a.name === b.name;
+const fail = e => { const n = $('#error'); if (n) { n.hidden = !e; n.textContent = e ? T('common.error', { msg: e.message }) : ''; } else $('#package').replaceChildren(mk('div', { class: 'hint bad' }, T('common.error', { msg: e?.message || '' }))); };
+const leave = () => !dirty || confirm(T('packages.leave'));
+const status = (s, cls) => mk('span', { class: `st-${s} ${cls || ''}` }, T('packages.status.' + s));
+
+async function loadList() { D = await api('/api/packages'); $('#new').hidden = !D.can.edit; $('#settings').hidden = !D.can.settings; drawList(); }
+function drawList() {
+  $('#list').replaceChildren(...D.packages.map(p => mk('button', { class: 'run' + (P?.package.id === p.id ? ' on' : ''), onclick: () => { if (leave()) load(p.id); } },
+    mk('b', {}, p.title), status(p.status), mk('span', { class: 'muted' }, T('packages.visuals', { count: p.count })), mk('span', { class: 'muted' }, when(p.published_at || p.changed_at)))));
+  if (!D.packages.length) $('#list').append(mk('div', { class: 'hint' }, T('packages.empty')));
+}
+async function load(id) {
+  const my = ++opening;
+  try {
+    const r = await api('/api/packages/' + id); if (my !== opening) return;
+    P = r; dirty = false; const p = r.package;
+    E = p.status === 'open' && D.can.edit ? { title: p.title, message: p.message, important: p.important, items: r.items.map(i => ({ kind: i.kind, name: i.name, note: i.note })) } : null;
+    history.replaceState(null, '', '/packages?id=' + id); draw(); drawList();
+  } catch (e) { fail(e); }
+}
+function touch() { dirty = true; $('#save').disabled = false; }
+function field(key, long) {
+  const i = mk(long ? 'textarea' : 'input', { maxlength: long ? 4000 : 120, rows: long ? 4 : null, oninput: () => { E[key] = i.value; touch(); } }); i.value = E[key];
+  return mk('label', { class: 'f', style: 'margin:10px 0' }, mk('span', {}, T('packages.' + (long ? 'message' : 'col.title'))), i);
+}
+function changes(i) {
+  if (!i.changes) return mk('div', { class: 'muted' }, T('packages.save_to_see'));
+  const c = i.changes, line = (key, l) => l.length ? mk('div', { class: 'diff' }, mk('span', { class: 'muted' }, T('packages.' + key) + ': '), l.slice(0, 15).join(', ') + (l.length > 15 ? ' ' + T('packages.and_more', { count: l.length - 15 }) : '')) : null;
+  const out = [line('added_parts', c.added), line('changed_parts', c.changed), line('removed_parts', c.removed), c.settings && i.from ? mk('div', { class: 'diff muted' }, T('packages.settings_changed')) : null].filter(Boolean);
+  return mk('div', {}, out.length ? out : mk('div', { class: 'diff warn' }, T('packages.no_change')));
+}
+function draw() {
+  const box = $('#package'), p = P.package, active = STEPS.slice(0, 3).includes(p.status), can = D.can, buttons = [];
+  const add = (key, fn, o = {}) => { const b = mk('button', { class: o.pri ? 'pri' : '', onclick: fn, title: o.tip || null }, T('packages.do.' + key)); b.disabled = !!o.off; if (o.id) b.id = o.id; buttons.push(b); };
+  const mine = (D.four_eyes || D.four_eyes_forced) && p.authors.some(a => a.toLowerCase() === me.toLowerCase());
+  if (E) add('save', save, { id: 'save', off: !dirty });
+  if (active) buttons.push(mk('a', { class: 'btn' + (p.status === 'open' ? ' pri' : ''), href: '#', onclick: ev => { ev.preventDefault(); test(); } }, T('packages.do.test')));
+  if (E) add('submit', () => act('submit'), { off: !P.items.length });
+  if (p.status === 'in_review' && can.approve) add('approve', () => act('approve'), { pri: true, off: mine, tip: mine ? T('packages.err.own_work') : '' });
+  if (p.status === 'approved' && (can.edit || can.approve)) add('publish', () => act('publish'), { pri: true });
+  if (['in_review', 'approved'].includes(p.status)) { if (can.approve) add('reject', () => act('reject')); if (can.edit) add('recall', () => act('recall')); }
+  if (p.status === 'published' && (can.edit || can.approve)) add('rollback', () => act('rollback'));
+  if (p.status === 'rolled_back' && can.edit) add('reopen', () => act('reopen'));
+  if (active && can.edit) add('discard', () => act('discard'));
+  if (p.status !== 'discarded') add('comment', () => act('comment'));
+
+  const notes = [], at = STEPS.indexOf(p.status);
+  if (p.status === 'in_review' && can.approve && mine) notes.push(mk('div', { class: 'note' }, T('packages.err.own_work')));
+  if (active && P.missing.visuals.length) notes.push(mk('div', { class: 'note' }, T('packages.missing_visuals', { list: P.missing.visuals.map(v => `${v.name} (${T('packages.kind.' + v.kind)})`).join(', ') }),
+    ...(E ? [' ', mk('button', { onclick: () => { E.items.push(...P.missing.visuals.map(v => ({ ...v, note: '' }))); save(); } }, T('packages.add_missing'))] : [])));
+  if (active && P.missing.objects.length) notes.push(mk('div', { class: 'note' }, T('packages.missing_objects', { list: P.missing.objects.slice(0, 15).join(', ') + (P.missing.objects.length > 15 ? ' …' : '') })));
+  if (p.approved_by) notes.push(mk('div', { class: 'muted' }, T('packages.approved_by', { user: p.approved_by }) + (p.published_by ? ' ' + T('packages.published_by', { user: p.published_by, time: when(p.published_at) }) : '')));
+
+  const items = (E ? E.items.map(e => ({ ...P.items.find(i => same(i, e)), ...e })) : P.items).map(i => mk('div', { class: 'item' },
+    mk('div', { class: 'row' }, mk('b', {}, i.title || i.name), mk('span', { class: 'muted' }, `${T('packages.kind.' + i.kind)} · ${i.from ? i.from + ' → ' : T('packages.new_visual') + ' · '}${i.to || ''}`),
+      i.newer ? mk('span', { class: 'warn' }, T('packages.newer', { version: i.newer })) : null, mk('span', { class: 'grow' }),
+      i.kind === 'display' && can.settings ? mk('a', { href: '/hmi/edit?d=' + encodeURIComponent(i.name) }, T('packages.edit')) : null,
+      E ? mk('button', { onclick: () => { E.items = E.items.filter(x => !same(x, i)); touch(); draw(); $('#save').disabled = false; } }, T('packages.remove')) : null),
+    changes(i), E ? note(i) : i.note ? mk('div', { class: 'body' }, i.note) : null));
+
+  const err = mk('div', { class: 'note err', id: 'error', role: 'alert' }); err.hidden = true;
+  const important = mk('input', { type: 'checkbox', onchange: () => { E.important = important.checked; touch(); } }); if (E) important.checked = E.important;
+  box.replaceChildren(mk('div', { class: 'row' }, mk('h2', {}, p.title), status(p.status, 'chip')),
+    at < 0 ? '' : mk('ol', { class: 'steps' }, STEPS.map((s, n) => mk('li', { class: n < at || p.status === 'published' ? 'done' : n === at ? 'now' : '' }, T('packages.status.' + s)))),
+    mk('div', { class: 'row' }, buttons), err, ...notes,
+    ...(E ? [field('title'), field('message', true), mk('label', {}, important, ' ' + T('packages.important'))]
+      : [mk('h3', {}, T('packages.message')), mk('div', { class: 'body' }, p.message || '–')]),
+    mk('h3', {}, T('packages.visuals', { count: items.length }), E ? mk('button', { onclick: pick }, T('packages.add')) : null),
+    ...(items.length ? items : [mk('div', { class: 'muted' }, T('packages.no_visuals'))]),
+    mk('h3', {}, T('packages.history')),
+    mk('table', {}, mk('tbody', {}, P.events.map(e => mk('tr', {}, mk('td', { class: 't' }, when(e.at)), mk('td', {}, e.user), mk('td', { class: { tested_ok: 'ok', tested_bad: 'bad' }[e.action] || '' }, T('packages.event.' + e.action)), mk('td', { class: 'w' }, e.comment))))));
+}
+function note(i) {
+  const n = mk('input', { maxlength: 1000, placeholder: T('packages.note'), 'aria-label': T('packages.note') + ' · ' + i.name, oninput: () => { E.items.find(x => same(x, i)).note = n.value; touch(); } });
+  n.value = i.note || ''; return n;
+}
+
+async function store() { await api('/api/packages/' + P.package.id, 'PUT', { rev: P.package.rev, ...E }); dirty = false; }
+async function save() { try { await store(); await loadList(); await load(P.package.id); } catch (e) { fail(e); } }
+async function test() {
+  try { if (dirty) { await store(); await load(P.package.id); } } catch (e) { return fail(e); }
+  const d = P.items.find(i => i.kind === 'display');
+  window.open(`/hmi?package=${P.package.id}${d ? '&d=' + encodeURIComponent(d.name) : ''}`, '_blank');
+}
+async function act(action) {
+  try { if (dirty) { await store(); await loadList(); await load(P.package.id); } } catch (e) { return fail(e); }
+  const p = P.package, reason = ['reject', 'rollback', 'comment'].includes(action);
+  ask({ title: `${T('packages.do.' + action)} · ${p.title}`, text: T('packages.help.' + action), ok: T('packages.do.' + action),
+    fields: [{ key: 'comment', label: T(reason && action !== 'comment' ? 'packages.reason' : 'packages.comment'), type: 'long', required: reason, max: 2000 }, ...(action === 'approve' ? [{ key: 'password', label: T('packages.password', { user: me }), type: 'password', required: true }] : [])] },
+  async a => { await api(`/api/packages/${p.id}/status`, 'POST', { action, rev: p.rev, comment: a.comment, password: a.password }); await loadList(); await load(p.id); if (window.SkipperNotices) SkipperNotices.look(); });
+}
+
+// ---- choose visuals: first those with a version that operators do not have ----
+async function pick() {
+  let docs; try { docs = (await api('/api/hmi/list')).docs; } catch (e) { return fail(e); }
+  const chosen = new Map(), key = d => d.kind + '/' + d.name;
+  const show = () => {
+    const q = $('#pick-q').value.trim().toLowerCase(), all = $('#pick-all').checked;
+    const hit = docs.filter(d => !E.items.some(i => same(i, d)) && (all || d.latest !== d.released) && (!q || `${d.title} ${d.name}`.toLowerCase().includes(q)));
+    $('#picks').replaceChildren(...hit.map(d => { const c = mk('input', { type: 'checkbox', onchange: () => c.checked ? chosen.set(key(d), d) : chosen.delete(key(d)) }); c.checked = chosen.has(key(d));
+      return mk('label', {}, c, d.title === d.name || d.title.includes('{') ? d.name : `${d.title} (${d.name})`, mk('span', { class: 'muted' }, `${T('packages.kind.' + d.kind)} · ${d.released ? d.released + (d.latest !== d.released ? ' → ' + d.latest : '') : T('packages.new_visual')}`)); }));
+    if (!hit.length) $('#picks').append(mk('div', { class: 'hint' }, T('packages.nothing_new')));
+  };
+  $('#pick-q').value = ''; $('#pick-all').checked = false; $('#pick-q').oninput = $('#pick-all').onchange = show; show();
+  const box = $('#pick'); box.returnValue = '';
+  box.onclose = () => { if (box.returnValue !== 'ok' || !chosen.size) return; E.items.push(...[...chosen.values()].map(d => ({ kind: d.kind, name: d.name, note: '' }))); save(); };
+  box.showModal();
+}
+$('#pick-q').onkeydown = ev => { if (ev.key === 'Enter') ev.preventDefault(); };
+$('#new').onclick = () => { if (leave()) ask({ title: T('packages.new'), text: T('packages.help.new'), ok: T('packages.new'), fields: [{ key: 'title', label: T('packages.col.title'), required: true, max: 120 }] }, async a => { const { id } = await api('/api/packages', 'POST', a); await loadList(); await load(id); }); };
+$('#settings').onclick = () => ask({ title: T('packages.settings'), text: D.four_eyes_forced ? T('packages.help.forced') : T('packages.help.settings'), ok: T('common.save'), fields: [{ key: 'four_eyes', label: T('packages.four_eyes'), type: 'checkbox', value: D.four_eyes || D.four_eyes_forced, disabled: D.four_eyes_forced }] },
+  async a => { if (!D.four_eyes_forced) await api('/api/packages/settings', 'PUT', a); await loadList(); if (P && !dirty) await load(P.package.id); });
+addEventListener('beforeunload', ev => { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } });
+// A tester's result or a new version shows up without a click, but never while somebody types.
+setInterval(() => { if (P && !dirty && !document.querySelector('dialog[open]') && !$('#package').contains(document.activeElement) && document.visibilityState === 'visible') load(P.package.id); }, 15000);
+
+(async () => {
+  await I18n.init(); $('#lang').appendChild(I18n.picker());
+  const info = await api('/api/info'); me = info.user; $('#who').textContent = me; $('#nav-eng').hidden = !info.can_engineer;
+  await loadList();
+  const want = new URLSearchParams(location.search).get('id') || D.packages.find(p => STEPS.slice(0, 3).includes(p.status))?.id;
+  if (want) await load(want); else $('#package').replaceChildren(mk('div', { class: 'hint' }, T('packages.intro')));
+})().catch(fail);
+</script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>

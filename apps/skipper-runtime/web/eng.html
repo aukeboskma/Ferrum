@@ -702,13 +702,14 @@ async function renderDeploy() {
       <button class="btn" id="dep-go">${T('eng.deploy_go')}</button>
       <span id="dep-msg"></span>
     </div>
+    <textarea id="dep-notice" rows="2" maxlength="4000" placeholder="${esc(T('eng.deploy_notice'))}" aria-label="${esc(T('eng.deploy_notice'))}" style="width:100%; max-width:640px; display:block; margin-bottom:12px"></textarea>
     <p class="muted" style="margin:0">${T('eng.deploy_help')}</p>
     <h3>${T('eng.last_deploys')}</h3>
     ${deps.length ? `<table><thead><tr><th>#</th><th>${T('eng.col.when')}</th><th>${T('eng.col.by')}</th><th>${T('eng.col.steps')}</th></tr></thead><tbody>${deps.map(d => `<tr><td>${d.id}</td><td>${I18n.dateTime(d.deployed_at)}</td><td>${esc(d.deployed_by)}</td><td>${d.plan.steps.length}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">${T('eng.never_deployed')}</p>`}`;
   $('#dep-go').onclick = async () => {
     if (!confirm(T('eng.deploy_confirm', { node: target }))) return;
     $('#dep-go').disabled = true;
-    try { const r = await post('/api/eng/deploy', { node: S.node, comment: $('#dep-comment').value }); toast(r.deployment ? T('eng.deploy_done', { id: String(r.deployment) }) : T('eng.deploy_nothing')); await load(); }
+    try { const r = await post('/api/eng/deploy', { node: S.node, comment: $('#dep-comment').value, notice: $('#dep-notice').value }); toast(r.deployment ? T('eng.deploy_done', { id: String(r.deployment) }) : T('eng.deploy_nothing')); await load(); }
     catch (e) { $('#dep-msg').innerHTML = `<span class="err">${esc(e.message)}</span>`; $('#dep-go').disabled = false; }
   };
 }

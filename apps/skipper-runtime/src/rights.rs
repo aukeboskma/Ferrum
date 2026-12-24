@@ -47,6 +47,10 @@ const BUILT_IN: &[&str] = &[
     DEFAULT_FUNCTION,
     "alarm.ack",
     "alarm.shelve",
+    "notice.write",
+    "package.edit",
+    "package.approve",
+    "package.test",
     "recipe.edit",
     "recipe.approve",
     "recipe.download",
@@ -55,6 +59,10 @@ const BUILT_IN: &[&str] = &[
 /// Functions that an operator does not have until an engineer gives them.
 const ENGINEER_ONLY: &[&str] = &[
     "mode.service",
+    "notice.write",
+    "package.edit",
+    "package.approve",
+    "package.test",
     "recipe.edit",
     "recipe.approve",
     "recipe.download",
