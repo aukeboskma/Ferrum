@@ -23,6 +23,7 @@ mod auth;
 mod batch;
 mod batchreport;
 mod brand;
+mod collecting;
 mod config;
 mod diagnostics;
 mod directory;
@@ -846,6 +847,7 @@ async fn start(
     simulator: Option<&simplc::Simulator>,
 ) -> Vec<(String, S7Driver)> {
     let mut handles = Vec::new();
+    let mut collecting = Vec::new();
     // Batch context tags of all drivers go to one tracker; it stops with the drivers.
     let (batch_tx, batch_rx) = tokio::sync::mpsc::channel(1024);
     let batch_tx = (!plan.batch.is_empty()).then_some(batch_tx);
@@ -941,8 +943,14 @@ async fn start(
                 }
             }
         });
+        collecting.push(driver.status());
         handles.push((name, driver));
     }
+    collecting::spawn(
+        historian_conn.to_string(),
+        audit.station.clone(),
+        collecting,
+    );
     if batch_tx.is_some() {
         drop(batch_tx);
         batch::spawn(plan.batch.clone(), historian_conn.to_string(), batch_rx);
