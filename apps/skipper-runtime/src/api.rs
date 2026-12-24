@@ -364,6 +364,8 @@ pub struct ApiState {
     pub live: Arc<Live>,
     pub auth: Authenticator,
     pub sessions: Arc<crate::session::Sessions>,
+    /// Set when this server shows no screens.
+    pub closed: Option<crate::closed::Closed>,
     /// Who may operate which function.
     pub rights: crate::rights::Rights,
     pub audit: Arc<Audit>,
@@ -410,6 +412,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::devices::routes())
         .merge(crate::directory::routes())
         .merge(crate::client_program::routes())
+        .merge(crate::closed::routes())
         .merge(crate::eng::routes())
         .merge(crate::eng_partial::routes())
         .merge(crate::environments::routes())

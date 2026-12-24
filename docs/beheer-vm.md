@@ -29,7 +29,8 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 
 Er kunnen meer paren PLC-servers zijn, zoals `plc-2a` met `plc-2b`. Welk paar welke PLC leest,
 kies je in Skipper: zie [plc-verdeling.md](plc-verdeling.md). Met meer dan één paar wil je ook een
-[schermserver](schermserver.md). Daar mogen er meer van zijn.
+[schermserver](schermserver.md). Daar mogen er meer van zijn. De PLC-servers tonen dan zelf geen
+schermen meer.
 
 **Let op:** valt `conf-1` uit, dan stoppen alle PLC-servers met lezen. Voor productie geef je de
 databases een kopie: zie [databases-dubbel.md](databases-dubbel.md).

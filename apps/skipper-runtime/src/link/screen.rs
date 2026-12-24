@@ -238,6 +238,11 @@ impl Screen {
             .is_ok_and(|s| s.values().any(|k| k.connected && k.state.active))
     }
 
+    /// Values of this node come in.
+    pub fn is_active(&self, node: &str) -> bool {
+        self.active(node).is_some()
+    }
+
     /// Nodes that run scripts themselves.
     pub fn nodes_with_scripts(&self) -> Vec<String> {
         let mut out: Vec<String> = match self.servers.read() {

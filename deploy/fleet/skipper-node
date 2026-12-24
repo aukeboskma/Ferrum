@@ -283,6 +283,7 @@ def runtime_toml(s):
             if tls().uses(s):
                 files = {"ca": tls().CA, "cert": tls().CERT, "key": tls().key_of("skipper")}
                 does += f"\nvotes_tls = {{ {', '.join(f'{k} = {q(str(v))}' for k, v in files.items())} }}"
+    screens = f"\nscreens = {q(s['screens'])}" if s.get("screens") else ""
     secrets = f"\n[secrets]\nkey_file = {q(str(SECRET))}\n" if s.get("secret_key") else ""
     return f"""# {MARK}: change it on the management VM.
 [historian]
@@ -304,7 +305,7 @@ conn = {db("config")}
 [api]
 bind = "0.0.0.0:8443"
 tls = true
-tls_names = [{q(s["address"])}, {q(s["name"])}]
+tls_names = [{q(s["address"])}, {q(s["name"])}]{screens}
 
 [[api.user]]
 name = {q(s["user"]["name"])}
@@ -483,10 +484,11 @@ def pid(service):
 
 
 def screen_answers():
+    """Not the login screen: a PLC server sends that on to a screen server, which may be off."""
     ctx = ssl._create_unverified_context()  # the certificate is self-signed, and this is localhost
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ctx))
     try:
-        return opener.open("https://127.0.0.1:8443/login", timeout=3).status == 200
+        return opener.open("https://127.0.0.1:8443/icon.svg", timeout=3).status == 200
     except OSError:
         return False
 

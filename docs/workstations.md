@@ -42,6 +42,7 @@ settings or presses *Search again*.
 
 - **Other VLANs.** The question does not cross a router. A server in another VLAN is not in the
   list: type in its address. With an mDNS reflector on the router or switch it does show up.
+- **PLC servers** that leave the screens to a [screen server](schermserver.md) do not answer.
 - **Trust.** Anybody on the network can answer, so the list is only a suggestion. The certificate
   is checked and approved as for an address that was typed in.
 - **What a server tells**, without a login: host name, port, name and kind of the environment,

@@ -25,6 +25,7 @@ mod batchreport;
 mod brand;
 mod calc;
 mod client_program;
+mod closed;
 mod collecting;
 mod config;
 mod dali;
@@ -853,6 +854,7 @@ async fn serve_api(s: Serve<'_>) -> Result<()> {
             },
             a.tls,
         )),
+        closed: closed::Closed::new(cfg)?,
         rights: rights::Rights::new(cfg.config_db.is_some()),
         audit,
         audit_log,

@@ -26,6 +26,7 @@
   <h1 style="white-space:nowrap"><img src="/logo.svg" alt="" width="44" height="44" style="vertical-align:middle;margin-right:10px">Skipper</h1>
   <div id="env"></div>
   <p class="sub" data-i18n="session.title">Log in to continue</p>
+  <p class="sub" id="local" data-i18n="closed.note" hidden>This server reads PLCs. Use it only when no screen server works. Your login here ends after an hour.</p>
   <label for="user" data-i18n="session.user">User name</label>
   <input id="user" name="username" autocomplete="username" autocapitalize="none" required autofocus>
   <label for="pw" data-i18n="session.password">Password</label>
@@ -49,6 +50,7 @@ function target() {
 const others = new BroadcastChannel('skipper-session');
 others.onmessage = ev => { if (ev.data === 'login') location.replace(target()); };
 (async () => {
+  $('#local').hidden = location.pathname !== '/maintenance';
   await I18n.init();
   $('#lang').append(I18n.picker());
 })();
@@ -67,7 +69,7 @@ $('#f').addEventListener('submit', async ev => {
     $('#pw').value = '';
     $('#err').textContent = r.status === 429
       ? T('session.locked', { s: d.seconds || 300 })
-      : T('session.' + (['expired', 'no_role', 'no_domain'].includes(d.error) ? d.error : 'wrong'));
+      : T('session.' + (['expired', 'no_role', 'no_domain', 'engineer'].includes(d.error) ? d.error : 'wrong'));
   } catch (e) {
     $('#err').textContent = T('common.error', { msg: e.message });
   } finally {

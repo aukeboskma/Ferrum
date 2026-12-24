@@ -78,6 +78,13 @@ class ScreenServer(unittest.TestCase):
         # A change there means a switch-over.
         self.assertNotIn("i18n", self.toml("plc-1a"))
 
+    def test_plc_servers_send_browsers_to_the_screen_server(self):
+        self.assertEqual(self.toml("plc-1a")["api"]["screens"], ["https://addr-scherm-1:8443"])
+        self.assertNotIn("screens", self.toml("scherm-1")["api"])
+        # Without a screen server they keep their own screens.
+        f = {"vms": {n: {"role": r, "address": n} for n, r in VMS.items()}, "db_password": "pw", "user": {"name": "u", "hash": "h"}}
+        self.assertNotIn("screens", tomllib.loads(node.runtime_toml(fleet.node_settings(f, "plc-1a")))["api"])
+
     def test_own_settings_win(self):
         t = self.toml("scherm-1", '[i18n]\ndefault_language = "de"\n[environments]\nenabled = false\n')
         self.assertEqual((t["i18n"]["default_language"], t["environments"]), ("de", {"enabled": False}))

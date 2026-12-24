@@ -9,7 +9,8 @@
 //! | `POST /api/parameters/run`          | engineer | Back up now; audited                          |
 //! | `PUT /api/parameters/settings`      | engineer | Time of the daily backup; audited             |
 //!
-//! Add `format=csv` to `changes` and `values` for a file.
+//! Add `format=csv` to `changes` and `values` for a file. Every node backs up its own PLCs; a
+//! screen server shows those of all nodes, one at a time (`node`, otherwise the default node).
 //!
 //! The PLC is the master: this module only reads. A backup takes the current value of
 //! every parameter and compares it with the last value that was read before. Each
@@ -522,14 +523,53 @@ fn internal(e: impl std::fmt::Display) -> Response {
 }
 
 async fn db(st: &ApiState) -> Result<Client, Response> {
-    if st.live.screen.get().is_some() {
-        // Every node backs up its own parameters.
-        let e = "this is a screen server: open this page on the server that reads the PLC";
-        return Err((StatusCode::CONFLICT, e).into_response());
-    }
     connect(&st.historian_conn)
         .await
         .map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response())
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct NodeQ {
+    /// Only on a screen server.
+    #[serde(default)]
+    node: String,
+}
+
+/// The nodes that have parameters to show here.
+fn nodes(st: &ApiState) -> Vec<String> {
+    let Some(screen) = st.live.screen.get() else {
+        return vec![st.node.clone()];
+    };
+    let p = screen.placement();
+    let mut out = vec![p.default_node];
+    for n in p.devices.into_values() {
+        if !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    out[1..].sort_unstable();
+    out
+}
+
+/// The node that is meant; a server of a node only knows itself.
+fn node_of(st: &ApiState, wanted: &str) -> Result<String, Response> {
+    let mut all = nodes(st);
+    if wanted.is_empty() || st.live.screen.get().is_none() {
+        return Ok(all.swap_remove(0));
+    }
+    all.into_iter()
+        .find(|n| n == wanted)
+        .ok_or_else(|| (StatusCode::NOT_FOUND, "this node reads no PLCs").into_response())
+}
+
+/// The parameters of one node as they are now.
+fn current_of(st: &ApiState, node: &str) -> BTreeMap<String, Current> {
+    let mut all = current(&st.live);
+    if let (Some(screen), Ok(tags)) = (st.live.screen.get(), st.live.tags.read()) {
+        let p = screen.placement();
+        all.retain(|t, _| tags.get(t).is_some_and(|i| p.owner(&i.device) == node));
+    }
+    all
 }
 
 async fn page(State(st): State<St>, headers: HeaderMap) -> Response {
@@ -563,24 +603,28 @@ async fn settings(c: &Client, node: &str) -> Result<Settings, tokio_postgres::Er
     })
 }
 
-async fn state(State(st): State<St>, headers: HeaderMap) -> Response {
+async fn state(State(st): State<St>, headers: HeaderMap, Query(q): Query<NodeQ>) -> Response {
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
     let can_edit = require(&st, &headers, Role::Engineer).is_ok();
-    let now = current(&st.live);
+    let node = match node_of(&st, &q.node) {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
+    let now = current_of(&st, &node);
     let c = match db(&st).await {
         Ok(c) => c,
         Err(r) => return r,
     };
     let res = async {
-        let s = settings(&c, &st.node).await?;
-        let next = c.query_one(DUE, &[&st.node]).await?;
+        let s = settings(&c, &node).await?;
+        let next = c.query_one(DUE, &[&node]).await?;
         let backups = c
             .query(
                 "SELECT id, ts, kind, started_by, parameters, unread, added, removed, changed
                  FROM param_backup WHERE node = $1 ORDER BY id DESC LIMIT 400",
-                &[&st.node],
+                &[&node],
             )
             .await?;
         Ok::<_, tokio_postgres::Error>((s, next, backups))
@@ -606,7 +650,7 @@ async fn state(State(st): State<St>, headers: HeaderMap) -> Response {
         .get::<_, bool>(2)
         .then(|| next.get::<_, DateTime<Utc>>(1));
     Json(json!({
-        "node": st.node, "settings": s, "next": next, "backups": backups, "can_edit": can_edit,
+        "node": node, "nodes": nodes(&st), "settings": s, "next": next, "backups": backups, "can_edit": can_edit,
         "parameters": now.len(), "without_value": now.values().filter(|c| c.value.is_none()).count(),
     }))
     .into_response()
@@ -621,6 +665,8 @@ struct ListQ {
     backup: Option<i64>,
     #[serde(default)]
     format: String,
+    #[serde(default)]
+    node: String,
 }
 
 impl ListQ {
@@ -673,6 +719,10 @@ async fn changes(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
+    let node = match node_of(&st, &q.node) {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
     let c = match db(&st).await {
         Ok(c) => c,
         Err(r) => return r,
@@ -685,7 +735,7 @@ async fn changes(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ
              WHERE node = $1 AND (tag ILIKE $2 OR description ILIKE $2)
                AND ($3 = '' OR source = $3) AND ($4::bigint IS NULL OR backup_id = $4)
              ORDER BY id DESC LIMIT $5",
-            &[&st.node, &q.like(), &q.source, &q.backup, &q.limit()],
+            &[&node, &q.like(), &q.source, &q.backup, &q.limit()],
         )
         .await;
     let rows = match rows {
@@ -742,6 +792,10 @@ async fn values(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>
         Ok(c) => c,
         Err(r) => return r,
     };
+    let node = match node_of(&st, &q.node) {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
     // Unread now but known before: the older value, marked. Never read: listed without one.
     let rows = c
         .query(
@@ -754,14 +808,14 @@ async fn values(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>
              WHERE (v.value IS NOT NULL OR u.tag IS NOT NULL) AND coalesce(v.tag, u.tag) ILIKE $3
                AND EXISTS (SELECT 1 FROM param_backup WHERE id = $2 AND node = $1)
              ORDER BY 1 LIMIT $4",
-            &[&st.node, &id, &q.like(), &q.limit()],
+            &[&node, &id, &q.like(), &q.limit()],
         )
         .await;
     let rows = match rows {
         Ok(r) => r,
         Err(e) => return internal(e),
     };
-    let now = current(&st.live);
+    let now = current_of(&st, &node);
     let meta = |tag: &str| {
         now.get(tag)
             .map(|c| (c.unit.clone(), c.description.clone()))
@@ -799,7 +853,7 @@ async fn values(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>
     Json(list).into_response()
 }
 
-async fn run_now(State(st): State<St>, headers: HeaderMap) -> Response {
+async fn run_now(State(st): State<St>, headers: HeaderMap, Query(q): Query<NodeQ>) -> Response {
     let user = match require(&st, &headers, Role::Engineer) {
         Ok(u) => u,
         Err(r) => return r,
@@ -811,7 +865,19 @@ async fn run_now(State(st): State<St>, headers: HeaderMap) -> Response {
         )
             .into_response();
     }
-    let now = current(&st.live);
+    let node = match node_of(&st, &q.node) {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
+    // Without its values everything would count as not read.
+    if st.live.screen.get().is_some_and(|s| !s.is_active(&node)) {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!("no connection to the active server of {node}"),
+        )
+            .into_response();
+    }
+    let now = current_of(&st, &node);
     if now.is_empty() {
         return (
             StatusCode::BAD_REQUEST,
@@ -823,9 +889,9 @@ async fn run_now(State(st): State<St>, headers: HeaderMap) -> Response {
         Ok(c) => c,
         Err(r) => return r,
     };
-    match backup(&mut c, &st.node, Some(&user), &now).await {
+    match backup(&mut c, &node, Some(&user), &now).await {
         Ok(Some(s)) => {
-            done(&st.audit, &user, &st.node, &s).await;
+            done(&st.audit, &user, &node, &s).await;
             Json(s).into_response()
         }
         Ok(None) => StatusCode::NO_CONTENT.into_response(),
@@ -836,6 +902,7 @@ async fn run_now(State(st): State<St>, headers: HeaderMap) -> Response {
 async fn put_settings(
     State(st): State<St>,
     headers: HeaderMap,
+    Query(q): Query<NodeQ>,
     Json(new): Json<Settings>,
 ) -> Response {
     let user = match require(&st, &headers, Role::Engineer) {
@@ -845,6 +912,10 @@ async fn put_settings(
     if chrono::NaiveTime::parse_from_str(&new.time, "%H:%M").is_err() {
         return (StatusCode::BAD_REQUEST, "time must be HH:MM").into_response();
     }
+    let node = match node_of(&st, &q.node) {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
     let c = match db(&st).await {
         Ok(c) => c,
         Err(r) => return r,
@@ -859,11 +930,11 @@ async fn put_settings(
         if known.is_none() {
             return Ok(None);
         }
-        let old = settings(&c, &st.node).await?;
+        let old = settings(&c, &node).await?;
         c.execute(
             "UPDATE param_settings SET enabled = $2, at_time = $3::text::time, time_zone = $4,
                     changed_by = $5, changed_at = now() WHERE node = $1",
-            &[&st.node, &new.enabled, &new.time, &new.time_zone, &user],
+            &[&node, &new.enabled, &new.time, &new.time_zone, &user],
         )
         .await?;
         Ok::<_, tokio_postgres::Error>(Some(old))
@@ -874,7 +945,7 @@ async fn put_settings(
             st.audit
                 .record(
                     AuditEvent::new(Category::Engineering, "parameter_backup_settings", &user)
-                        .object(st.node.clone())
+                        .object(node.clone())
                         .change(Some(json!(old)), Some(json!(new))),
                 )
                 .await;
