@@ -24,8 +24,10 @@ mod batch;
 mod batchreport;
 mod brand;
 mod config;
+mod devices;
 mod diagnostics;
 mod directory;
+mod drivers;
 mod eng;
 mod environments;
 mod export;
@@ -76,8 +78,9 @@ use anyhow::Result;
 use clap::Parser;
 use skipper_audit::{AuditEvent, AuditLog, Category};
 use skipper_config::{ConfigStore, Kind};
+use skipper_driver::LinkState;
 use skipper_historian::{Historian, HistorianConfig};
-use skipper_s7::{DriverConfig, LinkState, S7Driver};
+use skipper_model::runtime::DeviceConfig;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -112,7 +115,7 @@ struct Cli {
 
 /// What to run: driver configs plus which tags go to the historian (`None` = all).
 struct Plan {
-    drivers: Vec<DriverConfig>,
+    drivers: Vec<DeviceConfig>,
     tags: Vec<api::TagInfo>,
     historize: logfilter::LogSet,
     deployment: Option<i64>,
@@ -302,7 +305,7 @@ async fn main() -> Result<()> {
                     name: t.name.clone(),
                     device: dev,
                     address: t.address.to_string(),
-                    data_type: t.address.data_type,
+                    data_type: t.address.data_type(),
                     writable: false,
                     sim_only: false,
                     operate: None,
@@ -851,7 +854,7 @@ async fn start(
     audit: &Arc<Audit>,
     live: &Arc<api::Live>,
     simulator: Option<&simplc::Simulator>,
-) -> Vec<(String, S7Driver)> {
+) -> Vec<(String, drivers::Handle)> {
     let mut handles = Vec::new();
     // Batch context tags of all drivers go to one tracker; it stops with the drivers.
     let (batch_tx, batch_rx) = tokio::sync::mpsc::channel(1024);
@@ -862,14 +865,9 @@ async fn start(
         .filter(|d| !plan.withheld.contains(&d.name))
     {
         let name = dcfg.name.clone();
-        let dcfg = match simulator {
-            None => dcfg.clone(),
-            Some(s) => match s.redirect(dcfg.clone(), &plan.tags).await {
-                Some(d) => d,
-                None => continue,
-            },
+        let Some(driver) = drivers::spawn(dcfg, &plan.tags, simulator).await else {
+            continue;
         };
-        let driver = S7Driver::spawn(dcfg);
         if let Some(tx) = batch_tx.clone() {
             let mut rx = driver.subscribe();
             tokio::spawn(async move {
@@ -1008,7 +1006,7 @@ fn record_later(audit: &Arc<Audit>, event: AuditEvent) {
 }
 
 /// Stop all drivers and clear the live values (they are no longer updated).
-async fn demote(handles: &mut Vec<(String, S7Driver)>, live: &api::Live, plan: &Plan) {
+async fn demote(handles: &mut Vec<(String, drivers::Handle)>, live: &api::Live, plan: &Plan) {
     for (_, d) in handles.iter() {
         d.shutdown().await;
     }

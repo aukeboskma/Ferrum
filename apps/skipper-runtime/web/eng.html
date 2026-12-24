@@ -199,6 +199,7 @@
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
 <script src="/alarm-scale.js"></script>
+<script src="/devices.js"></script>
 <script src="/io-picker.js"></script>
 <script>
 "use strict";
@@ -435,9 +436,8 @@ function deviceForm(d) {
   const groups = Object.entries(d.scan_groups || { default: 1000 });
   return `<div class="form">
       ${field(T('eng.f.name'), `<input id="f-name" value="${esc(d.name)}" ${S.isNew ? '' : 'disabled'}>`, S.isNew ? T('eng.hint.dev_name') : '')}
-      ${field(T('eng.f.ip'), `<input id="f-address" value="${esc(d.address || '')}" placeholder="192.168.0.10">`, T('eng.hint.ip'))}
-      ${field(T('eng.f.rack_slot'), `<input id="f-rack" type="number" min="0" class="num" value="${d.rack ?? 0}"> / <input id="f-slot" type="number" min="0" class="num" value="${d.slot ?? 2}">`, T('eng.hint.rack'))}
-      ${field(T('eng.f.pdu'), `<input id="f-pdu" type="number" min="240" max="960" class="num" value="${d.pdu_size ?? ''}" placeholder="auto">`)}
+      ${field(T('devices.kind'), `<select id="f-kind">${SkipperDevices.kinds.map(k => opt(k.kind, d.kind, k.label())).join('')}</select>`)}
+      ${SkipperDevices.get(d.kind)?.fields(d, { field, esc }) ?? ''}
       ${field(T('eng.f.enabled'), `<input id="f-enabled" type="checkbox" ${d.enabled !== false ? 'checked' : ''}>`, T('eng.hint.enabled'))}
     </div>
     <h3>${T('eng.scan_groups')} <button class="btn small sec" id="add-group">${T('eng.add_group')}</button></h3>
@@ -502,8 +502,7 @@ function readForm(kind) {
     d.overrides = ov;
   }
   if (kind === 'devices') {
-    d.kind = 's7'; d.address = v('#f-address').trim(); d.rack = +v('#f-rack') || 0; d.slot = +v('#f-slot');
-    const pdu = v('#f-pdu'); d.pdu_size = pdu ? +pdu : null; d.enabled = $('#f-enabled').checked;
+    Object.assign(d, SkipperDevices.get(d.kind)?.read(v)); d.enabled = $('#f-enabled').checked;
     const g = {}; document.querySelectorAll('#groups tbody tr').forEach(tr => { const n = tr.querySelector('[data-f=name]').value.trim(); if (n) g[n] = +tr.querySelector('[data-f=ms]').value || 1000; });
     d.scan_groups = g;
   }
@@ -554,6 +553,11 @@ function wireEditor(kind) {
     });
   }
   if (kind === 'devices') {
+    $('#f-kind').onchange = e => {
+      const kind = e.target.value; readForm('devices');
+      const { name, scan_groups, enabled } = S.draft;
+      S.draft = { name, kind, ...clone(SkipperDevices.get(kind).defaults), scan_groups, enabled }; renderEditor();
+    };
     $('#add-group').onclick = () => { readForm(kind); let n = T('eng.group_prefix'), k = 1; while (S.draft.scan_groups[n + k]) k++; S.draft.scan_groups[n + k] = 5000; renderEditor(); };
     document.querySelectorAll('[data-rmg]').forEach(b => b.onclick = () => { b.closest('tr').remove(); });
   }
@@ -719,7 +723,7 @@ $('#new').onclick = () => {
   const blank = {
     templates: { name: '', description: '', level: 'control_module', parent: null, attributes: [], parameters: [], scripts: [] },
     instances: { name: '', template: '', description: '', parent: S.tab === 'instances' && S.sel ? S.sel : null, device: list('devices')[0]?.name || null, parameters: {}, overrides: {} },
-    devices: { name: '', kind: 's7', address: '', rack: 0, slot: 2, pdu_size: null, scan_groups: { default: 1000 }, enabled: true },
+    devices: { name: '', kind: SkipperDevices.kinds[0].kind, ...SkipperDevices.kinds[0].defaults, scan_groups: { default: 1000 }, enabled: true },
   }[S.tab];
   S.draft = blank; S.isNew = true; S.sel = null; renderList(); renderEditor(); $('#f-name')?.focus();
 };

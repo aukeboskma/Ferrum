@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use skipper_aveva::item;
 use skipper_core::DataType;
 use skipper_model::IoPoint;
+use skipper_model::{AddressKind, TagAddress};
 use skipper_s7::S7Address;
 use skipper_step7::{symbols, Source, Target};
 use std::io::Cursor;
@@ -306,6 +307,11 @@ fn address(text: &str, data_type: &str) -> Result<Address, String> {
         "" => None,
         t => Some(t.parse::<DataType>().map_err(|e| e.to_string())?),
     };
+    let kind = AddressKind::of(text);
+    if kind != AddressKind::S7 {
+        let a = TagAddress::parse(text, ty)?;
+        return Ok(((kind.tidy(text), a.data_type()), None));
+    }
     let base = text.split(':').next().unwrap_or("").trim();
     let written = match ty {
         Some(t) => format!("{base}:{t}").parse::<S7Address>(),

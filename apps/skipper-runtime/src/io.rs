@@ -84,9 +84,8 @@ async fn picker_js(State(st): State<St>, headers: HeaderMap) -> Response {
 }
 
 /// Address without its data type, always in English notation, to compare addresses.
-fn canonical(a: &skipper_s7::S7Address) -> String {
-    let s = a.to_string();
-    s.split(':').next().unwrap_or_default().to_string()
+fn canonical(a: &skipper_model::TagAddress) -> String {
+    a.text()
 }
 
 /// The list and all attributes, as arrays: there can be hundreds of thousands of lines.

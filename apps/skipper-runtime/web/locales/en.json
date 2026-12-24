@@ -257,6 +257,10 @@
     "save": "Save",
     "yes": "yes"
   },
+  "devices": {
+    "s7": "Siemens S7",
+    "kind": "Kind of device"
+  },
   "diag": {
     "title": "Diagnostics",
     "summary": "{node} · {role} · running for {uptime} · {bad} of {known} values with bad quality · updated {time}",

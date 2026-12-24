@@ -20,6 +20,7 @@
 //! tool (`/trend`, `/api/trend/*`) in [`crate::trend`].
 
 use crate::auth::{Authenticator, Role};
+use crate::drivers::Handle;
 use crate::Audit;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
@@ -34,7 +35,7 @@ use skipper_alarms::{AlarmEngine, Transition};
 use skipper_audit::{AuditLog, AuditQuery};
 use skipper_core::alarm::AlarmDef;
 use skipper_core::{DataType, Sample, Value};
-use skipper_s7::{S7Driver, TagUpdate};
+use skipper_driver::TagUpdate;
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
@@ -97,7 +98,7 @@ pub struct Live {
     pub diagnostics: crate::diagnostics::Metrics,
     pub values: RwLock<HashMap<Arc<str>, Sample>>,
     pub tags: RwLock<HashMap<String, TagInfo>>,
-    pub drivers: RwLock<HashMap<String, S7Driver>>,
+    pub drivers: RwLock<HashMap<String, Handle>>,
     pub deployment: RwLock<Option<i64>>,
     /// `active`, `standby` or `single`.
     pub role: RwLock<&'static str>,
@@ -325,7 +326,7 @@ impl Live {
     pub fn install(
         &self,
         tags: Vec<TagInfo>,
-        drivers: &[(String, S7Driver)],
+        drivers: &[(String, Handle)],
         deployment: Option<i64>,
     ) {
         // A screen server evaluates no alarms, it takes over the list of the others.
@@ -402,6 +403,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::alarms::routes())
         .merge(crate::batchreport::routes())
         .merge(crate::brand::routes())
+        .merge(crate::devices::routes())
         .merge(crate::directory::routes())
         .merge(crate::eng::routes())
         .merge(crate::environments::routes())
