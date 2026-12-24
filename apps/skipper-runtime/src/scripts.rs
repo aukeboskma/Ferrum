@@ -21,6 +21,7 @@ use tracing::{info, warn};
 use crate::api::{plain, Live};
 
 pub mod api;
+mod first_scan;
 pub mod memory;
 mod trigger;
 
@@ -127,6 +128,7 @@ async fn supervise(
         () = live.script_memory.take(&ids) => {}
         _ = stop.changed() => return,
     }
+    live.script_memory.begin(&scripts);
     let mut backoff = Duration::from_millis(500);
     let mut disabled: HashSet<String> = HashSet::new();
     loop {
@@ -344,6 +346,7 @@ async fn session_inner(
     send(&mut stdin, &snapshot(live)).await?;
 
     let runnable = scripts.iter().filter(|s| !broken.contains(&s.id));
+    let mut first = first_scan::FirstScan::new(live, runnable.clone());
     let mut timers: Vec<(&str, Duration, Instant)> = Vec::new();
     let mut on_change: HashMap<&str, Vec<&str>> = HashMap::new();
     let timeouts: HashMap<&str, Duration> = scripts
@@ -362,28 +365,39 @@ async fn session_inner(
     }
     let mut seen = trigger::Seen::new(live, scripts);
     let mut forgotten = live.script_memory.forgotten();
+    let mut emptied = live.script_memory.forgotten();
     // A trigger that changed while no server ran the script.
     let mut queue: VecDeque<&str> = seen.missed(live, &on_change);
+    for id in first.starting(live).into_iter().rev() {
+        queue.push_front(id);
+    }
     let mut queued: HashSet<&str> = queue.iter().copied().collect();
     const MISSED: &str = "a change while it did not run";
     let mut triggers: HashMap<&str, String> =
         queue.iter().map(|id| (*id, MISSED.to_string())).collect();
+    for id in first.starting(live) {
+        triggers.insert(id, "the start".to_string());
+    }
     let mut running: Option<(&str, Instant)> = None;
     let mut running_trigger: Option<String> = None;
     let far = || Instant::now() + Duration::from_secs(3600);
 
     loop {
         if running.is_none() {
-            if let Some(id) = queue.pop_front() {
+            while let Some(id) = queue.pop_front() {
+                if first.hold(live, id) {
+                    continue;
+                }
                 queued.remove(id);
                 let timeout = timeouts[id];
                 send(
                     &mut stdin,
-                    &json!({ "op": "run", "id": id, "timeout_ms": timeout.as_millis() as u64 }),
+                    &json!({ "op": "run", "id": id, "timeout_ms": timeout.as_millis() as u64, "first": live.script_memory.is_first(id) }),
                 )
                 .await?;
                 running = Some((id, Instant::now() + timeout));
                 running_trigger = triggers.remove(id);
+                break;
             }
         }
         let next_timer = timers.iter().map(|t| t.2).min().unwrap_or_else(far);
@@ -437,6 +451,16 @@ async fn session_inner(
                     }
                 }
             }
+            Ok(id) = emptied.recv() => first.again(&id),
+            _ = sleep_until(first.next().unwrap_or_else(far)) => {
+                for id in first.due() {
+                    // What waited for values is still in `queued`.
+                    queued.insert(id);
+                    if !queue.contains(&id) {
+                        queue.push_back(id);
+                    }
+                }
+            }
             batch = rx.recv() => match batch {
                 Ok(batch) => {
                     let msg = values_msg(batch.iter().map(|u| (u.tag.as_ref(), u.sample.value.as_ref().map(plain))));
@@ -481,6 +505,9 @@ async fn session_inner(
                     Some("ran") => {
                         let id = s("id");
                         seen.ran(live, &id, &msg, queued.contains(id.as_str()));
+                        if let Some(id) = first.starter(&id) {
+                            first.ended(live, id);
+                        }
                         continue;
                     }
                     _ => continue,
@@ -504,6 +531,7 @@ pub fn not_run_yet(scripts: &[ResolvedScript]) -> std::collections::BTreeMap<Str
     let trigger = |s: &ResolvedScript| match (&s.interval_ms, &s.on_change) {
         (Some(ms), _) => format!("every {ms} ms"),
         (_, Some(t)) => format!("on change of {t}"),
+        _ if s.on_start => "at the start".to_string(),
         _ => String::new(),
     };
     let status = |s| ScriptStatus {
@@ -531,6 +559,8 @@ mod tests {
             code: "x = 1\nwhile True:\n    pass\n".into(),
             interval_ms: Some(1000),
             on_change: None,
+            on_start: false,
+            version: String::new(),
             timeout_ms: 300,
         }
     }
@@ -559,6 +589,8 @@ mod tests {
             code: code.into(),
             interval_ms: interval,
             on_change: change.map(str::to_string),
+            on_start: false,
+            version: String::new(),
             timeout_ms: 300,
         }
     }

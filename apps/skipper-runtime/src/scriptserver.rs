@@ -116,8 +116,9 @@ pub async fn start(
     if !cfg.scripts.enabled {
         warn!("[scripts] enabled = false: this script server runs nothing");
     }
+    let history = expand_env(&cfg.historian.conn)?;
     live.script_memory
-        .persist(&expand_env(&cfg.historian.conn)?, cfg.redundancy.is_some());
+        .persist(&history, &own.name, cfg.redundancy.is_some());
     let (stop, stopped) = watch::channel(false);
     let (events, rx) = mpsc::channel(1024);
     crate::spawn_script_events(live, audit, rx);

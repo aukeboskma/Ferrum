@@ -65,6 +65,7 @@ Let op bij het schrijven van een script:
 - Gebruik `state`. Gewone variabelen zijn na een omschakeling weg.
 - Bewaar tijden met `time.time()`. `time.monotonic()` en `time.perf_counter()` betekenen op een
   andere machine iets anders.
+- Een omschakeling is geen [first scan](handleiding.md#first-scan): het script gaat verder.
 - Een deploy wist `state` niet meer. Leegmaken doe je bij het object, onder **Scripts**, met de knop
   **Geheugen**. Daar zie je ook wat het script nu onthoudt.
 - Valt een server abrupt uit, dan kan de laatste halve seconde geheugen weg zijn. Eén run kan zo twee

@@ -23,6 +23,7 @@ fn text(s: &str) -> Option<String> {
 /// A server; the background tasks do not matter here.
 fn server(conn: &str) -> Arc<Store> {
     let s = Arc::new(Store::default());
+    let _ = s.me.set((process(), process()));
     let _ = s.conn.set(conn.to_string());
     s.redundant.store(true, Relaxed);
     s
@@ -111,7 +112,29 @@ fn script(id: &str, code: &str, interval: Option<u64>, change: Option<&str>) -> 
         code: code.into(),
         interval_ms: interval,
         on_change: change.map(str::to_string),
+        on_start: false,
+        version: "1.0.0".into(),
         timeout_ms: 1000,
+    }
+}
+
+fn tag(name: &str, device: &str) -> crate::api::TagInfo {
+    crate::api::TagInfo {
+        name: name.into(),
+        device: device.into(),
+        address: "DB1.DBD0".into(),
+        data_type: skipper_core::DataType::Real,
+        writable: true,
+        sim_only: false,
+        operate: None,
+        historize: false,
+        publish: false,
+        parameter: false,
+        unit: None,
+        description: String::new(),
+        description_i18n: Default::default(),
+        alarms: Vec::new(),
+        role: None,
     }
 }
 
@@ -150,8 +173,8 @@ async fn a_counter_goes_on_on_another_server() {
     let Some(conn) = database("switch").await else {
         return;
     };
-    let start = |live: &Arc<Live>| {
-        live.script_memory.persist(&conn, true);
+    let start = |live: &Arc<Live>, server: &str| {
+        live.script_memory.persist(&conn, server, true);
         let (tx, rx) = mpsc::channel(256);
         let list = vec![script("T1.Count", COUNT, None, Some("T1.In"))];
         let host = ScriptHost::spawn("python3".into(), list, live.clone(), tx);
@@ -161,7 +184,7 @@ async fn a_counter_goes_on_on_another_server() {
 
     let a = Live::new(false);
     say(&a, 1.0, true);
-    let (host, mut rx) = start(&a);
+    let (host, mut rx) = start(&a, "a");
     assert_eq!(next_write(&mut rx).await, 1.0);
     say(&a, 2.0, true);
     assert_eq!(next_write(&mut rx).await, 2.0);
@@ -176,7 +199,7 @@ async fn a_counter_goes_on_on_another_server() {
 
     // Nothing changed in between: B has nothing to do until the next pulse.
     let b = Live::new(false);
-    let (host, mut rx) = start(&b);
+    let (host, mut rx) = start(&b, "b");
     say(&b, 2.0, true);
     settle().await;
     assert!(
@@ -190,7 +213,7 @@ async fn a_counter_goes_on_on_another_server() {
     say(&a, 4.0, true);
     let a2 = Live::new(false);
     say(&a2, 4.0, true);
-    let (host, mut rx) = start(&a2);
+    let (host, mut rx) = start(&a2, "a");
     assert_eq!(next_write(&mut rx).await, 4.0);
     // Emptied while it runs.
     assert!(a2.script_memory.forget("T1.Count"));
@@ -244,5 +267,113 @@ async fn says_what_cannot_be_kept() {
     });
     let msg = msg.await.expect("a message");
     assert!(msg.contains("state['f']['a'] is a object"), "{msg}");
+    host.shutdown().await;
+}
+
+#[tokio::test]
+async fn first_scan_after_a_start_or_another_version_and_not_at_a_switch_over() {
+    let Some(conn) = database("first").await else {
+        return;
+    };
+    // Counts the first scans in the memory; the start script writes 100.
+    let count = "if first_scan: state['f'] = state.get('f', 0) + 1\nme.Out = state.get('f', 0)";
+    let list = |version: &str| {
+        let mut l = vec![
+            script("T1.Count", count, Some(100), None),
+            script("T1.Init", "me.Out = 100", None, None),
+        ];
+        l[1].on_start = true;
+        l.iter_mut().for_each(|s| s.version = version.into());
+        l
+    };
+    // What the scripts wrote in the first moment: the first scans, and whether Init ran.
+    async fn run(live: &Arc<Live>, list: Vec<ResolvedScript>, forget: bool) -> (f64, usize) {
+        let (tx, mut rx) = mpsc::channel(256);
+        let host = ScriptHost::spawn("python3".into(), list, live.clone(), tx);
+        next_write(&mut rx).await;
+        if forget {
+            for id in ["T1.Count", "T1.Init"] {
+                assert!(live.script_memory.forget(id));
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(900)).await;
+        host.shutdown().await;
+        let (mut last, mut init) = (0.0, 0);
+        while let Ok(e) = rx.try_recv() {
+            match e {
+                ScriptEvent::Write { script, value, .. } if script == "T1.Count" => {
+                    last = value.as_f64().expect("number")
+                }
+                ScriptEvent::Write { .. } => init += 1,
+                _ => {}
+            }
+        }
+        (last, init)
+    }
+    let server = |name: &str| {
+        let live = Live::new(false);
+        live.script_memory.persist(&conn, name, true);
+        live
+    };
+    let a = server("a");
+    // `next_write` took the first write, which is that of Init.
+    assert_eq!(run(&a, list("1"), false).await, (1.0, 0));
+    // The same server and program goes on, and so does another server.
+    let mut l = list("1");
+    l.remove(1);
+    assert_eq!(run(&a, l.clone(), false).await, (1.0, 0));
+    let b = server("b");
+    assert_eq!(run(&b, l.clone(), false).await, (1.0, 0));
+    // Another version of the object.
+    assert_eq!(run(&b, list("2"), false).await, (2.0, 0));
+    // The program started again on the server that ran them.
+    let b2 = server("b");
+    assert_eq!(run(&b2, list("2"), false).await, (3.0, 0));
+    // Nobody ran them for a while.
+    let c = skipper_historian::connect(&conn).await.expect("connect");
+    let old = "UPDATE script_run SET alive_at = now() - interval '2 min'";
+    c.execute(old, &[]).await.expect("update");
+    let a2 = server("a");
+    assert_eq!(run(&a2, list("2"), false).await, (4.0, 0));
+    // Emptied: everything again.
+    assert_eq!(run(&b2, list("3"), true).await, (1.0, 1));
+}
+
+#[tokio::test]
+async fn the_first_scan_waits_for_values_and_repeats_after_an_error() {
+    let live = Live::new(false);
+    live.tags
+        .write()
+        .expect("lock")
+        .insert("T1.In".into(), tag("T1.In", "PLC1"));
+    let code = "state['n'] = state.get('n', 0) + 1
+if state['n'] == 1:
+    raise ValueError('again')
+me.Out = me.In + state['n']";
+    let mut init = script("T1.Init", code, None, None);
+    init.on_start = true;
+    let (tx, mut rx) = mpsc::channel(256);
+    let host = ScriptHost::spawn("python3".into(), vec![init], live.clone(), tx);
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    let ran = |e: &ScriptEvent| matches!(e, ScriptEvent::Done { .. } | ScriptEvent::Error { .. });
+    assert!(!std::iter::from_fn(|| rx.try_recv().ok()).any(|e| ran(&e)));
+    say(&live, 40.0, true);
+    let mut seen = Vec::new();
+    while seen.last() != Some(&42.0) {
+        let e = tokio::time::timeout(Duration::from_secs(5), rx.recv()).await;
+        match e.expect("in time").expect("open") {
+            ScriptEvent::Error { trigger, .. } => {
+                assert_eq!(trigger.as_deref(), Some("the start"));
+                seen.push(0.0)
+            }
+            ScriptEvent::Write { value, .. } => seen.push(value.as_f64().expect("number")),
+            _ => {}
+        }
+    }
+    assert_eq!(seen, [0.0, 42.0]);
+    // Done: not a second time.
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    let runs = std::iter::from_fn(|| rx.try_recv().ok()).filter(|e| ran(e));
+    assert_eq!(runs.count(), 1, "only the end of the run that wrote");
     host.shutdown().await;
 }

@@ -1004,6 +1004,7 @@
     "not_deployed": "not deployed",
     "not_saved_yet": "Not saved yet.",
     "on_change": "on change of",
+    "on_start": "only at the start (first scan)",
     "op": {
       "add": "new",
       "change": "change",
@@ -1072,7 +1073,7 @@
     "saved_v": "saved v{version}",
     "scan_groups": "Scan groups",
     "script_name": "name",
-    "script_ph": "# read me.PV, write me.SP = 10, tag('X.Y'), write('X.Y', v), state, log(...)",
+    "script_ph": "# read me.PV, write me.SP = 10, tag('X.Y'), write('X.Y', v), state, first_scan, log(...)",
     "scripts": "Scripts (Python)",
     "search": "Search…",
     "status": {
