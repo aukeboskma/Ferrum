@@ -81,6 +81,12 @@ pub const KINDS: &[(&str, bool, u16)] = &[
     ("script", true, 500),
     // Off at first: a lost PLC is mostly a process matter, mailed with its own topic.
     ("plc_lost", false, 400),
+    // Switches and UPSes, see `network`.
+    ("net_silent", true, 400),
+    ("port_down", true, 500),
+    ("on_battery", true, 300),
+    ("battery_low", true, 200),
+    ("ups_fault", true, 400),
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

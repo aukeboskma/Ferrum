@@ -188,6 +188,7 @@ fn connect(cfg: &DeviceConfig) -> Result<Handle, String> {
             c.groups = groups(cfg, |a| a.modbus().cloned())?;
             Handle::new(ModbusDriver::spawn(c), |a| a.modbus().cloned())
         }
+        Link::Snmp(s) => crate::snmp::spawn(&cfg.name, s, groups(cfg, |a| a.snmp().cloned())?),
         Link::S7 { link, max_gap } => {
             let mut c = DriverConfig::new(cfg.name.clone(), link.clone());
             c.max_gap = *max_gap;

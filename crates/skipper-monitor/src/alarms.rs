@@ -104,7 +104,13 @@ pub struct Current {
     pub kind: String,
 }
 
-fn want(s: &Settings, node: &str, what: String, kind: &str, params: Json) -> Option<Want> {
+pub(crate) fn want(
+    s: &Settings,
+    node: &str,
+    what: String,
+    kind: &str,
+    params: Json,
+) -> Option<Want> {
     let a = s.alarm(kind);
     a.on.then(|| Want {
         node: node.to_string(),

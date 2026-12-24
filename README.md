@@ -37,6 +37,8 @@ modules instead of loose tag lists.
 - **Modbus TCP** for energy meters, drives, weighing terminals and serial devices behind a
   gateway: read and write, scaling, word order, several units per gateway.
   See [docs/modbus.md](docs/modbus.md).
+- **SNMP** for network switches and UPSes: ports, battery and faults on the page System, with
+  alarms, and any value as a tag. See [docs/snmp.md](docs/snmp.md).
 - **S7Comm driver** for S7-300/400 (and S7-1200/1500 with PUT/GET): STEP 7 addresses in
   English and German mnemonics, read optimisation that packs PDUs, per-item error
   isolation, real bit writes.
@@ -59,7 +61,7 @@ modules instead of loose tag lists.
   Old and new value, user and comment for every operator action.
 - **Calculated values:** try a formula over tags as a line in the trend tool, such as
   `avg(PA100100.Power, 1h)`, and keep it as a tag that is calculated and stored all the time,
-  with catch-up after a standstill ([docs](docs/calculations.md)).
+  with catch-up after a standstill, and over the past afterwards ([docs](docs/calculations.md)).
 - **Data warehouse** with time-weighted hourly and minute values, batches, steps and a
   KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC. Kinds and
   units come from the deployed model; ISA-95 equipment with history, alarm KPIs after
@@ -217,6 +219,7 @@ The user interface is currently in Dutch; English and other languages are on the
 | `crates/skipper-events` | ISA-88 batch events |
 | `crates/skipper-dwh` | Data warehouse |
 | `crates/skipper-sim` | Plant simulator |
+| `crates/skipper-snmp` | SNMP: state and values of switches and UPSes ([docs](docs/snmp.md)) |
 | `apps/skipper-runtime` | Runtime node: drivers, historian, alarms, REST/WebSocket API and HTML5 UI |
 | `apps/skipper-cli` | Engineering CLI `skipper` |
 | `apps/skipper-s7-cli` | `skipper-s7`, a tool to test the driver against a PLC |

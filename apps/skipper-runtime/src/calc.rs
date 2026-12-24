@@ -3,6 +3,7 @@
 //! * [`store`] reads the inputs from the history and writes the results there.
 //! * [`engine`] keeps the results up to date.
 //! * [`api`] tries a formula in the trend tool and keeps it as a tag.
+//! * [`jobs`] are requests to calculate a tag over the past, made on the screen of [`page`].
 //!
 //! Everything is calculated from the stored values, never from the live ones. That is why a
 //! result a few seconds old costs nothing to hand over: a server that takes over goes on
@@ -11,6 +12,8 @@
 
 pub mod api;
 pub mod engine;
+pub mod jobs;
+pub mod page;
 pub mod store;
 #[cfg(test)]
 mod tests;

@@ -29,6 +29,7 @@ bevat de code.
 | `crates/skipper-monitor` | Systeembewaking: gebeurtenissen met hun oorzaak, gezondheid per proces en machinecijfers in een aparte database `skipper_monitor` |
 | `crates/skipper-mqtt`   | MQTT-publisher: waarden en alarmen in een unified namespace met ISA-95-topics, TLS, alleen bij wijziging |
 | `crates/skipper-sim`    | Gesimuleerde zuivelinstallatie (pasteur, twee fermentatietanks) met batches, stappen en deadband |
+| `crates/skipper-snmp`   | Status en waarden van switches en UPS'en via SNMP ([snmp.md](snmp.md)) |
 | `apps/skipper-agent`    | Agent op elke VM: CPU per core, geheugen, schijven, netwerk en de services van de rol ([systeembewaking.md](systeembewaking.md)) |
 | `apps/skipper-cli`      | Engineering-CLI `skipper`: importeren, series aanmaken, valideren, deployen, historie |
 | `apps/skipper-s7-cli`   | Commandoregeltool `skipper-s7` om de driver tegen een PLC te testen      |
@@ -315,7 +316,8 @@ per pen wijzigen.
 - **Formule…** tekent een berekening over tags als pen, bv.
   `avg(PA100100.Power, 1h) / avg(PA100100.Flow, 1h)`. Een engineer bewaart hem in hetzelfde
   venster als tag; na de volgende deploy berekent en bewaart Skipper de waarde doorlopend en
-  is hij te gebruiken in trends, beelden, alarmen en rapporten. Zie
+  is hij te gebruiken in trends, beelden, alarmen en rapporten. Op *Engineering > Berekende
+  waarden* (`/calc`) laat je hem ook over het verleden berekenen. Zie
   [calculations.md](calculations.md) (Engels).
 - **Trendbibliotheek** (*Trends…* en *Opslaan*): trends staan in de configuratiedatabase
   (`trend_set`) in mappen, dus op elke werkplek te vinden. Een operator of engineer kan

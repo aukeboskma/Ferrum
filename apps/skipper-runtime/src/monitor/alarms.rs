@@ -12,6 +12,7 @@ use chrono::{DateTime, Utc};
 use serde_json::{json, Value as Jv};
 use skipper_alarms::{AlarmState, Event as AlarmEvent, Phase, Transition};
 use skipper_monitor::alarms::{self as sys, Change, Text, Want};
+use skipper_monitor::network;
 use skipper_monitor::settings::{self, Settings};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,6 +30,9 @@ const READ: Duration = Duration::from_secs(2);
 const EVALUATE: Duration = Duration::from_secs(5);
 const LEASE_TTL_S: f64 = 20.0;
 const SETTINGS: Duration = Duration::from_secs(30);
+const PURGE: Duration = Duration::from_secs(3600);
+/// How long what happened to the alarms of switches and UPSes is kept, as the agents do.
+const HISTORY_DAYS: i32 = 365;
 
 static STATES: RwLock<Vec<AlarmState>> = RwLock::new(Vec::new());
 static KINDS: RwLock<Option<HashMap<String, String>>> = RwLock::new(None);
@@ -157,6 +161,10 @@ fn text(st: &ApiState, w: &Want) -> Text {
             t.get("system.alarm.work_plc", &[])
         };
         let cause = match p["cause"].as_str() {
+            // Switches and UPSes have reasons of their own.
+            Some(c) if skipper_monitor::network::KINDS.contains(&w.kind.as_str()) => {
+                t.get(&format!("system.net.why.{c}"), &[])
+            }
             Some(c) if !c.is_empty() => t.get(&format!("system.alarm.cause.{c}"), &[]),
             _ => String::new(),
         };
@@ -220,6 +228,7 @@ fn may_lead(st: &ApiState) -> bool {
 #[derive(Default)]
 struct Evaluator {
     settings: Option<(Instant, Settings)>,
+    purged: Option<Instant>,
 }
 
 impl Evaluator {
@@ -243,7 +252,12 @@ impl Evaluator {
         let nodes = sys::nodes(c).await?;
         let events = sys::events(c, cursor).await?;
         let current = sys::current(c).await?;
-        let steps = sys::plan(s, &nodes, &events, &current);
+        let mut steps = sys::plan(s, &nodes, &events, &current);
+        steps.extend(network::plan(s, &network::reports(c).await?, &current));
+        if self.purged.is_none_or(|t| t.elapsed() >= PURGE) {
+            self.purged = Some(Instant::now());
+            network::purge(c, HISTORY_DAYS).await?;
+        }
         let changes = sys::apply(c, &steps, |w| text(st, w)).await?;
         for ch in changes.iter().filter(|c| c.event == "raised") {
             info!(node = %ch.node, what = %ch.what, priority = ch.priority, "system alarm: {}", ch.message);

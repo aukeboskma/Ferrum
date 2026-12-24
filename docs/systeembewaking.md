@@ -24,6 +24,8 @@ server in te loggen.
   dagen, de services met hun laatste resultaat en het aantal herstarts, de schijven, en per
   runtime de PLC-verbindingen en scripts. Op een databaseserver ook verbindingen, grootte
   per database en replicatie.
+- **Netwerk en stroom:** een tegel per switch en UPS die via SNMP gelezen wordt, met de
+  poorten of de accu. Instellen gaat in het engineeringscherm, zie [snmp.md](snmp.md).
 - **Wat er gebeurde, en waarom:** de tijdlijn over alle servers, te filteren op server, ernst
   en tekst. Klik op een regel voor de details: de laatste lease-verlengingen voor een
   omschakeling, of de traceback van een script (alleen voor engineers).
@@ -77,6 +79,10 @@ grenzen. Wijzigingen staan in de audit trail (`system_settings`).
 | Server zelf gestopt (fencing) | 200 | Lezen van PLC's of uitvoeren van scripts, met de oorzaak |
 | Historian buffert op schijf | 400 | Aan tot alles is weggeschreven |
 | Historian is data kwijt | 250 | Buffer op schijf was vol |
+| Switch of UPS geeft geen antwoord | 400 | Ook bij een geweigerde login; zie [snmp.md](snmp.md) |
+| Poort van een switch weggevallen | 500 | Alleen poorten die aan moeten zijn |
+| UPS op de accu / accu bijna leeg | 300 / 200 | Met de lading en de minuten die over zijn |
+| Storing in een UPS | 400 | Wat de UPS zelf meldt, zoals een slechte accu of overbelasting |
 | Script mislukt | 500 | Exceptie, syntaxfout of vastgelopen script |
 | PLC-verbinding weg | 400, eerst uit | Mailen kan ook met het onderwerp *Verbinding met een PLC weg* |
 

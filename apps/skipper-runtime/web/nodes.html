@@ -114,7 +114,7 @@ function render() {
     <td>${n.is_default ? '' : `<button class="btn sec" data-remove="${esc(n.name)}">${esc(T('nodes.remove'))}</button>`}</td></tr>`));
   $('#plcs').innerHTML = table(['plc', 'tags', 'pair', 'reads'], D.devices.map(d => {
     const at = moved.get(d.name) ?? d.node, waits = d.read_by && d.read_by !== d.node && !D.pending;
-    return `<tr class="${moved.has(d.name) ? 'moved' : ''}"><td${d.calculated ? ` title="${esc(T('nodes.calculated_tip'))}"` : ''}>${esc(label(d))}${d.enabled ? '' : ` <span class="pill">${esc(T('nodes.disabled'))}</span>`}</td>
+    return `<tr class="${moved.has(d.name) ? 'moved' : ''}"><td${d.calculated ? ` title="${esc(T('nodes.calculated_tip'))}"` : ''}>${d.calculated ? `<a href="/calc" style="color:var(--accent)">${esc(label(d))}</a>` : esc(label(d))}${d.enabled ? '' : ` <span class="pill">${esc(T('nodes.disabled'))}</span>`}</td>
       <td>${I18n.num(d.tags)}</td>
       <td><select data-plc="${esc(d.name)}" aria-label="${esc(label(d))}"${many ? '' : ' disabled'}>${D.nodes.map(n => `<option${n.name === at ? ' selected' : ''}>${esc(n.name)}</option>`).join('')}</select></td>
       <td>${d.read_by ? esc(d.read_by) : `<span class="muted">${esc(T('nodes.nobody'))}</span>`}${waits ? ` <span class="warn">${esc(T('nodes.moving', { plc: label(d), from: d.read_by, to: d.node }))}</span>` : ''}</td></tr>`;

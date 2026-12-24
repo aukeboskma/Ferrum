@@ -51,7 +51,7 @@
       <div id="calc-fns" style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0">${FUNCTIONS.map(f => `<button type="button" class="btn small" data-fn="${f}" title="${esc(T('trend.calc.fn.' + f.slice(0, -1)))}">${f.slice(0, -1)}</button>`).join('')}</div>
       <p class="small muted" id="calc-hint" style="min-height:1.4em;margin:0">${esc(T('trend.calc.periods'))}</p>
       <details id="calc-keep" style="margin-top:8px"><summary>${esc(T('trend.calc.keep'))}</summary>
-        <p class="small muted">${esc(T('trend.calc.keep_help'))}</p>
+        <p class="small muted">${esc(T('trend.calc.keep_help'))} <a href="/calc">${esc(T('trend.calc.all'))}</a></p>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           <label class="small muted">${esc(T('trend.calc.name'))}<br><input id="calc-name" maxlength="60" style="width:180px"></label>
           <label class="small muted">${esc(T('trend.col.eu'))}<br><input id="calc-unit" maxlength="20" style="width:80px"></label>

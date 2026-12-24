@@ -24,8 +24,7 @@ as a link and saved in the trend library. The Excel export leaves formulas out.
 An `engineer` opens **Keep as a tag** in the same window, gives a name such as `EC100100` and a
 unit, and clicks **Save**. This makes an object of the template `Calculation`, with the tag
 `EC100100.Value`. It is calculated and stored **after the next deploy** (Engineering > Deploy),
-from that moment on. Filling in the period before it is not possible yet; the trend tool does
-show the formula over the past.
+from that moment on. The period before it can be [filled in](#over-the-past) afterwards.
 
 ## A formula on a template
 
@@ -40,6 +39,31 @@ template then has the value.
 
 A change of a formula gives a new version, like every other change, and works from the next
 deploy. Results that are already stored stay as they are.
+
+## Over the past
+
+**Engineering > Calculated values** (`/calc`) lists all calculated tags, with their formula and
+since when they have results.
+
+![Calculated values over the past](images/calculation-past.png)
+
+Click **Calculate the past…** and choose from when. Skipper calculates everything from that
+moment up to now with the present formula, also when an older formula gave the results that
+are there. To keep those, choose a moment after them. Meanwhile the new results go on. The
+data warehouse follows by itself.
+
+- It begins at the first stored value of the tags in the formula. An earlier moment does no harm.
+- Values that were **measured**, from a time when the tag was read from a PLC, are never
+  replaced: it begins after the last one.
+- When the formula uses other calculated tags that do not go back that far, the window offers
+  to do those first. Calculated tags that use this one are corrected for the time that they
+  have results.
+- **Stop** keeps what is done. The tag then has no value from there until its older results.
+- When a server fails, the other one goes on with it.
+
+As an indication: a year of a formula every 10 seconds took 37 seconds on a test machine. Tags are
+done one after another. The results take room in the history database, just as if they had
+been stored all along: up to 3 million values for that year.
 
 ## The language
 
@@ -106,5 +130,6 @@ max_catch_up_h = 168             # after a longer standstill, go on from the pre
 time_zone = "Europe/Amsterdam"   # whose midnight begins a day, week or month
 ```
 
-The formula of a tag and the time from which it was used are in the table `calc_formula` of the
-history database.
+The formulas of a tag and the time for which each was used are in the table `calc_formula` of the
+history database, and the requests for the past in `calc_fill`. Who asked for them is in the
+audit trail.

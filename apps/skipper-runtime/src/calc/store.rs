@@ -5,9 +5,9 @@ use skipper_analytics::Series;
 use std::collections::{BTreeMap, HashMap};
 use tokio_postgres::{Client, Error, GenericClient, Transaction};
 
-const MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    r#"
+const MIGRATIONS: &[(i32, &str)] = &[(1, PROGRESS), (2, super::jobs::MIGRATION)];
+
+const PROGRESS: &str = r#"
     CREATE TABLE calc_progress (
         one         boolean PRIMARY KEY DEFAULT true CHECK (one),
         until       timestamptz NOT NULL,
@@ -28,8 +28,7 @@ const MIGRATIONS: &[(i32, &str)] = &[(
     ALTER TABLE backfill_range ADD COLUMN IF NOT EXISTS source text;
     COMMENT ON COLUMN backfill_range.source IS
         'calc: written by the calculated tags, which need not read it again; otherwise empty';
-    "#,
-)];
+    "#;
 
 /// More stored values of one tag than this are not kept in memory.
 pub const MAX_VALUES: usize = 2_000_000;

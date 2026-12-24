@@ -358,3 +358,173 @@ async fn too_many_values_are_refused() {
     assert!(stored(&c, "C.X").await.is_empty());
     assert_eq!(stored(&c, "C.Y").await, [(10, Some(1.0))]);
 }
+
+/// Ask for a tag over the past, from seconds after T0.
+async fn ask(c: &Client, tag: &str, from: i64) -> i64 {
+    c.query_one(
+        "INSERT INTO calc_fill (tag_id, formula, every_s, asked, by_user)
+         SELECT f.tag_id, f.formula, f.every_s, $2, 'test'
+           FROM calc_formula f JOIN tag t ON t.id = f.tag_id WHERE t.name = $1 AND f.ended IS NULL
+         RETURNING id",
+        &[&tag, &DateTime::from_timestamp(T0 + from, 0).expect("time")],
+    )
+    .await
+    .expect("ask")
+    .get(0)
+}
+
+async fn state(c: &Client, id: i64) -> (String, Option<String>) {
+    let r = c
+        .query_one("SELECT state, problem FROM calc_fill WHERE id = $1", &[&id])
+        .await
+        .expect("state");
+    (r.get(0), r.get(1))
+}
+
+/// Periods of the formulas of a tag, seconds after T0.
+async fn periods(c: &Client, tag: &str) -> Vec<(i64, Option<i64>, String)> {
+    c.query(
+        "SELECT extract(epoch FROM since)::bigint - $2, extract(epoch FROM ended)::bigint - $2, formula
+           FROM calc_formula f JOIN tag t ON t.id = f.tag_id WHERE t.name = $1 ORDER BY since",
+        &[&tag, &T0],
+    )
+    .await
+    .expect("periods")
+    .iter()
+    .map(|r| (r.get(0), r.get(1), r.get(2)))
+    .collect()
+}
+
+#[tokio::test]
+async fn the_past_gets_the_results_it_would_have_had() {
+    // Two days: once calculated all along, once filled afterwards.
+    let calc = [
+        ("Hour", "avg(P.A, 1h) + P.B", 60),
+        ("Sum", "max(Hour, 2h) - min(Hour, 1h)", 300),
+        ("Other", "P.B * 2", 60),
+    ];
+    let end = 2 * 86_400;
+    let a: Vec<_> = (0..end / 40)
+        .map(|n| (n * 40 + 7, (n % 97 != 0).then_some(((n * n) % 211) as f64)))
+        .collect();
+    let b: Vec<_> = (0..end / 5000)
+        .map(|n| (n * 5000, Some((n % 7) as f64)))
+        .collect();
+    let mut all = Vec::new();
+    for (schema, later) in [("t_calc_along", false), ("t_calc_fill", true)] {
+        let Some((mut c, _)) = db(schema).await else {
+            return;
+        };
+        let start = if later { end - 7200 } else { 0 };
+        measure(&c, "P.A", &a).await;
+        measure(&c, "P.B", &b).await;
+        let mut e = engine(&calc);
+        run(&mut e, &mut c, start + LAG).await;
+        run(&mut e, &mut c, end - 3600 + LAG).await;
+        if later {
+            // Asked from before there was anything; another server takes over halfway.
+            let id = ask(&c, "C.Hour", -999_999).await;
+            e.tick(&mut c, (T0 + end - 3000 + LAG) * SECOND)
+                .await
+                .expect("tick");
+            assert_eq!(state(&c, id).await.0, "running");
+            let mut e = engine(&calc);
+            run(&mut e, &mut c, end + LAG).await;
+            assert_eq!(state(&c, id).await, ("done".into(), None));
+            assert_eq!(periods(&c, "C.Hour").await.len(), 1);
+            assert!(periods(&c, "C.Hour").await[0].0 <= 0);
+            // It used the other one for the time it had results only; now also before.
+            let sum = stored(&c, "C.Sum").await;
+            assert!(sum[0].0 > start, "{:?}", sum[0]);
+            let id = ask(&c, "C.Sum", 0).await;
+            run(&mut e, &mut c, end + LAG + 60).await;
+            assert_eq!(state(&c, id).await.0, "done");
+            assert!(stored(&c, "C.Other").await[0].0 > start);
+        } else {
+            run(&mut e, &mut c, end + LAG + 60).await;
+        }
+        let mut results = Vec::new();
+        for (n, every) in [("C.Hour", 60), ("C.Sum", 300)] {
+            let rows = stored(&c, n).await;
+            let mut times: Vec<i64> = rows.iter().map(|r| r.0).collect();
+            times.dedup();
+            assert_eq!(times.len(), rows.len(), "{n}: two results at one moment");
+            // The first hours differ: what is not known yet at the start.
+            let moments = (3 * 3600 / every..end / every).map(|k| holds(&rows, k * every));
+            results.push(moments.collect::<Vec<_>>());
+        }
+        all.push(results);
+    }
+    assert!(all[0][0].iter().flatten().count() > 2000);
+    assert_eq!(all[0], all[1]);
+}
+
+#[tokio::test]
+async fn measured_values_are_never_replaced() {
+    let Some((mut c, _)) = db("t_calc_measured").await else {
+        return;
+    };
+    measure(&c, "P.A", &[(-1000, Some(1.0))]).await;
+    // The tag was read from a PLC first.
+    measure(&c, "C.X", &[(-800, Some(77.0)), (-500, Some(78.0))]).await;
+    let mut e = engine(&[("X", "P.A", 10)]);
+    run(&mut e, &mut c, LAG).await;
+    run(&mut e, &mut c, 100 + LAG).await;
+    let id = ask(&c, "C.X", -900).await;
+    run(&mut e, &mut c, 200 + LAG).await;
+    assert_eq!(state(&c, id).await.0, "done");
+    let x = stored(&c, "C.X").await;
+    assert_eq!(
+        x[..3],
+        [(-800, Some(77.0)), (-500, Some(78.0)), (-490, Some(1.0))]
+    );
+    assert_eq!(periods(&c, "C.X").await, [(-500, None, "P.A".into())]);
+}
+
+#[tokio::test]
+async fn a_stopped_fill_leaves_the_rest_as_it_was() {
+    let Some((mut c, _)) = db("t_calc_stop").await else {
+        return;
+    };
+    let day = 86_400;
+    measure(&c, "P.A", &[(-3 * day, Some(1.0))]).await;
+    let mut e = engine(&[("X", "P.A", 60)]);
+    run(&mut e, &mut c, LAG).await;
+    let mut e = engine(&[("X", "P.A + 1", 60)]);
+    run(&mut e, &mut c, 120 + LAG).await;
+    let id = ask(&c, "C.X", -2 * day).await;
+    e.tick(&mut c, (T0 + 121 + LAG) * SECOND)
+        .await
+        .expect("tick");
+    c.execute("UPDATE calc_fill SET stop = true", &[])
+        .await
+        .expect("stop");
+    run(&mut e, &mut c, 180 + LAG).await;
+    assert_eq!(state(&c, id).await.0, "stopped");
+    let x = stored(&c, "C.X").await;
+    let done = -2 * day + 6 * 3600;
+    assert_eq!(x[0].1, Some(2.0));
+    assert_eq!(holds(&x, done), Some(2.0));
+    assert_eq!(holds(&x, done + 60), None);
+    assert_eq!(holds(&x, 120), Some(2.0));
+    let p = periods(&c, "C.X").await;
+    assert_eq!(p[0], (-2 * day, Some(done + 60), "P.A + 1".into()));
+    assert_eq!(p.last().map(|p| p.1), Some(None));
+    // A deploy with another formula ends what was still to be done.
+    let id = ask(&c, "C.X", -day).await;
+    let mut e = engine(&[("X", "P.A + 2", 60)]);
+    run(&mut e, &mut c, 240 + LAG).await;
+    assert_eq!(
+        state(&c, id).await,
+        ("failed".into(), Some("changed".into()))
+    );
+    // Nothing to calculate with.
+    let mut e = engine(&[("X", "P.None", 60)]);
+    run(&mut e, &mut c, 300 + LAG).await;
+    let id = ask(&c, "C.X", -day).await;
+    run(&mut e, &mut c, 360 + LAG).await;
+    assert_eq!(
+        state(&c, id).await,
+        ("failed".into(), Some("no_values".into()))
+    );
+}
