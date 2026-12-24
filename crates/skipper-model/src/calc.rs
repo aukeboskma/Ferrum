@@ -28,6 +28,20 @@ pub struct Calc {
     /// Seconds between two results.
     #[serde(default = "default_every")]
     pub every_s: u32,
+    /// The result is a condition: keep the periods in which it is true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<EventDef>,
+}
+
+/// Periods to keep as events, with a reason that someone chooses afterwards.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventDef {
+    /// A shorter one does not count.
+    #[serde(default)]
+    pub min_s: u32,
+    /// Name of the list of reasons to choose from.
+    #[serde(default)]
+    pub reasons: String,
 }
 
 fn default_every() -> u32 {
@@ -39,6 +53,7 @@ impl Calc {
         Calc {
             formula: formula.into(),
             every_s: default_every(),
+            event: None,
         }
     }
 
@@ -59,6 +74,7 @@ impl Calc {
         Ok(Calc {
             formula: f.renamed(|n| own(n).then(|| format!("{}.{n}", inst.name))),
             every_s: self.every_s,
+            event: self.event.clone(),
         })
     }
 
@@ -80,6 +96,11 @@ impl Calc {
         }
         if !(1..=MAX_EVERY_S).contains(&self.every_s) {
             return Err(format!("is calculated every 1 to {MAX_EVERY_S} seconds"));
+        }
+        if self.event.as_ref().is_some_and(|e| e.min_s > MAX_EVERY_S) {
+            return Err(format!(
+                "an event counts after at most {MAX_EVERY_S} seconds"
+            ));
         }
         Ok(())
     }

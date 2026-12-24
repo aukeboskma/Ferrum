@@ -9,14 +9,14 @@
 mod fill;
 
 use super::store::{self, Progress, Row};
-use super::{no_value, typed, CalcConfig};
+use super::{events, no_value, typed, CalcConfig};
 use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
 use skipper_analytics::time::{grid, HOUR, SECOND};
 use skipper_analytics::{Formula, Series};
 use skipper_core::quality::BadReason;
 use skipper_core::{DataType, Quality, Sample};
-use skipper_model::calc::order;
+use skipper_model::calc::{order, EventDef};
 use skipper_model::ResolvedTag;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -39,6 +39,7 @@ struct Tag {
     data_type: DataType,
     every: i64,
     deadband: f64,
+    event: Option<EventDef>,
     /// Too many values to work with: not calculated.
     refused: bool,
 }
@@ -168,6 +169,7 @@ impl Engine {
                     every: i64::from(tags[i].calc.as_ref().map_or(1, |c| c.every_s.max(1)))
                         * SECOND,
                     deadband: tags[i].log_deadband.unwrap_or(0.0),
+                    event: tags[i].calc.as_ref().and_then(|c| c.event.clone()),
                     refused: false,
                 })
                 .collect(),
@@ -214,6 +216,9 @@ impl Engine {
         let o = k.formula.eval(t, self.tz, &series);
         // As the attribute can hold it, but a REAL with all its digits: sums need them.
         let value = o.value.and_then(|v| {
+            if k.event.is_some() {
+                return Some(f64::from(v != 0.0));
+            }
             let fits = typed(k.data_type, v)?;
             if k.data_type == DataType::Real {
                 Some(v)
@@ -326,6 +331,13 @@ impl Engine {
             .iter()
             .map(|t| known.get(&*t.name).copied().unwrap_or((-1, i64::MAX)))
             .collect();
+        let with_events: Vec<(i32, &EventDef)> = self
+            .tags
+            .iter()
+            .zip(&ids)
+            .filter_map(|(t, i)| Some((i.0, t.event.as_ref()?)))
+            .collect();
+        events::register(c, &with_events, progress.until).await?;
         let names: Vec<&str> = self.back.keys().map(String::as_str).collect();
         let input_ids = store::ids(c, &names).await?;
         let inputs = self.load(c, &input_ids, progress.until).await?;
@@ -475,6 +487,12 @@ impl Engine {
             return Ok(false);
         }
         store::write(&tx, &rows).await?;
+        for (t, (id, _)) in self.tags.iter().zip(&st.ids) {
+            let first = rows.iter().find(|r| r.0 == *id);
+            if let (Some(def), Some(r)) = (&t.event, first) {
+                events::sync(&tx, *id, def, r.1.ts).await?;
+            }
+        }
         let old: Vec<i64> = rows
             .iter()
             .map(|r| r.1.ts)
@@ -706,6 +724,15 @@ impl Engine {
             store::clear(&tx, *id, *a, *b).await?;
             let rows: Vec<(i32, Row)> = fresh.iter().map(|f| (*id, *f)).collect();
             store::write(&tx, &rows).await?;
+        }
+        // A fill does this once at its end.
+        if fill.is_none() {
+            for (t, (id, _)) in self.tags.iter().zip(ids) {
+                let first = replace.iter().find(|r| r.0 == *id);
+                if let (Some(def), Some(r)) = (&t.event, first) {
+                    events::sync(&tx, *id, def, r.1 + 1).await?;
+                }
+            }
         }
         if let (Some(a), Some(b)) = (
             replace.iter().map(|r| r.1).min(),

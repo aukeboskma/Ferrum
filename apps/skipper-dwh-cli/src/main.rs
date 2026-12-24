@@ -174,6 +174,7 @@ async fn main() -> Result<()> {
                 "fact_step_tag",
                 "dim_equipment",
                 "fact_alarm",
+                "fact_event",
                 "dim_time",
             ] {
                 let n: i64 = dwh

@@ -3,6 +3,7 @@
 //! * [`store`] reads the inputs from the history and writes the results there.
 //! * [`engine`] keeps the results up to date.
 //! * [`api`] tries a formula in the trend tool and keeps it as a tag.
+//! * [`events`] keeps the periods in which a result is true; [`events_page`] shows them.
 //! * [`jobs`] are requests to calculate a tag over the past, made on the screen of [`page`].
 //!
 //! Everything is calculated from the stored values, never from the live ones. That is why a
@@ -12,6 +13,8 @@
 
 pub mod api;
 pub mod engine;
+pub mod events;
+pub mod events_page;
 pub mod jobs;
 pub mod page;
 pub mod store;

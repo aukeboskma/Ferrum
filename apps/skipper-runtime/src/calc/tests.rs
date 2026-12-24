@@ -4,6 +4,7 @@ use super::CalcConfig;
 use chrono::DateTime;
 use skipper_analytics::time::SECOND;
 use skipper_core::DataType;
+use skipper_model::calc::EventDef;
 use skipper_model::{Attribute, Calc, EquipmentLevel, Instance, ResolvedTag, Resolver, Template};
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -527,4 +528,207 @@ async fn a_stopped_fill_leaves_the_rest_as_it_was() {
         state(&c, id).await,
         ("failed".into(), Some("no_values".into()))
     );
+}
+
+/// An engine of which some tags give events that count after so many seconds.
+fn with_events(calc: &[(&str, &str, u32)], events: &[(&str, u32)]) -> Engine {
+    let mut tags = tags(calc);
+    for t in &mut tags {
+        let min_s = events
+            .iter()
+            .find(|e| t.name == format!("C.{}", e.0))
+            .map(|e| e.1);
+        if let (Some(c), Some(min_s)) = (&mut t.calc, min_s) {
+            c.event = Some(EventDef {
+                min_s,
+                reasons: "Stops".into(),
+            });
+        }
+    }
+    let cfg = CalcConfig {
+        lag_s: LAG as u32,
+        ..Default::default()
+    };
+    Engine::new(&cfg, &tags, Duration::from_secs(900))
+}
+
+/// Events of a tag, seconds after T0, and the comment with each.
+async fn events(c: &Client, tag: &str) -> Vec<(i64, Option<i64>, String)> {
+    c.query(
+        "SELECT extract(epoch FROM began)::bigint - $2, extract(epoch FROM ended)::bigint - $2, comment
+           FROM event e JOIN tag t ON t.id = e.tag_id WHERE t.name = $1 AND NOT dropped ORDER BY began",
+        &[&tag, &T0],
+    )
+    .await
+    .expect("events")
+    .iter()
+    .map(|r| (r.get(0), r.get(1), r.get(2)))
+    .collect()
+}
+
+#[tokio::test]
+async fn events_follow_the_results_and_keep_what_was_filled_in() {
+    let Some((mut c, _)) = db("t_calc_events").await else {
+        return;
+    };
+    let calc = [("Stop", "not P.Run", 10)];
+    let on = Some(1.0);
+    let off = Some(0.0);
+    measure(&c, "P.Run", &[(-10, on), (100, off), (130, on), (200, off)]).await;
+    let mut e = with_events(&calc, &[("Stop", 60)]);
+    run(&mut e, &mut c, LAG).await;
+    for t in 1..40 {
+        run(&mut e, &mut c, t * 10 + LAG).await;
+    }
+    // The short one is gone; the other one goes on.
+    assert_eq!(events(&c, "C.Stop").await, [(200, None, String::new())]);
+    c.execute("UPDATE event SET comment = 'belt', filled_by = 'x'", &[])
+        .await
+        .expect("fill in");
+    // It ended before, as a late value says, and there was another one later.
+    measure(&c, "P.Run", &[(290, on), (320, off)]).await;
+    note(&c, 290, 320).await;
+    run(&mut e, &mut c, 400 + LAG).await;
+    let empty = String::new();
+    assert_eq!(
+        events(&c, "C.Stop").await,
+        [(200, Some(290), "belt".into()), (320, None, empty.clone())]
+    );
+    // Another server goes on with it.
+    let mut e = with_events(&calc, &[("Stop", 60)]);
+    measure(&c, "P.Run", &[(445, on)]).await;
+    run(&mut e, &mut c, 500 + LAG).await;
+    assert_eq!(
+        events(&c, "C.Stop").await[1],
+        (320, Some(450), empty.clone())
+    );
+    // Over the past, from before the tag was there.
+    measure(&c, "P.Run", &[(-5000, off), (-4000, on)]).await;
+    let id = ask(&c, "C.Stop", -4500).await;
+    run(&mut e, &mut c, 600 + LAG).await;
+    assert_eq!(state(&c, id).await.0, "done");
+    assert_eq!(
+        events(&c, "C.Stop").await,
+        [
+            (-4490, Some(-4000), empty.clone()),
+            (200, Some(290), "belt".into()),
+            (320, Some(450), empty)
+        ]
+    );
+    // An open one ends when the tag gives no events any more.
+    measure(&c, "P.Run", &[(610, off)]).await;
+    run(&mut e, &mut c, 700 + LAG).await;
+    assert_eq!(events(&c, "C.Stop").await[3].1, None);
+    let mut e = engine(&calc);
+    run(&mut e, &mut c, 710 + LAG).await;
+    assert_eq!(events(&c, "C.Stop").await[3].1, Some(700));
+}
+
+#[tokio::test]
+async fn late_values_give_the_same_events() {
+    let calc = [
+        ("Low", "P.A < 40 or P.B > 90", 10),
+        ("Both", "Low and avg(P.A, 2m) < 60", 30),
+    ];
+    let end = 6 * 3600;
+    let mut all = Vec::new();
+    let value = |n: i64, k: i64| Some(((n * n * k + n * 7) % 101) as f64);
+    for (schema, in_time) in [("t_calc_ev_time", true), ("t_calc_ev_late", false)] {
+        let Some((mut c, _)) = db(schema).await else {
+            return;
+        };
+        let mut late = Vec::new();
+        for (tag, k, every) in [("P.A", 3, 95), ("P.B", 5, 140)] {
+            let v: Vec<_> = (0..end / every)
+                .map(|n| (n * every - 200, value(n, k)))
+                .collect();
+            let is_late =
+                |t: i64| !in_time && ((2000..3000).contains(&t) || (9000..15000).contains(&t));
+            let (l, now): (Vec<_>, Vec<_>) = v.into_iter().partition(|v| is_late(v.0));
+            measure(&c, tag, &now).await;
+            late.push((tag, l));
+        }
+        let mut e = with_events(&calc, &[("Low", 30), ("Both", 0)]);
+        run(&mut e, &mut c, LAG).await;
+        run(&mut e, &mut c, 12_000).await;
+        for (tag, l) in &late {
+            measure(&c, tag, l).await;
+        }
+        if !in_time {
+            note(&c, 2000, 3000).await;
+            note(&c, 9000, 15000).await;
+        }
+        run(&mut e, &mut c, end).await;
+        let mut lists = Vec::new();
+        for t in ["C.Low", "C.Both"] {
+            let l = events(&c, t).await;
+            assert!(l.len() > 20, "{t}: {}", l.len());
+            lists.push(l);
+        }
+        all.push(lists);
+    }
+    assert_eq!(all[0], all[1]);
+}
+
+#[tokio::test]
+async fn events_go_to_the_data_warehouse() {
+    let Some((mut c, conn)) = db("t_calc_ev_dwh").await else {
+        return;
+    };
+    let base = std::env::var("SKIPPER_TEST_PG").expect("test database");
+    c.batch_execute("DROP SCHEMA IF EXISTS t_calc_ev_dwh2 CASCADE; CREATE SCHEMA t_calc_ev_dwh2")
+        .await
+        .expect("schema");
+    let dwh = format!("{base} options='-csearch_path=t_calc_ev_dwh2'");
+    let connect = |s: String| async move { skipper_historian::connect(&s).await.expect("connect") };
+    let mut dwh = connect(dwh).await;
+    skipper_dwh::schema::migrate(&mut dwh)
+        .await
+        .expect("migrate");
+    let hist = connect(conn).await;
+    // No events yet.
+    let load = skipper_dwh::occurrences::load;
+    assert_eq!(load(&hist, &mut dwh).await.expect("load"), 0);
+
+    measure(
+        &c,
+        "P.Run",
+        &[(-10, Some(1.0)), (100, Some(0.0)), (300, Some(1.0))],
+    )
+    .await;
+    let mut e = with_events(&[("Stop", "not P.Run", 10)], &[("Stop", 60)]);
+    run(&mut e, &mut c, LAG).await;
+    run(&mut e, &mut c, 250 + LAG).await;
+    assert_eq!(load(&hist, &mut dwh).await.expect("load"), 1);
+    run(&mut e, &mut c, 400 + LAG).await;
+    c.batch_execute(
+        "INSERT INTO event_reason (list, grp, reason, position) VALUES ('Stops', 'Technical', 'Belt', 0);
+         UPDATE event SET reason_id = 1, filled_by = 'x', changed = clock_timestamp()",
+    )
+    .await
+    .expect("reason");
+    assert_eq!(load(&hist, &mut dwh).await.expect("load"), 1);
+    assert_eq!(load(&hist, &mut dwh).await.expect("load"), 0);
+    let r = dwh
+        .query_one(
+            "SELECT unit, duration_s, reason_group, reason FROM rpt.event",
+            &[],
+        )
+        .await
+        .expect("view");
+    let got: (String, f64, String, String) = (r.get(0), r.get(1), r.get(2), r.get(3));
+    assert_eq!(got, ("C".into(), 200.0, "Technical".into(), "Belt".into()));
+    // Late values say that it did not stop.
+    c.batch_execute("DELETE FROM sample WHERE value_num = 0 AND tag_id = (SELECT id FROM tag WHERE name = 'P.Run')")
+        .await
+        .expect("delete");
+    note(&c, 100, 300).await;
+    run(&mut e, &mut c, 500 + LAG).await;
+    assert_eq!(load(&hist, &mut dwh).await.expect("load"), 1);
+    let n: i64 = dwh
+        .query_one("SELECT count(*) FROM rpt.event", &[])
+        .await
+        .expect("count")
+        .get(0);
+    assert_eq!(n, 0);
 }

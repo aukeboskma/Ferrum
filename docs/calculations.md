@@ -26,6 +26,8 @@ unit, and clicks **Save**. This makes an object of the template `Calculation`, w
 `EC100100.Value`. It is calculated and stored **after the next deploy** (Engineering > Deploy),
 from that moment on. The period before it can be [filled in](#over-the-past) afterwards.
 
+A formula that is a condition can also register [events with a reason](events.md), such as stops.
+
 ## A formula on a template
 
 In Engineering, type `=` and a formula where an attribute has its PLC address, and next to it

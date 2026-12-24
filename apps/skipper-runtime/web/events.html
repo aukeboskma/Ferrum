@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper · Events</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; --accent-fill:#3a6ce0; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; white-space:nowrap; }
+  header .spacer { flex:1; }
+  header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; white-space:nowrap; }
+  header nav a.on { color:var(--text); background:var(--bg); }
+  .meta, .muted { color:var(--muted); font-size:12px; }
+  main { padding:12px; display:grid; gap:12px; grid-template-columns:minmax(0, 1fr) 360px; align-items:start; }
+  @media (max-width: 1100px) { main { grid-template-columns:minmax(0, 1fr); } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  section h2 { font-size:14px; margin:0; padding:10px 12px 0; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:10px 12px; border-bottom:1px solid var(--line); }
+  .bar label { display:flex; gap:6px; align-items:center; }
+  .grow { flex:1; }
+  input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  button { font:inherit; font-size:13px; color:var(--text); background:none; border:1px solid var(--line); border-radius:6px; padding:5px 12px; cursor:pointer; }
+  button.pri { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  .scroll { overflow:auto; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  td.wrap { white-space:normal; min-width:140px; overflow-wrap:anywhere; }
+  td a { color:var(--accent); text-decoration:none; }
+  td button { text-align:left; white-space:normal; }
+  .todo { border-color:var(--bad); color:var(--bad); }
+  .err { color:var(--bad); } .pad { padding:10px 12px; margin:0; }
+  #sum { padding:4px 12px 12px; }
+  .cause { margin-top:10px; }
+  .cause .t { display:flex; gap:8px; } .cause .t b { flex:1; font-weight:600; overflow-wrap:anywhere; }
+  .cause .b { height:8px; border-radius:4px; background:var(--accent); min-width:2px; margin-top:3px; }
+  .cause.no .b { background:var(--bad); }
+  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; width:min(640px, 95vw); padding:16px; }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+  dialog p { margin:6px 0; } dialog h3 { font-size:13px; margin:12px 0 6px; color:var(--muted); font-weight:500; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .reasons button { min-height:40px; padding:6px 14px; font-size:14px; }
+  .reasons button[aria-pressed=true] { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }
+  textarea { width:100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
+  <span class="spacer"></span>
+  <nav><a href="/" data-i18n="nav.operate">Operate</a><a href="/hmi" data-i18n="nav.displays">Process displays</a><a href="/alarms" data-i18n="nav.alarms">Alarms</a><a href="/batches" data-i18n="nav.batches">Batches</a><a href="/events" class="on" data-i18n="nav.events">Events</a><a href="/recipes" data-i18n="nav.recipes">Recipes</a><a href="/trend" data-i18n="nav.trend">Trend</a><a href="/screenshots" data-i18n="nav.screenshots">Screenshots</a><a href="/ide" id="nav-eng" hidden data-i18n="nav.engineering">Engineering</a></nav>
+  <span id="lang"></span>
+</header>
+<main>
+  <section>
+    <div class="bar">
+      <input id="q" type="search" style="flex:1 1 220px" data-i18n-ph="event.search" data-i18n-title="event.search">
+      <select id="period" data-i18n-title="event.overview_help"><option value="1" data-i18n="event.period.1d"></option><option value="7" selected data-i18n="event.period.7d"></option><option value="30" data-i18n="event.period.30d"></option><option value="365" data-i18n="event.period.365d"></option></select>
+      <label><input type="checkbox" id="todo"> <span data-i18n="event.open"></span></label>
+      <span class="grow"></span>
+      <button id="edit" hidden data-i18n="event.edit"></button>
+      <button id="xlsx" data-i18n="export.excel">Excel</button>
+    </div>
+    <p class="err pad" id="err" role="alert" hidden></p>
+    <div class="scroll" id="list"></div>
+  </section>
+  <section>
+    <h2 data-i18n="event.overview"></h2>
+    <div id="sum"></div>
+  </section>
+</main>
+<dialog id="fill"><form method="dialog">
+  <strong id="fill-title"></strong><p class="muted" id="fill-when"></p>
+  <div class="reasons" id="fill-reasons"></div>
+  <h3><label for="fill-comment" data-i18n="event.col.comment"></label></h3>
+  <textarea id="fill-comment" rows="3" maxlength="500"></textarea>
+  <p class="err" id="fill-err" role="alert"></p>
+  <div class="row"><span class="grow"></span><button value="cancel" data-i18n="common.cancel"></button><button type="button" class="pri" id="fill-save" data-i18n="common.save"></button></div>
+</form></dialog>
+<dialog id="lists"><form method="dialog">
+  <strong data-i18n="event.edit_title"></strong>
+  <p class="row"><label for="lists-name" data-i18n="event.edit_list"></label> <select id="lists-name"></select></p>
+  <textarea id="lists-text" rows="14" spellcheck="false" data-i18n-title="event.edit_title"></textarea>
+  <p class="muted" data-i18n="event.edit_help"></p>
+  <p class="err" id="lists-err" role="alert"></p>
+  <div class="row"><span class="grow"></span><button value="cancel" data-i18n="common.cancel"></button><button type="button" class="pri" id="lists-save" data-i18n="common.save"></button></div>
+</form></dialog>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/export.js"></script>
+<script src="/alarms.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const SHOWN = 500;
+let D = null, range = null, chosen = null, reason = null, seq = 0;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+  const text = await r.text();
+  if (!r.ok) { let j = null; try { j = JSON.parse(text); } catch { /* plain text */ } throw new Error(j?.errors?.join('\n') || text || r.status); }
+  return JSON.parse(text);
+}
+function dur(ms) { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+const end = e => e.ended ?? D.now;
+const why = (group, reason) => group ? `${group}: ${reason}` : reason;
+const listName = l => l || T('event.general');
+const what = e => `${e.description ? `${esc(e.description)}<br>` : ''}<a href="${esc(trend(e))}" title="${esc(T('event.trend'))}" style="font-size:12px;white-space:nowrap">${esc(e.tag)}</a>`;
+
+// The condition and the tags in it, with some time around the event.
+function trend(e) {
+  const pad = Math.max(60e3, (end(e) - e.began) * .5), pens = [e.tag, ...(D.uses[e.tag] || [])].slice(0, 8).map(tag => ({ tag }));
+  return '/trend#' + encodeURIComponent(JSON.stringify({ pens, span: end(e) - e.began + 2 * pad, to: e.ended === null ? null : e.ended + pad }));
+}
+function shown() {
+  const words = $('#q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  return D.events.filter(e => { const t = [e.tag, e.description, e.group, e.reason, e.comment, e.by].join(' ').toLowerCase(); return words.every(w => t.includes(w)); });
+}
+function render() {
+  const all = shown(), list = $('#todo').checked ? all.filter(e => !e.reason) : all;
+  $('#edit').hidden = !D.may_change;
+  const cols = ['what', 'began', 'ended', 'duration', 'reason', 'comment'];
+  $('#list').innerHTML = !list.length ? `<p class="pad">${esc(T('event.none'))}</p>${D.may_change && !D.lists.length ? `<p class="pad muted">${esc(T('event.none_help'))}</p>` : ''}`
+    : `<table><thead><tr>${cols.map(c => `<th>${esc(T('event.col.' + c))}</th>`).join('')}</tr></thead><tbody>${list.slice(0, SHOWN).map(e => {
+      const text = e.reason ? esc(why(e.group, e.reason)) : esc(T(D.may_fill ? 'event.choose' : 'event.no_reason'));
+      return `<tr><td class="wrap" style="min-width:200px">${what(e)}</td><td>${esc(I18n.dateTime(e.began))}</td><td>${e.ended === null ? `<span class="err">${esc(T('event.now'))}</span>` : esc(I18n.dateTime(e.ended))}</td><td>${dur(end(e) - e.began)}</td>
+      <td class="wrap">${D.may_fill ? `<button data-id="${e.id}" class="${e.reason ? '' : 'todo'}">${text}</button>` : text}</td><td class="wrap">${esc(e.comment)}${e.by ? `<div class="muted">${esc(e.by)}</div>` : ''}</td></tr>`;
+    }).join('')}</tbody></table>${list.length > SHOWN ? `<p class="pad muted">${esc(T('event.more', { n: SHOWN }))}</p>` : ''}`;
+  if (D.cut) $('#list').insertAdjacentHTML('afterbegin', `<p class="pad err">${esc(T('event.cut', { n: I18n.num(D.events.length) }))}</p>`);
+  summary(all);
+}
+function summary(list) {
+  const sums = new Map();
+  let total = 0;
+  for (const e of list) {
+    const key = e.reason ? why(e.group, e.reason) : '', s = sums.get(key) || { n: 0, ms: 0 };
+    const ms = Math.max(0, Math.min(end(e), range[1]) - Math.max(e.began, range[0]));
+    s.n++; s.ms += ms; total += ms; sums.set(key, s);
+  }
+  const rows = [...sums].sort((a, b) => b[1].ms - a[1].ms), most = rows[0]?.[1].ms || 1;
+  $('#sum').innerHTML = `<p class="muted" style="margin:2px 0">${esc(T('event.overview_help'))}</p>${rows.map(([k, s]) => `<div class="cause${k ? '' : ' no'}"><div class="t"><b>${esc(k || T('event.no_reason'))}</b><span class="muted">${esc(T('event.count', { n: I18n.num(s.n) }))}</span><span>${dur(s.ms)}</span></div><div class="b" style="width:${s.ms / most * 100}%"></div></div>`).join('')}<p style="margin:12px 0 0">${esc(T('event.total', { n: I18n.num(list.length), dur: dur(total) }))}</p>`;
+}
+async function load() {
+  const my = ++seq, to = Date.now(), from = to - $('#period').value * 864e5;
+  try {
+    const d = await api('/api/events?' + new URLSearchParams({ from: new Date(from).toISOString(), to: new Date(to).toISOString() }));
+    if (my !== seq) return;
+    D = d; range = [from, to]; $('#err').hidden = true;
+    // A click must not land on a button that was just replaced.
+    if (!$('#list').matches(':active')) render();
+  } catch (e) { if (my === seq) { $('#err').hidden = false; $('#err').textContent = e.message; } }
+}
+
+// ---- the reason of one event ----
+function buttons() {
+  const list = D.reasons.filter(r => r.list === chosen.list), groups = [...new Set(list.map(r => r.group))];
+  const button = (id, text) => `<button type="button" data-reason="${id}" aria-pressed="${id === reason}">${esc(text)}</button>`;
+  const old = chosen.reason_id !== null && !list.some(r => r.id === chosen.reason_id) ? `<div class="row">${button(chosen.reason_id, why(chosen.group, chosen.reason) + ' ' + T('event.gone'))}</div>` : '';
+  $('#fill-reasons').innerHTML = old + (list.length ? groups.map(g => `<h3>${esc(g || T(groups.length > 1 ? 'event.general' : 'event.col.reason'))}</h3><div class="row">${list.filter(r => r.group === g).map(r => button(r.id, r.reason)).join('')}</div>`).join('') : `<p>${esc(T('event.no_list', { list: listName(chosen.list) }))}</p>`);
+}
+$('#list').onclick = e => {
+  const id = e.target.dataset.id; if (!id) return;
+  chosen = D.events.find(x => x.id === +id); if (!chosen) return;
+  reason = chosen.reason_id;
+  $('#fill-title').textContent = chosen.description || chosen.tag;
+  $('#fill-when').textContent = `${I18n.dateTime(chosen.began)} – ${chosen.ended === null ? T('event.now') : I18n.dateTime(chosen.ended)} (${dur(end(chosen) - chosen.began)})`;
+  $('#fill-comment').value = chosen.comment; $('#fill-err').textContent = ''; buttons(); $('#fill').showModal();
+};
+$('#fill-reasons').onclick = e => { const r = +e.target.dataset.reason; if (r) { reason = reason === r ? null : r; buttons(); $(`[data-reason="${r}"]`).focus(); } };
+$('#fill-save').onclick = async () => {
+  $('#fill-save').disabled = true;
+  try { await api(`/api/events/${chosen.id}`, { reason_id: reason, comment: $('#fill-comment').value }); $('#fill').close(); await load(); }
+  catch (e) { $('#fill-err').textContent = e.message; } finally { $('#fill-save').disabled = false; }
+};
+
+// ---- lists of reasons ----
+function lines() { $('#lists-text').value = D.reasons.filter(r => r.list === $('#lists-name').value).map(r => r.group ? `${r.group} > ${r.reason}` : r.reason).join('\n'); }
+$('#edit').onclick = () => {
+  const none = !D.lists.length;
+  $('#lists-name').replaceChildren(...D.lists.map(l => new Option(listName(l), l)));
+  $('#lists-err').textContent = none ? T('event.edit_none') : ''; $('#lists-save').disabled = $('#lists-text').disabled = none;
+  lines(); $('#lists').showModal();
+};
+$('#lists-name').onchange = lines;
+$('#lists-save').onclick = async () => {
+  const reasons = $('#lists-text').value.split('\n').filter(l => l.trim()).map(l => { const i = l.indexOf('>'); return i < 0 ? { reason: l } : { group: l.slice(0, i), reason: l.slice(i + 1) }; });
+  $('#lists-save').disabled = true;
+  try { await api('/api/events/reasons', { list: $('#lists-name').value, reasons }); $('#lists').close(); await load(); }
+  catch (e) { $('#lists-err').textContent = e.message; } finally { $('#lists-save').disabled = false; }
+};
+
+$('#q').oninput = $('#todo').onchange = () => D && render();
+$('#period').onchange = load;
+$('#xlsx').onclick = e => { const to = Date.now(); SkipperExport.get('occurrences', { from: new Date(to - $('#period').value * 864e5).toISOString(), to: new Date(to).toISOString() }, e.currentTarget); };
+(async () => {
+  await I18n.init(); document.title = 'Skipper · ' + T('event.title'); $('#lang').append(I18n.picker());
+  await load(); if (D?.may_change) $('#nav-eng').hidden = false;
+  setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) load(); }, 10e3);
+})();
+</script>
+<script src="/alarm-visuals.js"></script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>

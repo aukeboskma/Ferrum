@@ -58,6 +58,11 @@
           <label class="small muted">${esc(T('trend.calc.every'))}<br><input id="calc-every" type="number" min="1" max="86400" value="10" style="width:90px"></label>
           <label class="small muted" style="flex:1">${esc(T('trend.calc.description'))}<br><input id="calc-desc" maxlength="200" style="width:100%"></label>
         </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px">
+          <label class="small" style="flex:1 1 100%"><input type="checkbox" id="calc-event"> ${esc(T('trend.calc.event'))}</label>
+          <span id="calc-event-more"><label class="small muted">${esc(T('trend.calc.event_min'))}<br><input id="calc-min" type="number" min="0" max="86400" value="60" style="width:90px"></label>
+          <label class="small muted">${esc(T('trend.calc.event_list'))}<br><input id="calc-reasons" maxlength="60" style="width:180px"></label></span>
+        </div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" type="button" id="calc-save">${esc(T('trend.calc.save'))}</button><span class="small" id="calc-saved" role="status" style="white-space:pre-wrap"></span></div>
       </details>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" value="cancel">${esc(T('common.close'))}</button><button class="btn on" type="button" id="calc-show">${esc(T('trend.calc.show'))}</button></div>
@@ -67,6 +72,7 @@
     $('#calc-text').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); show(); } };
     $('#calc-show').onclick = show;
     $('#calc-save').onclick = save;
+    $('#calc-event').onchange = events; events();
     $('#calc-fns').onclick = e => { const f = e.target.dataset.fn; if (f) insert(f); };
     $('#calc-fns').onmouseover = $('#calc-fns').onfocusin = e => { const f = e.target.dataset.fn; if (f) $('#calc-hint').textContent = T('trend.calc.fn.' + f.slice(0, -1)); };
     $('#calc-fns').onmouseout = () => { $('#calc-hint').textContent = T('trend.calc.periods'); };
@@ -79,6 +85,8 @@
     };
     $('#calc-search').onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
   }
+
+  function events() { const on = $('#calc-event').checked; $('#calc-event-more').style.display = on ? 'contents' : 'none'; $('#calc-unit').disabled = on; }
 
   function insert(text) {
     const el = $('#calc-text'); const [a, b] = [el.selectionStart, el.selectionEnd];
@@ -113,7 +121,7 @@
     if (!name) { out.textContent = T('trend.calc.no_name'); $('#calc-name').focus(); return; }
     $('#calc-save').disabled = true;
     try {
-      const r = await post('/api/trend/calc/save', { name, formula: formula(), every_s: +$('#calc-every').value || 10, unit: $('#calc-unit').value, description: $('#calc-desc').value });
+      const r = await post('/api/trend/calc/save', { name, formula: formula(), every_s: +$('#calc-every').value || 10, event: $('#calc-event').checked ? { min_s: +$('#calc-min').value || 0, reasons: $('#calc-reasons').value.trim() } : undefined, unit: $('#calc-event').checked ? '' : $('#calc-unit').value, description: $('#calc-desc').value });
       out.style.color = ''; out.innerHTML = `${esc(T('trend.calc.saved', { tag: r.tag }))} <a href="/eng">${esc(T('nav.engineering'))}</a>`;
     } catch (e) { out.textContent = e.message; }
     finally { $('#calc-save').disabled = false; }

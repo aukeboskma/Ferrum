@@ -68,6 +68,7 @@ time = "0.3"
 
 [dev-dependencies]
 calamine = "0.35"
+skipper-dwh.workspace = true
 snap7-server.workspace = true
 tokio-tungstenite = "0.29"
 

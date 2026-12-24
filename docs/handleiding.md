@@ -319,6 +319,11 @@ per pen wijzigen.
   is hij te gebruiken in trends, beelden, alarmen en rapporten. Op *Ontwikkelen > Berekende
   waarden* (`/calc`) laat je hem ook over het verleden berekenen. Zie
   [calculations.md](calculations.md) (Engels).
+- **Gebeurtenissen vastleggen** (bij *Bewaren als tag*) bewaart elke periode waarin een
+  voorwaarde waar is, zoals `PA100100.Power < 1` voor stilstand. Op *Gebeurtenissen*
+  (`/events`) kiest een operator de reden en zie je de tijd per reden; een engineer beheert
+  daar de lijsten met redenen. In de trend staat er een balk per gebeurtenis. Zie
+  [events.md](events.md) (Engels).
 - **Trendbibliotheek** (*Trends…* en *Opslaan*): trends staan in de configuratiedatabase
   (`trend_set`) in mappen, dus op elke werkplek te vinden. Een operator of engineer kan
   een trend delen met iedereen; een gedeelde trend wijzigt alleen de eigenaar of een
