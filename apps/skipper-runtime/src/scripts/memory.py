@@ -99,10 +99,11 @@ def _exec(script_id, code, env):
     """Run the script, and hand its memory over when that changed; also after an error."""
     if script_id in _unread:
         _complain(script_id, _unread.pop(script_id))
+    ran = {"op": "ran", "id": script_id}
     try:
         exec(code, env)
+        ran["ok"] = True
     finally:
-        ran = {"op": "ran", "id": script_id}
         try:
             state = env.get("state")
             if type(state) is not dict:

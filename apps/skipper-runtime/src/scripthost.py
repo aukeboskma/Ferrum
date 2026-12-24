@@ -104,6 +104,7 @@ def _load(scripts):
             "warn": warn,
             "error": error,
             "state": {},
+            "first_scan": False,
             "math": math,
             "time": time,
         }
@@ -117,13 +118,14 @@ def _source(script_id, line):
     return lines[line - 1].strip() if line and 0 < line <= len(lines) else None
 
 
-def _run(script_id, timeout_ms=None):
+def _run(script_id, timeout_ms=None, first=False):
     global _current
     entry = _scripts.get(script_id)
     if entry is None:
         _send({"op": "error", "id": script_id, "msg": "not loaded"})
         return
     code, env = entry
+    env["first_scan"] = first
     _current = script_id
     t0 = time.perf_counter()
     if timeout_ms:
@@ -160,7 +162,7 @@ def main():
         elif op == "load":
             _load(msg["scripts"])
         elif op == "run":
-            _run(msg["id"], msg.get("timeout_ms"))
+            _run(msg["id"], msg.get("timeout_ms"), msg.get("first", False))
         elif op == "forget":
             _forget(msg["id"])
         elif op == "ping":

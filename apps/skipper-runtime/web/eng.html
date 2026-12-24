@@ -362,8 +362,8 @@ function templateForm(t) {
     <div class="script" data-s="${i}">
       <div class="row">
         <input data-f="name" value="${esc(s.name)}" placeholder="${esc(T('eng.script_name'))}" style="width:160px">
-        <select data-f="on">${opt('interval', s.trigger?.on, T('eng.every_ms'))}${opt('change', s.trigger?.on, T('eng.on_change'))}</select>
-        <input data-f="ms" type="number" min="100" value="${s.trigger?.ms ?? 1000}" class="num" ${s.trigger?.on === 'change' ? 'hidden' : ''}>
+        <select data-f="on">${opt('interval', s.trigger?.on, T('eng.every_ms'))}${opt('change', s.trigger?.on, T('eng.on_change'))}${opt('start', s.trigger?.on, T('eng.on_start'))}</select>
+        <input data-f="ms" type="number" min="100" value="${s.trigger?.ms ?? 1000}" class="num" ${(s.trigger?.on ?? 'interval') === 'interval' ? '' : 'hidden'}>
         <select data-f="attribute" ${s.trigger?.on === 'change' ? '' : 'hidden'}>${attrNames.map(n => opt(n, s.trigger?.attribute)).join('')}</select>
         <label class="muted" style="font-size:12px">timeout ms</label><input data-f="timeout_ms" type="number" min="10" value="${s.timeout_ms ?? 1000}" class="num">
         <span style="flex:1"></span><button class="btn small danger" data-rms="${i}">${T('eng.remove_script')}</button>
@@ -471,7 +471,7 @@ function readForm(kind) {
     d.scripts = [...document.querySelectorAll('#scripts [data-s]')].map(el => {
       const g = f => el.querySelector(`[data-f="${f}"]`).value;
       const on = g('on');
-      return { name: g('name').trim(), trigger: on === 'change' ? { on, attribute: g('attribute') } : { on, ms: +g('ms') || 1000 }, code: g('code'), timeout_ms: +g('timeout_ms') || 1000 };
+      return { name: g('name').trim(), trigger: on === 'start' ? { on } : on === 'change' ? { on, attribute: g('attribute') } : { on, ms: +g('ms') || 1000 }, code: g('code'), timeout_ms: +g('timeout_ms') || 1000 };
     });
     const b = {}; document.querySelectorAll('#batch [data-b]').forEach(s => { if (s.value) b[s.dataset.b] = s.value; });
     if (Object.keys(b).length) d.batch = b; else delete d.batch;
@@ -534,7 +534,7 @@ function wireEditor(kind) {
     document.querySelectorAll('[data-alarms]').forEach(b => b.onclick = () => { readForm(kind); editAlarms(+b.dataset.alarms); });
     wireFormulas('#attrs');
     document.querySelectorAll('#attrs [data-f=type]').forEach(s => s.onchange = () => { s.parentElement.querySelector('[data-f=strlen]').hidden = s.value !== 'STRING'; });
-    document.querySelectorAll('#scripts [data-f=on]').forEach(s => s.onchange = () => { const r = s.parentElement; r.querySelector('[data-f=ms]').hidden = s.value === 'change'; r.querySelector('[data-f=attribute]').hidden = s.value !== 'change'; });
+    document.querySelectorAll('#scripts [data-f=on]').forEach(s => s.onchange = () => { const r = s.parentElement; r.querySelector('[data-f=ms]').hidden = s.value !== 'interval'; r.querySelector('[data-f=attribute]').hidden = s.value !== 'change'; });
   }
   if (kind === 'instances') {
     wireFormulas('#ovs');

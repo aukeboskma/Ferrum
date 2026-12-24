@@ -95,5 +95,8 @@ impl Seen {
         let seen = self.triggers.get(id).filter(|_| !again);
         let seen = seen.and_then(|t| self.last.get(t)?.clone());
         live.script_memory.ran(id, state, seen);
+        if msg["ok"] == true {
+            live.script_memory.scanned(id);
+        }
     }
 }

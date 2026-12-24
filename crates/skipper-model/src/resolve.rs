@@ -70,6 +70,10 @@ pub struct ResolvedScript {
     pub interval_ms: Option<u64>,
     /// Full tag name for change-triggered scripts.
     pub on_change: Option<String>,
+    /// Runs in the first scan only.
+    pub on_start: bool,
+    /// Versions of the object and its templates: another one gives a first scan.
+    pub version: String,
     pub timeout_ms: u64,
 }
 
@@ -256,9 +260,22 @@ impl<'a> Resolver<'a> {
         Ok(out)
     }
 
+    /// For example `1.0.2 Tank 1.3.0 Vessel 1.0.0`; the chain is without cycles here.
+    fn versions(&self, inst: &Instance) -> Result<String, ModelError> {
+        let mut out = inst.version.to_string();
+        let mut cur = Some(inst.template.as_str());
+        while let Some(name) = cur {
+            let t = self.template(name)?;
+            out.push_str(&format!(" {} {}", t.name, t.version));
+            cur = t.parent.as_deref();
+        }
+        Ok(out)
+    }
+
     /// Scripts of one instance.
     pub fn scripts(&self, inst: &Instance) -> Result<Vec<ResolvedScript>, ModelError> {
         let (attrs, _) = self.effective(&inst.template)?;
+        let version = self.versions(inst)?;
         self.effective_scripts(&inst.template)?
             .into_iter()
             .map(|s| {
@@ -277,6 +294,7 @@ impl<'a> Resolver<'a> {
                         )))
                     }
                     Trigger::Interval { ms } => (Some(*ms), None),
+                    Trigger::Start => (None, None),
                     Trigger::Change { attribute } => {
                         if !attrs.iter().any(|a| &a.name == attribute) {
                             return Err(err(format!(
@@ -292,6 +310,8 @@ impl<'a> Resolver<'a> {
                     code: s.code,
                     interval_ms,
                     on_change,
+                    on_start: s.trigger == Trigger::Start,
+                    version: version.clone(),
                     timeout_ms: s.timeout_ms.clamp(10, 60_000),
                 })
             })
@@ -845,6 +865,15 @@ pub(crate) mod tests {
         assert_eq!(watch.and_then(|w| w.on_change.as_deref()), Some("P1.Flow"));
         let ramp = s.iter().find(|x| x.id == "P1.Ramp");
         assert_eq!(ramp.and_then(|w| w.interval_ms), Some(500));
+        // A new version of the object or any of its templates gives a first scan.
+        let version = ramp.map(|w| w.version.as_str()).unwrap_or_default();
+        assert!(version.starts_with("1.0.0 Pomp 1.0.0 "), "{version}");
+        assert!(ramp.is_some_and(|w| !w.on_start));
+
+        t[3].scripts[1].trigger = Trigger::Start;
+        let r = Resolver::new(&t, &i).unwrap_or_else(|e| panic!("{e}"));
+        let s = r.scripts(&i[0]).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(s.iter().filter(|x| x.on_start).count(), 1);
 
         t[3].scripts[1].trigger = Trigger::Change {
             attribute: "Nope".into(),

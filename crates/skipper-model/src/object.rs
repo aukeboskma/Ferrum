@@ -284,6 +284,8 @@ pub enum Trigger {
     Interval { ms: u64 },
     /// When the value of an attribute of the own instance changes.
     Change { attribute: String },
+    /// In the first scan only: after a start of the server or a deployment of the object.
+    Start,
 }
 
 impl Script {

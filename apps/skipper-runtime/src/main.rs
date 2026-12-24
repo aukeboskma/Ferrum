@@ -479,7 +479,7 @@ async fn main() -> Result<()> {
         .as_ref()
         .map_or_else(|| audit.station.clone(), |r| r.1.clone());
     live.script_memory
-        .persist(&historian_conn, redundancy.is_some());
+        .persist(&historian_conn, &node_id, redundancy.is_some());
     let mqtt = mqtt::Mqtt::new(cfg.mqtt.clone(), node_id, live.clone())?;
     let mut active = redundancy.is_none();
     let mut last_renew = tokio::time::Instant::now();

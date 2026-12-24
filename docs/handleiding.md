@@ -624,7 +624,8 @@ Vergelijk de eerste keer een paar adressen met de DB-weergave in STEP 7.
 ## Scripts (Python)
 
 Scripts horen bij een template, net als in System Platform: elke instantie draait ze.
-Een script start op een interval of als een attribuut van de eigen instantie verandert.
+Een script start op een interval, als een attribuut van de eigen instantie verandert, of
+alleen bij de start (zie *First scan* hieronder).
 
 ```json
 { "name": "Pomp", "level": "control_module", "...": "...",
@@ -642,6 +643,7 @@ Een script start op een interval of als een attribuut van de eigen instantie ver
   tussen runs bewaard blijft, `log(...)` schrijft naar het runtime-log. `warn(...)` en
   `error(...)` geven een melding op de pagina *Systeem* met de naam van het script. `math`
   en `time` zijn al geïmporteerd.
+- `first_scan` is waar bij de eerste keer dat het script draait, zie hieronder.
 - De scripts draaien in een apart Python-proces (de *script host*) dat de runtime beheert.
   Een script dat crasht of vastloopt kan de runtime dus niet meenemen. Overschrijdt een
   run zijn `timeout_ms` (standaard 1000), dan wordt het proces herstart en dat script
@@ -657,6 +659,39 @@ Een script start op een interval of als een attribuut van de eigen instantie ver
   looptijd en de laatste fout.
 - Een nieuw, gewijzigd of verwijderd script verhoogt de versie van de template (minor,
   patch of minor) en verschijnt in het deployplan.
+
+### First scan
+
+Net als in een PLC weet een script of het voor het eerst draait. Dat kan op twee manieren:
+
+- In elk script is `first_scan` waar bij de eerste run:
+
+  ```python
+  if first_scan:
+      state['teller'] = 0
+      state['vorige'] = me.Niveau
+  ```
+
+- Kies als start **alleen bij de start (first scan)**, in JSON `"trigger": { "on": "start" }`. Het
+  script draait dan één keer en daarna niet meer.
+
+| Wat er gebeurt | First scan |
+|---|---|
+| De server of de runtime start opnieuw, en geen andere server nam de scripts over | ja |
+| Deploy van een nieuw object, of van een andere versie van het object of zijn template | ja, alleen voor die objecten |
+| Deploy van andere objecten | nee |
+| De reserve neemt het over (omschakeling) | nee, het script gaat verder waar het was |
+| De scripts gaan naar een [scriptserver](scriptserver.md) of terug | nee |
+| De scripts stonden op alle servers langer dan een minuut stil | ja |
+| Je maakt het geheugen van het script leeg | ja |
+
+- Een first scan maakt `state` niet leeg. Wil je opnieuw beginnen, doe dat dan zelf, zoals in het
+  voorbeeld.
+- Net na de start zijn de PLC's nog niet verbonden. Een script dat `first_scan` gebruikt, wacht
+  daarom tot de tags die erin staan een waarde hebben, hoogstens 30 seconden.
+- Geeft het script een fout, dan is de first scan nog niet klaar: `first_scan` blijft waar tot een
+  run goed gaat. Een script dat alleen bij de start draait, probeert het opnieuw na 1 seconde, en
+  daarna steeds later, tot eens per minuut.
 
 ## Objecten uit P&ID's (DEXPI 2.0)
 

@@ -1001,6 +1001,7 @@
     "not_deployed": "niet gedeployed",
     "not_saved_yet": "Nog niet opgeslagen.",
     "on_change": "bij wijziging van",
+    "on_start": "alleen bij de start (first scan)",
     "op": {
       "add": "nieuw",
       "change": "wijzigen",
@@ -1069,7 +1070,7 @@
     "saved_v": "opgeslagen v{version}",
     "scan_groups": "Scangroepen",
     "script_name": "naam",
-    "script_ph": "# me.PV lezen, me.SP = 10 schrijven, tag('X.Y'), write('X.Y', v), state, log(...)",
+    "script_ph": "# me.PV lezen, me.SP = 10 schrijven, tag('X.Y'), write('X.Y', v), state, first_scan, log(...)",
     "scripts": "Scripts (Python)",
     "search": "Zoeken…",
     "status": {
