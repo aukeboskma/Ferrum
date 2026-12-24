@@ -14,6 +14,8 @@ authors = ["Skipper contributors"]
 skipper-core = { path = "crates/skipper-core", version = "0.1.0" }
 skipper-driver = { path = "crates/skipper-driver", version = "0.1.0" }
 skipper-s7 = { path = "crates/skipper-s7", version = "0.1.0" }
+skipper-opcua = { path = "crates/skipper-opcua", version = "0.1.0" }
+skipper-fetch = { path = "crates/skipper-fetch", version = "0.1.0" }
 skipper-historian = { path = "crates/skipper-historian", version = "0.1.0" }
 skipper-audit = { path = "crates/skipper-audit", version = "0.1.0" }
 skipper-model = { path = "crates/skipper-model", version = "0.1.0" }

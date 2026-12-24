@@ -188,6 +188,10 @@ fn connect(cfg: &DeviceConfig) -> Result<Handle, String> {
             c.groups = groups(cfg, |a| a.s7().cloned())?;
             S7Driver::spawn(c).into()
         }
+        Link::OpcUa(s) => {
+            crate::opcua::spawn(&cfg.name, s, groups(cfg, crate::opcua::own_address)?)
+        }
+        Link::Fetch(s) => crate::fetch::spawn(&cfg.name, s, groups(cfg, |a| a.fetch().cloned())?),
     })
 }
 

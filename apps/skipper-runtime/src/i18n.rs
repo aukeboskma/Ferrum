@@ -414,6 +414,8 @@ mod tests {
             ("notices.html", include_str!("../web/notices.html")),
             ("notices.js", include_str!("../web/notices.js")),
             ("operate.js", include_str!("../web/operate.js")),
+            ("eng-opcua.js", include_str!("../web/eng-opcua.js")),
+            ("eng-fetch.js", include_str!("../web/eng-fetch.js")),
             ("eng-operate.js", include_str!("../web/eng-operate.js")),
             ("packages.html", include_str!("../web/packages.html")),
             (

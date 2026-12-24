@@ -558,7 +558,7 @@ function wireEditor(kind) {
     $('#f-kind').onchange = e => {
       const kind = e.target.value; readForm('devices');
       const { name, scan_groups, enabled } = S.draft;
-      S.draft = { name, kind, ...clone(SkipperDevices.get(kind).defaults), scan_groups, enabled }; renderEditor();
+      S.draft = { name, kind, ...clone(SkipperDevices.get(kind).defaults), scan_groups: S.isNew ? clone(SkipperDevices.get(kind).scan_groups || { default: 1000 }) : scan_groups, enabled }; renderEditor();
     };
     $('#add-group').onclick = () => { readForm(kind); let n = T('eng.group_prefix'), k = 1; while (S.draft.scan_groups[n + k]) k++; S.draft.scan_groups[n + k] = 5000; renderEditor(); };
     document.querySelectorAll('[data-rmg]').forEach(b => b.onclick = () => { b.closest('tr').remove(); });
@@ -982,6 +982,8 @@ document.addEventListener('click', ev => {
   } catch (e) { $('#editor').innerHTML = `<div class="pad err" style="white-space:pre-wrap">${esc(e.message)}</div>`; }
 })();
 </script>
+<script src="/eng/opcua.js"></script>
+<script src="/eng/fetch.js"></script>
 <script src="/eng/operate.js"></script>
 <script src="/eng/mqtt.js"></script>
 <script src="/ide/frame.js"></script>

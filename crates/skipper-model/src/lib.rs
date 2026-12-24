@@ -24,10 +24,12 @@
 pub mod address;
 pub mod bulk;
 pub mod deploy;
+pub mod fetch;
 pub mod hierarchy;
 pub mod io;
 pub mod mqtt;
 pub mod object;
+pub mod opcua;
 pub mod operate;
 pub mod placement;
 pub mod resolve;

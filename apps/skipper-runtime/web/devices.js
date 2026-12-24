@@ -18,7 +18,8 @@ window.SkipperDevices = (() => {
   const kinds = [];
   return {
     kinds,
-    add: k => { kinds.push(k); },
+    // S7 is always first: a new device starts as the first kind.
+    add: k => { if (k.kind === 's7') kinds.unshift(k); else kinds.push(k); },
     get: kind => kinds.find(k => k.kind === kind),
     // The kind that recognises an address; undefined for STEP 7 addresses and anything else.
     ofAddress: text => kinds.find(k => k.isAddress?.(String(text ?? '').trim())),

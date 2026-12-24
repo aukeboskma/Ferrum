@@ -469,6 +469,12 @@ pub enum DeviceKind {
         #[serde(default)]
         pdu_size: Option<u16>,
     },
+    #[serde(rename = "opcua")]
+    OpcUa(crate::opcua::OpcUaSettings),
+    /// A web service of other software.
+    Rest(crate::fetch::RestSettings),
+    /// A database of other software.
+    Sql(crate::fetch::SqlSettings),
 }
 
 impl DeviceKind {
@@ -478,6 +484,9 @@ impl DeviceKind {
             DeviceKind::Mqtt(_) => crate::AddressKind::Mqtt,
             DeviceKind::Modbus { .. } => crate::AddressKind::Modbus,
             DeviceKind::S7 { .. } => crate::AddressKind::S7,
+            DeviceKind::OpcUa(_) => crate::AddressKind::OpcUa,
+            DeviceKind::Rest(_) => crate::AddressKind::Rest,
+            DeviceKind::Sql(_) => crate::AddressKind::Sql,
         }
     }
 }

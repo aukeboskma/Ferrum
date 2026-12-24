@@ -37,6 +37,12 @@ modules instead of loose tag lists.
 - **S7Comm driver** for S7-300/400 (and S7-1200/1500 with PUT/GET): STEP 7 addresses in
   English and German mnemonics, read optimisation that packs PDUs, per-item error
   isolation, real bit writes.
+- **OPC UA client** for the S7-1500 and other OPC UA servers: encrypted with an approved
+  server certificate, addresses by symbol, connection test and tag browser on the screen.
+  See [docs/opc-ua.md](docs/opc-ua.md).
+- **REST and SQL** to read from other software, such as a laboratory or ERP system: JSON web
+  services, SQL Server and PostgreSQL, with the answer shown on the screen to pick tags from.
+  See [docs/rest-sql.md](docs/rest-sql.md).
 - **MQTT publishing** of values and alarms in a unified namespace that follows the object
   hierarchy, with per-attribute selection, deadband, retained messages and TLS.
   See [docs/mqtt.md](docs/mqtt.md).
@@ -176,7 +182,6 @@ The user interface is currently in Dutch; English and other languages are on the
 
 - **ISA-88 batch phases** with a full step-text catalogue and phase control from the HMI.
 - **System monitoring** of servers, databases, PLC connections and runtime nodes.
-- **OPC UA client** for the S7-1500.
 - **TIA Portal bridge** (Windows, TIA Openness) to import projects directly.
 - **Multilingual UI**, with English as the default language.
 - **MQTT batch context** for camera and vision systems.
@@ -190,6 +195,8 @@ The user interface is currently in Dutch; English and other languages are on the
 | `crates/skipper-driver` | What the drivers have in common |
 | `crates/skipper-modbus` | Modbus TCP driver |
 | `crates/skipper-s7` | S7Comm driver |
+| `crates/skipper-opcua` | OPC UA client driver |
+| `crates/skipper-fetch` | Reads from other software over REST and SQL |
 | `crates/skipper-historian` | Process data to PostgreSQL/TimescaleDB |
 | `crates/skipper-audit` | Audit trail in a separate database with a hash chain |
 | `crates/skipper-model` | ISA-88/95 object model, templates, deploy plans, bulk import |
