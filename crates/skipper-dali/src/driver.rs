@@ -742,7 +742,8 @@ impl Worker {
             let tags: Vec<usize> = (0..self.groups[gi].addresses.len())
                 .filter(|&i| {
                     let a = &self.groups[gi].addresses[i];
-                    a.point.is_writable() && targets.iter().any(|t| self.touches(*t, a.target))
+                    (a.point.is_writable() || a.point == Point::Power)
+                        && targets.iter().any(|t| self.touches(*t, a.target))
                 })
                 .collect();
             if !tags.is_empty() {

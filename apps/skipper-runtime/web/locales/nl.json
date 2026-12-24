@@ -317,6 +317,53 @@
         "simulation": "Een simulatieomgeving maakt nooit verbinding met een echte broker. Doe dit in een andere omgeving."
       }
     },
+    "dali": {
+      "label": "DALI-verlichting (router)",
+      "address": "Router",
+      "address_hint": "IP-adres of naam, met :poort als die niet 50000 is. Eén router antwoordt voor alle routers in zijn werkgroep.",
+      "fade": "Overgang (s)",
+      "fade_hint": "hoe lang lampen erover doen na een opdracht uit Skipper",
+      "timeout": "Timeout (ms)",
+      "timeout_hint": "hoe lang op antwoord wachten",
+      "pick": "Groepen en scènes kiezen…",
+      "pick_hint": "Vraagt de router welke groepen er zijn en maakt een object van elke groep die je kiest. Dit test ook de verbinding.",
+      "title": "Groepen van {router}",
+      "help": "Elke groep die je kiest wordt een object van de template {template}: aan/uit, niveau, scène, storingen en vermogen. Het zijn wijzigingen die je daarna nog opslaat.",
+      "search": "Zoeken",
+      "parent": "Plaatsen onder",
+      "top": "(bovenste niveau)",
+      "asking": "Vraagt het aan de router…",
+      "found": {
+        "one": "{count} groep",
+        "other": "{count} groepen"
+      },
+      "nothing": "De router heeft geen groepen.",
+      "all": "Alles",
+      "group": "Groep",
+      "name": "Naam in de router",
+      "scenes": "Scènes (blok.scène)",
+      "object": "Object",
+      "exists": "bestaat al: {name}",
+      "add": {
+        "one": "{count} object maken",
+        "other": "{count} objecten maken"
+      },
+      "error": {
+        "router": "De router antwoordt niet zoals verwacht. Controleer het adres, en of deze server TCP-poort 50000 kan bereiken.",
+        "simulation": "Een simulatieomgeving benadert nooit een echte router. Doe dit in een andere omgeving."
+      },
+      "attr": {
+        "template": "Groep lampen",
+        "on": "Lampen aan",
+        "level": "Gemiddeld niveau",
+        "scene": "Scène",
+        "fault": "Storing in een lamp of apparaat",
+        "faults": "Aantal apparaten met storing",
+        "faultlist": "Apparaten met storing",
+        "power": "Vermogen",
+        "alarm": "Storing in de verlichting"
+      }
+    },
     "modbus": {
       "address_hint": "eventueel met :poort, anders poort 502; bij een serieel apparaat het adres van de gateway",
       "unit": "Unit (slave)",
@@ -2864,6 +2911,7 @@
       "alarm_ack": "Alarmen accepteren",
       "alarm_shelve": "Alarmen tijdelijk wegzetten",
       "fault_reset": "Storingen resetten",
+      "light_operate": "Verlichting bedienen",
       "mode_manual": "Automaat / hand",
       "mode_service": "Alarmen onderdrukken, terugmelding simuleren",
       "motor_operate": "Motoren en pompen bedienen",

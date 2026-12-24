@@ -25,6 +25,7 @@ mod batchreport;
 mod brand;
 mod collecting;
 mod config;
+mod dali;
 mod devices;
 mod diagnostics;
 mod directory;

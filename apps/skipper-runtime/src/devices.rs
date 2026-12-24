@@ -13,6 +13,7 @@ pub const SCRIPTS: &[(&str, &str)] = &[
     ("devices.js", include_str!("../web/devices.js")),
     // S7 stays first: a new device starts as the first kind.
     ("device-s7.js", include_str!("../web/device-s7.js")),
+    ("device-dali.js", include_str!("../web/device-dali.js")),
     ("device-modbus.js", include_str!("../web/device-modbus.js")),
     ("device-mqtt.js", include_str!("../web/device-mqtt.js")),
 ];

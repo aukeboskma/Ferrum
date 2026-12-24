@@ -31,6 +31,9 @@ modules instead of loose tag lists.
 ## Features
 
 ### Connectivity
+- **DALI lighting** through an Ethernet router: switch, dim and recall scenes, with failed
+  lamps as alarms. Groups and scenes come from the router by name.
+  See [docs/dali.md](docs/dali.md).
 - **Modbus TCP** for energy meters, drives, weighing terminals and serial devices behind a
   gateway: read and write, scaling, word order, several units per gateway.
   See [docs/modbus.md](docs/modbus.md).
@@ -188,6 +191,7 @@ The user interface is currently in Dutch; English and other languages are on the
 |---|---|
 | `crates/skipper-core` | Shared types: values, data types, quality, samples, SemVer helpers |
 | `crates/skipper-driver` | What the drivers have in common |
+| `crates/skipper-dali` | Driver for DALI lighting routers |
 | `crates/skipper-modbus` | Modbus TCP driver |
 | `crates/skipper-s7` | S7Comm driver |
 | `crates/skipper-historian` | Process data to PostgreSQL/TimescaleDB |

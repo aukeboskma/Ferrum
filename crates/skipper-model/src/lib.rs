@@ -23,6 +23,7 @@
 
 pub mod address;
 pub mod bulk;
+pub mod dali;
 pub mod deploy;
 pub mod hierarchy;
 pub mod io;

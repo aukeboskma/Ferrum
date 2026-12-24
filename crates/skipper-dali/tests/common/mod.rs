@@ -245,16 +245,16 @@ pub fn building() -> World {
     let all: Vec<&str> = lamps.iter().map(String::as_str).collect();
     let mut hall = all[..8].to_vec();
     hall.push("1.1.1.60");
-    w.group(1, "Hal 1", &hall);
-    w.group(2, "Hal 2", &all[8..16]);
-    w.group(3, "Magazijn", &all[16..]);
-    w.group(100, "Alle verlichting", &all);
+    w.group(1, "Hall 1", &hall);
+    w.group(2, "Hall 2", &all[8..16]);
+    w.group(3, "Warehouse", &all[16..]);
+    w.group(100, "All lighting", &all);
     for g in [1, 2] {
         for (s, name, level) in [
-            (1, "Productie", 100.0),
-            (2, "Schoonmaak", 80.0),
-            (3, "Nacht", 10.0),
-            (4, "Uit", 0.0),
+            (1, "Production", 100.0),
+            (2, "Cleaning", 80.0),
+            (3, "Night", 10.0),
+            (4, "Off", 0.0),
         ] {
             w.scenes.insert((g, 1, s), (name.into(), level));
         }

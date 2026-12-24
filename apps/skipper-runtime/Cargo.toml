@@ -33,6 +33,7 @@ skipper-historian.workspace = true
 skipper-monitor.workspace = true
 skipper-mqtt.workspace = true
 skipper-driver.workspace = true
+skipper-dali.workspace = true
 skipper-modbus.workspace = true
 skipper-s7.workspace = true
 skipper-spool.workspace = true

@@ -243,14 +243,14 @@ async fn names_of_groups_and_scenes() {
     assert_eq!(
         names,
         [
-            (1, "Hal 1"),
-            (2, "Hal 2"),
-            (3, "Magazijn"),
+            (1, "Hall 1"),
+            (2, "Hall 2"),
+            (3, "Warehouse"),
             (4, "Café"),
-            (100, "Alle verlichting")
+            (100, "All lighting")
         ]
     );
     let s = &found[0].scenes[1];
-    assert_eq!((s.block, s.scene, s.name.as_str()), (1, 2, "Schoonmaak"));
+    assert_eq!((s.block, s.scene, s.name.as_str()), (1, 2, "Cleaning"));
     assert!(found[2].scenes.is_empty());
 }

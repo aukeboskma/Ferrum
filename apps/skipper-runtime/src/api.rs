@@ -403,6 +403,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::alarms::routes())
         .merge(crate::batchreport::routes())
         .merge(crate::brand::routes())
+        .merge(crate::dali::routes())
         .merge(crate::devices::routes())
         .merge(crate::directory::routes())
         .merge(crate::eng::routes())
