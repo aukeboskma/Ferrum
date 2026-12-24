@@ -376,6 +376,29 @@ impl AuditLog {
         Ok(row.map(|r| r.get(0)))
     }
 
+    /// The last successful event with this action of each of these objects.
+    pub async fn latest(
+        &self,
+        action: &str,
+        objects: &[String],
+    ) -> Result<Vec<StoredEvent>, AuditError> {
+        let c = self.client().await?;
+        // One step in the index on (object, ts) per object, however long the trail is.
+        let rows = c
+            .query(
+                "SELECT e.id, e.recorded_at, e.ts, e.category, e.action, e.user_name, e.station,
+                        e.object, e.attribute, e.old_value, e.new_value, e.comment, e.outcome, e.details
+                   FROM unnest($1::text[]) AS o(name)
+                  CROSS JOIN LATERAL (
+                        SELECT * FROM audit_event
+                         WHERE object = o.name AND action = $2 AND outcome = 'success'
+                         ORDER BY ts DESC LIMIT 1) e",
+                &[&objects, &action],
+            )
+            .await?;
+        Ok(rows.iter().map(stored).collect())
+    }
+
     /// Newest first.
     pub async fn query(&self, q: &AuditQuery) -> Result<Vec<StoredEvent>, AuditError> {
         let c = self.client().await?;
@@ -396,27 +419,28 @@ impl AuditLog {
                 &[&q.from, &q.to, &q.user, &q.object, &cat, &limit],
             )
             .await?;
-        Ok(rows
-            .iter()
-            .map(|r| StoredEvent {
-                id: r.get(0),
-                recorded_at: r.get(1),
-                event: AuditEvent {
-                    ts: r.get(2),
-                    category: Category::parse(r.get(3)),
-                    action: r.get(4),
-                    user: r.get(5),
-                    station: r.get(6),
-                    object: r.get(7),
-                    attribute: r.get(8),
-                    old_value: r.get(9),
-                    new_value: r.get(10),
-                    comment: r.get(11),
-                    outcome: r.get(12),
-                    details: r.get(13),
-                },
-            })
-            .collect())
+        Ok(rows.iter().map(stored).collect())
+    }
+}
+
+fn stored(r: &tokio_postgres::Row) -> StoredEvent {
+    StoredEvent {
+        id: r.get(0),
+        recorded_at: r.get(1),
+        event: AuditEvent {
+            ts: r.get(2),
+            category: Category::parse(r.get(3)),
+            action: r.get(4),
+            user: r.get(5),
+            station: r.get(6),
+            object: r.get(7),
+            attribute: r.get(8),
+            old_value: r.get(9),
+            new_value: r.get(10),
+            comment: r.get(11),
+            outcome: r.get(12),
+            details: r.get(13),
+        },
     }
 }
 
