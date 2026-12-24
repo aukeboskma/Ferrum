@@ -51,6 +51,9 @@ pub struct TagInfo {
     pub data_type: DataType,
     /// Whether it can be written in this environment.
     pub writable: bool,
+    /// Kept by Skipper itself: scripts may write it also when it is read only for operators.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub internal: bool,
     /// Meant for simulation only: refused in every other environment.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub sim_only: bool,
@@ -242,7 +245,10 @@ impl Live {
             .ok()
             .and_then(|t| t.get(tag).cloned())
             .ok_or(WriteError::UnknownTag)?;
-        self.may_write(&info)?;
+        match self.may_write(&info) {
+            Err(WriteError::ReadOnly) if info.internal && by.starts_with("script:") => {}
+            r => r?,
+        }
         let value =
             Value::parse_as(text, info.data_type).map_err(|e| WriteError::Parse(e.to_string()))?;
         if let Some(screen) = self.screen.get() {
@@ -283,6 +289,7 @@ impl Live {
         drivers
             .map(|d| {
                 d.iter()
+                    .filter(|(n, _)| skipper_model::internal::node_of(n).is_none())
                     .map(|(n, drv)| json!({ "name": n, "status": drv.status().borrow().clone() }))
                     .collect()
             })

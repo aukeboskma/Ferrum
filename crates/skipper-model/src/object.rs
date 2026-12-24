@@ -70,6 +70,9 @@ pub struct Attribute {
     /// Calculated from other tags instead of read from a PLC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calc: Option<crate::calc::Calc>,
+    /// Kept by Skipper itself instead of read from a PLC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub internal: Option<crate::internal::Internal>,
     /// Scan group (e.g. `fast`, `slow`) when connected.
     #[serde(default)]
     pub scan_group: Option<String>,
@@ -95,6 +98,7 @@ impl Attribute {
             parameter: false,
             io: None,
             calc: None,
+            internal: None,
             scan_group: None,
             alarms: Vec::new(),
         }
@@ -282,10 +286,19 @@ fn default_script_timeout() -> u64 {
 pub enum Trigger {
     /// Every `ms` milliseconds (minimum 100).
     Interval { ms: u64 },
-    /// When the value of an attribute of the own instance changes.
+    /// When a value changes: of an attribute of the own instance (`PV`), or of another one
+    /// (`TA100100.Level`, `{tank}.Level`).
     Change { attribute: String },
+    /// At these times (`06:00`), on these days (1 = Monday to 7 = Sunday; none: every day).
+    Time {
+        at: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        days: Vec<u8>,
+    },
     /// In the first scan only: after a start of the server or a deployment of the object.
     Start,
+    /// Never: these are functions for other scripts, see [`crate::script`].
+    Shared,
 }
 
 impl Script {
@@ -344,6 +357,9 @@ pub struct AttributeOverride {
     /// Another formula for this one instance.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calc: Option<crate::calc::Calc>,
+    /// Internal for this one instance, or with another initial value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub internal: Option<crate::internal::Internal>,
     #[serde(default)]
     pub historize: Option<bool>,
     /// Per-instance historian deadband; `0` turns the template's deadband off.

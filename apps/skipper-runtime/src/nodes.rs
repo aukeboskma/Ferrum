@@ -72,6 +72,18 @@ impl Share {
     }
 }
 
+/// Say of every internal tag which node keeps it: the node of its object.
+pub fn name_internal(p: Option<&Placement>, node: &str, model: &Model, tags: &mut [ResolvedTag]) {
+    if tags.iter().all(|t| t.internal.is_none()) {
+        return;
+    }
+    let homes = p.map(|p| p.homes(model, tags)).unwrap_or_default();
+    for t in tags.iter_mut().filter(|t| t.internal.is_some()) {
+        let home = p.map_or(node, |p| p.node_of(t, &homes));
+        t.device = Some(skipper_model::internal::device_on(home));
+    }
+}
+
 /// Which stored alarms this node takes over when it becomes active or gets a PLC.
 pub struct AlarmScope<'a> {
     pub node: &'a str,

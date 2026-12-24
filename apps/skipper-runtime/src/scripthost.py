@@ -14,7 +14,6 @@ import traceback
 import warnings
 
 _out = sys.stdout
-_values = {}
 _scripts = {}
 _sources = {}
 _current = None
@@ -23,11 +22,6 @@ _current = None
 def _send(obj):
     _out.write(json.dumps(obj, separators=(",", ":"), default=str) + "\n")
     _out.flush()
-
-
-def tag(name, default=None):
-    """Current value of any tag, e.g. tag("TA-110129.Niveau")."""
-    return _values.get(name, default)
 
 
 def write(name, value):
@@ -84,6 +78,23 @@ class Me:
         return f"<{self._name}>"
 
 
+def _tools():
+    """What every script and every shared function can use."""
+    return {
+        "__builtins__": __builtins__,
+        "tag": tag,
+        "write": write,
+        "quality": quality, "is_good": is_good,
+        "history": history, "history_stats": history_stats, "HistoryError": HistoryError,
+        "log": log,
+        "run": run, "ProcedureError": ProcedureError,
+        "warn": warn,
+        "error": error,
+        "math": math,
+        "time": time,
+    }
+
+
 def _load(scripts):
     _scripts.clear()
     errors = []
@@ -91,23 +102,21 @@ def _load(scripts):
         try:
             code = compile(s["code"], s["id"], "exec")
         except SyntaxError as e:
-            errors.append({"id": s["id"], "msg": f"line {e.lineno}: {e.msg}"})
+            why = f"line {e.lineno}: {e.msg}"
+            errors.append({"id": s["id"], "msg": why})
+            if s.get("shared"):
+                _share(s["id"], why)
             continue
         _sources[s["id"]] = s["code"].splitlines()
+        if s.get("shared"):
+            _share(s["id"], code)
+            continue
         env = {
-            "__builtins__": __builtins__,
+            **_tools(),
             "__name__": s["id"],
             "me": Me(s["instance"]),
-            "tag": tag,
-            "write": write,
-            "log": log,
-            "run": run, "ProcedureError": ProcedureError,
-            "warn": warn,
-            "error": error,
             "state": {},
             "first_scan": False,
-            "math": math,
-            "time": time,
         }
         _remember(s, env)
         _scripts[s["id"]] = (code, env)
@@ -139,12 +148,18 @@ def _run(script_id, timeout_ms=None, first=False):
     except Exception as e:  # noqa: BLE001 - every script error goes back to the runtime
         line = None
         trace = []
+        inside = ""
         for frame in traceback.extract_tb(e.__traceback__):
             if frame.filename == script_id:
                 line = frame.lineno
+                inside = ""
                 trace.append({"line": frame.lineno, "function": frame.name, "text": _source(script_id, frame.lineno)})
+            elif frame.filename in _shared:
+                text = _source(frame.filename, frame.lineno)
+                inside = f" (in {frame.filename}, line {frame.lineno}: {text})"
+                trace.append({"line": frame.lineno, "function": f"{frame.filename}.{frame.name}", "text": text})
         _send({
-            "op": "error", "id": script_id, "msg": f"{type(e).__name__}: {e}", "line": line,
+            "op": "error", "id": script_id, "msg": f"{type(e).__name__}: {e}{inside}", "line": line,
             "type": type(e).__name__, "text": _source(script_id, line), "trace": trace,
         })
     finally:
@@ -159,7 +174,7 @@ def main():
         msg = json.loads(line)
         op = msg.get("op")
         if op == "values":
-            _values.update(msg["v"])
+            _take(msg)
         elif op == "load":
             _load(msg["scripts"])
         elif op == "run":

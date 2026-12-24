@@ -744,6 +744,8 @@
     "access_sim": "Sim",
     "add": "Add",
     "add_attr": "+ Attribute",
+    "add_internal": "+ Internal tag",
+    "add_internal_tip": "A tag that Skipper keeps itself, without a PLC. The address is := and the first value, for example := 5.",
     "add_group": "+ Group",
     "add_script": "+ Script",
     "alarm": {
@@ -990,6 +992,8 @@
     "import_tip": "Many objects at once: Skipper file (JSON/CSV) or AVEVA Galaxy dump",
     "import_title": "Import objects",
     "inherited_attrs": "Inherited attributes",
+    "internal": "internal",
+    "internal_tip": "Or := and a first value for a tag that Skipper keeps itself, for example := 5.",
     "io_off_tip": "Address for this object only, or @ and the name of a tag in the I/O list. Type - to disconnect this attribute here.",
     "last_deploys": "Recent deploys",
     "level": {
@@ -1082,8 +1086,33 @@
     },
     "saved_v": "saved v{version}",
     "scan_groups": "Scan groups",
+    "script_at_tip": "One or more times on the clock of the plant, for example 06:00, 14:00, 22:00",
+    "script_help": {
+      "title": "What can a script do?",
+      "insert": "Put in the script at the cursor",
+      "me": "Value of an attribute of this object. me.SP = 10 writes it.",
+      "tag": "Value of any tag.",
+      "write": "Write any tag.",
+      "is_good": "Is the value good? Also for several at once.",
+      "quality": "Quality: good, uncertain, initial, not_connected, comm_failure, device_failure, config_error or out_of_service.",
+      "history": "Logged values, each with .time, .value and .good. Also days, minutes, start and end.",
+      "stats": "Also .minimum, .maximum, .first, .last, .increase, .starts and .on_seconds.",
+      "state": "Memory of this script; stays after a restart.",
+      "first_scan": "True the first time after a start or a deploy.",
+      "log": "Line in the log.",
+      "warn": "Warning in the log; error() is an error.",
+      "run": "Run a stored procedure of a configured database.",
+      "shared": "Use functions of a script with shared functions."
+    },
     "script_name": "name",
+    "script_on": {
+      "tag": "on change of another object",
+      "time": "at a time",
+      "shared": "shared functions"
+    },
     "script_ph": "# read me.PV, write me.SP = 10, tag('X.Y'), write('X.Y', v), state, first_scan, log(...)",
+    "script_shared_tip": "Does not run by itself. Use it in other scripts with",
+    "script_tag_tip": "Object and attribute, for example TA100100.PV. {name} is a parameter of the template.",
     "scripts": "Scripts (Python)",
     "search": "Search…",
     "status": {
@@ -3431,6 +3460,9 @@
     "take": "Screenshot of this screen (F8 or Print Screen)",
     "untitled": "Screen",
     "view": "View"
+  },
+  "script_editor": {
+    "unknown": "Not an attribute of this template: {names}"
   },
   "script_memory": {
     "show": "Memory",

@@ -624,8 +624,10 @@ Vergelijk de eerste keer een paar adressen met de DB-weergave in STEP 7.
 ## Scripts (Python)
 
 Scripts horen bij een template, net als in System Platform: elke instantie draait ze.
-Een script start op een interval, als een attribuut van de eigen instantie verandert, of
-alleen bij de start (zie *First scan* hieronder).
+Een script start op een interval, als een attribuut van de eigen instantie of een tag van een
+ander object verandert, op een tijdstip, of alleen bij de start (zie *First scan* hieronder).
+Eigen tags zonder PLC, de kwaliteit van een waarde, historie en gedeelde functies staan in
+[scripts.md](scripts.md).
 
 ```json
 { "name": "Pomp", "level": "control_module", "...": "...",

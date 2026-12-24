@@ -136,8 +136,13 @@ pub fn plan(deployed: &Model, configured: &Model) -> Result<DeployPlan, Vec<Mode
         }
     }
     // Only templates that are in use matter to the runtime: directly, or as the
-    // ancestor of a template in use.
-    let mut used: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    // ancestor of a template in use; and those with functions that scripts share.
+    let mut used: std::collections::HashSet<&str> = configured
+        .templates
+        .iter()
+        .filter(|t| crate::script::shares(t))
+        .map(|t| t.name.as_str())
+        .collect();
     for i in &configured.instances {
         let mut t = Some(i.template.as_str());
         while let Some(name) = t {

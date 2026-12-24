@@ -30,6 +30,7 @@ pub mod calc;
 pub mod deploy;
 pub mod fetch;
 pub mod hierarchy;
+pub mod internal;
 pub mod io;
 pub mod mqtt;
 pub mod object;
@@ -40,6 +41,7 @@ pub mod placement;
 pub mod procedure;
 pub mod resolve;
 pub mod runtime;
+pub mod script;
 pub mod versioning;
 
 pub mod dali;

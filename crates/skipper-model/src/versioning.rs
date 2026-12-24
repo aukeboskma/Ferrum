@@ -203,6 +203,7 @@ pub fn instance_change(
                     || a.description_i18n != b.description_i18n
                     || a.access != b.access
                     || a.operate != b.operate
+                    || a.internal != b.internal
                 {
                     acc.add(
                         ChangeKind::Patch,

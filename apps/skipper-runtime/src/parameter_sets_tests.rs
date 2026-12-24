@@ -97,6 +97,7 @@ async fn sets_validate_persist_execute_once_and_stop_on_conflict() {
             address: format!("DB10.DBW{}:INT", i * 2),
             data_type: DataType::Int,
             writable: true,
+            internal: false,
             sim_only: i == 3,
             operate: (i == 4).then(|| Operate::new("value.write", Confirm::Password)),
             historize: true,

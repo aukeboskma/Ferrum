@@ -21,6 +21,7 @@ fn plant(live: &Arc<Live>, sql: Json) -> Vec<ObjectInfo> {
                 address: String::new(),
                 data_type: DataType::Real,
                 writable: true,
+                internal: false,
                 sim_only: false,
                 operate: None,
                 historize: false,
