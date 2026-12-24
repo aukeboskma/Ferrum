@@ -76,6 +76,9 @@ pub fn check(doc: &Value, errs: &mut Vec<String>) {
         v
     };
     let (width, height) = (size("width", errs), size("height", errs));
+    if doc.get("alarm_line").is_some_and(|v| !v.is_boolean()) {
+        errs.push("'alarm_line' moet true of false zijn".into());
+    }
     let Some(areas) = doc.get("areas").and_then(Value::as_array) else {
         errs.push("'areas' moet een lijst zijn".into());
         return;
@@ -152,6 +155,19 @@ mod tests {
                 validate(DocKind::Layout, &layout(bad.clone())).is_err(),
                 "{bad}"
             );
+        }
+    }
+
+    #[test]
+    fn the_fixed_alarm_line_is_on_or_off() {
+        let mut l = layout(json!([]));
+        for (value, ok) in [
+            (json!(false), true),
+            (json!(true), true),
+            (json!("no"), false),
+        ] {
+            l["alarm_line"] = value;
+            assert_eq!(validate(DocKind::Layout, &l).is_ok(), ok, "{l}");
         }
     }
 

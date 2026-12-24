@@ -76,7 +76,8 @@ areas of a screen layout:
 All three have `object` (an area or object: only its alarms and those below it; empty is the
 whole plant) and `size` (font size). A click in the tree filters the lists on the same display,
 except those with `follow` off. When an alarm line for the whole plant is on the screen, the
-one at the top makes room for it.
+one at the top makes room for it. A [screen layout](screen-layout.md#the-alarm-line-in-the-header)
+can also switch the one at the top off.
 
 With several server pairs, a server shows the alarms of its own PLCs. A
 [screen server](schermserver.md) shows those of all pairs together, and sends an

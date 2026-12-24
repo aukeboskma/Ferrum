@@ -2513,6 +2513,8 @@
     "height": "Schermhoogte",
     "default": "Standaard voor alle bedienschermen",
     "sidebar": "Lijst met beelden en lagen links tonen",
+    "alarm_line": "Vaste alarmregel bovenin",
+    "alarm_line_help": "Zet het element Alarmregel zelf neer, bijvoorbeeld in de header. Zonder dat element zien operators op dit scherm geen alarmregel.",
     "size_help": "Ruimte onder de balken van Skipper: op een monitor van 1920 × 1080 ongeveer 1920 × 1000. Op andere monitoren groeit alles mee.",
     "delete": "Verwijderen",
     "delete_confirm": "De indeling {name} verwijderen? De beelden erin blijven bewaard.",
