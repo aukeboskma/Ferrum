@@ -50,11 +50,7 @@ pub fn batch_units(model: &Model) -> Result<Vec<BatchUnit>, ModelError> {
 /// How to reach a device: one variant per kind.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Link {
-    S7 {
-        link: LinkConfig,
-        max_gap: u32,
-    },
-    /// As configured: the password and the certificate are for the runtime.
+    S7 { link: LinkConfig, max_gap: u32 },
     OpcUa(crate::opcua::OpcUaSettings),
 }
 
