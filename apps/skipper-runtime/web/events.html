@@ -7,11 +7,11 @@
 <title>Skipper · Events</title>
 <style>
   :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --accent:#2457c5; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; } }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; --accent-fill:#3a6ce0; } }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
-  header { display:flex; gap:16px; align-items:center; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:16px; margin:0; white-space:nowrap; }
   header .spacer { flex:1; }
   header nav a { padding:6px 10px; color:var(--muted); text-decoration:none; border-radius:6px; white-space:nowrap; }
@@ -26,7 +26,7 @@
   .grow { flex:1; }
   input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
   button { font:inherit; font-size:13px; color:var(--text); background:none; border:1px solid var(--line); border-radius:6px; padding:5px 12px; cursor:pointer; }
-  button.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.pri { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }
   button:disabled { opacity:.5; cursor:default; }
   .scroll { overflow:auto; }
   table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
@@ -47,7 +47,7 @@
   dialog p { margin:6px 0; } dialog h3 { font-size:13px; margin:12px 0 6px; color:var(--muted); font-weight:500; }
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .reasons button { min-height:40px; padding:6px 14px; font-size:14px; }
-  .reasons button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .reasons button[aria-pressed=true] { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }
   textarea { width:100%; }
 </style>
 </head>
@@ -113,7 +113,7 @@ function dur(ms) { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.
 const end = e => e.ended ?? D.now;
 const why = (group, reason) => group ? `${group}: ${reason}` : reason;
 const listName = l => l || T('event.general');
-const what = e => e.description ? `${esc(e.description)}<div class="muted">${esc(e.tag)}</div>` : esc(e.tag);
+const what = e => `${e.description ? `${esc(e.description)}<br>` : ''}<a href="${esc(trend(e))}" title="${esc(T('event.trend'))}" style="font-size:12px;white-space:nowrap">${esc(e.tag)}</a>`;
 
 // The condition and the tags in it, with some time around the event.
 function trend(e) {
@@ -127,12 +127,12 @@ function shown() {
 function render() {
   const all = shown(), list = $('#todo').checked ? all.filter(e => !e.reason) : all;
   $('#edit').hidden = !D.may_change;
-  const cols = ['what', 'began', 'ended', 'duration', 'reason', 'comment', 'by'];
+  const cols = ['what', 'began', 'ended', 'duration', 'reason', 'comment'];
   $('#list').innerHTML = !list.length ? `<p class="pad">${esc(T('event.none'))}</p>${D.may_change && !D.lists.length ? `<p class="pad muted">${esc(T('event.none_help'))}</p>` : ''}`
-    : `<table><thead><tr>${cols.map(c => `<th>${esc(T('event.col.' + c))}</th>`).join('')}<th></th></tr></thead><tbody>${list.slice(0, SHOWN).map(e => {
+    : `<table><thead><tr>${cols.map(c => `<th>${esc(T('event.col.' + c))}</th>`).join('')}</tr></thead><tbody>${list.slice(0, SHOWN).map(e => {
       const text = e.reason ? esc(why(e.group, e.reason)) : esc(T(D.may_fill ? 'event.choose' : 'event.no_reason'));
-      return `<tr><td class="wrap">${what(e)}</td><td>${esc(I18n.dateTime(e.began))}</td><td>${e.ended === null ? `<span class="err">${esc(T('event.now'))}</span>` : esc(I18n.dateTime(e.ended))}</td><td>${dur(end(e) - e.began)}</td>
-      <td class="wrap">${D.may_fill ? `<button data-id="${e.id}" class="${e.reason ? '' : 'todo'}">${text}</button>` : text}</td><td class="wrap">${esc(e.comment)}</td><td>${esc(e.by)}</td><td><a href="${esc(trend(e))}">${esc(T('event.trend'))}</a></td></tr>`;
+      return `<tr><td class="wrap" style="min-width:200px">${what(e)}</td><td>${esc(I18n.dateTime(e.began))}</td><td>${e.ended === null ? `<span class="err">${esc(T('event.now'))}</span>` : esc(I18n.dateTime(e.ended))}</td><td>${dur(end(e) - e.began)}</td>
+      <td class="wrap">${D.may_fill ? `<button data-id="${e.id}" class="${e.reason ? '' : 'todo'}">${text}</button>` : text}</td><td class="wrap">${esc(e.comment)}${e.by ? `<div class="muted">${esc(e.by)}</div>` : ''}</td></tr>`;
     }).join('')}</tbody></table>${list.length > SHOWN ? `<p class="pad muted">${esc(T('event.more', { n: SHOWN }))}</p>` : ''}`;
   if (D.cut) $('#list').insertAdjacentHTML('afterbegin', `<p class="pad err">${esc(T('event.cut', { n: I18n.num(D.events.length) }))}</p>`);
   summary(all);

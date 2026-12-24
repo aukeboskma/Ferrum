@@ -9,8 +9,8 @@ aggregates, batches and steps; see the section *Datawarehouse* in
 - **alarm occurrences** and **alarm KPIs** after ISA-18.2;
 - a **time dimension** in the plant's time zone, with **shifts**.
 
-The report views carry version `1.1.0` (`COMMENT ON SCHEMA rpt`). Phase 2 only added
-views and columns at the end of existing views, so reports made for `1.0.0` still work.
+The report views carry version `1.2.0` (`COMMENT ON SCHEMA rpt`). Since `1.0.0`
+only views, and columns at the end of existing views, were added, so older reports still work.
 
 ## Kind and unit from the model
 
@@ -80,6 +80,21 @@ clear and the acknowledgement come later.
 ISA-18.2 aims at about 6 alarms an hour per operator (at most 12), no 10 minutes with
 more than 10 and few standing alarms. Group `rpt.alarm_kpi_hour` by the units of one
 operator to compare.
+
+## Events with a reason
+
+`fact_event` has the [events](events.md), such as the stops of a machine, and follows them: an
+end, a reason or a correction afterwards comes in with the next run.
+
+`rpt.event` gives per event `began`, `ended` (empty while it goes on), `duration_s`,
+`reason_group`, `reason`, `comment` and `filled_by`, with the unit, area, batch, work order,
+product, date and shift. The batch is the one that ran on the unit when the event began.
+
+```sql
+SELECT reason_group, reason, count(*), sum(duration_s) / 3600 AS hours
+  FROM rpt.event WHERE date >= current_date - 30
+ GROUP BY 1, 2 ORDER BY hours DESC;
+```
 
 ## Time and shifts
 

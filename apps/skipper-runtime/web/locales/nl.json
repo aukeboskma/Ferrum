@@ -1190,13 +1190,12 @@
       "ended": "Einde",
       "duration": "Duur",
       "reason": "Reden",
-      "comment": "Opmerking",
-      "by": "Ingevuld door"
+      "comment": "Opmerking"
     },
     "now": "nog bezig",
     "choose": "Kies een reden",
     "no_reason": "Nog geen reden",
-    "trend": "Trend",
+    "trend": "Toon in de trend",
     "overview": "Tijd per reden",
     "overview_help": "Binnen de periode; een gebeurtenis die nog bezig is, telt tot nu.",
     "count": "{n}×",
@@ -4072,7 +4071,7 @@
         "idle": "rust",
         "stopped": "gestopt"
       },
-      "tip": "Tijdlijn met een balk per fase van de units in de trend, van begin tot eind; klik op een balk om in te zoomen",
+      "tip": "Tijdlijn met een balk per fase van de units in de trend, van begin tot eind. Gebeurtenissen met hun reden hebben er ook een. Klik op een balk om in te zoomen",
       "until": "tot {end}, {result}"
     },
     "save_failed": "Opslaan mislukt: {msg}",

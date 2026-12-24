@@ -62,6 +62,9 @@ modules instead of loose tag lists.
 - **Calculated values:** try a formula over tags as a line in the trend tool, such as
   `avg(PA100100.Power, 1h)`, and keep it as a tag that is calculated and stored all the time,
   with catch-up after a standstill, and over the past afterwards ([docs](docs/calculations.md)).
+- **Events with a reason:** a condition, such as a machine that stands still, gives a list of
+  periods. Operators choose the reason, and an overview shows the time per reason
+  ([docs](docs/events.md)).
 - **Data warehouse** with time-weighted hourly and minute values, batches, steps and a
   KPI base in a star schema, plus **ISA-88 batch events** derived from the PLC. Kinds and
   units come from the deployed model; ISA-95 equipment with history, alarm KPIs after

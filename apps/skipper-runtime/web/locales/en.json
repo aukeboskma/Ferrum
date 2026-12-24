@@ -1193,13 +1193,12 @@
       "ended": "Ended",
       "duration": "Duration",
       "reason": "Reason",
-      "comment": "Comment",
-      "by": "Filled in by"
+      "comment": "Comment"
     },
     "now": "still going on",
     "choose": "Choose a reason",
     "no_reason": "No reason yet",
-    "trend": "Trend",
+    "trend": "Show in the trend",
     "overview": "Time per reason",
     "overview_help": "Within the period; an event that is still going on counts up to now.",
     "count": "{n}×",
@@ -4075,7 +4074,7 @@
         "idle": "idle",
         "stopped": "stopped"
       },
-      "tip": "Timeline with a bar per phase of the units in the trend, from start to end; click a bar to zoom in",
+      "tip": "Timeline with a bar per phase of the units in the trend, from start to end. Events with their reason have one too. Click a bar to zoom in",
       "until": "until {end}, {result}"
     },
     "save_failed": "Saving failed: {msg}",
