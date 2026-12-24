@@ -4,7 +4,8 @@
 
 Checks what unit tests cannot: that WebView2 really refuses a certificate nobody approved and
 accepts the approved one, that every monitor gets its page, that sound needs no click, that
-the settings window finds a server on the network, and that the client goes to the other server. Makes screenshots in OUTPUT_DIR.
+the settings window finds a server on the network, and that the client goes to the other server. An update is also tried: a
+good one, one that does not start, and one that waits for the operator. Makes screenshots in OUTPUT_DIR.
 """
 
 import hashlib
@@ -12,6 +13,7 @@ import http.server
 import json
 import os
 import re
+import shutil
 import socket
 import ssl
 import struct
@@ -33,9 +35,13 @@ setInterval(async () => { const c = await (await fetch('/command')).text(); if (
 </script>"""
 
 
+ALIVE = json.dumps({"cmd": "alive", "role": "active"})
+
+
 class Server:
     def __init__(self, name, port):
         self.name, self.port, self.requests, self.results, self.command = name, port, [], [], ""
+        self.program, self.alive = None, False
         crt, key = (os.path.join(OUT, f"{name}.{e}") for e in ("crt", "key"))
         subprocess.run(
             ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-keyout", key,
@@ -67,8 +73,13 @@ class Server:
             def do_GET(self):
                 me.requests.append(self.path)
                 if self.path == "/command":
-                    c, me.command = me.command, ""
+                    c, me.command = me.command or (ALIVE if me.alive else ""), ""
                     return self.reply(c.encode())
+                if self.path == "/api/client":
+                    p = me.program and {"version": "test", "size": len(me.program), "sha256": hashlib.sha256(me.program).hexdigest()}
+                    return self.reply(json.dumps(p).encode())
+                if self.path == "/api/client/program":
+                    return self.reply(me.program)
                 self.reply(b"inner" if self.path == "/inner" else (PAGE % me.name).encode())
 
             def do_POST(self):
@@ -157,12 +168,62 @@ def picture(name):
         f"$i.Save('{path}')"], check=False)
 
 
-def client(config, *args):
+def updates(a, config):
+    """A copy of the program in its own folder updates itself; the first process ends then."""
+    exe = os.path.join(OUT, "pc", "skipper-client.exe")
+    os.makedirs(os.path.dirname(exe), exist_ok=True)
+    shutil.copy(EXE, exe)
+    with open(EXE, "rb") as f:
+        first = f.read()
+    with open(exe, "rb") as f:
+        assert f.read() == first
+    second, third = first + b"2", first + b"3"  # Windows ignores what comes after a program
+    installed = lambda: open(exe, "rb").read()
+    count = lambda text: log().count(text)
+    opened, servers = count("Skipper client "), count("server " + a.url)
+
+    a.program = second
+    a.results.clear()
+    p = client(config, program=exe)
+    wait("updates by itself just after the start", lambda: p.poll() is not None, 60)
+    assert p.returncode == 0 and installed() == second, p.returncode
+    assert count("Skipper client ") == opened + 2
+    a.alive = True
+    wait("the new program shows the page", lambda: count("server " + a.url) == servers + 2 and a.results)
+
+    # Somebody is logged in: only when the operator says so.
+    time.sleep(32)
+    a.program = third
+    wait("sees the next version", lambda: count("version test of the client is ready") == 2, 90)
+    time.sleep(6)
+    assert installed() == second, "took the screens away"
+    print("ok    waits for the operator")
+    n = len(a.results)
+    a.command = json.dumps({"cmd": "update"})
+    wait("updates when the operator says so", lambda: installed() == third and len(a.results) > n, 60)
+
+    # A program that stops at once: the old one comes back and does not try it again.
+    with open(os.path.join(os.environ["SYSTEMROOT"], "System32", "where.exe"), "rb") as f:
+        a.program = f.read()
+    wait("sees that version", lambda: count("version test of the client is ready") == 3, 90)
+    n = len(a.results)
+    a.command = json.dumps({"cmd": "update"})
+    wait("goes back when the new program does not work", lambda: "the update failed" in log(), 90)
+    wait("the old program shows the page again", lambda: installed() == third and len(a.results) > n, 60)
+    wait("does not try that program again", lambda: "did not start on this PC" in log(), 90)
+    a.command = json.dumps({"cmd": "quit"})
+    a.alive = False
+    running = lambda: "skipper-client.exe" in subprocess.run(["tasklist"], capture_output=True, text=True).stdout
+    wait("closes after the updates", lambda: not running())
+    a.program = None
+
+
+def client(config, *args, program=EXE):
     path = os.path.join(OUT, "client.json")
     if config is not None:
         with open(path, "w") as f:
             json.dump(config, f)
-    return subprocess.Popen([EXE, "--config", path, *args])
+    return subprocess.Popen([program, "--config", path, *args])
 
 
 def main():
@@ -200,6 +261,7 @@ def main():
     assert abs(r["w"] * r["dpr"] - m["width"]) <= 2 and abs(r["h"] * r["dpr"] - m["height"]) <= 2, "not full screen"
     picture("3-monitor")
 
+    b.command = a.command = ""
     a.stop()
     wait("the other server takes over", lambda: b.results)
     a.start(); n = len(a.requests)
@@ -214,6 +276,8 @@ def main():
     b.command = json.dumps({"cmd": "quit"})
     wait("closes from the menu", lambda: p.poll() is not None)
     assert p.returncode == 0, p.returncode
+    a.start()
+    updates(a, {**base, "servers": [a.url], "trusted": {a.url: a.fingerprint}})
     print("--- client.log\n" + log())
 
 

@@ -58,6 +58,16 @@
     <div id="list"></div>
     <p class="pad muted" id="none" hidden data-i18n="station.none">None yet. A PC appears here after the Skipper client has logged in on it once.</p>
     <form class="bar" id="add"><input id="new-name" size="16" maxlength="63" pattern="[A-Za-z0-9._\-]+" required data-i18n-ph="station.name_ph" placeholder="Computer name"><button class="btn sec" data-i18n="station.add">Add</button></form>
+    <h2 style="border-top:1px solid var(--line)" data-i18n="station.program">Update of the client</h2>
+    <p class="pad" id="p-now"></p>
+    <form class="bar" id="program">
+      <label class="f"><span data-i18n="station.program_file">New skipper-client.exe</span><input id="p-file" type="file" accept=".exe" required style="max-width:230px"></label>
+      <label class="f"><span data-i18n="station.program_password">Your password</span><input id="p-password" type="password" autocomplete="current-password" required size="16"></label>
+      <button class="btn" id="p-save" data-i18n="station.program_save">Hand out to all PCs</button>
+      <button class="btn sec" type="button" id="p-del" hidden data-i18n="station.program_delete">Stop handing out</button>
+    </form>
+    <p class="muted pad" data-i18n="station.program_help"></p>
+    <p class="err pad" id="p-err" role="alert"></p>
   </section>
   <section id="edit" hidden>
     <h2 id="name"></h2>
@@ -86,7 +96,7 @@
 const $ = s => document.querySelector(s);
 const COUNT = { one: 1, columns: 2, rows: 2, large: 3, grid: 4 };
 const SHOW = ['display', 'alarms', 'trend', 'live'];
-let list = [], displays = [], layouts = [], trends = [], classes = [], cur = null, draft = null, saved = '', sel = 0;
+let program = null, list = [], displays = [], layouts = [], trends = [], classes = [], cur = null, draft = null, saved = '', sel = 0;
 
 async function api(path, opts) {
   const r = await fetch(path, opts), text = await r.text();
@@ -132,8 +142,28 @@ function renderList() {
   $('#none').hidden = !!list.length;
   $('#list').replaceChildren(...list.map(s => mk('button', { class: s === cur ? 'on' : '', onclick: () => { if (s !== cur && leave()) choose(s.name); } }, s.name,
     s.setup.title ? mk('small', {}, s.setup.title) : null,
-    mk('small', {}, s.last_seen ? T('station.seen', { when: I18n.dateTime(s.last_seen) }) : T('station.never')))));
+    mk('small', {}, s.last_seen ? T('station.seen', { when: I18n.dateTime(s.last_seen) }) : T('station.never')),
+    program && s.client ? mk('small', { class: s.client_problem ? 'err' : '' }, s.client === program.version ? T('station.program_same') : s.client_problem ? T('station.program_problem', { why: s.client_problem }) : T('station.program_waits')) : null)));
 }
+
+// ---- the program of the client ----
+async function loadProgram() {
+  program = await api('/api/client');
+  $('#p-now').textContent = program ? T('station.program_now', { v: program.version }) : T('station.program_none');
+  $('#p-del').hidden = !program; renderList();
+}
+const base64 = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(file); });
+$('#program').onsubmit = async ev => {
+  ev.preventDefault(); $('#p-err').textContent = ''; $('#p-save').disabled = true;
+  try {
+    await api('/api/client', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('#p-password').value, program: await base64($('#p-file').files[0]) }) });
+    $('#program').reset(); await loadProgram();
+  } catch (e) { $('#p-err').textContent = e.message; }
+  $('#p-save').disabled = false;
+};
+$('#p-del').onclick = async () => {
+  try { await api('/api/client', { method: 'DELETE' }); await loadProgram(); } catch (e) { $('#p-err').textContent = e.message; }
+};
 const paneText = p => p.show === 'display' ? displays.find(d => d[0] === p.display)?.[1] || p.display || T('station.show.display') : trends.find(t => t[0] === p.set)?.[1] || T('station.show.' + p.show);
 
 // The monitors as they stand on the desk; without a report simply next to each other.
@@ -229,7 +259,7 @@ async function load(name) {
     layouts = l.docs.filter(d => d.kind === 'layout' && d.released).map(d => d.name);
     // Only shared ones: whoever logs in must be able to open it.
     trends = (await api('/api/trend/sets').catch(() => [])).filter(t => t.shared && !t.definition?.group).map(t => [t.id, [t.folder, t.name].filter(Boolean).join(' / ')]);
-    await load();
+    await load(); await loadProgram();
   } catch (e) { $('#none').hidden = false; $('#none').textContent = T('common.error', { msg: e.message }); }
 })();
 </script>

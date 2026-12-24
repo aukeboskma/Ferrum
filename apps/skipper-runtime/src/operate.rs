@@ -78,7 +78,7 @@ struct Login {
 }
 
 /// Why a command is not sent.
-struct Refused(StatusCode, String, Option<Confirm>);
+pub(crate) struct Refused(pub(crate) StatusCode, pub(crate) String, Option<Confirm>);
 
 impl Refused {
     fn new(status: StatusCode, msg: impl Into<String>) -> Refused {
@@ -102,7 +102,11 @@ impl From<WriteError> for Refused {
 
 /// Check a password, with the same lockout as logging in. Returns the name of the user,
 /// which can differ from what was typed for a Windows account.
-async fn password(st: &ApiState, typed: &str, password: &str) -> Result<(String, Role), Refused> {
+pub(crate) async fn password(
+    st: &ApiState,
+    typed: &str,
+    password: &str,
+) -> Result<(String, Role), Refused> {
     use crate::directory::{count_as, verify, Fail};
     let user = &count_as(st, typed);
     if st.sessions.locked(user).is_some() {

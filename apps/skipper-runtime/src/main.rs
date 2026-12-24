@@ -24,6 +24,7 @@ mod batch;
 mod batchreport;
 mod brand;
 mod calc;
+mod client_program;
 mod collecting;
 mod config;
 mod dali;

@@ -2,12 +2,15 @@
 
 mod cert;
 mod log;
+mod updating;
 mod win32;
 
 use crate::config::{host_port, origin_of, Config};
 use crate::discovery::{self, Found};
 use crate::monitors::{order, Monitor};
 use crate::servers::{Action, Servers};
+use crate::update::{Offer, Program};
+use crate::version::version;
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -44,15 +47,23 @@ enum Ev {
     },
     Failed(usize),
     Crashed,
+    /// Another client program at the server, already on this PC; an error is why not.
+    Update(Result<Option<Offer>, String>),
+    /// The new program has taken over.
+    Leave,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 enum PageMsg {
-    Alive { role: String },
+    Alive {
+        role: String,
+    },
     Show,
     Hide,
     Settings,
+    /// The operator chose to update now.
+    Update,
     Quit,
 }
 
@@ -113,19 +124,25 @@ struct App {
     /// A certificate that waits for approval.
     cert: Option<Pending>,
     rebuild: Option<Instant>,
+    updating: updating::Updating,
+    /// Let go before an update starts the new program.
+    only_one: Option<win32::OnlyOne>,
 }
 
 pub fn main() {
     let mut args = std::env::args_os().skip(1);
-    let (mut setup, mut path) = (false, None);
+    let (mut setup, mut updated, mut path) = (false, false, None);
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--setup") => setup = true,
+            Some("--updated") => updated = true,
             Some("--config") => path = args.next().map(PathBuf::from),
             _ => return win32::error("skipper-client.exe [--setup] [--config FILE]"),
         }
     }
-    let _one = match win32::only_one() {
+    // The old program needs a moment to close its windows.
+    let patience = Duration::from_secs(if updated { 20 } else { 0 });
+    let one = match win32::only_one(patience) {
         Some(o) => o,
         None => {
             return win32::error(
@@ -133,13 +150,13 @@ pub fn main() {
             )
         }
     };
-    if let Err(e) = run(path, setup) {
+    if let Err(e) = run(path, setup, one) {
         log::line(format!("stopped: {e:#}"));
         win32::error(&format!("{e:#}"));
     }
 }
 
-fn run(path: Option<PathBuf>, setup: bool) -> Result<()> {
+fn run(path: Option<PathBuf>, setup: bool, one: win32::OnlyOne) -> Result<()> {
     let dir = |var: &str| {
         std::env::var_os(var)
             .map(|d| PathBuf::from(d).join("Skipper"))
@@ -151,7 +168,8 @@ fn run(path: Option<PathBuf>, setup: bool) -> Result<()> {
     }
     win32::autostart_old_name();
     log::start(&local.join("client.log"));
-    log::line(format!("Skipper client {}", env!("CARGO_PKG_VERSION")));
+    log::line(format!("Skipper client {}", version()));
+    let program = Program::new(std::env::current_exe()?, local.clone())?;
     if let Err(e) = wry::webview_version() {
         anyhow::bail!(
             "The WebView2 Runtime of Microsoft is missing. Windows 11 has it; for Windows 10 get it from https://developer.microsoft.com/microsoft-edge/webview2\n\n{e}"
@@ -178,8 +196,11 @@ fn run(path: Option<PathBuf>, setup: bool) -> Result<()> {
         probe_list: Arc::new(Mutex::new((0, Vec::new()))),
         cert: None,
         rebuild: None,
+        updating: updating::Updating::new(program),
+        only_one: Some(one),
     };
     app.prober();
+    app.updating.look(app.proxy.clone());
     event_loop.run(move |event, target, flow| {
         if let Err(e) = app.event(event, target, flow, setup) {
             log::line(format!("stopped: {e:#}"));
@@ -288,6 +309,7 @@ impl App {
             Event::NewEvents(StartCause::ResumeTimeReached { .. }) => {
                 *flow = ControlFlow::WaitUntil(Instant::now() + EVERY);
                 self.tick(target)?;
+                self.update_tick();
             }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
@@ -328,6 +350,7 @@ impl App {
                         let c = self.config();
                         log::line(format!("server {}", c.servers[i]));
                         self.cert = None;
+                        self.update_from();
                         for n in 0..self.views.len() {
                             self.load(n);
                         }
@@ -343,7 +366,11 @@ impl App {
             }
             Ev::Probed(..) => {}
             Ev::Page(n, msg) => match msg {
-                PageMsg::Alive { role } => self.servers.role(role == "standby", Instant::now()),
+                PageMsg::Alive { role } => {
+                    self.servers.role(role == "standby", Instant::now());
+                    self.update_alive();
+                }
+                PageMsg::Update => self.update_now(),
                 PageMsg::Show | PageMsg::Hide => {
                     if let Some(v) = self.views.get(n) {
                         let show = matches!(msg, PageMsg::Show);
@@ -356,6 +383,8 @@ impl App {
                 PageMsg::Quit => self.quit(flow),
             },
             Ev::Setup(msg) => self.setup_message(msg, target, flow)?,
+            Ev::Update(found) => self.update_found(found),
+            Ev::Leave => self.quit(flow),
             Ev::Found(found) => {
                 if let Some((web, _)) = &self.setup {
                     web.evaluate_script(&format!("found({})", json!(found)))?;
@@ -543,7 +572,8 @@ impl App {
             .build(target)
             .context("cannot open a window")?;
         let config = self.config();
-        let native = json!({ "monitors": self.monitors, "version": env!("CARGO_PKG_VERSION"), "locked": config.locked });
+        let native =
+            json!({ "monitors": self.monitors, "version": version(), "locked": config.locked });
         let (shared, nav, pop, ipc) = (
             self.config.clone(),
             self.config.clone(),

@@ -12,14 +12,17 @@ repository.workspace = true
 anyhow.workspace = true
 # Finding the servers: the network interfaces, and the DNS packets.
 if-addrs = "0.15"
+# Getting an update from the server.
+rustls.workspace = true
+rustls-platform-verifier = "0.7"
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 simple-dns = "0.13"
 socket2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 base64.workspace = true
-sha2.workspace = true
 tao = "0.38"
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
