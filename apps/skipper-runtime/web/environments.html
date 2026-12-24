@@ -55,9 +55,9 @@
     <button class="btn" id="new" hidden data-i18n="envs.new">New environment</button>
   </div>
   <div class="box" id="grant" hidden>
-    <span data-i18n="envs.grant"></span>
-    <code id="grant-cmd"></code>
-    <button class="btn sec" id="grant-done" data-i18n="envs.grant_done">Reload</button>
+    <span id="grant-text"></span>
+    <div id="grant-list"></div>
+    <button class="btn sec" id="grant-done" data-i18n="envs.grant_done">Check again</button>
   </div>
   <p class="box" id="note" hidden></p>
   <div id="list"></div>
@@ -71,6 +71,7 @@
     <input id="f-name" maxlength="40" required autocomplete="off" data-i18n-ph="envs.name_ph">
     <label class="f" data-i18n="envs.kind_label">Kind</label>
     <div id="f-kinds"></div>
+    <small class="muted" id="f-only" data-i18n="envs.only_simulation"></small>
     <div id="f-copy-row">
       <label class="f" for="f-copy" data-i18n="envs.copied_from">Contents</label>
       <select id="f-copy"></select>
@@ -129,10 +130,8 @@ async function load() {
 }
 
 function render() {
-  if (S.manager === false) $('#note').hidden = false, $('#note').textContent = T('envs.intro_child');
-  $('#new').hidden = !eng(); $('#new').disabled = !!S.grant_sql;
-  $('#grant').hidden = !S.grant_sql;
-  if (S.grant_sql) $('#grant-cmd').textContent = `sudo -u postgres psql -c '${S.grant_sql}'`;
+  if (S.manager === false) $('#note').hidden = false, $('#note').textContent = T(S.redundant ? 'envs.intro_pair' : 'envs.intro_child');
+  $('#new').hidden = !eng();
   $('#list').innerHTML = S.environments.map(e => `
     <div class="env ${esc(e.kind || '')}" data-id="${esc(e.id)}">
       <div class="what"><b>${esc(e.name)}</b> ${e.this ? `<span class="muted">(${T('envs.here')})</span>` : ''}<br>
@@ -159,18 +158,33 @@ function edit(e) {
   $('#dlg-title').textContent = T(e ? 'envs.edit' : 'envs.new');
   $('#ok').textContent = T(e ? 'common.save' : 'envs.create');
   $('#f-name').value = e ? e.name : '';
-  const kinds = !e ? KINDS : e.kind === 'simulation' ? ['simulation'] : ['test', 'production'];
+  const kinds = !e ? (S.only_simulation ? ['simulation'] : KINDS) : e.kind === 'simulation' ? ['simulation'] : ['test', 'production'];
   const cur = e ? e.kind : 'simulation';
   $('#f-kinds').innerHTML = kinds.map(k => `<label class="kind"><input type="radio" name="kind" value="${k}" ${k === cur ? 'checked' : ''} required><span>${T('envs.kind.' + k)}<small>${T('envs.kind_help.' + k)}</small></span></label>`).join('');
+  $('#f-only').hidden = !!e || !S.only_simulation;
   $('#f-copy-row').hidden = !!e;
   $('#f-copy').innerHTML = S.environments.map(x => `<option value="${esc(x.id)}">${esc(T('envs.copy', { name: x.name }))}</option>`).join('') + `<option value="">${T('envs.empty')}</option>`;
   $('#remove').hidden = !e || e.this;
   $('#dlg-err').textContent = ''; $('#busy').hidden = true; $('#ok').disabled = false;
   $('#dlg').showModal();
 }
-$('#new').onclick = () => edit(null);
+// First what the databases still need: without that, making one fails halfway.
+async function start() {
+  $('#new').disabled = $('#grant-done').disabled = true; $('#err').textContent = '';
+  try {
+    const missing = await api('/api/environments/rights');
+    $('#grant').hidden = !missing.length;
+    if (!missing.length) return edit(null);
+    const grants = missing.filter(m => m.sql).length;
+    $('#grant-text').textContent = grants ? T('envs.grant', { count: grants }) : '';
+    $('#grant-list').innerHTML = missing.map(m => `<p><b>${esc(m.server || T('envs.this_server'))}</b> <span class="muted">${esc(m.databases.join(', '))}</span><br>`
+      + (m.sql ? `<code>sudo -u postgres psql -c '${esc(m.sql)}'</code>` : `<span class="err">${T('envs.no_answer')}</span>`) + '</p>').join('');
+  } catch (e) { $('#err').textContent = e.message; }
+  finally { $('#new').disabled = $('#grant-done').disabled = false; }
+}
+$('#new').onclick = start;
 $('#cancel').onclick = () => $('#dlg').close();
-$('#grant-done').onclick = () => location.reload();
+$('#grant-done').onclick = start;
 $('#form').onsubmit = async ev => {
   ev.preventDefault();
   const kind = document.querySelector('[name=kind]:checked').value, name = $('#f-name').value;

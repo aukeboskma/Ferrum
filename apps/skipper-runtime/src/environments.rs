@@ -25,6 +25,7 @@
 //! | `GET /environment.js`           | -        | Name of the environment on every screen |
 //! | `GET /api/environment`          | -        | Name and kind of this environment       |
 //! | `GET /api/environments`         | viewer   | All environments with their state       |
+//! | `GET /api/environments/rights`  | engineer | Database servers where a right lacks    |
 //! | `POST /api/environments/create` | engineer | Make one, empty or as a copy; audited   |
 //! | `POST /api/environments/update` | engineer | Change name (and kind); audited         |
 //! | `POST /api/environments/start`  | engineer | Start; audited                          |
@@ -96,6 +97,9 @@ pub struct EnvironmentsConfig {
     pub dir: PathBuf,
     /// First port for new environments; default the one after `[api] bind`.
     pub first_port: Option<u16>,
+    /// Address -> name of the database servers, to say on which one something must be done.
+    #[serde(default)]
+    pub servers: BTreeMap<String, String>,
 }
 
 fn yes() -> bool {
@@ -112,6 +116,7 @@ impl Default for EnvironmentsConfig {
             enabled: true,
             dir: default_dir(),
             first_port: None,
+            servers: BTreeMap::new(),
         }
     }
 }
@@ -259,6 +264,10 @@ struct Manager {
     first_port: u16,
     basis: Basis,
     exe: PathBuf,
+    servers: BTreeMap<String, String>,
+    /// This is a screen server: it has no reserve and must not read PLCs, so it only makes
+    /// simulations.
+    only_simulation: bool,
     /// Also serialises changes.
     children: Mutex<BTreeMap<String, Child>>,
 }
@@ -270,6 +279,8 @@ pub struct Environments {
     fallback_name: String,
     port: u16,
     tls: bool,
+    /// One of a pair, which cannot manage environments.
+    redundant: bool,
     manager: Option<Manager>,
 }
 
@@ -293,6 +304,8 @@ impl Environments {
                         .unwrap_or(port.saturating_add(1)),
                     basis: Basis::new(cfg)?,
                     exe: std::env::current_exe().ok()?,
+                    servers: cfg.environments.servers.clone(),
+                    only_simulation: cfg.config_db.as_ref().is_some_and(|c| c.screen),
                     children: Mutex::default(),
                 })
             })
@@ -311,6 +324,7 @@ impl Environments {
                 .map_or_else(|| "Skipper".into(), |c| c.node.clone()),
             port,
             tls: cfg.api.as_ref().is_some_and(|a| a.tls),
+            redundant: cfg.redundancy.is_some(),
             manager,
         })
     }
@@ -593,6 +607,14 @@ fn valid_id(id: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
+/// `<database>_old` and `<database>_new` are what a restored backup leaves behind, see
+/// `deploy/fleet/skipper-node`.
+fn reserved_id(id: &str) -> bool {
+    id.split('_')
+        .next_back()
+        .is_some_and(|x| x == "old" || x == "new")
+}
+
 /// Id for a name: `PLC-test 2` gives `plc_test_2`.
 fn id_from(name: &str) -> String {
     let mut s = String::new();
@@ -643,6 +665,7 @@ pub fn routes() -> Router<St> {
         .route("/environment.js", get(script))
         .route("/api/environment", get(own))
         .route("/api/environments", get(list))
+        .route("/api/environments/rights", get(rights))
         .route("/api/environments/create", post(create))
         .route("/api/environments/update", post(update))
         .route("/api/environments/start", post(start))
@@ -693,8 +716,10 @@ async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
         "port": e.port, "state": "running", "this": true,
     })];
     let Some(m) = &e.manager else {
-        return Json(json!({ "manager": false, "tls": e.tls, "environments": envs }))
-            .into_response();
+        return Json(json!({
+            "manager": false, "redundant": e.redundant, "tls": e.tls, "environments": envs,
+        }))
+        .into_response();
     };
     let metas = m.list();
     // Not the lock: making an environment holds it for a while.
@@ -724,24 +749,19 @@ async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
             "created_by": meta.created_by, "created_at": meta.created_at,
         }));
     }
-    // What the database role still needs before an environment can be made.
-    let grant = if engineer {
-        databases::missing_right(&m.basis.config)
-            .await
-            .unwrap_or_else(|err| {
-                warn!(
-                    error = format!("{err:#}"),
-                    "environments: cannot check database rights"
-                );
-                None
-            })
-    } else {
-        None
-    };
     Json(json!({
-        "manager": true, "can_manage": engineer, "tls": e.tls, "grant_sql": grant, "environments": envs,
+        "manager": true, "can_manage": engineer, "tls": e.tls,
+        "only_simulation": m.only_simulation, "environments": envs,
     }))
     .into_response()
+}
+
+/// What the databases still need before an environment can be made; empty when nothing.
+async fn rights(State(st): State<St>, headers: HeaderMap) -> Response {
+    match manager(&st, &headers) {
+        Ok((_, m)) => Json(databases::missing_rights(&m.conns(), &m.servers).await).into_response(),
+        Err(r) => r,
+    }
 }
 
 /// Whether something listens on the port of an environment.
@@ -799,6 +819,9 @@ async fn create(State(st): State<St>, headers: HeaderMap, Json(req): Json<Create
         let Some(m) = &st.environments.manager else {
             return fail(StatusCode::NOT_FOUND, "no_manager");
         };
+        if m.only_simulation && req.kind != EnvKind::Simulation {
+            return fail(StatusCode::UNPROCESSABLE_ENTITY, "only_simulation");
+        }
         let mut children = m.children.lock().await;
         let metas = m.list();
         let same = |n: &str| n.to_lowercase() == name.to_lowercase();
@@ -849,7 +872,7 @@ async fn build(
         } else {
             format!("{base}_{n}")
         };
-        if !m.env_dir(&c).exists() && !databases::exist(&m.conns(), &c).await? {
+        if !reserved_id(&c) && !m.env_dir(&c).exists() && !databases::exist(&m.conns(), &c).await? {
             id = Some(c);
             break;
         }
@@ -883,7 +906,7 @@ async fn build(
         Ok(notes) => Ok((meta, notes)),
         Err(e) => {
             // Only what this call made: nobody has used it yet.
-            databases::drop_new(&m.basis.config, &made).await;
+            databases::drop_new(&made).await;
             let _ = std::fs::remove_dir_all(m.env_dir(&id));
             Err(e)
         }
@@ -1109,6 +1132,28 @@ mod tests {
             assert!(valid_id(&id_from(n)), "{n}");
         }
         assert!(!valid_id("../x") && !valid_id("main") && !valid_id("A") && !valid_id(""));
+    }
+
+    #[test]
+    fn names_that_a_restore_uses_are_not_given_away() {
+        for id in ["old", "new", "sim_old", "plant_new"] {
+            assert!(reserved_id(id), "{id}");
+        }
+        for id in ["old_2", "sim", "renewal", "new_plant"] {
+            assert!(!reserved_id(id), "{id}");
+        }
+    }
+
+    #[test]
+    fn a_screen_server_only_makes_simulations() {
+        let manager = |text: &str| {
+            let cfg: Config = toml::from_str(text).unwrap_or_else(|e| panic!("{e}"));
+            let e = Environments::new(&cfg);
+            e.manager.as_ref().map(|m| m.only_simulation)
+        };
+        assert_eq!(manager(MAIN_TOML), Some(false));
+        let screen = MAIN_TOML.replace("node = \"demo\"", "node = \"s\"\nscreen = true");
+        assert_eq!(manager(&screen), Some(true));
     }
 
     #[test]
