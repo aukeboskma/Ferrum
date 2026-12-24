@@ -76,8 +76,10 @@
   // The header sets the colours of the screen again for what is in it, so the buttons that a
   // screen has there are readable on any workspace.
   document.head.append(el('style', {}, `
-    header.ws { --panel:var(--ws); --text:#fff; --muted:#ffffffd9; --accent:#fff; --bg:#ffffff2e; --line:#ffffff66; position:relative; z-index:30;
+    header.ws { --panel:var(--ws); --text:#fff; --muted:#ffffffd9; --accent:#fff; --bg:#ffffff2e; --line:#ffffff66; position:sticky; top:0; z-index:30;
       height:48px; padding:0 14px; gap:12px; flex:none; background:var(--ws); color:#fff; border-bottom:0; box-sizing:border-box; }
+    /* The alarm line stays below it (inline style of /alarm-line.js), and a jump to #x ends below both. */
+    #alarm-line { position:sticky !important; top:var(--ws-top, 48px); } html { scroll-padding-top:100px; }
     header.ws > h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
     header.ws > .meta { flex-shrink:1000; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } header.ws > #who { flex:none; }
     header.ws > a { color:#fff; white-space:nowrap; flex:none; } header.ws > nav:not(.ws-menu) { display:flex; flex:none; }
@@ -101,9 +103,9 @@
     .ws-side a { display:block; padding:5px 9px; border-radius:6px; color:var(--text); text-decoration:none; }
     .ws-side a:hover { background:color-mix(in srgb, var(--accent) 7%, transparent); } .ws-side a.on { background:color-mix(in srgb, var(--accent) 17%, transparent); font-weight:600; }
     #ws-panel[hidden], #ws-panel [hidden], .ws-side [hidden], .ws-menu [hidden], #views { display:none !important; }
-    @media (min-width:901px) { body.ws-sided { padding-left:210px; } body.ws-sided > header.ws { margin-left:-210px; position:sticky; top:0; } .ws-side { position:fixed; left:0; bottom:0; top:var(--ws-top, 48px); width:210px; } }
+    @media (min-width:901px) { body.ws-sided { padding-left:210px; } body.ws-sided > header.ws { margin-left:-210px; } .ws-side { position:fixed; left:0; bottom:0; top:var(--ws-top, 48px); width:210px; } }
     @media (max-width:900px) { .ws-side { display:flex; border-right:0; border-bottom:1px solid var(--line); padding:4px 8px; } .ws-side h2 { display:none; } .ws-side a { flex:none; white-space:nowrap; } header.ws > .meta:not(#who) { display:none; } }
-    @media print { header.ws { display:none; } body.ws-sided { padding-left:0; } .ws-side { display:none; } }`));
+    @media print { header.ws { display:none; } #alarm-line { position:static !important; } body.ws-sided { padding-left:0; } .ws-side { display:none; } }`));
 
   const links = [];   // every link in the header and the side list: { a, w, item }
   const link = (w, item, a) => { links.push({ a, w, item }); return a; };
