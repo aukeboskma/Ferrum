@@ -28,6 +28,7 @@ pub mod alarms;
 mod dashboard;
 pub mod engine;
 mod limits;
+mod network;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -468,6 +469,8 @@ impl Watch {
             .read()
             .map(|d| {
                 d.iter()
+                    // Switches and UPSes have events of their own.
+                    .filter(|(n, _)| !crate::snmp::follows(n))
                     .map(|(n, d)| (n.clone(), d.status().borrow().state.clone()))
                     .collect()
             })
@@ -684,6 +687,7 @@ fn health(live: &Live, node: &str) -> ComponentReport {
         .read()
         .map(|d| {
             d.iter()
+                .filter(|(n, _)| !crate::snmp::follows(n))
                 .map(|(n, d)| {
                     (
                         n.clone(),
@@ -786,12 +790,14 @@ fn health(live: &Live, node: &str) -> ComponentReport {
 pub fn watch(live: Arc<Live>, node: String, spool_max: u64) {
     tokio::spawn(async move {
         let mut w = Watch::default();
+        let mut network = network::Network::default();
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         let mut n = 0u64;
         loop {
             tick.tick().await;
             w.drivers(&live);
             w.historian(&live, spool_max);
+            network.round(n);
             if n % 5 == 0 {
                 report(health(&live, &node));
                 engine::report_layout(&node);

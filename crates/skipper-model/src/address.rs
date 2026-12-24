@@ -8,11 +8,13 @@ use serde::Serialize;
 use skipper_core::DataType;
 use skipper_modbus::ModbusAddress;
 use skipper_s7::S7Address;
+use skipper_snmp::SnmpAddress;
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddressKind {
     Modbus,
+    Snmp,
     S7,
 }
 
@@ -21,6 +23,7 @@ type Recognise = fn(&str) -> bool;
 /// How to recognise the text of each kind.
 const KINDS: &[(AddressKind, Recognise)] = &[
     (AddressKind::Modbus, skipper_modbus::address::recognise),
+    (AddressKind::Snmp, skipper_snmp::address::recognise),
     // The rest is S7, see `AddressKind::of`.
     (AddressKind::S7, |_| false),
 ];
@@ -38,6 +41,7 @@ impl AddressKind {
     fn split(self, text: &str) -> (&str, Option<&str>) {
         let parts = match self {
             AddressKind::Modbus => text.split_once(':'),
+            AddressKind::Snmp => return skipper_snmp::address::split(text),
             AddressKind::S7 => text.split_once(':'),
         };
         match parts {
@@ -51,6 +55,7 @@ impl AddressKind {
         let base = self.split(text).0;
         match self {
             AddressKind::Modbus => base.to_ascii_uppercase().replace(char::is_whitespace, ""),
+            AddressKind::Snmp => skipper_snmp::address::tidy(base),
             AddressKind::S7 => base.to_ascii_uppercase().replace(char::is_whitespace, ""),
         }
     }
@@ -60,6 +65,7 @@ impl fmt::Display for AddressKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             AddressKind::Modbus => "Modbus",
+            AddressKind::Snmp => "SNMP",
             AddressKind::S7 => "S7",
         })
     }
@@ -77,6 +83,7 @@ fn split_last_type(text: &str) -> Option<(&str, &str)> {
 #[serde(untagged)]
 pub enum TagAddress {
     Modbus(ModbusAddress),
+    Snmp(SnmpAddress),
     S7(S7Address),
 }
 
@@ -100,6 +107,9 @@ impl TagAddress {
             }
             .map(TagAddress::Modbus)
             .map_err(|e: skipper_modbus::AddressError| e.to_string()),
+            AddressKind::Snmp => SnmpAddress::new(base, ty)
+                .map(TagAddress::Snmp)
+                .map_err(|e| e.to_string()),
             AddressKind::S7 => match ty {
                 Some(t) => format!("{base}:{t}").parse(),
                 None => base.parse(),
@@ -112,6 +122,7 @@ impl TagAddress {
     pub fn kind(&self) -> AddressKind {
         match self {
             TagAddress::Modbus(_) => AddressKind::Modbus,
+            TagAddress::Snmp(_) => AddressKind::Snmp,
             TagAddress::S7(_) => AddressKind::S7,
         }
     }
@@ -119,6 +130,7 @@ impl TagAddress {
     pub fn data_type(&self) -> DataType {
         match self {
             TagAddress::Modbus(a) => a.data_type,
+            TagAddress::Snmp(a) => a.data_type,
             TagAddress::S7(a) => a.data_type,
         }
     }
@@ -127,6 +139,7 @@ impl TagAddress {
     pub fn with_data_type(self, data_type: DataType) -> TagAddress {
         match self {
             TagAddress::Modbus(a) => TagAddress::Modbus(a.with_data_type(data_type)),
+            TagAddress::Snmp(a) => TagAddress::Snmp(a.with_data_type(data_type)),
             TagAddress::S7(a) => TagAddress::S7(S7Address { data_type, ..a }),
         }
     }
@@ -135,6 +148,7 @@ impl TagAddress {
     pub fn text(&self) -> String {
         match self {
             TagAddress::Modbus(a) => a.text(),
+            TagAddress::Snmp(a) => a.text(),
             TagAddress::S7(a) => {
                 let s = a.to_string();
                 s.split(':').next().unwrap_or_default().to_string()
@@ -145,6 +159,13 @@ impl TagAddress {
     pub fn modbus(&self) -> Option<&ModbusAddress> {
         match self {
             TagAddress::Modbus(a) => Some(a),
+            _ => None,
+        }
+    }
+
+    pub fn snmp(&self) -> Option<&SnmpAddress> {
+        match self {
+            TagAddress::Snmp(a) => Some(a),
             _ => None,
         }
     }
@@ -162,6 +183,7 @@ impl fmt::Display for TagAddress {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TagAddress::Modbus(a) => a.fmt(f),
+            TagAddress::Snmp(a) => a.fmt(f),
             TagAddress::S7(a) => a.fmt(f),
         }
     }
@@ -198,5 +220,19 @@ mod tests {
         // The same register read as another type; the format in the device stays.
         let a = TagAddress::parse("HR4:DINT", None).map(|a| a.with_data_type(DataType::Real));
         assert_eq!(a.map(|a| a.to_string()).as_deref(), Ok("HR4(DINT):REAL"));
+    }
+
+    #[test]
+    fn snmp_addresses() {
+        let a = TagAddress::parse("snmp:ifOperStatus.3", Some(DataType::Bool));
+        let a = a.unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(a.to_string(), "snmp:ifOperStatus.3:BOOL");
+        assert_eq!(TagAddress::parse(&a.to_string(), None), Ok(a));
+        // Without a type the colon of `snmp:` is not taken for one.
+        assert_eq!(AddressKind::Snmp.tidy("SNMP: sysName.0"), "snmp:sysName.0");
+        assert_eq!(
+            AddressKind::Snmp.tidy("snmp:sysName.0:STRING"),
+            "snmp:sysName.0"
+        );
     }
 }

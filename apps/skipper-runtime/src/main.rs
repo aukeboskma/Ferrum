@@ -63,6 +63,7 @@ mod secrets;
 mod session;
 mod simload;
 mod simplc;
+mod snmp;
 mod stations;
 mod steptext;
 mod storage;
@@ -279,6 +280,9 @@ async fn main() -> Result<()> {
     }
     let base = cli.config.parent().map(PathBuf::from).unwrap_or_default();
 
+    if cfg.config_db.is_some() {
+        snmp::configure(secrets::Secrets::load(&cfg)?);
+    }
     let store = match &cfg.config_db {
         Some(c) => Some((
             Arc::new(ConfigStore::connect(&config::expand_env(&c.conn)?).await?),

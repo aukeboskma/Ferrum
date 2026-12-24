@@ -407,6 +407,7 @@ mod tests {
             ("ide.js", include_str!("../web/ide.js")),
             ("ide-frame.js", include_str!("../web/ide-frame.js")),
             ("ide-visuals.js", include_str!("../web/ide-visuals.js")),
+            ("eng-snmp.js", include_str!("../web/eng-snmp.js")),
             ("login.html", include_str!("../web/login.html")),
             ("login-flow.js", include_str!("../web/login-flow.js")),
             ("mail.html", include_str!("../web/mail.html")),
@@ -435,6 +436,10 @@ mod tests {
             ("station-pane.js", include_str!("../web/station-pane.js")),
             ("stations.html", include_str!("../web/stations.html")),
             ("system.html", include_str!("../web/system.html")),
+            (
+                "system-network.js",
+                include_str!("../web/system-network.js"),
+            ),
             (
                 "system-visuals.js",
                 include_str!("../web/system-visuals.js"),

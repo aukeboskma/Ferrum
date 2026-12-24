@@ -154,9 +154,12 @@ async fn preview(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveR
     }
 }
 
-async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>) -> Response {
+async fn save(State(st): State<St>, headers: HeaderMap, Json(mut req): Json<SaveReq>) -> Response {
     let (user, store) = match engineer(&st, &headers) {
-        Ok(x) => x,
+        Ok(x) => match crate::snmp::protect_all(&mut req.changes, &st.secrets) {
+            Ok(()) => x,
+            Err(r) => return r,
+        },
         Err(r) => return r,
     };
     let comment = req.comment.as_deref().filter(|c| !c.trim().is_empty());

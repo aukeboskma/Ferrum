@@ -15,6 +15,7 @@
 pub mod alarms;
 pub mod cause;
 pub mod engines;
+pub mod network;
 pub mod read;
 pub mod schema;
 pub mod settings;
