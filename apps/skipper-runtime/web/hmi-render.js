@@ -885,6 +885,7 @@ window.SkipperHMI = (() => {
     if (e.type === 'card') drawAlarm(e, outer, ctx, e.w || 190);
     if (fx?.fillpct && ['rect', 'ellipse', 'line', 'button'].includes(e.type)) drawFillPct(e, g, fx.fillpct, b);
     if (((e.type === 'symbol' || e.type === 'card') && e.object || e.type === 'button' || e.action?.type) && !ctx.editor) outer.classList.add('hmi-click');
+    if (e.type === 'value' && !e.expr && !e.action?.type && !ctx.editor && ctx.entry?.(e.tag)) { outer.classList.add('hmi-click'); outer.dataset.entry = e.tag; }
     if (fx?.blink) outer.classList.add(fx.blink === 'fast' ? 'hmi-blink-fast' : 'hmi-blink');
     if (fx?.tip) el('title', {}, outer).textContent = fx.tip;
     if (fx?.disabled) { outer.classList.remove('hmi-click'); outer.classList.add('hmi-disabled'); }
@@ -1049,6 +1050,7 @@ window.SkipperHMI = (() => {
           case 'value': {
             const tag = tagOf(obj, c.attr); const unit = c.duration ? '' : c.unit ?? ctx.tags?.get?.(tag)?.unit ?? '';
             const v = h('span', 'fp-value' + (c.big ? ' big' : ''), '–', body); const u = h('span', 'fp-unit', unit, body);
+            if (ctx.entry?.(tag)) { v.dataset.entry = tag; v.classList.add('hmi-click'); v.title = T('entry.click'); }
             updaters.push(() => { const smp = ctx.value(tag); v.textContent = valueText(smp, c, obj, ctx); v.classList.toggle('bad', !!smp && !smp.good); u.textContent = (c.map || []).some(x => smp && same(x.value, smp.v)) ? '' : unit; });
             if (!ctx.tags?.has?.(tag)) { v.title = T('hmi.fp.unknown_tag', { tag }); v.classList.add('missing'); }
             break;
@@ -1070,14 +1072,14 @@ window.SkipperHMI = (() => {
             break;
           }
           case 'setpoint': {
-            const tag = tagOf(obj, c.attr);
+            const tag = tagOf(obj, c.attr), lim = ctx.tags?.get?.(tag)?.operate?.entry || {}, min = c.min ?? lim.min, max = c.max ?? lim.max;
             const cur = h('span', 'fp-value', '–', body); h('span', 'fp-unit', c.unit ?? ctx.tags?.get?.(tag)?.unit ?? '', body);
-            const inp = h('input', 'fp-input', undefined, body); inp.type = 'number'; inp.step = 'any'; if (c.min !== undefined) inp.min = c.min; if (c.max !== undefined) inp.max = c.max;
+            const inp = h('input', 'fp-input', undefined, body); inp.type = 'number'; inp.step = 'any'; if (min != null) inp.min = min; if (max != null) inp.max = max;
             const bt = h('button', 'fp-btn', T('hmi.fp.set'), body);
             bt.onclick = () => {
               const n = Number(inp.value);
               if (inp.value === '' || !Number.isFinite(n)) return;
-              if ((c.min !== undefined && n < c.min) || (c.max !== undefined && n > c.max)) { inp.setCustomValidity(T('hmi.fp.between', { min: c.min ?? '…', max: c.max ?? '…' })); inp.reportValidity(); return; }
+              if ((min != null && n < min) || (max != null && n > max)) { inp.setCustomValidity(T('hmi.fp.between', { min: min ?? '…', max: max ?? '…' })); inp.reportValidity(); return; }
               inp.setCustomValidity('');
               ctx.write(tag, n, { text: `${label || c.attr} → ${n}`, confirm: c.confirm !== false });
             };

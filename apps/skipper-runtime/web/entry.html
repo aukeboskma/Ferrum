@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper · Manual entry</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --warn:#8a5a00; --good:#2e7d4f; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --warn:#e0b050; --good:#6fc28f; --accent:#6c9cff; --accent-fill:#3a6ce0; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; white-space:nowrap; }
+  .grow, header .spacer { flex:1; }
+  .meta, .muted { color:var(--muted); font-size:12px; }
+  a { color:var(--accent); }
+  input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; min-width:0; }
+  button, a.btn { font:inherit; font-size:13px; color:var(--text); background:none; border:1px solid var(--line); border-radius:6px; padding:5px 12px; cursor:pointer; text-decoration:none; }
+  button.pri, a.btn.pri { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  .ok { color:var(--good); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .note { margin:10px 0; padding:8px 12px; border-left:3px solid var(--warn); background:color-mix(in srgb, var(--warn) 9%, transparent); }
+  .note.err { border-color:var(--bad); background:color-mix(in srgb, var(--bad) 9%, transparent); }
+  .body { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .hint { padding:14px; color:var(--muted); }
+  dialog { border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); width:min(560px, 94vw); padding:16px; }
+  dialog h3 { margin:0; } dialog form { display:grid; gap:12px; } dialog p { margin:0; }
+  label.f { display:flex; flex-direction:column; gap:3px; } label.f > span { color:var(--muted); font-size:12px; }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  th { text-align:left; color:var(--muted); font-size:12px; font-weight:500; } th, td { padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr:last-child td { border-bottom:0; } .val { font-size:19px; font-variant-numeric:tabular-nums; white-space:nowrap; } td:last-child { text-align:right; } td button { padding:9px 16px !important; }
+  #said { position:sticky; bottom:12px; margin-top:12px; padding:10px 14px; border-radius:8px; background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--good); } #said.bad { border-left-color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
+  <span class="spacer"></span>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<script src="/workspaces.js"></script>
+<main>
+  <div class="row"><p class="muted grow" style="font-size:14px" data-i18n="entry.help"></p><input id="q" type="search" maxlength="100" data-i18n-ph="entry.search" data-i18n-title="entry.search"></div>
+  <p class="bad" id="err" role="alert"></p>
+  <p class="note" id="no-audit" hidden data-i18n="entry.no_audit"></p>
+  <table id="table" hidden><thead><tr><th data-i18n="entry.every"></th><th data-i18n="live.col.value"></th><th data-i18n="entry.limits_col"></th><th data-i18n="entry.last"></th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <div class="hint" id="none" hidden></div>
+  <div id="said" role="status" hidden></div>
+</main>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/alarms.js"></script>
+<script src="/alarm-visuals.js"></script>
+<script src="/operate.js"></script>
+<script src="/entry.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), mk = window.SkipperAlarms.mk;
+const tags = new Map(), values = new Map(), cells = new Map();
+let info = {}, last = {};
+async function api(path) { const r = await fetch(path, { cache: 'no-store' }); if (!r.ok) throw new Error(await r.text() || r.status); return r.json(); }
+const fail = e => { $('#err').textContent = e ? T('common.error', { msg: e.message }) : ''; };
+
+function draw() {
+  const f = $('#q').value.trim().toLowerCase(); cells.clear();
+  const list = [...tags.values()].filter(t => !f || t.name.toLowerCase().includes(f) || SkipperEntry.label(t).toLowerCase().includes(f));
+  $('#rows').replaceChildren(...list.map(t => {
+    const value = mk('td', { class: 'val' }), who = mk('td'), why = SkipperEntry.can(t) ? '' : SkipperOperate.why(t) || T('entry.not_here');
+    const button = mk('button', { class: 'pri', title: why, 'data-entry': t.name }, T('entry.fill')); button.disabled = !!why;
+    cells.set(t.name, { value, who });
+    return mk('tr', {}, mk('td', {}, mk('b', {}, SkipperEntry.label(t)), mk('div', { class: 'muted' }, t.name)), value, mk('td', { class: 'muted' }, SkipperEntry.limits(t) || '–'), who, mk('td', {}, button));
+  }));
+  $('#table').hidden = !list.length; $('#none').hidden = !!list.length; $('#none').textContent = T(tags.size ? 'entry.none_found' : 'entry.none');
+  for (const n of cells.keys()) update(n);
+}
+function update(name) {
+  const c = cells.get(name), t = tags.get(name), s = values.get(name), l = last[name]; if (!c) return;
+  c.value.textContent = SkipperEntry.show(t, s?.v) + (t.unit ? ' ' + t.unit : ''); c.value.classList.toggle('bad', !s?.good); c.value.title = s?.q || '';
+  if (!l) { c.who.replaceChildren(mk('span', { class: 'muted' }, T('entry.never'))); return; }
+  const shown = SkipperEntry.show(t, l.value), changed = s?.good && shown !== SkipperEntry.show(t, s.v);
+  c.who.replaceChildren(`${shown} · ${l.user} · ${I18n.dateTime(l.ts)}`, changed ? mk('span', { class: 'muted' }, ` · ${T('entry.since')}`) : '', l.comment ? mk('div', { class: 'muted' }, l.comment) : '');
+}
+async function loadLast() {
+  try { const r = await api('/api/entry'); last = r.last; $('#no-audit').hidden = r.known; for (const n of cells.keys()) update(n); fail(null); } catch (e) { fail(e); }
+}
+function connect() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws?scoped=true');
+  ws.onopen = () => ws.send(JSON.stringify({ tags: [...tags.keys()], revision: 1 }));
+  ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.error) return fail(new Error(m.error)); for (const s of m.snapshot || m.updates || []) { values.set(s.tag, s); update(s.tag); } };
+  ws.onclose = () => { for (const [n, s] of values) { values.set(n, { ...s, good: false, q: T('live.reconnecting') }); update(n); } setTimeout(connect, 2000); };
+}
+let hide = 0;
+function say(text, ok) {
+  const s = $('#said'); s.textContent = text; s.classList.toggle('bad', !ok); s.hidden = false;
+  clearTimeout(hide); if (ok) hide = setTimeout(() => { s.hidden = true; }, 8000);
+  loadLast();
+}
+$('#q').oninput = draw;
+
+(async () => {
+  await I18n.init(); $('#lang').appendChild(I18n.picker());
+  info = await api('/api/info'); $('#who').textContent = info.user;
+  const [list] = await Promise.all([api('/api/tags'), SkipperOperate.init()]);
+  for (const t of list) if (SkipperEntry.listed(t)) tags.set(t.name, t);
+  SkipperEntry.init({ tags, values, allowed: () => !!info.can_write && info.role !== 'standby', say, via: () => 'manual entry' });
+  draw(); connect(); await loadLast(); setInterval(loadLast, 30000);
+})().catch(fail);
+</script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>
