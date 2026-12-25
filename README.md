@@ -118,7 +118,7 @@ anything. What there is to try and how to install it: **[The demo plant](docs/he
   and faceplates.
 - **Alarms according to ISA-18.2:** limit and discrete alarms with priorities, deadband,
   acknowledgement and an alarm journal. A banner on every operator screen, an alarm page with
-  filters, counts per area and history, and shelving with a reason and an end time. See
+  filters, counts per area and history, and optional shelving with a reason and an end time. See
   [docs/alarms.md](docs/alarms.md).
 - **E-mail about alarms and events:** rules on a screen say who gets which alarms, by priority,
   object and hours, and who hears that a line stands still for too long; after a switchover

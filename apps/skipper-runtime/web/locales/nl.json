@@ -119,6 +119,16 @@
       "other": "{count} alarmen onderdrukt"
     },
     "show_events": "Klik voor de gebeurtenissen van dit alarm",
+    "shelving": {
+      "back": {
+        "one": "{count} onderdrukt alarm komt terug in de alarmlijst.",
+        "other": "{count} onderdrukte alarmen komen terug in de alarmlijst."
+      },
+      "button": "Onderdrukken instellen…",
+      "help": "Onderdrukken verbergt een alarm een tijd, met een reden en een eindtijd. Uit: de knoppen en de lijst met onderdrukte alarmen zijn weg op elk scherm. Aan: wie het recht heeft om alarmen weg te zetten, krijgt ze.",
+      "on": "Operators kunnen alarmen onderdrukken",
+      "title": "Alarmen onderdrukken"
+    },
     "shown": "{count} van {total} getoond",
     "state_active": "Actief",
     "state_all": "Alle toestanden",
@@ -1579,6 +1589,8 @@
       "follow": "Volg de gekozen area",
       "object": "Area of object",
       "object_help": "Alleen alarmen van deze area of dit object en alles daaronder. Leeg: de hele fabriek.",
+      "shelve": "Knop om te onderdrukken",
+      "shelve_help": "Alleen te zien als onderdrukken aan staat op de pagina Alarmen.",
       "show": "Alarmen"
     },
     "act": {

@@ -7,6 +7,7 @@
 //! | `GET /alarm-classes.js`     | viewer   | Dialog for the priority classes                   |
 //! | `GET /alarm-line.js`        | viewer   | Alarm banner for the operator screens             |
 //! | `GET /alarm-scale.js`       | viewer   | Old import files to the priorities 1 to 999       |
+//! | `GET /alarm-shelving.js`    | viewer   | Dialog to switch shelving on or off               |
 //! | `GET /alarm-visuals.js`     | viewer   | Alarm line, alarm list, area tree, pop-up         |
 //! | `GET /api/alarms`           | viewer   | Alarm list (`?shelved=true`: with shelved alarms) |
 //! | `GET /api/alarms/ws`        | viewer   | WebSocket with the list and its changes ([`feed`]) |
@@ -19,6 +20,7 @@
 
 pub mod classes;
 pub mod feed;
+pub mod shelving;
 
 use crate::api::{identify, require, ApiState, Live};
 use crate::auth::Role;
@@ -65,10 +67,15 @@ pub fn routes() -> Router<St> {
             get(|| script(include_str!("../web/alarm-scale.js"))),
         )
         .route(
+            "/alarm-shelving.js",
+            get(|| script(include_str!("../web/alarm-shelving.js"))),
+        )
+        .route(
             "/alarm-visuals.js",
             get(|| script(include_str!("../web/alarm-visuals.js"))),
         )
         .merge(classes::routes())
+        .merge(shelving::routes())
         .route("/api/alarms", get(list))
         .route("/api/alarms/ws", get(ws))
         .route("/api/alarms/ack", post(ack))
@@ -138,7 +145,7 @@ async fn ws(State(st): State<St>, headers: HeaderMap, upgrade: WebSocketUpgrade)
     let can = json!({ "can": {
         "ack": known && !standby && may_ack(&st, &headers).is_ok(),
         "shelve": known && !standby && may_shelve(&st, &headers).is_ok(),
-    }, "classes": st.live.alarm_feed.classes().as_ref() });
+    }, "classes": st.live.alarm_feed.classes().as_ref(), "shelving": st.live.alarm_feed.shelving() });
     upgrade.on_upgrade(move |socket| stream(st, socket, can.to_string()))
 }
 
@@ -391,6 +398,10 @@ async fn shelve(State(st): State<St>, headers: HeaderMap, Json(req): Json<Shelve
     };
     if let Some(r) = refuse(&st.live, &req.items) {
         return r;
+    }
+    if !st.live.alarm_feed.shelving() {
+        let e = "shelving is switched off; an engineer can switch it on (page Alarms)";
+        return (StatusCode::CONFLICT, e).into_response();
     }
     let until = match shelve_until(&req, Utc::now()) {
         Ok(u) => u,

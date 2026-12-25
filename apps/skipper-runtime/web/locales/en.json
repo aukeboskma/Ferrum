@@ -122,6 +122,16 @@
       "other": "{count} alarms shelved"
     },
     "show_events": "Click for the events of this alarm",
+    "shelving": {
+      "back": {
+        "one": "{count} shelved alarm goes back to the alarm list.",
+        "other": "{count} shelved alarms go back to the alarm list."
+      },
+      "button": "Shelving…",
+      "help": "Shelving hides an alarm for a while, with a reason and an end time. Off: the buttons and the list of shelved alarms are gone on every screen. On: users with the right to shelve alarms get them.",
+      "on": "Operators can shelve alarms",
+      "title": "Shelving alarms"
+    },
     "shown": "{count} of {total} shown",
     "state_active": "Active",
     "state_all": "All states",
@@ -1582,6 +1592,8 @@
       "follow": "Follow the chosen area",
       "object": "Area or object",
       "object_help": "Only alarms of this area or object and everything below it. Empty: the whole plant.",
+      "shelve": "Button to shelve",
+      "shelve_help": "Only shows when shelving is switched on, on the page Alarms.",
       "show": "Alarms"
     },
     "act": {

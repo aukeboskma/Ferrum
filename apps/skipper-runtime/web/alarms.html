@@ -70,10 +70,11 @@
   </aside>
   <div class="main">
     <div class="top">
-      <div class="seg" id="view"><button data-v="current"></button><button data-v="shelved"></button><button data-v="history" data-i18n="alarm.history">History</button></div>
+      <div class="seg" id="view"><button data-v="current"></button><button data-v="shelved" hidden></button><button data-v="history" data-i18n="alarm.history">History</button></div>
       <b class="place" id="place"></b>
       <span class="grow"></span>
       <button class="fa-btn" id="classes" hidden data-i18n="alarm.classes.button">Priorities</button>
+      <button class="fa-btn" id="shelving" hidden data-i18n="alarm.shelving.button">Shelving</button>
       <button class="fa-btn pri" id="do-ack"></button>
       <button class="fa-btn" id="do-shelve"></button>
       <button class="fa-btn" id="do-unshelve"></button>
@@ -101,6 +102,7 @@
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
 <script src="/alarm-classes.js"></script>
+<script src="/alarm-shelving.js"></script>
 <script>
 'use strict';
 const A = window.SkipperAlarms, mk = A.mk;
@@ -176,7 +178,7 @@ function buttons() {
   $('#do-ack').textContent = T(picked ? 'alarm.ack_selected' : 'alarm.ack_shown', { count: u });
   $('#do-shelve').hidden = st.view !== 'current' || !A.can.shelve; $('#do-shelve').disabled = !picked;
   $('#do-shelve').textContent = T('alarm.shelve_selected', { count: sel.length });
-  $('#do-unshelve').hidden = st.view !== 'shelved' || !A.can.shelve; $('#do-unshelve').disabled = !picked;
+  $('#do-unshelve').hidden = st.view !== 'shelved' || !A.can.unshelve; $('#do-unshelve').disabled = !picked;
   $('#do-unshelve').textContent = T('alarm.unshelve_selected', { count: sel.length });
   if (st.view !== 'history') $('#foot').textContent = T('alarm.shown', { count: rows.length, total: (st.view === 'shelved' ? A.shelved() : A.active()).length });
 }
@@ -239,6 +241,7 @@ $('#hist').addEventListener('scroll', () => { const h = $('#hist'); if (h.scroll
 
 // ---- view ----
 let drawn = '';
+const shelf = () => A.shelving || A.shelved().length > 0;
 function apply() {
   saveUrl();
   const history = st.view === 'history';
@@ -260,6 +263,8 @@ function apply() {
 }
 function tabs() {
   $('#view [data-v=current]').textContent = T('alarm.current_count', { count: A.active().length });
+  // Switched off there is no such list, but what is still on a shelf stays in sight.
+  $('#view [data-v=shelved]').hidden = !shelf();
   $('#view [data-v=shelved]').textContent = T('alarm.shelved_count', { count: A.shelved().length });
   $('#lost').hidden = A.connected || !A.ready;
 }
@@ -293,13 +298,14 @@ async function start() {
     const get = async p => { const r = await fetch(p); if (!r.ok) throw new Error(await r.text() || r.status); return r.json(); };
     const [info, list] = await Promise.all([get('/api/info'), get('/api/objects').catch(() => [])]);
     $('#meta').textContent = `node ${info.node}${info.role && info.role !== 'single' ? ` (${T(info.role === 'active' ? 'node.active' : 'node.standby')})` : ''} · v${info.version}`;
-    $('#who').textContent = info.user; $('#classes').hidden = !info.can_engineer;
+    $('#who').textContent = info.user; $('#classes').hidden = $('#shelving').hidden = !info.can_engineer;
     objects = new Map(list.map(o => [o.name, o]));
   } catch (e) { $('#meta').textContent = T('common.error', { msg: e.message }); }
   $('#classes').onclick = () => SkipperAlarmClasses.edit();
+  $('#shelving').onclick = () => SkipperAlarmShelving.edit();
   buildTree(); apply();
   let frame = 0;
-  A.onChange(() => { frame ||= requestAnimationFrame(() => { frame = 0; tabs(); prioButtons(); if (st.view !== 'history') renderTree(); buttons(); }); });
+  A.onChange(() => { frame ||= requestAnimationFrame(() => { frame = 0; if (st.view === 'shelved' && A.ready && !shelf()) { st.view = 'current'; apply(); } tabs(); prioButtons(); if (st.view !== 'history') renderTree(); buttons(); }); });
 }
 I18n.init().then(() => { document.title = 'Skipper · ' + T('nav.alarms'); $('#lang').append(I18n.picker()); start(); });
 </script>
