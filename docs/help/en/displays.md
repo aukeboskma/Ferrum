@@ -8,7 +8,9 @@
 ## Looking around
 
 - Choose a display in the list on the left or in the menu of your plant.
-- Zoom with the buttons **−**, **Fit** and **+**.
+- A display normally shows the whole picture and stays in place. On some displays the engineer
+  has switched on scrolling and zooming. There you zoom with the scroll wheel or the buttons
+  **−**, **Fit** and **+**, and you drag the background to move the picture.
 - Under **Layers** you switch parts of the drawing on and off, such as the tag names.
 - **Tags** (Alt+T) shows the name of every object and tag. Click a name to copy it.
 

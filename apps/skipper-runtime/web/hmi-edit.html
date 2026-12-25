@@ -1035,6 +1035,7 @@ function renderProps() {
     for (const f of [['title', T('hmie.title'), 'text'], ['width', 'Breedte', 'num'], ['height', 'Hoogte', 'num'], ['background', 'Achtergrond', 'color', H.C.bg]]) box.append(...field(doc, f, () => { draw(); fit(); }));
     box.append(...field(doc, ['symbolStyle', T('hmis.style'), 'select', [['', T('hmis.cat.pm')], ['isa101', 'ISA-101']]], () => draw(), T('hmis.style_help')));
     if (kind === 'display') box.append(...field(doc, ['crossings', T('hmie.crossings'), 'select', [['', T('hmie.crossings_through')], ['gap', T('hmie.crossings_gap')]]], () => draw(), T('hmie.crossings_help')));
+    if (kind === 'display') box.append(...field(doc, ['scroll', T('hmie.scroll'), 'check'], () => {}, T('hmie.scroll_help')));
     box.append(h('p', { class: 'hint', style: 'padding:0' }, T('hmie.select_hint')));
     if (kind === 'display') { box.append(h('h4', {}, T('hmie.nav.title'))); for (const f of [['area', T('hmie.nav.area'), 'text'], ['order', T('hmie.nav.order'), 'num'], ['home', T('hmie.nav.home'), 'check']]) box.append(...field(doc, f, () => {})); box.append(h('div', { class: 'help' }, T('hmie.nav.help'))); }
     box.append(h('h4', {}, T('hmie.stats')), h('div', { class: 'meta' }, T('hmie.stats_text', { elements: doc.elements.length, symbols: doc.elements.filter(e => e.type === 'symbol').length, objects: new Set(doc.elements.map(e => e.object || (e.tag || '').split('.')[0]).filter(Boolean)).size })));
