@@ -337,8 +337,8 @@ per pen wijzigen.
   een trend delen met iedereen; een gedeelde trend wijzigt alleen de eigenaar of een
   engineer. `?set=<id>` in de adresbalk opent een opgeslagen trend. Trends die nog in de
   browser stonden kun je met één knop importeren.
-- Slepen = inzoomen, Shift+slepen = schuiven, scrollwiel = zoomen, klik = referentie-
-  cursor, dubbelklik = vorige zoom. *Link* kopieert een link naar precies deze trend.
+- Slepen = inzoomen, Shift+slepen = schuiven, pijltjestoetsen ← → = terug en vooruit in de
+  tijd, ↑ ↓ = uit- en inzoomen, klik = referentiecursor, dubbelklik = vorige zoom. *Link* kopieert een link naar precies deze trend.
 
 Over lange periodes stuurt de server per schermkolom eerste, laatste, minimum en maximum
 in plaats van gemiddelden, zodat een piek van een seconde in een maand zichtbaar blijft.

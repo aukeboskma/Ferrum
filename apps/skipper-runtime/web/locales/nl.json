@@ -4410,7 +4410,7 @@
     },
     "empty": "Voeg hieronder een tag toe, of kies een opgeslagen trend.",
     "gap": "geen gegevens",
-    "help": "Slepen = inzoomen · Shift+slepen = schuiven · scrollwiel = zoomen · klik = referentiecursor · dubbelklik = terug",
+    "help": "Slepen = inzoomen · Shift+slepen = schuiven · ← → = door de tijd · ↑ ↓ = uit- en inzoomen · klik = referentiecursor · dubbelklik = terug",
     "history_only": "historie",
     "history_only_tip": "Niet (meer) gedeployd op deze node; alleen historie",
     "idle0": "rust (0)",

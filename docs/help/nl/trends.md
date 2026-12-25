@@ -17,7 +17,8 @@
 |---|---|
 | slepen | inzoomen |
 | Shift + slepen | verschuiven in de tijd |
-| scrollwiel | zoomen |
+| pijltjestoetsen ← en → | terug en vooruit in de tijd |
+| pijltjestoetsen ↑ en ↓ | uitzoomen en inzoomen, rond de cursor |
 | klikken | een referentiecursor zetten om vanaf te meten |
 | dubbelklikken | terug naar de vorige zoom |
 | rechtermuisknop | een notitie schrijven op dat moment |
