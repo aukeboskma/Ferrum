@@ -14,11 +14,11 @@
   .mbar { display:flex; gap:0; padding:0 8px; background:var(--panel); border-bottom:1px solid var(--line); position:relative; z-index:20; user-select:none; }
   .mbar > .mi { padding:4px 10px; cursor:default; border-radius:4px; }
   .mbar > .mi:hover, .mbar > .mi.open { background:color-mix(in srgb, var(--accent) 12%, transparent); }
-  .mdrop { position:absolute; top:100%; min-width:230px; background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.18); padding:4px 0; z-index:40; }
+  .mdrop { position:absolute; top:100%; min-width:230px; background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 18px rgb(var(--shade, 0 0 0) / .18); padding:4px 0; z-index:40; }
   .mdrop .it { display:flex; gap:12px; padding:4px 14px 4px 28px; cursor:default; white-space:nowrap; position:relative; }
   .mdrop .it:hover { background:var(--accent-fill, var(--accent)); color:#fff; }
   .mdrop .it.off { opacity:.45; pointer-events:none; }
-  .mdrop .it .k { margin-left:auto; color:var(--muted); font-size:11px; padding-left:16px; }
+  .mdrop .it .k { margin-left:auto; color:var(--muted); font-size:12px; padding-left:16px; }
   .mdrop .it:hover .k { color:#fff; }
   .mdrop .it .mic { position:absolute; left:6px; top:50%; transform:translateY(-50%); width:16px; height:16px; }
   .mdrop .it:hover .mic { background:#fff; border-radius:3px; }
@@ -66,7 +66,7 @@
   .sbar > span { padding:2px 10px; border-right:1px solid var(--line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .sbar > .grow { flex:1; }
   #ws-status .status.ws { position:static; background:none; color:inherit; padding:0; border-radius:0; font-size:12px; }
-  dialog.ws-keys td:first-child { font-family:ui-monospace, monospace; white-space:nowrap; }
+  dialog.ws-keys td:first-child { font-family:var(--mono); white-space:nowrap; }
   `));
 
   // ------------------------------------------------------------------ icons

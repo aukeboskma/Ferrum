@@ -18,7 +18,7 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    .iog { position:relative; overflow:auto; outline:none; user-select:none; font-size:13px; }
+    .iog { position:relative; overflow:auto; user-select:none; font-size:13px; } .iog:focus-visible { outline-offset:-2px; }
     .iog-in { position:relative; }
     .iog-head { position:sticky; top:0; z-index:2; display:flex; background:var(--panel); border-bottom:1px solid var(--line); height:${H}px; }
     .iog-head > div { color:var(--muted); font-size:12px; line-height:${H - 1}px; padding:0 8px; position:relative; overflow:hidden; white-space:nowrap; flex:none; cursor:pointer; }

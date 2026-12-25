@@ -20,7 +20,7 @@
   .tv .obj-h { font-weight:600; margin:10px 0 2px; }
   .tv .r { display:grid; grid-template-columns:1fr 70px 90px; gap:4px; align-items:center; padding:1px 0; }
   .tv .r .n { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .tv .r .lv { color:var(--muted); font-size:11px; text-align:right; font-variant-numeric:tabular-nums; overflow:hidden; }
+  .tv .r .lv { color:var(--muted); font-size:12px; text-align:right; font-variant-numeric:tabular-nums; overflow:hidden; }
   .tv .r.set .n { color:#b35a00; font-weight:600; }
   .tv .r input, .tv .r select { width:100%; }
   .tv .bar2 { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:6px 0; }

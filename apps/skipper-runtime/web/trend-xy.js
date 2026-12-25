@@ -42,7 +42,7 @@
         <label class="small">${h.esc(T('trend.xy.by'))} <select id="xy-by">${['time', 'step', 'batch'].map(k => `<option value="${k}">${h.esc(T('trend.xy.by_' + k))}</option>`).join('')}</select></label>
         <span class="grow"></span><span class="small" id="xy-fit"></span></div>
       <div style="position:relative"><canvas id="xy-plot" style="display:block;width:100%"></canvas>
-        <div id="xy-tip" hidden style="position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);white-space:nowrap"></div>
+        <div id="xy-tip" hidden style="position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;box-shadow:0 2px 8px rgb(var(--shade, 0 0 0) / .15);white-space:nowrap"></div>
         <div class="empty" id="xy-empty" hidden></div></div>
       <div class="toolbar small muted" id="xy-legend" style="border-top:1px solid var(--line);border-bottom:0;flex-wrap:wrap"></div>`;
     cv = $('#xy-plot'); tip = $('#xy-tip');

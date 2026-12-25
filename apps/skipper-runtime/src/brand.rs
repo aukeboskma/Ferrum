@@ -1,10 +1,12 @@
-//! The logo, for the header of every screen and the browser tab. The files are in `assets/`.
+//! The logo, for the header of every screen and the browser tab, and the shared style of the
+//! screens (docs/ui-style.md). The pictures are in `assets/`.
 //!
 //! | Route              | Role | What                          |
 //! |--------------------|------|-------------------------------|
 //! | `GET /logo.svg`    | -    | Logo, also on the login page  |
 //! | `GET /icon.svg`    | -    | Icon of the browser tab       |
 //! | `GET /favicon.ico` | -    | The same, for older browsers  |
+//! | `GET /style.css`   | -    | Colours, buttons and focus    |
 
 use crate::api::ApiState;
 use axum::http::header;
@@ -39,4 +41,15 @@ pub fn routes() -> Router<Arc<ApiState>> {
             "/favicon.ico",
             get(|| async { image("image/x-icon", include_bytes!("../../../assets/icon.ico")) }),
         )
+        .route("/style.css", get(style))
+}
+
+/// Also for the login page, and checked with the server each time: a page and its style belong
+/// to the same version.
+async fn style() -> Response {
+    let headers = [
+        (header::CONTENT_TYPE, "text/css; charset=utf-8"),
+        (header::CACHE_CONTROL, "no-cache"),
+    ];
+    (headers, include_str!("../web/style.css")).into_response()
 }

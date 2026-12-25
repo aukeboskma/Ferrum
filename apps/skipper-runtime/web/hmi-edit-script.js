@@ -4,11 +4,11 @@
 'use strict';
 (() => {
   document.head.append(h('style', {}, `
-  .props textarea.script { font:12px/1.45 ui-monospace, Consolas, monospace; white-space:pre; tab-size:2; min-height:90px; resize:vertical; }
+  .props textarea.script { font:12px/1.45 var(--mono); white-space:pre; tab-size:2; min-height:90px; resize:vertical; }
   .props .row:has(textarea.script) { display:block; }
   .props .row:has(textarea.script) > label { display:block; margin:2px 0 4px; }
   .props textarea.script { width:100%; box-sizing:border-box; }
-  .props .script-ref { font:11px/1.4 ui-monospace, Consolas, monospace; color:var(--muted); white-space:pre-wrap; margin:4px 0 0; }
+  .props .script-ref { font:12px/1.4 var(--mono); color:var(--muted); white-space:pre-wrap; margin:4px 0 0; }
   `));
 
   // A textarea with a live check; it only saves a script that parses.

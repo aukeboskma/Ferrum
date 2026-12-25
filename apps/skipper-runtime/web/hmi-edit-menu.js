@@ -37,7 +37,7 @@
       const on = p.join('.') === path.join('.');
       const target = it.target ? it.target : it.items?.length ? '' : T('hmie.menubar.no_target');
       const b = h('button', { type: 'button', style: `display:block;width:100%;text-align:left;border:0;border-radius:0;padding:3px 6px 3px ${6 + (p.length - 1) * 16}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${on ? 'background:var(--accent-fill, var(--accent, #2457c5));color:#fff' : 'background:none'}` },
-        SkipperHMI.L(it, 'text') || '…', target ? h('span', { style: 'opacity:.7;font-size:11px' }, '  ' + target) : '');
+        SkipperHMI.L(it, 'text') || '…', target ? h('span', { style: 'opacity:.7;font-size:12px' }, '  ' + target) : '');
       if (on) b.setAttribute('aria-current', 'true');
       b.onclick = () => pick(p);
       tree.append(b);

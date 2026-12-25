@@ -32,7 +32,7 @@
     css(`header h1, header a, header .meta, header #lang, header #logout, header .spacer { display:none; }
       ${all ? 'header { padding:4px 10px; }' : 'header, #side { display:none; } main { display:block; padding:0; } section { border:0; border-radius:0; }'}
       ${one ? `body { background:var(--panel); } #pending, #raw, #copy, #del, #undo { display:none !important; }
-        #editor { height:100vh; display:flex; flex-direction:column; } .ed-body, body.has-pending .ed-body { flex:1; max-height:none; } body.has-pending { padding:0; }
+        #editor { height:100svh; display:flex; flex-direction:column; } .ed-body, body.has-pending .ed-body { flex:1; max-height:none; } body.has-pending { padding:0; }
         .ed-foot #ed-err { white-space:pre-line; max-height:120px; overflow:auto; }
         .ide-tabs { display:flex; gap:2px; align-items:end; border-bottom:1px solid var(--line); padding:6px 12px 0; }
         .ide-tabs button { background:none; border:1px solid transparent; border-bottom:0; border-radius:6px 6px 0 0; padding:5px 12px; font:inherit; color:var(--muted); cursor:pointer; }

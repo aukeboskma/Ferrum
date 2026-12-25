@@ -71,7 +71,7 @@
     root.style.cssText = 'font:12px system-ui,sans-serif;color:var(--text,#1d2329);position:relative';
     root.innerHTML = `<div class="ft-head" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px"></div>
       <canvas style="display:block;width:100%;cursor:crosshair"></canvas>
-      <div class="ft-tip" hidden style="position:absolute;pointer-events:none;background:var(--panel,#fff);border:1px solid var(--line,#d3d8de);border-radius:6px;padding:4px 6px;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap"></div>`;
+      <div class="ft-tip" hidden style="position:absolute;pointer-events:none;background:var(--panel,#fff);border:1px solid var(--line,#d3d8de);border-radius:6px;padding:4px 6px;box-shadow:0 2px 8px rgb(var(--shade, 0 0 0) / .12);white-space:nowrap"></div>`;
     container.appendChild(root);
     const head = root.querySelector('.ft-head'), cv = root.querySelector('canvas'), tip = root.querySelector('.ft-tip');
     const g = cv.getContext('2d');
@@ -105,7 +105,7 @@
       if (!o.to) for (const sp of SPANS) {
         const b = document.createElement('button'); b.type = 'button';
         b.textContent = sp % 86400 === 0 ? tr('trend.embed.days', { count: sp / 86400 }, `${sp / 86400} d`) : tr('trend.embed.hours', { count: sp / 3600 }, `${sp / 3600} h`);
-        b.style.cssText = `font:inherit;font-size:11px;padding:1px 6px;border-radius:5px;cursor:pointer;border:1px solid var(--line,#d3d8de);background:${sp === o.span_s ? 'var(--accent,#2457c5)' : 'transparent'};color:${sp === o.span_s ? '#fff' : 'inherit'}`;
+        b.style.cssText = `font:inherit;font-size:12px;padding:1px 6px;border-radius:5px;cursor:pointer;border:1px solid var(--line,#d3d8de);background:${sp === o.span_s ? 'var(--accent-fill,#2457c5)' : 'transparent'};color:${sp === o.span_s ? '#fff' : 'inherit'}`;
         b.onclick = () => { o.span_s = sp; load(); };
         head.appendChild(b);
       }
@@ -113,7 +113,7 @@
       const pens = tags().map(tag => ({ tag })); if (stepTag()) pens.push({ tag: stepTag(), kind: 'state', display: 'background' });
       a.href = '/trend#' + encodeURIComponent(JSON.stringify(o.to ? { pens, span: o.to - o.from, to: o.to } : { pens, span: o.span_s * 1000 }));
       a.target = '_blank'; a.rel = 'noopener'; a.textContent = tr('trend.embed.open', undefined, 'Open in Trend') + ' ↗';
-      a.style.cssText = 'font-size:11px;color:var(--accent,#2457c5);text-decoration:none;margin-left:4px';
+      a.style.cssText = 'font-size:12px;color:var(--accent,#2457c5);text-decoration:none;margin-left:4px';
       head.appendChild(a);
     }
 
@@ -328,7 +328,8 @@
     if (it && it.key !== key) { it.view.destroy(); it = null; }
     if (!it) {
       const div = document.createElement('div');
-      div.style.cssText = `width:${w}px;height:${h}px;box-sizing:border-box;padding:4px 6px;background:#fff;border:1px solid #c4c9ce;border-radius:4px;overflow:hidden`;
+      div.className = 'on-display';
+      div.style.cssText = `width:${w}px;height:${h}px;box-sizing:border-box;padding:4px 6px;background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden`;
       const view = mount(div, { tags, step: e.step || null, object: e.object || '', span_s: e.span_s || 3600, live: e.live !== false, height: h - 36 });
       it = { key, div, view };
       live.set(e.id, it);

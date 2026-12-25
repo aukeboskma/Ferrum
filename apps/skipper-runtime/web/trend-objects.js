@@ -33,7 +33,7 @@
 #tobj-dlg .node:hover { background:color-mix(in srgb, var(--accent) 8%, transparent); }
 #tobj-dlg .node.on { background:color-mix(in srgb, var(--accent) 16%, transparent); }
 #tobj-dlg .node .tw { width:14px; color:var(--muted); text-align:center; flex:none; }
-#tobj-dlg .node .n { margin-left:auto; color:var(--muted); font-size:11px; }
+#tobj-dlg .node .n { margin-left:auto; color:var(--muted); font-size:12px; }
 #tobj-dlg .chips { display:flex; flex-wrap:wrap; gap:4px; }
 #tobj-dlg .chip { font-size:12px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); background:var(--panel); cursor:pointer; }
 #tobj-dlg .chip.on { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }

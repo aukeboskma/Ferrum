@@ -27,7 +27,7 @@
   .fp-wide .fp-ctl-value, .fp-wide .fp-ctl-state { display:inline-flex; width:33%; }
   .fp-ctl-batchtable .fp-body, .fp-ctl-unitboard .fp-body, .fp-ctl-parameters .fp-body, .fp-ctl-notes .fp-body, .fp-ctl-synoptic .fp-body, .fp-ctl-alarms .fp-body { width:100%; flex-basis:100%; }
   .fp-table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
-  .fp-table th { text-align:left; font-weight:400; color:var(--muted); font-size:11px; padding:2px 8px; white-space:nowrap; }
+  .fp-table th { text-align:left; font-weight:400; color:var(--muted); font-size:12px; padding:2px 8px; white-space:nowrap; }
   .fp-table td { padding:3px 8px; border-top:1px solid var(--line); }
   .fp-table td.n { text-align:right; white-space:nowrap; font-weight:600; }
   .fp-table td.first { color:var(--muted); white-space:nowrap; }
@@ -35,7 +35,7 @@
   .ub { display:grid; gap:8px 12px; width:100%; align-items:start; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr); }
   .ub.phases { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); }
   .ub-bar { grid-column:1/-1; display:flex; gap:4px; }
-  .ub-title { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; margin-bottom:4px; display:flex; justify-content:space-between; gap:6px; }
+  .ub-title { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; margin-bottom:4px; display:flex; justify-content:space-between; gap:6px; }
   .fp-table th.n { text-align:right; }
   .ub-title span, .ub-title label { font-weight:400; text-transform:none; letter-spacing:0; }
   .ub-list { display:flex; flex-direction:column; gap:3px; }
@@ -57,7 +57,7 @@
   .ub-cond .fp-phase-cmds { margin:4px 0 6px; }
   .ub-lists { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; }
   .phases .ub-lists { grid-template-columns:1fr; }
-  .ub-lists h5 { margin:2px 0; font-size:11px; color:var(--muted); font-weight:600; }
+  .ub-lists h5 { margin:2px 0; font-size:12px; color:var(--muted); font-weight:600; }
   .fp-il.unknown { color:var(--muted); }
   .ub-facts { color:var(--muted); font-size:12px; }
   .fp-scroll { max-height:420px; overflow:auto; width:100%; }

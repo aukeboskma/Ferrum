@@ -46,6 +46,7 @@ const OPEN: &[&str] = &[
     "/login-flow.js",
     "/icon.svg",
     "/logo.svg",
+    "/style.css",
 ];
 
 pub struct Closed {
