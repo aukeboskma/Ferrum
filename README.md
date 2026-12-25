@@ -37,6 +37,21 @@ anything. What there is to try and how to install it: **[The demo plant](docs/he
 - **Traceable.** Every change is versioned with Semantic Versioning, and every operator
   action, write and acknowledgement goes to a separate audit database.
 
+## The machines
+
+Every task has its own virtual machine, so a heavy report or script never holds up the reading of
+PLCs. A small plant starts with a few of them and adds the rest later. What each one does, and
+what happens when it fails: **[The machines](docs/help/en/machines.md)**
+([Nederlands](docs/help/nl/machines.md)).
+
+**How data flows**
+
+![PLC servers read the plant; screen servers, script server and engineering server work with the values; databases keep them](docs/images/machines-data.en.svg)
+
+**How they are managed**
+
+![One management VM makes, sets up and updates all other machines on Proxmox](docs/images/machines-manage.en.svg)
+
 ## Features
 
 ### Connectivity

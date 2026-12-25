@@ -44,4 +44,5 @@ Nieuw hier? Lees eerst [Aan de slag](getting-started.md). Zoek je wat een woord 
 
 - [Gebruikers en rechten](users-and-rights.md): accounts, rollen, wie wat mag
 - [Werkplekken en e-mail](workstations-and-mail.md): bedien-pc's en mail bij alarmen
+- [De machines](machines.md): welke soorten er zijn, hoe data loopt en hoe je ze beheert
 - [Servers en omgevingen](servers-and-environments.md): draait alles, en zo nee waarom niet

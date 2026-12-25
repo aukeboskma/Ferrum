@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 760" width="1240" height="760" role="img">
+<title>Hoe de machines beheerd worden</title>
+<style>
+svg { --bg:#f6f7f8; --box:#ffffff; --out:#e6e9ec; --line:#aab1b7; --text:#1d2329; --muted:#4d5761;
+      --live:#2457c5; --hist:#1f7a3d; --conf:#7a3fc4; --work:#a15c07; }
+@media (prefers-color-scheme: dark) {
+  svg { --bg:#14171a; --box:#1d2227; --out:#2a3036; --line:#4a535c; --text:#e6e9ec; --muted:#a9b3bc;
+        --live:#6c9cff; --hist:#4cc27a; --conf:#b388f0; --work:#f0a33a; }
+}
+text { font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size:14px; fill:var(--text); }
+.name { font-size:16px; font-weight:600; }
+.small { font-size:13px; fill:var(--muted); }
+.head { font-size:13px; font-weight:600; fill:var(--muted); }
+.box { fill:var(--box); stroke:var(--line); }
+.outside { fill:var(--out); stroke:none; }
+.frame { fill:none; stroke:var(--line); stroke-dasharray:3 4; }
+.halo { fill:none; stroke:var(--bg); stroke-width:8; }
+.label { font-size:13px; paint-order:stroke; stroke:var(--bg); stroke-width:5px; stroke-linejoin:round; }
+.live { fill:none; stroke:var(--live); stroke-width:2; } .t-live { fill:var(--live); }
+.hist { fill:none; stroke:var(--hist); stroke-width:2; } .t-hist { fill:var(--hist); }
+.conf { fill:none; stroke:var(--conf); stroke-width:2; } .t-conf { fill:var(--conf); }
+.work { fill:none; stroke:var(--work); stroke-width:2; } .t-work { fill:var(--work); }
+.conf { stroke-dasharray:7 4; }
+</style><defs><marker id="live" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--live)"/></marker><marker id="hist" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--hist)"/></marker><marker id="conf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--conf)"/></marker><marker id="work" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--work)"/></marker></defs>
+<rect width="1240" height="760" rx="12" fill="var(--bg)"/>
+<path d="M230 82 L300 82" class="halo"/>
+<path d="M230 82 L300 82" class="work" marker-end="url(#work)"/>
+<path d="M510 82 L610 82" class="halo"/>
+<path d="M510 82 L610 82" class="work" marker-end="url(#work)"/>
+<path d="M1010 82 L880 82" class="halo"/>
+<path d="M1010 82 L880 82" class="work" marker-end="url(#work)"/>
+<path d="M745 144 L745 262" class="work"/>
+<path d="M184.0 262 L1060.0 262" class="work"/>
+<path d="M184.0 262 L184.0 292" class="work" marker-end="url(#work)"/>
+<path d="M476.0 262 L476.0 292" class="work" marker-end="url(#work)"/>
+<path d="M768.0 262 L768.0 292" class="work" marker-end="url(#work)"/>
+<path d="M1060.0 262 L1060.0 292" class="work" marker-end="url(#work)"/>
+<path d="M184 532 L184 672 L342 672" class="halo"/>
+<path d="M184 532 L184 672 L342 672" class="live" marker-end="url(#live)"/>
+<path d="M768 436 L768 620" class="halo"/>
+<path d="M768 436 L768 620" class="work" marker-end="url(#work)"/>
+<rect x="30" y="206" width="1180" height="352" rx="12" class="frame"/>
+<rect x="30" y="40" width="200" height="84" rx="8" class="outside"/>
+<text x="44" y="66" class="name" text-anchor="start">Internet</text>
+<text x="44" y="87" class="small" text-anchor="start">Ubuntu, GitHub</text>
+<rect x="300" y="40" width="210" height="84" rx="8" class="box"/>
+<text x="314" y="66" class="name" text-anchor="start">update-1</text>
+<text x="314" y="87" class="small" text-anchor="start">updates voor alle VM&#x27;s, als</text>
+<text x="314" y="105" class="small" text-anchor="start">die geen internet hebben</text>
+<rect x="610" y="40" width="270" height="104" rx="8" class="box"/>
+<text x="624" y="66" class="name" text-anchor="start">beheer-1</text>
+<text x="624" y="87" class="small" text-anchor="start">installeren, bijwerken,</text>
+<text x="624" y="105" class="small" text-anchor="start">omschakelen, back-up van de</text>
+<text x="624" y="123" class="small" text-anchor="start">configuratie</text>
+<rect x="1010" y="40" width="200" height="104" rx="8" class="outside"/>
+<text x="1024" y="66" class="name" text-anchor="start">Beheerder</text>
+<text x="1024" y="87" class="small" text-anchor="start">beheerpagina in de</text>
+<text x="1024" y="105" class="small" text-anchor="start">browser, of</text>
+<text x="1024" y="123" class="small" text-anchor="start">skipper-fleet</text>
+<text x="560" y="73" class="label t-work" text-anchor="middle">updates</text>
+<text x="44" y="228" class="head" text-anchor="start">PROXMOX: ÉÉN OF MEER SERVERS, ELKE MACHINE IS EEN VM</text>
+<text x="757" y="180" class="label t-work" text-anchor="start">maakt de VM&#x27;s, richt ze in, werkt eerst de reserve bij</text>
+<rect x="50" y="292" width="268" height="240" rx="8" class="box"/>
+<text x="64" y="318" class="name" text-anchor="start">Databases</text>
+<rect x="60" y="332" width="248" height="38" rx="6" class="outside"/>
+<text x="72" y="356" class="" text-anchor="start">conf-1</text>
+<text x="296" y="356" class="small" text-anchor="end">configuratie</text>
+<rect x="60" y="380" width="248" height="38" rx="6" class="outside"/>
+<text x="72" y="404" class="" text-anchor="start">hist-1</text>
+<text x="296" y="404" class="small" text-anchor="end">historie</text>
+<rect x="60" y="428" width="248" height="38" rx="6" class="outside"/>
+<text x="72" y="452" class="" text-anchor="start">dwh-1</text>
+<text x="296" y="452" class="small" text-anchor="end">datawarehouse</text>
+<rect x="60" y="476" width="248" height="38" rx="6" class="outside"/>
+<text x="72" y="500" class="" text-anchor="start">stem-1</text>
+<text x="296" y="500" class="small" text-anchor="end">derde stem</text>
+<rect x="342" y="292" width="268" height="144" rx="8" class="box"/>
+<text x="356" y="318" class="name" text-anchor="start">Paren: actief en reserve</text>
+<rect x="352" y="332" width="248" height="38" rx="6" class="outside"/>
+<text x="364" y="356" class="" text-anchor="start">plc-1a / plc-1b</text>
+<text x="588" y="356" class="small" text-anchor="end">PLC&#x27;s lezen</text>
+<rect x="352" y="380" width="248" height="38" rx="6" class="outside"/>
+<text x="364" y="404" class="" text-anchor="start">script-1a / 1b</text>
+<text x="588" y="404" class="small" text-anchor="end">scripts</text>
+<rect x="634" y="292" width="268" height="144" rx="8" class="box"/>
+<text x="648" y="318" class="name" text-anchor="start">Schermen</text>
+<rect x="644" y="332" width="248" height="38" rx="6" class="outside"/>
+<text x="656" y="356" class="" text-anchor="start">scherm-1, …</text>
+<text x="880" y="356" class="small" text-anchor="end">bedienen</text>
+<rect x="644" y="380" width="248" height="38" rx="6" class="outside"/>
+<text x="656" y="404" class="" text-anchor="start">ide-1</text>
+<text x="880" y="404" class="small" text-anchor="end">ontwikkelen</text>
+<rect x="926" y="292" width="268" height="144" rx="8" class="box"/>
+<text x="940" y="318" class="name" text-anchor="start">Overig</text>
+<rect x="936" y="332" width="248" height="38" rx="6" class="outside"/>
+<text x="948" y="356" class="" text-anchor="start">mqtt-1</text>
+<text x="1172" y="356" class="small" text-anchor="end">MQTT-broker</text>
+<rect x="936" y="380" width="248" height="38" rx="6" class="outside"/>
+<text x="948" y="404" class="" text-anchor="start">plc-sim</text>
+<text x="1172" y="404" class="small" text-anchor="end">nagebootste PLC&#x27;s</text>
+<rect x="342" y="620" width="268" height="104" rx="8" class="outside"/>
+<text x="356" y="646" class="name" text-anchor="start">Systeem en Logs</text>
+<text x="356" y="667" class="small" text-anchor="start">belasting, fouten en logs van</text>
+<text x="356" y="685" class="small" text-anchor="start">elke VM, op scherm-1;</text>
+<text x="356" y="703" class="small" text-anchor="start">ook per mail</text>
+<text x="196" y="607" class="label t-live" text-anchor="start">elke VM meldt zich bij conf-1</text>
+<rect x="634" y="620" width="268" height="104" rx="8" class="outside"/>
+<text x="648" y="646" class="name" text-anchor="start">Bedien-pc&#x27;s</text>
+<text x="648" y="667" class="small" text-anchor="start">de Windows-client haalt zijn</text>
+<text x="648" y="685" class="small" text-anchor="start">indeling en updates bij</text>
+<text x="648" y="703" class="small" text-anchor="start">scherm-1</text>
+<rect x="926" y="620" width="268" height="104" rx="8" class="outside"/>
+<text x="940" y="646" class="name" text-anchor="start">PLC-programma&#x27;s</text>
+<text x="940" y="667" class="small" text-anchor="start">blijven in STEP 7 of TIA Portal;</text>
+<text x="940" y="685" class="small" text-anchor="start">Skipper verandert ze niet</text>
+</svg>
