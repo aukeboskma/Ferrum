@@ -32,8 +32,11 @@ async fn page(State(st): State<Arc<ApiState>>, headers: HeaderMap) -> Response {
     Html(include_str!("../../web/query.html")).into_response()
 }
 
+/// The first `n` rows. A list was read as for the file, because rows that the user may not see
+/// are left out afterwards: reading `n` would then show too few.
+///
 /// `{"heads": [..], "rows": [[..]], "cut": bool}`; a time is `{"t": milliseconds}`.
-pub(super) fn answer(table: Table) -> Response {
+pub(super) fn answer(table: Table, n: usize) -> Response {
     let cell = |c: &Cell| match c {
         Cell::Empty => Value::Null,
         Cell::Number(n) if n.is_finite() => json!(n),
@@ -44,7 +47,9 @@ pub(super) fn answer(table: Table) -> Response {
     let rows: Vec<Vec<Value>> = table
         .rows
         .iter()
+        .take(n)
         .map(|r| r.iter().map(cell).collect())
         .collect();
-    Json(json!({ "heads": table.heads, "rows": rows, "cut": table.cut })).into_response()
+    let cut = table.cut || table.rows.len() > n;
+    Json(json!({ "heads": table.heads, "rows": rows, "cut": cut })).into_response()
 }

@@ -119,11 +119,6 @@ impl Job {
         self.texts.get(key, &[])
     }
 
-    /// How much to read of a list.
-    fn list(&self) -> i64 {
-        self.screen.map_or(MAX_LIST, |n| n as i64)
-    }
-
     /// Finish the file: `name` is a key below `export.sheet`, `about` extra lines for the
     /// last sheet.
     async fn answer(
@@ -133,8 +128,8 @@ impl Job {
         mut table: Table,
         about: Vec<(String, Cell)>,
     ) -> Response {
-        if self.screen.is_some() {
-            return query::answer(table);
+        if let Some(n) = self.screen {
+            return query::answer(table, n);
         }
         let t = |k: &str| self.texts.get(&format!("export.info.{k}"), &[]);
         let now = Utc::now();
@@ -213,7 +208,7 @@ async fn trend(
     if names.is_empty() || names.len() > MAX_PENS {
         return bad("choose 1 to 50 tags");
     }
-    let mut to = q.to.min(Utc::now());
+    let to = q.to.min(Utc::now());
     if q.from >= to {
         return bad("the period is empty");
     }
@@ -229,7 +224,7 @@ async fn trend(
     let limit = job
         .screen
         .unwrap_or(MAX_ROWS.min(MAX_CELLS / (names.len() + 1)));
-    let mut cut = false;
+    let (mut cut, mut to) = (false, to);
     let mut samples = MAX_SAMPLES;
     if let Some(n) = job.screen {
         // Read no more than the rows on the screen need, however long the period is.
@@ -315,7 +310,7 @@ async fn alarms(
         about.push((job.col("export.info.filter"), Cell::Text(used.join(" · "))));
     }
     let per_event = per.per.as_deref() == Some("event");
-    let rows = match crate::alarms::export(&st, q, per_event, job.list()).await {
+    let rows = match crate::alarms::export(&st, q, per_event, MAX_LIST).await {
         Ok(r) => r,
         Err(r) => return r,
     };
@@ -395,7 +390,7 @@ async fn alarms(
             ]
         }
     };
-    let cut = rows.len() as i64 == job.list();
+    let cut = rows.len() as i64 == MAX_LIST;
     let out = rows.iter().map(make).collect();
     let table = Table::new(cols.iter().map(|c| job.col(c)).collect(), out, cut);
     let name = if per_event { "events" } else { "alarms" };
@@ -431,7 +426,7 @@ async fn batches(
         to: q.to,
         unit: filled(q.unit),
         search: filled(q.search),
-        limit: job.list(),
+        limit: MAX_LIST,
     };
     let runs = match gather::runs(&client, &find).await {
         Ok(r) => r,
@@ -480,7 +475,7 @@ async fn batches(
             ]
         })
         .collect();
-    let cut = rows.len() as i64 == job.list();
+    let cut = rows.len() as i64 == MAX_LIST;
     let table = Table::new(cols.iter().map(|c| job.col(c)).collect(), rows, cut);
     job.answer(&st, "batches", table, about).await
 }
@@ -501,7 +496,7 @@ async fn audit(
     let query = skipper_audit::AuditQuery {
         from: Some(q.from),
         to: Some(q.to),
-        limit: job.list(),
+        limit: MAX_LIST,
         ..Default::default()
     };
     let events = match log.query(&query).await {
@@ -542,7 +537,7 @@ async fn audit(
             ]
         })
         .collect();
-    let cut = rows.len() as i64 == job.list();
+    let cut = rows.len() as i64 == MAX_LIST;
     let heads = cols.iter().map(|c| job.col(&format!("export.col.{c}")));
     let table = Table::new(heads.collect(), rows, cut);
     let about = job.period(Some(q.from), Some(q.to));

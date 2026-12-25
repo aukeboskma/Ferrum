@@ -72,13 +72,12 @@ async fn who_may_and_what_is_refused() {
 async fn the_screen_gets_the_same_cells_as_the_file() {
     let st = state("unused".into());
     let on_screen = Reader {
-        rows: Some(1_000_000),
+        rows: Some(1),
         ..reader_nl()
     };
     let Ok(job) = job(&st, &headers("viewer"), &on_screen, Role::Viewer) else {
         panic!("refused")
     };
-    assert_eq!(job.list(), query::MAX_ROWS as i64);
     let ts = DateTime::from_timestamp_millis(1_798_444_800_250).expect("time");
     let row = vec![
         Cell::Time(ts),
@@ -88,7 +87,7 @@ async fn the_screen_gets_the_same_cells_as_the_file() {
         Cell::Number(f64::INFINITY),
     ];
     let heads = ["a", "b", "c", "d", "e"].map(String::from).into();
-    let table = Table::new(heads, vec![row], true);
+    let table = Table::new(heads, vec![row.clone(), row], false);
     let v = crate::test_support::body(job.answer(&st, "values", table, vec![]).await).await;
     let want = json!({
         "heads": ["a", "b", "c", "d", "e"],
