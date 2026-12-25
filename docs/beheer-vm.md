@@ -261,7 +261,8 @@ sudo skipper-fleet reader show sqlserver --sqlserver
 
 De eerste opdracht toont de server, de gebruiker en het wachtwoord. De tweede geeft de tekst die je op
 een Microsoft SQL Server plakt. Er herstart niets. Met `reader list` zie je wie toegang heeft, en
-`reader remove sqlserver` neemt die weer weg. Wat er te lezen is en hoe je het gebruikt, staat in
+`reader remove sqlserver` neemt die weer weg. Wat er te lezen is, met voorbeelden, staat in
+[Gegevens ophalen met SQL](help/nl/sql.md); het aansluiten zelf in
 [Data for other software](data-for-others.md) (Engels).
 
 ### Extra instellingen

@@ -17,10 +17,10 @@
 //! that starts with `=` is never a formula. The last sheet says who made it, when, and
 //! whether something did not fit.
 
-mod book;
+pub(crate) mod book;
 mod events;
 mod query;
-mod series;
+pub(crate) mod series;
 
 use crate::api::{require, ApiState};
 use crate::auth::Role;
