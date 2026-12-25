@@ -919,6 +919,13 @@ def main():
     commands["create"][0].add_argument("host", nargs="?")
     commands["create"][0].add_argument("names", nargs="*")
     commands["create"][0].add_argument("--first")
+    # What the page of the management VM fills in; `--plan` only looks and makes nothing.
+    for x in ("--storage", "--bridge"):
+        commands["create"][0].add_argument(x)
+    for x in ("--cores", "--memory", "--disk"):
+        commands["create"][0].add_argument(x, type=int)
+    for x in ("--yes", "--plan"):
+        commands["create"][0].add_argument(x, action="store_true")
     commands["template"][0].add_argument("address")
     commands["template"][0].add_argument("--user", required=True)
     commands["add"][0].add_argument("name")

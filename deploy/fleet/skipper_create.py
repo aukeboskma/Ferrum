@@ -2,7 +2,8 @@
 
 The work on the Proxmox server is in deploy/proxmox/skipper-vm.sh, which this sends over SSH.
 Nothing stays behind there but the VMs and the Ubuntu image, and the password of Proxmox is
-only asked, never stored.
+only asked, never stored. A server that is linked on the page of the management VM has that
+script already, and needs no password (skipper_hosts.py).
 """
 
 import base64
@@ -105,7 +106,7 @@ def pick(fl, fleet, args):
         role = role_of(n)
         if role is None:
             raise fl.Failed(f"{n}: begin de naam met de functie: {', '.join(SIZES)}")
-        vms[n] = [role, *SIZES[role]]
+        vms[n] = [role, *(own or usual for own, usual in zip((args.cores, args.memory, args.disk), SIZES[role]))]
     if not vms:
         raise fl.Failed("geen namen gegeven")
     return vms
@@ -138,6 +139,27 @@ class Proxmox:
         if r.returncode:
             raise self.fl.Failed(f"mislukt op Proxmox-server {self.address}; zie de melding hierboven")
         return r.stdout
+
+
+class Linked(Proxmox):
+    """A server that is linked on the page: the script is there, and is all that may be started."""
+
+    def __init__(self, fl, address):
+        self.fl, self.address = fl, address
+
+    def __exit__(self, *_):
+        pass
+
+    def run(self, *args, data=""):
+        command = self.fl.part("skipper_hosts").command(self.address, *args)
+        r = subprocess.run(command, input=data, text=True, stdout=subprocess.PIPE)
+        if r.returncode:
+            raise self.fl.Failed(f"mislukt op Proxmox-server {self.address}; zie de melding hierboven")
+        return r.stdout
+
+
+def server(fl, address, directory):
+    return Linked(fl, address) if address in fl.part("skipper_hosts").linked() else Proxmox(fl, address, directory)
 
 
 def own_address(host):
@@ -178,12 +200,16 @@ def create(fl, fleet, args):
     for n, (role, *_) in vms.items():
         fl.check_new(fleet, n, role, where[n])
     # The path of the control socket has to be short.
-    with tempfile.TemporaryDirectory(prefix="fvm", dir="/run") as d, Proxmox(fl, host, d) as pve:
-        print(f"Inloggen op Proxmox-server {host} als root:", flush=True)
+    with tempfile.TemporaryDirectory(prefix="fvm", dir="/run") as d, server(fl, host, d) as pve:
+        if type(pve) is Proxmox:
+            print(f"Inloggen op Proxmox-server {host} als root:", flush=True)
         facts = parse_facts(pve.run("facts", *where.values()))
-        plan = settle(fl, facts, where)
+        plan = settle(fl, facts, where, args)
+        if args.plan:
+            print(json.dumps(for_page(fl, fleet, host, vms, facts, where, plan)))
+            return
         show(fleet, host, vms, facts, where, plan)
-        if ask("Typ ja om deze VM's te maken").lower() != "ja":
+        if not args.yes and ask("Typ ja om deze VM's te maken").lower() != "ja":
             raise fl.Failed("niets gedaan")
         key = Path(f"{fl.KEY}.pub").read_text()
         for n, (role, cores, memory, disk) in vms.items():
@@ -200,7 +226,27 @@ def create(fl, fleet, args):
     print("Staat alles er? Richt ze dan in met: sudo skipper-fleet apply")
 
 
-def settle(fl, facts, where):
+def for_page(fl, fleet, host, vms, facts, where, plan):
+    """The plan as the page shows it, before anything is made."""
+    after = {**fleet, "vms": {**fleet["vms"], **{n: {"role": v[0], "address": where[n]} for n, v in vms.items()}}}
+    incomplete = None
+    try:
+        fl.check_list(after)
+    except fl.Failed as e:
+        incomplete = str(e)
+    return {"storage": plan["storage"][0], "bridge": plan["bridge"], "gateway": plan["gateway"], "dns": plan["dns"],
+            "warnings": warnings(fleet, host, vms, facts, plan["storage"]), "incomplete": incomplete}  # fmt: skip
+
+
+def given(fl, options, name, what):
+    """The one that was chosen on the page."""
+    found = next((o for o in options if o[0] == name), None)
+    if not found:
+        raise fl.Failed(f"{what} {name} is er niet op deze Proxmox-server")
+    return found
+
+
+def settle(fl, facts, where, args=None):
     """Storage and network on this Proxmox server."""
     if facts["inuse"]:
         raise fl.Failed(f"al in gebruik: {', '.join(sorted(facts['inuse']))}; kies een ander eerste adres")
@@ -209,12 +255,16 @@ def settle(fl, facts, where):
     if not facts["storage"] or not facts["bridge"]:
         raise fl.Failed("Proxmox heeft geen opslag voor VM-schijven of geen netwerkbrug (vmbr0)")
     storages = facts["storage"]
-    storage = storages[choose("Op welke opslag?", [f"{s} ({free} GB vrij)" for s, free in storages])]
-    bridge, own = facts["bridge"][choose("Op welk netwerk?", [" ".join(b).strip() for b in facts["bridge"]])]
+    storage = given(fl, storages, args.storage, "opslag") if args and args.storage else storages[choose("Op welke opslag?", [f"{s} ({free} GB vrij)" for s, free in storages])]
+    bridge, own = given(fl, facts["bridge"], args.bridge, "netwerk") if args and args.bridge else facts["bridge"][
+        choose("Op welk netwerk?", [" ".join(b).strip() for b in facts["bridge"]])
+    ]
     prefix = own.partition("/")[2] or "24"
     gateway = facts["gateway"]
     network = ipaddress.IPv4Network(f"{own or gateway + '/24'}", strict=False) if own or gateway else None
     if not gateway or network is None or ipaddress.IPv4Address(gateway) not in network:
+        if args and args.yes:
+            raise fl.Failed(f"het netwerk {bridge} heeft op deze server geen router; maak de VM met: sudo skipper-fleet create")
         gateway = fl.valid_address(ask("Adres van je router"))
     outside = [a for a in where.values() if network and ipaddress.IPv4Address(a) not in network]
     if outside:

@@ -19,6 +19,7 @@ import hashlib
 import hmac
 import http.server
 import importlib.util
+import ipaddress
 import json
 import os
 import pwd
@@ -48,6 +49,8 @@ UNIT = "skipper-job"
 FLEET = "/usr/bin/skipper-fleet"
 
 KEEP_JOBS = 50
+# Hosts are asked again when they are older than this and the page is open.
+HOSTS_EVERY = 45
 CHECK_EVERY = 6 * 3600
 # The update server looks every quarter of an hour.
 MIRROR_OLD = 3 * 3600
@@ -325,7 +328,47 @@ def look(fetch=True):
 # --- what can be started ------------------------------------------------------------------
 
 
-def steps(action, names, commit):
+def module(name):
+    """Another file of this package."""
+    spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+hosts = module("skipper_hosts")
+
+
+def updates():
+    """The update server, when there is one: the Proxmox servers then use that too."""
+    return module("skipper_updates").for_node()
+
+
+def new_vm(b, vms):
+    """The arguments of `skipper-fleet create` for one VM, from what was filled in."""
+    v = b.get("vm")
+    if not isinstance(v, dict):
+        raise Refused(400, "unknown")
+    text = {k: str(v.get(k, "")) for k in ("host", "name", "address", "storage", "bridge")}
+    if text["host"] not in hosts.linked():
+        raise Refused(400, "unknown")
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,30}[a-z0-9]", text["name"]) or text["name"] in vms:
+        raise Refused(400, "vm-name")
+    try:
+        ipaddress.IPv4Address(text["address"])
+    except ValueError:
+        raise Refused(400, "vm-address") from None
+    if not all(re.fullmatch(r"[A-Za-z][A-Za-z0-9._-]*", text[k]) for k in ("storage", "bridge")):
+        raise Refused(400, "unknown")
+    sizes = []
+    for k, low, high in (("cores", 1, 128), ("memory", 512, 1_048_576), ("disk", 10, 10_000)):
+        if type(v.get(k)) is not int or not low <= v[k] <= high:
+            raise Refused(400, "vm-size")
+        sizes += [f"--{k}", str(v[k])]
+    return [text["host"], text["name"], "--first", text["address"], "--storage", text["storage"], "--bridge", text["bridge"], *sizes, "--yes"]
+
+
+def steps(action, names, commit, vm=None, setup=False):
     """The commands of a job. Nothing from the browser gets in here unchecked, and there is
     no shell."""
     fleet = lambda *a: [FLEET, *a]  # noqa: E731
@@ -337,6 +380,7 @@ def steps(action, names, commit):
                ("build", [f"{s['repo']}/deploy/setup-beheer.sh"])]  # fmt: skip
     return {
         "prepare": lambda: new,
+        "create": lambda: [("create", fleet("create", *vm)), *([("apply", fleet("apply"))] if setup else [])],
         "update": lambda: [*new, ("rollout", fleet("update"))],
         "rollout": lambda: [("rollout", fleet("update"))],
         "os-update": lambda: [("os-update", fleet("os-update", *names))],
@@ -347,7 +391,7 @@ def steps(action, names, commit):
     }[action]()
 
 
-ACTIONS = ("prepare", "update", "rollout", "os-update", "switch", "apply", "backup", "demo")
+ACTIONS = ("prepare", "update", "rollout", "os-update", "switch", "apply", "backup", "demo", "create")
 
 
 def unit_active():
@@ -403,6 +447,8 @@ class Worker:
         self.source = {"error": None}
         self.listing = threading.Lock()
         self.vms, self.vms_at = None, 0
+        self.watch, self.watching = hosts.Watch(), threading.Lock()
+        self.hosts, self.hosts_at = None, 0
         JOBS.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     # What does not come from the disk is fetched in the background: a VM that is off takes a while.
@@ -437,6 +483,26 @@ class Worker:
 
         threading.Thread(target=work, daemon=True).start()
 
+    def refresh_hosts(self, wait=False):
+        if wait:
+            self.watching.acquire()
+        elif time.monotonic() - self.hosts_at < HOSTS_EVERY and self.hosts is not None or not self.watching.acquire(blocking=False):
+            return
+
+        def work():
+            try:
+                self.hosts = self.watch.all(updates())
+            except Exception as e:  # noqa: BLE001  an odd answer of one server does not stop the page
+                print(f"hosts: {type(e).__name__}: {e}", flush=True)
+            finally:
+                self.hosts_at = time.monotonic()
+                self.watching.release()
+
+        if wait:
+            work()
+        else:
+            threading.Thread(target=work, daemon=True).start()
+
     def last_job(self):
         with self.jobs:
             return self._last_job()
@@ -458,7 +524,8 @@ class Worker:
         """(status, answer, new cookie or None)"""
         try:
             route = {("POST", "login"): self.login, ("POST", "logout"): self.logout, ("GET", "state"): self.state,
-                     ("GET", "log"): self.log, ("POST", "check"): self.check_now, ("POST", "start"): self.start}  # fmt: skip
+                     ("GET", "log"): self.log, ("POST", "check"): self.check_now, ("POST", "start"): self.start,
+                     ("POST", "facts"): self.facts, ("POST", "plan"): self.plan, ("POST", "link"): self.link, ("POST", "unlink"): self.unlink}  # fmt: skip
             f = route.get((q["method"], q["path"]))
             if not f:
                 raise Refused(404, "unknown")
@@ -480,6 +547,7 @@ class Worker:
 
     def state(self, q, session):
         self.refresh()
+        self.refresh_hosts()
         job = self.last_job()
         if job:
             job = {**job, "steps": [s[0] for s in job["steps"]]}
@@ -487,7 +555,7 @@ class Worker:
         return {
             "user": session["user"], "fresh": time.time() - session["typed"] < FRESH, "page": page_version(),
             "vms": self.vms, "source": self.source, "job": job, "history": history(),
-            "backup": backups[-1] if backups else None,
+            "backup": backups[-1] if backups else None, "hosts": self.hosts, "unlinked": self.unlinked(),
         }  # fmt: skip
 
     def log(self, q, _):
@@ -518,13 +586,89 @@ class Worker:
         self.check()
         return {}
 
+    # --- Proxmox ----------------------------------------------------------------------
+
+    def vm_list(self):
+        return (read(ETC / "fleet.json") or {}).get("vms", {})
+
+    def unlinked(self):
+        """Servers that `skipper-fleet create` was used for before."""
+        return sorted({v["host"] for v in self.vm_list().values() if v.get("host")} - set(hosts.linked()))
+
+    def confirmed(self, q, session):
+        """Like sudo: the password again when the last time is a while ago."""
+        if time.time() - session["typed"] < FRESH:
+            return
+        if not q["body"].get("password"):
+            raise Refused(403, "password")
+        self.door.check(session["user"], str(q["body"]["password"]), q["address"])
+        self.door.typed(session)
+
+    def link(self, q, session):
+        try:
+            address = str(ipaddress.IPv4Address(str(q["body"].get("address", ""))))
+        except ValueError:
+            raise Refused(400, "vm-address") from None
+        secret = str(q["body"].get("root", ""))
+        if not secret or "\n" in secret or "\0" in secret:
+            raise Refused(400, "host-password")
+        self.confirmed(q, session)
+        ok = False
+        try:
+            done = hosts.link(address, secret, updates())
+            ok = True
+        except hosts.Failed as e:
+            raise Refused(400, f"host-{e.code}", detail=e.detail) from None
+        finally:
+            note(action="link", detail=address, by=session["user"], where="page", address=q["address"], ok=ok)
+        self.refresh_hosts(wait=True)
+        return {"missed": [e for e in done.values() if e]}
+
+    def unlink(self, q, session):
+        address = q["body"].get("address")
+        if not isinstance(address, str) or address not in hosts.linked():
+            raise Refused(400, "unknown")
+        self.confirmed(q, session)
+        try:
+            clean = hosts.unlink(address)
+        except subprocess.TimeoutExpired:
+            raise Refused(400, "host-unreachable") from None
+        note(action="unlink", detail=address, by=session["user"], where="page", address=q["address"], ok=True)
+        self.refresh_hosts(wait=True)
+        return {"clean": clean}
+
+    def facts(self, q, _):
+        """What there is to choose from for a new VM."""
+        host = q["body"].get("host")
+        if not isinstance(host, str) or host not in hosts.linked():
+            raise Refused(400, "unknown")
+        make = module("skipper_create")
+        r = subprocess.run(hosts.command(host, "facts"), text=True, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+        if r.returncode:
+            raise Refused(400, "host-unreachable", detail=r.stderr.strip()[-300:])
+        f, vms = make.parse_facts(r.stdout), self.vm_list()
+        taken = f["name"] | set(vms)
+        return {"storage": f["storage"], "bridge": [b for b, _ in f["bridge"]], "memory": f.get("memory"), "cores": f.get("cores"),
+                "sizes": make.SIZES, "names": {role: free_name(role, taken) for role in make.SIZES},
+                "address": make.next_address({"vms": vms}, make.own_address(host))}  # fmt: skip
+
+    def plan(self, q, _):
+        """Looks whether it can be made, without making it."""
+        args = new_vm(q["body"], self.vm_list())
+        r = subprocess.run([FLEET, "create", *args, "--plan"], text=True, capture_output=True, timeout=90, stdin=subprocess.DEVNULL,
+                           env={**os.environ, "SKIPPER_JOB": "plan"})  # fmt: skip
+        if r.returncode:
+            lines = [x.removeprefix("FOUT: ") for x in r.stderr.strip().splitlines()]
+            raise Refused(400, "plan", detail=" ".join(lines)[-500:])
+        return json.loads(r.stdout.strip().splitlines()[-1])
+
     def start(self, q, session):
         b = q["body"]
         action, names = b.get("action"), b.get("names") or []
         if action not in ACTIONS or not isinstance(names, list) or (names and action not in ("os-update", "switch")):
             raise Refused(400, "unknown")
         # A name never looks like an option.
-        vms = (read(ETC / "fleet.json") or {}).get("vms", {})
+        vms = self.vm_list()
         known = {n[:-1] for n in vms} if action == "switch" else set(vms)
         if any(not isinstance(n, str) or n not in known for n in names) or (action == "switch" and len(names) != 1):
             raise Refused(400, "unknown")
@@ -533,18 +677,17 @@ class Worker:
             commit = self.source.get("commit")
             if not commit or commit != b.get("commit"):
                 raise Refused(409, "stale")
-        if time.time() - session["typed"] >= FRESH:
-            if not b.get("password"):
-                raise Refused(403, "password")
-            self.door.check(session["user"], str(b["password"]), q["address"])
-            self.door.typed(session)
+        vm = new_vm(b, vms) if action == "create" else None
+        if vm:
+            names = [vm[1]]
+        self.confirmed(q, session)
         with self.jobs:
             last = self._last_job()
             if (last and "exit" not in last) or self.active():
                 raise Refused(409, "busy")
             job_id = f"{datetime.datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(2)}"
             job = {"id": job_id, "action": action, "names": names, "by": session["user"], "at": now(),
-                   "steps": steps(action, names, commit), "step": 0}  # fmt: skip
+                   "steps": steps(action, names, commit, vm, b.get("setup") is True), "step": 0}  # fmt: skip
             write(JOBS / f"{job_id}.json", job)
             note(id=job_id, action=action, detail=" ".join(names) or (commit or "")[:7], by=session["user"], where="page", address=q["address"])
             try:
@@ -568,16 +711,24 @@ class Worker:
             self.source = {**self.source, **look(fetch=False), "checked": self.source.get("checked")}
 
 
+def free_name(role, taken):
+    """The next name for a role: plc-2b when plc-2a is there, scherm-2 after scherm-1."""
+    if role in ("plc-sim",):
+        return role
+    ends = ("a", "b") if role in ("plc", "script") else ("",)
+    # Next to one that is doubled, such as conf-1a, comes conf-1b.
+    if any(f"{role}-1{x}" in taken for x in "ab"):
+        ends = ("a", "b")
+    return next(n for i in range(1, 1000) for x in ends if (n := f"{role}-{i}{x}") not in taken)
+
+
 def page_version():
     return hashlib.sha256(b"".join(p.read_bytes() for p in sorted(PAGE.iterdir()))).hexdigest()[:12]
 
 
 def certificate():
     """From the authority that also makes those of the other VMs."""
-    spec = importlib.util.spec_from_file_location("skipper_tls", HERE / "skipper_tls.py")
-    tls = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tls)
-    c = tls.for_node(ETC / "tls", socket.gethostname().split(".")[0], address())
+    c = module("skipper_tls").for_node(ETC / "tls", socket.gethostname().split(".")[0], address())
     for name, text in (("cert.pem", c["cert"]), ("key.pem", c["key"])):
         path = RUN / name
         path.unlink(missing_ok=True)
@@ -621,6 +772,7 @@ def serve_worker():
 
 
 FILES = {"/": ("manage.html", "text/html"), "/manage.js": ("manage.js", "text/javascript"), "/texts.js": ("texts.js", "text/javascript"),
+         "/hosts.js": ("hosts.js", "text/javascript"),
          "/manage.css": ("manage.css", "text/css"), "/logo.svg": ("logo.svg", "image/svg+xml")}  # fmt: skip
 COOKIE = "__Host-skipper-manage"
 

@@ -161,6 +161,101 @@ class Starting(Lab):
         self.assertEqual([(h["action"], h["by"], h["ok"]) for h in manage.history()], [("backup", "eva", False), ("switch", "eva", True)])
 
 
+class NewVm(Lab):
+    VM = {"host": "192.0.2.10", "name": "scherm-2", "address": "192.0.2.80", "storage": "local-lvm", "bridge": "vmbr0", "cores": 2, "memory": 2048, "disk": 20}
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(manage.hosts, "linked", lambda: {"192.0.2.10": {"node": "pve1", "cluster": None}})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def start(self, token, **vm):
+        return self.ask("POST", "start", {"action": "create", "vm": {**self.VM, **vm}, "setup": True}, token)[:2]
+
+    def test_only_what_makes_sense(self):
+        token = self.login()
+        for wrong in ({"host": "192.0.2.11"}, {"name": "conf-1"}, {"name": "--plan"}, {"name": "x y"}, {"address": "x"}, {"storage": "a:0,import-from=/etc/shadow"},
+                      {"bridge": "vmbr0,tag=1"}, {"cores": "2"}, {"cores": 0}, {"memory": True}, {"disk": 10**9}):  # fmt: skip
+            self.assertEqual(self.start(token, **wrong)[0], 400, wrong)
+        self.assertEqual(self.ask("POST", "start", {"action": "create"}, token)[0], 400)
+        self.assertEqual(self.started, [])
+        self.assertEqual(self.start(token)[0], 200)
+        steps = manage.read(manage.JOBS / f"{self.started[0]}.json")["steps"]
+        self.assertEqual([s[0] for s in steps], ["create", "apply"])
+        self.assertEqual(steps[0][1][1:6], ["create", "192.0.2.10", "scherm-2", "--first", "192.0.2.80"])
+        self.assertIn("scherm-2", manage.HISTORY.read_text())
+
+    def test_the_password_of_proxmox_is_not_kept(self):
+        token = self.login()
+
+        def link(address, password, updates):
+            self.assertEqual(password, "TopSecret")
+            raise manage.hosts.Failed("password")
+
+        with mock.patch.object(manage.hosts, "link", link), mock.patch.object(manage, "updates", lambda: None):
+            self.assertEqual(self.ask("POST", "link", {"address": "192.0.2.10", "root": "TopSecret"}, token)[:2], (400, {"error": "host-password", "detail": ""}))
+        for f in self.d.rglob("*"):
+            self.assertFalse(f.is_file() and "TopSecret" in f.read_text(), f)
+        self.assertFalse(manage.history()[0]["ok"])
+
+    def test_names(self):
+        free = lambda role, *taken: manage.free_name(role, set(taken))  # noqa: E731
+        self.assertEqual([free("scherm"), free("scherm", "scherm-1"), free("plc", "plc-1a"), free("plc", "plc-1a", "plc-1b")], ["scherm-1", "scherm-2", "plc-1b", "plc-2a"])
+        self.assertEqual([free("conf"), free("conf", "conf-1a"), free("plc-sim")], ["conf-1", "conf-1b", "plc-sim"])
+
+
+class Hosts(unittest.TestCase):
+    ANSWER = {
+        "about": "pve1\nabc", "node": '{"memory": {"used": 95, "total": 100}, "rootfs": {"used": 1, "total": 4}, "cpuinfo": {"cpus": 8}, "loadavg": ["1.0", "0", "0"], "pveversion": "pve-manager/9.0.3/x"}',
+        "resources": json.dumps([{"type": "node", "node": "pve1", "cpu": 0.5}, {"type": "qemu", "node": "pve1", "name": "plc-1a", "status": "running", "cpu": 0.25, "maxcpu": 2, "mem": 1, "maxmem": 2},
+                                 {"type": "qemu", "node": "pve2", "name": "other", "status": "running"}]),  # fmt: skip
+        "storage": '[{"storage": "local-lvm", "active": 1, "used": 96, "total": 100}, {"storage": "nas", "active": 0}]',
+        "disks": '[{"devpath": "/dev/sda", "health": "PASSED", "wearout": 5}, {"devpath": "/dev/sdb", "health": "FAILED!", "wearout": "N/A"}, {"devpath": "/dev/sdc", "health": "SMART Disabled"}]',
+        "cluster": '[{"type": "cluster", "quorate": 0}, {"type": "node", "name": "pve2", "online": 0}]', "pools": "rpool\tDEGRADED\ntank\tONLINE",
+        "failed": "x.service loaded failed failed X", "tasks": '[{"type": "vzdump", "id": "", "status": "no space", "starttime": 5}]',
+        "rrd": json.dumps([{"time": 900 * i + j, "cpu": 0.9, "iowait": 0, "memused": 1, "memtotal": 2} for i in range(8) for j in (0, 60)] + [{"time": 9000}]),
+        "journal": "\n".join(json.dumps({"MESSAGE": m, "SYSLOG_IDENTIFIER": "kernel", "_TRANSPORT": "kernel", "__REALTIME_TIMESTAMP": "5000000"}) for m in ("I/O error, dev sda, sector 1", "I/O error, dev sda, sector 22", "harmless")),
+    }  # fmt: skip
+
+    def text(self, **change):
+        return "".join(f"\n== {k}\n{v}\n" for k, v in {**self.ANSWER, **change}.items())
+
+    def test_what_is_wrong(self):
+        h = manage.hosts.read(self.text())
+        found = {(p["key"], p.get("name"), p["level"]) for p in h["problems"]}
+        self.assertEqual(found, {("quorum", None, "bad"), ("node-away", "pve2", "bad"), ("disk-worn", "/dev/sda", "warn"), ("disk", "/dev/sdb", "bad"), ("pool", "rpool", "bad"),
+                                 ("storage-full", "local-lvm", "bad"), ("storage-away", "nas", "bad"), ("memory", None, "warn"), ("cpu", None, "warn"), ("service", "x.service", "warn"),
+                                 ("task", "vzdump", "warn"), ("kernel", None, "bad")})  # fmt: skip
+        self.assertEqual((h["cpu"], h["proxmox"], [v["name"] for v in h["vms"]], len(h["day"])), (50.0, "9.0.3", ["plc-1a"], 8))
+        self.assertEqual([(e["count"], e["text"][-2:]) for e in h["journal"]], [(2, "22"), (1, "ss")])
+        # The page has words for all of them.
+        texts = (Path(__file__).parent / "manage/texts.js").read_text()
+        for key in {p["key"] for p in h["problems"]} | {"no-answer", "wait"}:
+            self.assertEqual(texts.count(f"'problem.{key}'"), 2, key)
+
+    def test_half_an_answer_is_still_shown(self):
+        h = manage.hosts.read("\n== about\npve1\nabc\n== node\n== rrd\nnot json\n", disks=[{"name": "a", "health": "OK", "left": 3}])
+        self.assertEqual([p["key"] for p in h["problems"]], ["no-answer", "disk-worn"])
+
+    def test_members(self):
+        text = '{"nodename": "pve1", "cluster": {"name": "lab"}, "nodelist": {"pve1": {"ip": "192.0.2.1"}, "pve2": {"ip": "192.0.2.2"}, "x": {}}}'
+        self.assertEqual(manage.hosts.members(text), ({"pve1": "192.0.2.1", "pve2": "192.0.2.2"}, "lab"))
+        self.assertEqual(manage.hosts.members('{"nodename": "pve1", "version": 3}'), ({}, None))
+        self.assertEqual(manage.hosts.members(""), ({}, None))
+
+    def test_the_key_can_do_nothing_else(self):
+        script = Path(__file__).parent.parent / "proxmox/skipper-host.sh"
+        good = "make plc-3a 2 1536 20 192.0.2.80/24 192.0.2.1 192.0.2.1 local-lvm vmbr0 skipper-fleet"
+        for asked in ("", "bash", "sh -c id", "status;id", "facts $(id)", good.replace("local-lvm", "x:0,import-from=/etc/shadow"), good.replace("vmbr0", "vmbr0,x=1"),
+                      good.replace("skipper-fleet", "root"), good + " x"):  # fmt: skip
+            r = subprocess.run(["bash", str(script)], env={"SSH_ORIGINAL_COMMAND": asked, "PATH": os.environ["PATH"]}, capture_output=True, text=True)
+            self.assertIn("FOUT: ", r.stderr, asked)
+            self.assertNotIn("skipper-vm.sh", r.stderr, asked)
+        r = subprocess.run(["bash", str(script)], env={"SSH_ORIGINAL_COMMAND": good, "PATH": os.environ["PATH"]}, capture_output=True, text=True)
+        self.assertIn("skipper-vm.sh", r.stderr)  # it is not on this machine
+
+
 class Updates(Lab):
     def git(self, where, *args):
         env = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a"}
@@ -254,7 +349,7 @@ class Texts(unittest.TestCase):
         text = (Path(__file__).parent / "manage/texts.js").read_text()
         nl, en = (set(re.findall(r"'([a-z_.A-Z-]+)': '", part)) for part in text.split("\n  en: {"))
         self.assertEqual(nl, en)
-        page = (Path(__file__).parent / "manage/manage.js").read_text() + (Path(__file__).parent / "manage/manage.html").read_text()
+        page = (Path(__file__).parent / "manage/manage.js").read_text() + (Path(__file__).parent / "manage/hosts.js").read_text() + (Path(__file__).parent / "manage/manage.html").read_text()
         used = set(re.findall(r"(?<![\w.])t\('([\w.-]+)'[,)]", page)) | set(re.findall(r'data-t="([^"]+)"', page))
         self.assertEqual(used - nl, set())
         for a in manage.ACTIONS:
