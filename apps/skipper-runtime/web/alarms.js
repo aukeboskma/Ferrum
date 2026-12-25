@@ -9,6 +9,7 @@
 //   SkipperAlarms.ack(items)           acknowledge; asks first for more than one
 //   SkipperAlarms.shelve(items)        dialog for reason and end time
 //   SkipperAlarms.unshelve(items)
+//   SkipperAlarms.shelving             is shelving switched on? can.shelve is false when not
 //   SkipperAlarms.classOf(priority)    number of the priority class, 1 = most urgent; color()
 //       gives its colour. The classes are set on the alarm page (/api/alarms/classes).
 //   SkipperAlarms.list(el, { objects: ['WW100100'] })   table that keeps itself up to date,
@@ -90,7 +91,8 @@
   // ---------------------------------------------------------------- live list
   const items = new Map(); // key -> row
   const listeners = new Set();
-  let can = { ack: false, shelve: false }, connected = false, ready = false, version = 0;
+  // can: the rights of the user. Taking an alarm off the shelf needs only the right, not the switch.
+  let can = { ack: false, shelve: false, unshelve: false }, right = false, shelving = false, connected = false, ready = false, version = 0;
   const key = a => a.tag + '\n' + a.alarm;
   const unacked = a => a.phase === 'active_unacked' || a.phase === 'returned_unacked';
   const notify = objects => { version++; for (const f of [...listeners]) try { f({ objects }); } catch (e) { console.error(e); } };
@@ -99,9 +101,12 @@
     const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/alarms/ws');
     ws.onmessage = ev => {
       const m = JSON.parse(ev.data);
-      if (m.can) can = m.can;
+      if (m.can) right = m.can.shelve;
+      if (m.shelving !== undefined) shelving = m.shelving;
+      can = { ack: m.can ? m.can.ack : can.ack, shelve: right && shelving, unshelve: right };
       if (m.classes) { setClasses(m.classes); if (!m.can) notify(new Set([...items.values()].map(a => a.object))); }
-      if (m.can || m.classes) return;
+      if (m.shelving !== undefined && !m.can) notify(new Set());
+      if (m.can || m.classes || m.shelving !== undefined) return;
       const objects = new Set();
       if (m.full) { for (const a of items.values()) objects.add(a.object); items.clear(); connected = ready = true; }
       for (const a of m.set || []) { objects.add(a.object); items.set(key(a), a); }
@@ -204,12 +209,13 @@
 
   // Options: objects (names), filter (function), shelved (show the shelf), select
   // (checkboxes), columns, colored (whole rows in the colour of the priority), actions (false:
-  // no buttons), onObject(object, row), onUpdate(table).
+  // no buttons), shelve (false: no button for that), onObject(object, row), onUpdate(table).
   function list(el, o = {}) {
     const names = o.columns || (o.shelved ? ['prio', 'object', 'message', 'reason', 'state', 'by', 'until'] : el.clientWidth && el.clientWidth < 640 ? ['prio', 'time', 'object', 'message'] : ['prio', 'time', 'object', 'message', 'state', 'area']);
     const cols = names.map(n => [n, COLS[n]]);
     const selected = new Set(), nodes = new Map();
     let filter = o.filter || (() => true), sort = null, order = [], sorted = 0, hover = false, late = null, frame = 0;
+    const mayShelve = () => can.shelve && o.shelve !== false;
     const inScope = o.objects ? below(o.objects) : () => true;
     const head = mk('div', { class: 'fa-head' }), rows = mk('div', { class: 'fa-rows' }), empty = mk('div', { class: 'fa-empty' });
     const body = mk('div', { class: 'fa-body' }, rows, empty);
@@ -220,7 +226,7 @@
     let acts = '';
     function layout() {
       // Room for the buttons this user gets.
-      const px = o.actions === false ? 0 : o.shelved ? (can.shelve ? 100 : 0) : (can.ack ? 100 : 0) + (can.shelve ? 116 : 0);
+      const px = o.actions === false ? 0 : o.shelved ? (can.unshelve ? 100 : 0) : (can.ack ? 100 : 0) + (mayShelve() ? 116 : 0);
       acts = px ? px + 'px' : '';
       const grid = [o.select ? '18px' : '', ...cols.map(([, c]) => c.w), acts].filter(Boolean).join(' ');
       root.style.setProperty('--g', grid); head.style.gridTemplateColumns = grid;
@@ -263,10 +269,10 @@
     }
     function build(a, k) {
       const act = [];
-      if (o.shelved) { if (can.shelve) act.push(mk('button', { class: 'fa-btn', onclick: () => unshelve([a]) }, T('alarm.unshelve'))); } else {
+      if (o.shelved) { if (can.unshelve) act.push(mk('button', { class: 'fa-btn', onclick: () => unshelve([a]) }, T('alarm.unshelve'))); } else {
         if (can.ack && unacked(a)) act.push(mk('button', { class: 'fa-btn', onclick: () => ack([a]) }, T('alarm.ack')));
         // System alarms (a.system) are not shelved: fix the cause or change the limit.
-        if (can.shelve && !a.system) act.push(mk('button', { class: 'fa-btn', onclick: () => shelve([a]) }, T('alarm.shelve')));
+        if (mayShelve() && !a.system) act.push(mk('button', { class: 'fa-btn', onclick: () => shelve([a]) }, T('alarm.shelve')));
       }
       const n = mk('div', { class: 'fa-row' + (unacked(a) ? ' unacked' : '') },
         o.select ? mk('input', { type: 'checkbox', onchange: ev => { ev.target.checked ? selected.add(k) : selected.delete(k); draw(); o.onUpdate?.(api); } }) : null,
@@ -307,7 +313,7 @@
   window.SkipperAlarms = {
     active, latest, shelved, onChange, ack, shelve, unshelve, list, unacked, below, when, phase, mk, badge, duration, classOf, className, range, color, ink,
     get classes() { return classes; },
-    get can() { return can; }, get connected() { return connected; }, get ready() { return ready; },
+    get can() { return can; }, get shelving() { return shelving; }, get connected() { return connected; }, get ready() { return ready; },
   };
   connect();
 })();

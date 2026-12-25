@@ -28,8 +28,8 @@ Acknowledging does not solve anything in the plant. It only shows that somebody 
 
 ## The alarm page
 
-*Alarms* (`/alarms`) has three lists: **Current**, **Shelved** and **History**. Choose an area on the
-left and filter on priority, state or text. A filter is in the address, so you can bookmark it.
+*Alarms* (`/alarms`) has the lists **Current** and **History**, and **Shelved** when an engineer
+switched [shelving](#shelving-an-alarm) on. Choose an area on the left and filter on priority, state or text. A filter is in the address, so you can bookmark it.
 
 ![Alarm page](../../images/alarm-page.png)
 
@@ -38,7 +38,8 @@ Click a row for the details. **Excel** saves the list.
 
 ## Shelving an alarm
 
-During maintenance an alarm can be in the way. **Shelve…** hides it for a while.
+During maintenance an alarm can be in the way. **Shelve…** hides it for a while. This is switched off
+until an engineer switches it on, so you may not have the button.
 
 1. Choose the alarm, or tick several.
 2. Fill in the reason and how long: 15 minutes to 24 hours, or until a moment at most 7 days ahead.
@@ -51,6 +52,9 @@ the cause, or let an engineer change the limit.
 
 - You make an alarm on an attribute of a template: a limit or a bit, with a priority of 1 (most
   urgent) to 999. See [Your first object](first-object.md).
+- **Shelving…** on the alarm page switches shelving on or off for the whole plant. Switching it off
+  puts all shelved alarms back in the list. An alarm list on your own display has its own option
+  *Button to shelve*, off for a new list.
 - **Priorities…** on the alarm page sets the classes and their colours.
 - You can also put an alarm line or list on your own displays.
 

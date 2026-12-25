@@ -83,6 +83,15 @@ impl AlarmEngine {
         Some(s.transition(Event::Unshelved, Utc::now(), Some(user)))
     }
 
+    /// End the shelving of every alarm. `user`: who caused it.
+    pub fn end_shelves(&mut self, user: Option<&str>) -> Vec<Transition> {
+        let now = Utc::now();
+        self.shelves
+            .drain()
+            .map(|(_, s)| s.transition(Event::Unshelved, now, user))
+            .collect()
+    }
+
     /// End the shelving of every alarm whose time is over at `now`.
     pub fn expire_shelves(&mut self, now: DateTime<Utc>) -> Vec<Transition> {
         let mut out = Vec::new();

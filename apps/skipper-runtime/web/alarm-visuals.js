@@ -123,6 +123,7 @@
 
   // ---------------------------------------------------------------- list
   // o.show: 'unacked' for only those; o.columns: 'short'; o.ack: false without buttons;
+  // o.shelve: false without the button to shelve;
   // o.colored: false; o.foot: false without the row with the counts.
   const COLUMNS = { full: ['time', 'state', 'prio', 'area', 'object', 'message', 'operator', 'waited'], short: ['time', 'prio', 'object', 'message'], normal: ['time', 'state', 'prio', 'area', 'object', 'message'] };
   function list(el, o = {}) {
@@ -137,7 +138,7 @@
       text.textContent = T('alarm.count_text', { count: rows.length, unacked: u });
       all.hidden = o.ack === false || !A.can.ack || !A.connected; all.disabled = !u; all.textContent = T('alarm.ack_shown', { count: u });
     };
-    table = A.list(box, { columns: COLUMNS[o.columns] || COLUMNS.normal, colored: o.colored !== false, actions: o.ack !== false, filter: a => base(a) && place(a), onObject: openObject(), onUpdate: update });
+    table = A.list(box, { columns: COLUMNS[o.columns] || COLUMNS.normal, colored: o.colored !== false, actions: o.ack !== false, shelve: o.shelve, filter: a => base(a) && place(a), onObject: openObject(), onUpdate: update });
     update(table);
     return {
       update: table.update,
@@ -255,7 +256,7 @@
       // Not for the display: that would move or zoom it instead.
       for (const t of ['pointerdown', 'wheel']) div.addEventListener(t, ev => ev.stopPropagation(), { passive: true });
       it = { key, e, div }; own.set(e.id, it);
-      const o = { object: e.object, ack: e.ack, counts: e.counts, show: e.show, columns: e.columns, colored: e.colored };
+      const o = { object: e.object, ack: e.ack, counts: e.counts, show: e.show, columns: e.columns, colored: e.colored, shelve: e.shelve === true };
       if (e.type === 'alarm_areas') { o.objects = ctx.objects; o.onSelect = name => { const svg = div.closest('svg'); for (const x of own.values()) if (x.e.type === 'alarm_list' && x.e.follow !== false && x.div.closest('svg') === svg) x.view.place(name); }; }
       it.view = MAKE[e.type](inner, o);
       if (e.type === 'alarm_line' && !e.object) {

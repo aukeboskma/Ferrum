@@ -335,6 +335,10 @@ mod tests {
         let pages = [
             ("alarm-line.js", include_str!("../web/alarm-line.js")),
             ("alarm-classes.js", include_str!("../web/alarm-classes.js")),
+            (
+                "alarm-shelving.js",
+                include_str!("../web/alarm-shelving.js"),
+            ),
             ("alarm-visuals.js", include_str!("../web/alarm-visuals.js")),
             ("alarms.html", include_str!("../web/alarms.html")),
             ("alarms.js", include_str!("../web/alarms.js")),

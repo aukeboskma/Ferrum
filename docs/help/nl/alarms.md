@@ -28,8 +28,8 @@ Accepteren lost in de fabriek niets op. Het laat alleen zien dat iemand ervan we
 
 ## De alarmpagina
 
-*Alarmen* (`/alarms`) heeft drie lijsten: **Actueel**, **Onderdrukt** en **Historie**. Kies links een
-gebied en filter op prioriteit, toestand of tekst. Het filter staat in het adres, dus je kunt er een
+*Alarmen* (`/alarms`) heeft de lijsten **Actueel** en **Historie**, en **Onderdrukt** als een engineer
+[onderdrukken](#een-alarm-onderdrukken) heeft aangezet. Kies links een gebied en filter op prioriteit, toestand of tekst. Het filter staat in het adres, dus je kunt er een
 bladwijzer van maken.
 
 ![Alarmpagina](../../images/alarm-page.png)
@@ -40,6 +40,7 @@ duurde. Klik op een regel voor de details. **Excel** bewaart de lijst.
 ## Een alarm onderdrukken
 
 Tijdens onderhoud kan een alarm in de weg zitten. Met **Onderdrukken…** verberg je het een tijd.
+Dit staat uit tot een engineer het aanzet, dus misschien heb je de knop niet.
 
 1. Kies het alarm, of vink er meer aan.
 2. Vul de reden in en hoe lang: 15 minuten tot 24 uur, of tot een moment dat hoogstens 7 dagen
@@ -53,6 +54,9 @@ onderdrukken: los de oorzaak op, of laat een engineer de grens aanpassen.
 
 - Een alarm maak je op een attribuut van een template: een grens of een bit, met een prioriteit van 1
   (meest urgent) tot en met 999. Zie [Je eerste object](first-object.md).
+- **Onderdrukken instellen…** op de alarmpagina zet onderdrukken aan of uit voor de hele fabriek. Zet je
+  het uit, dan komen alle onderdrukte alarmen terug in de lijst. Een alarmlijst op je eigen beeld heeft
+  een eigen optie *Knop om te onderdrukken*, die bij een nieuwe lijst uit staat.
 - **Prioriteiten…** op de alarmpagina stelt de klassen en hun kleuren in.
 - Je kunt ook een alarmregel of alarmlijst op je eigen beelden zetten.
 

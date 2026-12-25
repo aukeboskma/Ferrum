@@ -1188,6 +1188,7 @@ function renderProps() {
       if (e.type === 'alarm_areas') { box.append(h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.alarm.areas_help'))); break; }
       add(['ack', T('hmie.alarm.ack'), 'check', { defaultOn: true }]);
       if (e.type === 'alarm_line') { add(['counts', T('hmie.alarm.counts'), 'check', { defaultOn: true }]); break; }
+      add(['shelve', T('hmie.alarm.shelve'), 'check'], T('hmie.alarm.shelve_help'));
       add(['show', T('hmie.alarm.show'), 'select', [['', T('alarm.state_all')], ['unacked', T('alarm.state_unacked')]]]);
       add(['columns', T('hmie.alarm.columns'), 'select', [['', T('hmie.alarm.columns_normal')], ['short', T('hmie.alarm.columns_short')], ['full', T('hmie.alarm.columns_full')]]]);
       add(['colored', T('hmie.alarm.colored'), 'check', { defaultOn: true }]);

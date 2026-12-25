@@ -45,7 +45,7 @@ When the connection is lost the line turns purple and says that the list is not 
 | List    | What                                                                       |
 |---------|----------------------------------------------------------------------------|
 | Current | All alarms that are not normal, without the shelved ones                   |
-| Shelved | Alarms that somebody hid for a while: who, why and until when              |
+| Shelved | Alarms that somebody hid for a while: who, why and until when. Only when [shelving](#shelving) is switched on |
 | History | One row per alarm, or every event, for a period, newest first              |
 
 On the left is the tree of areas from the plant model, with the number of alarms in the colour
@@ -68,7 +68,7 @@ areas of a screen layout:
 | Element       | Shows                                         | Settings                               |
 |---------------|-----------------------------------------------|----------------------------------------|
 | `alarm_line`  | The alarm line, with the window behind it     | `ack`, `counts`                        |
-| `alarm_list`  | The active alarms as a table                  | `ack`, `show` (`unacked`), `columns` (`short`, `full`), `colored`, `follow` |
+| `alarm_list`  | The active alarms as a table                  | `ack`, `show` (`unacked`), `columns` (`short`, `full`), `colored`, `follow`, `shelve` (standard off) |
 | `alarm_areas` | The tree of areas with its marks              |                                        |
 
 ![Display with the three elements](images/alarm-visuals.png)
@@ -109,6 +109,16 @@ unchanged. An existing history gets its numbers at the first start, once.
 
 ## Shelving
 
+Shelving is switched off until an engineer switches it on with **Shelving…** on the alarm page.
+That holds for the whole plant and every screen follows within ten seconds. While it is off
+there are no buttons for it, and the API refuses it. An `alarm_list` on a display also needs its
+own option `shelve`.
+
+Switching it off takes every alarm off the shelf, so none stays hidden: it is back in the list
+within ten seconds, and the history has an `unshelved` with the name of the engineer. A server
+that cannot read the switch keeps its last position. The *Shelved* tab stays as long as any alarm
+is on the shelf. Without a configuration database shelving cannot be switched on.
+
 Shelving hides an alarm for a while, for example during maintenance. It needs a reason and an
 end: 15 minutes to 24 hours, or a date and time at most 7 days ahead. A shelved alarm:
 
@@ -128,6 +138,7 @@ is only in the history. Shelves are stored next to the alarm list in the history
 | `GET /api/alarms`           | Current list; `?shelved=true` includes the shelved alarms    |
 | `GET /api/alarms/ws`        | WebSocket: the whole list, then only the changed rows        |
 | `POST /api/alarms/ack`      | `{tag, alarm}` or `{items: [{tag, alarm}]}`, `comment`       |
+| `PUT /api/alarms/shelving`  | `{"on": true}`; engineers. `GET` gives the position        |
 | `POST /api/alarms/shelve`   | `{items, reason, minutes}` or `until` instead of `minutes`   |
 | `POST /api/alarms/unshelve` | `{items}`                                                   |
 | `GET /api/alarms/history`   | `from`, `to`, `q`, `object`, `section`, `priority`, `class`, `event`, `limit`; next page with `before` and `before_id` |

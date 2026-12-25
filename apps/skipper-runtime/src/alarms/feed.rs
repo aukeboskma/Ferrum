@@ -8,7 +8,8 @@
 //!   or a takeover;
 //! * `{"set": [row, ...], "del": [[tag, alarm], ...]}`: changed rows, and alarms that are
 //!   normal again;
-//! * `{"classes": [...]}`: other priority classes ([`super::classes`]).
+//! * `{"classes": [...]}`: other priority classes ([`super::classes`]);
+//! * `{"shelving": bool}`: shelving was switched on or off ([`super::shelving`]).
 //!
 //! A row is the alarm state plus `object`, its `area` and `path` (the objects above it,
 //! top first), and `shelved` when it is on the shelf. A shelved alarm that is not active
@@ -20,6 +21,7 @@ use chrono::Utc;
 use serde_json::{json, Value};
 use skipper_alarms::{AlarmEngine, Key};
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 use tokio::sync::broadcast;
@@ -30,6 +32,7 @@ pub struct Feed {
     pub tx: broadcast::Sender<Arc<str>>,
     places: RwLock<Arc<Places>>,
     classes: RwLock<Arc<Vec<Class>>>,
+    pub(super) shelving: AtomicBool,
 }
 
 impl Default for Feed {
@@ -38,6 +41,7 @@ impl Default for Feed {
             tx: broadcast::channel(64).0,
             places: Default::default(),
             classes: RwLock::new(Arc::new(classes::standard())),
+            shelving: AtomicBool::new(false),
         }
     }
 }
@@ -50,6 +54,11 @@ impl Feed {
     /// Priority classes, most urgent first.
     pub fn classes(&self) -> Arc<Vec<Class>> {
         self.classes.read().map(|c| c.clone()).unwrap_or_default()
+    }
+
+    /// Can operators shelve alarms?
+    pub fn shelving(&self) -> bool {
+        self.shelving.load(Ordering::Relaxed)
     }
 
     pub fn set_classes(&self, list: Vec<Class>) {
