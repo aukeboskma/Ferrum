@@ -1405,6 +1405,22 @@
       "minutes": "Duration (min)"
     }
   },
+  "help": {
+    "button": "Help about this screen (F1)",
+    "contents": "Contents",
+    "found": {
+      "zero": "Nothing found for \"{q}\".",
+      "one": "{count} place found",
+      "other": "{count} places found"
+    },
+    "gone": "This page does not exist.",
+    "more": "Technical documentation",
+    "more_help": "For whoever installs or builds Skipper. Partly in English, partly in Dutch.",
+    "on_github": "This page on GitHub",
+    "search": "Search in the help…",
+    "start": "Start",
+    "title": "Help"
+  },
   "hmi": {
     "alarms": "Alarms",
     "button": "Button",

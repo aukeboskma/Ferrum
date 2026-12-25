@@ -1,5 +1,7 @@
 # Skipper: handleiding (Nederlands)
 
+> Zoek je hulp bij een scherm? Zie [Hulp bij Skipper](help/nl/README.md), ook in Skipper zelf met F1.
+>
 > This is the detailed Dutch manual. For the English overview, see the [README](../README.md).
 
 Skipper is een SCADA-platform voor Siemens-PLC's, geschreven in Rust, bedoeld om op

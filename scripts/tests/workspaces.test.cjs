@@ -20,7 +20,7 @@ test('every address belongs to one workspace', () => {
 });
 
 test('every screen with a header has the bar and a workspace', () => {
-  for (const f of fs.readdirSync(web).filter(f => f.endsWith('.html') && !['login.html', 'closed.html', 'station.html'].includes(f))) {
+  for (const f of fs.readdirSync(web).filter(f => f.endsWith('.html') && !['login.html', 'closed.html', 'station.html', 'help.html'].includes(f))) {
     const html = fs.readFileSync(path.join(web, f), 'utf8');
     assert.match(html, /<\/header>\n<script src="\/workspaces\.js"><\/script>/, f);
     const at = { 'hmi-edit.html': '/hmi/edit', 'hmi-layout.html': '/hmi/layout', 'index.html': '/' }[f] || '/' + f.replace('.html', '');
@@ -53,4 +53,11 @@ test('the start is the last workspace, if the user may be there', () => {
   assert.equal(start('engineering', operator), '/hmi');
   assert.equal(start('analysis', operator), '/trend');
   assert.equal(start(null, engineer), '/hmi');
+});
+
+test('every screen has a page in the help', () => {
+  const help = path.join(__dirname, '../../docs/help/en');
+  const screens = fs.readdirSync(help).flatMap(f => /<!-- screens:([^>]*)-->/.exec(fs.readFileSync(path.join(help, f), 'utf8'))?.[1].trim().split(/\s+/) || []);
+  assert.equal(new Set(screens).size, screens.length, 'a screen has more than one page');
+  for (const w of WORKSPACES) for (const i of itemsOf(w)) for (const at of [i[0], ...i[2]?.also || []]) assert.ok(screens.includes(at), at + ' has no page in docs/help/en');
 });

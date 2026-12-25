@@ -313,7 +313,7 @@
     ]],
     ['help', [
       ['keys', 'F1', showKeys],
-      ['manual', '', () => open('https://github.com/aukeboskma/Skipper/blob/main/docs/procesbeelden.md', '_blank')],
+      ['manual', '', () => open('/help?screen=/hmi/edit', 'skipper-help')],
     ]],
   ];
   function fontStep(d) {

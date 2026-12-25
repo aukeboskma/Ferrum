@@ -1402,6 +1402,22 @@
       "minutes": "Duur (min)"
     }
   },
+  "help": {
+    "button": "Hulp bij dit scherm (F1)",
+    "contents": "Inhoud",
+    "found": {
+      "zero": "Niets gevonden voor \"{q}\".",
+      "one": "{count} plek gevonden",
+      "other": "{count} plekken gevonden"
+    },
+    "gone": "Deze pagina bestaat niet.",
+    "more": "Technische documentatie",
+    "more_help": "Voor wie Skipper installeert of bouwt. Deels in het Engels, deels in het Nederlands.",
+    "on_github": "Deze pagina op GitHub",
+    "search": "Zoeken in de hulp…",
+    "start": "Start",
+    "title": "Hulp"
+  },
   "hmi": {
     "alarms": "Alarmen",
     "button": "Knop",
