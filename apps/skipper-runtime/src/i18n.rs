@@ -360,6 +360,7 @@ mod tests {
             ("hmi-nav.js", include_str!("../web/hmi-nav.js")),
             ("directory.html", include_str!("../web/directory.html")),
             ("export.js", include_str!("../web/export.js")),
+            ("help.html", include_str!("../web/help.html")),
             ("hmi-cip.js", include_str!("../web/hmi-cip.js")),
             ("hmi-edit.html", include_str!("../web/hmi-edit.html")),
             (

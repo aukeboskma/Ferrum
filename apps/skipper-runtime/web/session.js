@@ -37,6 +37,8 @@
     });
     who.after(b);
   }
+  // Help about this screen: the button "?" and F1.
+  document.head.append(Object.assign(document.createElement('script'), { src: '/help-button.js' }));
   // Camera button and keys (/screenshot.js), next to the button above.
   document.head.append(Object.assign(document.createElement('script'), { src: '/screenshot.js' }));
 

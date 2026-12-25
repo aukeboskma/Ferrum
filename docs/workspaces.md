@@ -31,5 +31,7 @@ those of alarms and of environments.
 1. Add a line to `WORKSPACES` in `apps/skipper-runtime/web/workspaces.js`: address and text key.
 2. Put `<script src="/workspaces.js"></script>` right after the `</header>` of the page. The
    header itself has no links to other screens.
+3. Name the address in a page of the [help](help/README.md), in every language, so that the
+   button **?** has something to open.
 
 `scripts/tests/workspaces.test.cjs` checks that every page has a place and every name a text.

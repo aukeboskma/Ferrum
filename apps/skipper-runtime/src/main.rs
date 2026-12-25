@@ -41,6 +41,7 @@ mod entry;
 mod environments;
 mod export;
 mod fetch;
+mod help;
 mod hmi;
 mod hmi_layout;
 mod hmi_load;
