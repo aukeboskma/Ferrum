@@ -3385,6 +3385,49 @@
       "skipped": "Overgeslagen"
     }
   },
+  "query": {
+    "open": "Tabel",
+    "open_tip": "Deze tags als tabel tonen",
+    "title": "Tabel",
+    "what": "Gegevens",
+    "kind": {
+      "trend": "Waarden van tags",
+      "alarms": "Alarmen",
+      "alarm_events": "Alarmlogboek, een regel per gebeurtenis",
+      "occurrences": "Gebeurtenissen met een reden",
+      "batches": "Batches",
+      "audit": "Audit trail"
+    },
+    "period": "Periode",
+    "periods": {
+      "1h": "Afgelopen uur",
+      "8h": "Afgelopen 8 uur",
+      "today": "Vandaag",
+      "yesterday": "Gisteren",
+      "24h": "Afgelopen 24 uur",
+      "7d": "Afgelopen 7 dagen",
+      "30d": "Afgelopen 30 dagen",
+      "own": "Eigen periode"
+    },
+    "tags": "Tags",
+    "remove": "{tag} verwijderen",
+    "clear": "Alles verwijderen",
+    "no_tags": "Kies eerst een of meer tags.",
+    "max_tags": "Hoogstens {n} tags tegelijk.",
+    "unknown_tag": "Er is geen tag met historie die {tag} heet.",
+    "search": "Zoeken",
+    "alarm_search": "Deel van een tag, melding of gebruiker",
+    "object": "Object en alles eronder",
+    "search_all": "Zoeken kijkt in alle batches, niet alleen in deze periode.",
+    "run": "Tabel tonen",
+    "start": "Kies wat je wilt zien en klik op “Tabel tonen”.",
+    "none": "Niets gevonden in deze periode.",
+    "bad_period": "“Tot” moet na “Van” liggen.",
+    "count": "Regels: {n}",
+    "cut": "Dit zijn de eerste {n} regels. Kies een kortere periode of een grotere stap, of neem alles mee met Excel.",
+    "cut_new": "Dit zijn de nieuwste {n} regels. Kies een kortere periode, of neem alles mee met Excel.",
+    "link_tip": "Link naar deze tabel kopiëren"
+  },
   "recipes": {
     "add_parameter": "Parameter toevoegen",
     "add_step": "Stap toevoegen",

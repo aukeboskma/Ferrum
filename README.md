@@ -168,6 +168,7 @@ anything. What there is to try and how to install it: **[The demo plant](docs/he
   trends, on screen and as a PDF/A file for the archive. Pin a good batch as reference and the
   report shows per step and per measurement where another one differs
   ([docs/batch-report.md](docs/batch-report.md)).
+- **History as a table** at `/query`: values, alarms, events and batches without SQL ([docs](docs/excel.md#the-same-rows-on-the-screen)).
 - **Export to Excel** of trends, alarms, batches and the audit trail ([docs](docs/excel.md)).
 - **Process displays** with layers, faceplates and a library of over 100 SVG symbols, in block or ISA-101 style
   ([docs/symbolen.md](docs/symbolen.md), Dutch): an editor for displays,

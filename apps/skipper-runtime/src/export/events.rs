@@ -15,7 +15,7 @@ pub(super) async fn occurrences(
     };
     let events = async {
         let c = skipper_historian::connect(&st.historian_conn).await?;
-        events_page::read(&st, &c, q.from, q.to, MAX_LIST).await
+        events_page::read(&st, &c, q.from, q.to, job.list()).await
     };
     let events = match events.await {
         Ok(e) => e,
@@ -37,7 +37,7 @@ pub(super) async fn occurrences(
         _ => Cell::Empty,
     };
     let at = |ms: i64| DateTime::from_timestamp_millis(ms).unwrap_or_default();
-    let cut = events.len() as i64 == MAX_LIST;
+    let cut = events.len() as i64 == job.list();
     let rows = events
         .into_iter()
         .map(|e| {

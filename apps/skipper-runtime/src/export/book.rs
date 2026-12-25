@@ -38,8 +38,8 @@ impl Cell {
 
 pub struct Table {
     pub title: String,
-    heads: Vec<String>,
-    rows: Vec<Vec<Cell>>,
+    pub heads: Vec<String>,
+    pub rows: Vec<Vec<Cell>>,
     /// There was more than fits.
     pub cut: bool,
 }
