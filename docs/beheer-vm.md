@@ -64,6 +64,9 @@ cd ~/Skipper && sudo deploy/setup-beheer.sh
 
 ## 2. De andere VM's maken
 
+Losse VM's maak je het makkelijkst op de [beheerpagina](beheer-pagina.md#een-vm-maken). Voor een hele
+opstelling in één keer is de terminal handiger.
+
 Log in op de beheer-VM en geef:
 
 ```bash

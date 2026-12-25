@@ -37,10 +37,50 @@ Log in met de naam en het wachtwoord waarmee je ook op de beheer-VM zelf inlogt.
   er intussen weer iets nieuws bij is gekomen.
 - Er loopt één opdracht tegelijk. Je kunt de pagina sluiten; het werk gaat door.
 - Gaat er iets mis, dan staat de reden onderaan in het verslag.
-- Een VM maken of verwijderen en een back-up terugzetten kan alleen op de beheer-VM zelf.
+- Een VM verwijderen en een back-up terugzetten kan alleen op de beheer-VM zelf.
 
 De pagina kijkt elke zes uur, en bij het starten, of er iets nieuws is. Ze installeert nooit iets
 vanzelf.
+
+## Proxmox-servers
+
+![Twee Proxmox-servers met hun belasting en een paar waarschuwingen](images/beheer-proxmox.png)
+
+### Koppelen
+
+Kies **Proxmox-server koppelen** en geef het adres en het wachtwoord van `root` op die server. Is het een
+cluster, dan komen de andere servers mee als ze hetzelfde wachtwoord hebben. Lukt er een niet, koppel die
+dan apart.
+
+Het wachtwoord wordt niet bewaard. Op de Proxmox-server komt een sleutel die alleen vanaf de beheer-VM
+werkt en daar maar twee dingen kan: kijken hoe het gaat, en een nieuwe VM maken. Een VM wijzigen, stoppen
+of verwijderen kan er niet mee. Met **Ontkoppelen** gaat de sleutel weer weg.
+
+### Belasting en fouten
+
+Per server zie je processor en geheugen van de laatste 24 uur, hoe vol de opslag is en welke VM's het druk
+hebben. Wijs een punt in de grafiek aan voor de waarde op dat moment. Bovenaan staat wat er mis is:
+
+- een schijf die niet gezond is of bijna versleten, of een ZFS-pool met een fout;
+- opslag die weg is of voor 85% vol, geheugen voor 90% vol, een processor die een uur lang erg druk is;
+- een cluster zonder meerderheid, of een clusterserver die niet bereikbaar is;
+- gestopte diensten, mislukte taken zoals een back-up, en meldingen van de kernel over de hardware, uit
+  de laatste 24 uur.
+
+De andere fouten uit het systeemlog staan eronder, in een lijst die je openklapt. De pagina vraagt dit
+alleen op als ze open is. Ze stuurt geen bericht als er iets misgaat.
+
+### Een VM maken
+
+1. Kies bij een server **Nieuwe VM** en daarna de functie, bijvoorbeeld `scherm`. Naam, adres en grootte zijn
+   dan al ingevuld.
+2. **Controleren** kijkt of de naam en het adres vrij zijn en of het past. Het waarschuwt ook als de `a` en de
+   `b` van een paar op dezelfde server komen.
+3. **VM maken** maakt de VM met Ubuntu. Staat **Daarna meteen inrichten** aan, dan volgt vanzelf wat
+   `skipper-fleet apply` doet.
+
+Krijgt een database een kopie, dan horen daar meer VM's bij. Maak die eerst allemaal zonder ze in te richten,
+en kies daarna **Toepassen**.
 
 ## Zonder internet
 
@@ -77,5 +117,7 @@ een vaste lijst. Elke opdracht draait apart, zodat een update ook de pagina zelf
 |---|---|
 | De pagina opent niet | Staat er `https://` voor het adres? Op de beheer-VM: `systemctl status skipper-manage skipper-manage-web` |
 | Naam of wachtwoord klopt niet | Heeft je gebruiker een wachtwoord (`sudo passwd naam`) en mag hij `sudo` gebruiken? |
+| Proxmox weigert het wachtwoord | Het gaat om `root` van de Proxmox-server zelf. Mag `root` daar met een wachtwoord inloggen over SSH? |
+| *Deze server heeft nog het vorige script* | Kies **Opnieuw koppelen**. Tot dan werkt alles nog zoals eerst |
 | `skipper-fleet is al ergens anders bezig` | Iemand geeft een opdracht in een terminal, of de back-up loopt. Probeer het zo opnieuw |
 | Bij Ophalen: `Not possible to fast-forward` | In `~/Skipper` is zelf iets gewijzigd. Kijk daar met `git status` |

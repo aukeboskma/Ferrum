@@ -35,6 +35,10 @@
     <div class="scroll" id="vms"></div>
   </section>
   <section>
+    <h2 data-t="host.title"></h2>
+    <div id="hosts"></div>
+  </section>
+  <section>
     <h2 data-t="care.title"></h2>
     <div id="care"></div>
   </section>
@@ -56,7 +60,20 @@
     </div>
   </form>
 </dialog>
+<dialog id="host-ask">
+  <form id="host-form" autocomplete="off">
+    <h2 id="host-title"></h2>
+    <div id="host-body"></div>
+    <label id="host-own-label"><span data-t="ask.password"></span><input id="host-own" type="password" autocomplete="current-password"></label>
+    <p class="bad" id="host-error" role="alert"></p>
+    <div class="row end">
+      <button type="button" class="sec" id="host-cancel" data-t="ask.cancel"></button>
+      <button id="host-go"></button>
+    </div>
+  </form>
+</dialog>
 <script src="/texts.js"></script>
+<script src="/hosts.js"></script>
 <script src="/manage.js"></script>
 </body>
 </html>

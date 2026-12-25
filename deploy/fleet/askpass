@@ -1,0 +1,3 @@
+#!/bin/sh
+# ssh asks this for the password of Proxmox, once, while a server is being linked.
+printf '%s\n' "$SKIPPER_PASSWORD"

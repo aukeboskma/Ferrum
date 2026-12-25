@@ -50,6 +50,7 @@ function showLogin() {
   state = null;
   $('#main').hidden = true; $('#logout').hidden = true; $('#who').textContent = '';
   if ($('#ask').open) $('#ask').close();
+  HOSTS.close();
   if ($('#login').hidden) { $('#login').hidden = false; $('#user').focus(); }
 }
 $('#login').addEventListener('submit', async ev => {
@@ -76,7 +77,7 @@ async function poll() {
     if (mine !== round) return;
     // An update of this machine also brings a new page.
     page ??= s.page;
-    if (s.page !== page && !$('#ask').open) return location.reload();
+    if (s.page !== page && !document.querySelector('dialog[open]')) return location.reload();
     state = s;
     $('#offline').hidden = true;
     await readLog();
@@ -105,7 +106,7 @@ async function readLog() {
 function render() {
   $('#login').hidden = true; $('#main').hidden = false; $('#logout').hidden = false;
   $('#who').textContent = state.user;
-  renderUpdate(); renderJob(); renderVms(); renderCare(); renderHistory();
+  renderUpdate(); renderJob(); renderVms(); HOSTS.render(); renderCare(); renderHistory();
 }
 const go = (label, action, o = {}) => el('button', { class: o.cls, disabled: running(), 'data-commit': o.commit, on: () => ask(action, o) }, label);
 
