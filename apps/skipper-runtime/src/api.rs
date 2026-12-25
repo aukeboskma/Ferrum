@@ -433,6 +433,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::fetch::routes())
         .merge(crate::export::routes())
         .merge(crate::help::routes())
+        .merge(crate::tour::routes())
         .merge(crate::trend::routes())
         .merge(crate::i18n::routes())
         .merge(crate::io::routes())

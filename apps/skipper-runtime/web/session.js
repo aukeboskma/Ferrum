@@ -39,6 +39,8 @@
   }
   // Help about this screen: the button "?" and F1.
   document.head.append(Object.assign(document.createElement('script'), { src: '/help-button.js', async: false }));
+  // The button "Tour" in a footer below this screen.
+  document.head.append(Object.assign(document.createElement('script'), { src: '/tour.js', async: false }));
   // Camera button and keys (/screenshot.js), next to the button above: in this order on every screen.
   document.head.append(Object.assign(document.createElement('script'), { src: '/screenshot.js', async: false }));
 

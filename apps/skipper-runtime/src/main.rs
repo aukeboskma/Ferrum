@@ -89,6 +89,7 @@ mod storage;
 mod test_support;
 mod theme;
 mod tls;
+mod tour;
 mod trend;
 mod trendlib;
 mod trendphases;
