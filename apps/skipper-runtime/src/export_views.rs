@@ -1,4 +1,4 @@
-//! Views on the historian for other software, such as a data warehouse on Microsoft SQL Server
+//! Views and functions on the historian for other software, such as a data warehouse on Microsoft SQL Server
 //! or a query tool. They are in the schema `export` of the history database, and a read-only
 //! account (`skipper-fleet reader`) sees nothing else. See `docs/data-for-others.md`.
 //!
@@ -11,7 +11,10 @@ use tracing::{info, warn};
 
 /// Each view starts with a line `-- needs: <tables>`. Tables of a part that was never used on
 /// this server do not exist, so its view waits for them.
-const VIEWS: &str = include_str!("export_views.sql");
+const VIEWS: &str = concat!(
+    include_str!("export_views.sql"),
+    include_str!("export_functions.sql")
+);
 const NEEDS: &str = "-- needs: ";
 /// Someone may be reading a view for minutes; replacing it must not hold up others behind it.
 const LOCK_TIMEOUT: &str = "SET LOCAL lock_timeout = '2s'";
@@ -22,6 +25,18 @@ fn views() -> impl Iterator<Item = (Vec<&'static str>, &'static str)> {
         let (tables, sql) = part.split_once('\n')?;
         Some((tables.split(", ").collect(), sql))
     })
+}
+
+/// `VIEW` or `FUNCTION`, and its name.
+fn made(sql: &str) -> (&'static str, &str) {
+    let after = |kind| {
+        let (_, rest) = sql.split_once(&format!("CREATE OR REPLACE {kind} "))?;
+        rest.split([' ', '(']).next()
+    };
+    match after("VIEW") {
+        Some(name) => ("VIEW", name),
+        None => ("FUNCTION", after("FUNCTION").unwrap_or_default()),
+    }
 }
 
 /// Make or replace the views. Returns whether all of them are there.
@@ -40,20 +55,20 @@ async fn apply(client: &mut Client, schema: &str) -> Result<bool, tokio_postgres
             continue;
         }
         let sql = sql.replace("export.", &format!("{schema}."));
-        let name = sql
-            .split_once("VIEW ")
-            .and_then(|(_, rest)| rest.split_whitespace().next())
-            .unwrap_or_default();
+        let (kind, name) = made(&sql);
         // The comment tells which text made the view: the same one is left alone.
-        let same = "SELECT obj_description(to_regclass($1), 'pg_class') = md5($2)";
+        let same = match kind {
+            "VIEW" => "SELECT obj_description(to_regclass($1), 'pg_class') = md5($2)",
+            _ => "SELECT obj_description(to_regproc($1), 'pg_proc') = md5($2)",
+        };
         let same: Option<bool> = tx.query_one(same, &[&name, &sql]).await?.get(0);
         if same != Some(true) {
             tx.batch_execute(&sql).await?;
             let hash: String = tx.query_one("SELECT md5($1)", &[&sql]).await?.get(0);
-            tx.batch_execute(&format!("COMMENT ON VIEW {name} IS '{hash}'"))
+            tx.batch_execute(&format!("COMMENT ON {kind} {name} IS '{hash}'"))
                 .await?;
             tx.commit().await?;
-            info!(view = name, "made a view for other software");
+            info!(name, "made a {} for other software", kind.to_lowercase());
         }
     }
     Ok(complete)

@@ -24,6 +24,7 @@ Nieuw hier? Lees eerst [Aan de slag](getting-started.md). Zoek je wat een woord 
 
 - [Trends](trends.md): waarden tekenen, vergelijken en bewaren
 - [Waarden in een tabel](tables.md): waarden, alarmen en batches als regels, zonder grafiek
+- [Gegevens ophalen met SQL](sql.md): voorbeelden voor SSMS en DBeaver, ook als je AVEVA Historian kent
 - [Batches](batches.md): het rapport van een batch, vergeleken met een goede
 - [Gebeurtenissen met een reden](events.md): waarom stond de machine stil?
 - [Excel en de audit trail](excel-and-audit.md): gegevens meenemen, zien wie wat deed

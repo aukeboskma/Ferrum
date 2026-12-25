@@ -22,7 +22,7 @@ and you tick what you need.
 |---|---|
 | Values and alarms to other systems | [Publishing over MQTT](../../mqtt.md) (Dutch) |
 | Something started in a database | [Stored procedures](../../stored-procedures.md) |
-| Data in your own SQL Server, or running queries yourself | [Data for other software](../../data-for-others.md) |
+| Data in your own SQL Server, or running queries yourself | [Fetching data with SQL](sql.md), [connecting](../../data-for-others.md) |
 | Reports in Excel or Power BI | [Excel](excel-and-audit.md), [Data warehouse](../../datawarehouse.md) |
 
 ## No connection?

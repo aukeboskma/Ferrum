@@ -12,6 +12,9 @@ itself, but there are two ways to use it all the same:
 - **[DBeaver](https://dbeaver.io)**, a free query tool, connects directly. See
   [below](#dbeaver-power-bi-and-others).
 
+For writing queries there is a page with every column and examples to copy:
+**[Fetching data with SQL](help/en/sql.md)** ([Nederlands](help/nl/sql.md)).
+
 ## Give a computer access
 
 On the management VM, with a name of your choice and the IP address of the computer that reads:
@@ -58,8 +61,8 @@ Good to know:
 
 - **Always give a period** for `export.measurement`. Without one the query reads years of values and
   stops after 10 minutes.
-- **A value is stored when it changes.** A valve that stays open for a day has one row that day, or
-  a few. A plain average over the rows is therefore wrong: use the data warehouse for averages.
+- **A value is stored when it changes**, and now and then without a change. A plain average over the
+  rows is therefore wrong: use `export.average`, see below.
 - `good` is 1 for a reliable value and 0 when, for example, the PLC did not answer.
 - A BOOL is 0 or 1 in `value`. Text, such as a batch number, is in `value_text`.
 - Times are local (Europe/Amsterdam). In the hour that the clock goes back a local time comes twice;
@@ -70,13 +73,30 @@ Good to know:
 These names stay the same. New columns may be added at the end, so name the columns you want
 instead of `SELECT *` in anything that has to keep working.
 
-### Averages per hour, KPIs and shifts
+### Full, delta, cyclic and average
+
+| Function | Gives |
+|---|---|
+| `export.full(tags, from, to)` | every stored value, as in `export.measurement` |
+| `export.delta(tags, from, to)` | only the changes, starting with the value in force at `from` |
+| `export.cyclic(tags, from, to, interval)` | the value at the start of every interval |
+| `export.average(tags, from, to, interval)` | average weighted by time, `min`, `max` and `good_s`, per interval |
+
+```sql
+SELECT ts, tag, value FROM export.average('TA100100.Temp, TA100200.Temp', current_date - 1, current_date, '1 hour');
+```
+
+These are the retrieval modes of AVEVA Historian with the same names. [Fetching data with
+SQL](help/en/sql.md) explains them, and which mode goes with which query.
+
+### Averages for years, KPIs and shifts
 
 Skipper has a [data warehouse](datawarehouse.md) of its own, that works out time-weighted averages
 per hour, totals, alarm KPIs and shifts. It needs a VM with the role `dwh`. When there is one, every
 read account also gets the database `skipper_dwh`, schema `rpt`, such as `rpt.tag_hour` and
-`rpt.batch`. For a data warehouse of your own, hours are usually a better source than separate values:
-far fewer rows, and already right.
+`rpt.batch`. The hours are worked out beforehand there, so it is the better source for many tags over a
+long time. For a data warehouse of your own, hours are usually better than separate values: far fewer
+rows, and already right.
 
 ## Microsoft SQL Server
 

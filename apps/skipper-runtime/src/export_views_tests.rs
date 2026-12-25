@@ -44,7 +44,13 @@ async fn made_once_and_only_when_their_tables_are_there() {
     assert_eq!(rows(&c, &made).await, ["batch", "batch_step"]);
     rest(&mut c).await;
     assert!(apply(&mut c, out).await.expect("all"));
-    assert_eq!(rows(&c, &made).await.len(), views().count());
+    assert_eq!(rows(&c, &made).await.len(), 7);
+    let functions = format!("proname) FROM pg_proc WHERE pronamespace = '{out}'::regnamespace");
+    assert_eq!(
+        rows(&c, &functions).await.len() + 7,
+        views().count(),
+        "each name is there once"
+    );
 
     // Someone reads a view for a long time: the same views need no lock.
     let mut reader = skipper_historian::connect(&std::env::var("SKIPPER_TEST_PG").expect("set"))
@@ -122,4 +128,95 @@ async fn batches_and_their_steps() {
     // The last step has no end of its own.
     let sql = "step_no, duration_s) FROM t_export_batch_out.batch_step ORDER BY started";
     assert_eq!(rows(&c, sql).await, ["10|300", "20|240"]);
+}
+
+/// The same answers as the screen `/query`, on values at odd moments, with bad ones in between.
+#[tokio::test]
+async fn retrieval_as_on_the_screen() {
+    use crate::export::series::{rows as on_screen, How, Point};
+    use chrono::{DateTime, Utc};
+    use skipper_historian::reader;
+
+    let Some(mut c) = db("t_export_modes").await else {
+        return;
+    };
+    rest(&mut c).await;
+    apply(&mut c, "t_export_modes_out").await.expect("views");
+    c.batch_execute(
+        "SET timezone = 'Europe/Amsterdam';
+         INSERT INTO tag (id, name) OVERRIDING SYSTEM VALUE VALUES (1, 'A_1.Temp'), (2, 'AB1.Temp'), (3, 'B.Late');
+         -- Over the night in which the clock goes forward; often the same value again.
+         INSERT INTO sample SELECT 1, '2026-03-28T03:00:00Z'::timestamptz + g * interval '611 seconds' + (g * g % 97) * interval '1 second',
+                                   g / 3 % 7 * 1.5, NULL, CASE WHEN g % 11 = 0 THEN 10 ELSE 0 END FROM generate_series(0, 400) g;
+         INSERT INTO sample SELECT 3, '2026-03-29T12:00:00Z', 7, NULL, 0",
+    )
+    .await
+    .expect("rows");
+    let at = |s: &str| s.parse::<DateTime<Utc>>().expect("time");
+    let period = (at("2026-03-28T05:07:13Z"), at("2026-03-30T21:40:00Z"));
+    let zone = chrono_tz::Tz::Europe__Amsterdam;
+    for tag in ["A_1.Temp", "B.Late"] {
+        let before = reader::last_before(&c, tag, period.0).await.expect("read");
+        let points = reader::raw(&c, tag, period.0, period.1, 9999)
+            .await
+            .expect("read");
+        let pen: Vec<Point> = before.into_iter().chain(points).map(Point::from).collect();
+        let pens = [pen];
+        for every in [60, 900, 3600, 86_400] {
+            for (how, name) in [(How::Last, "cyclic"), (How::Average, "average")] {
+                let (want, _) = on_screen(&pens, period, how, (every, zone), 99_999);
+                let want: Vec<_> = want.iter().map(|r| (cell(&r[0]), cell(&r[1]))).collect();
+                let sql = format!(
+                    "SELECT (extract(epoch FROM ts) * 1000)::float8, value
+                       FROM t_export_modes_out.{name}($1, $2, $3, make_interval(secs => {every}))"
+                );
+                let got = c
+                    .query(&sql, &[&tag, &period.0, &period.1])
+                    .await
+                    .expect("query");
+                assert_eq!(got.len(), want.len(), "{name} {every}");
+                for (g, w) in got.iter().zip(&want) {
+                    assert_eq!(g.get::<_, Option<f64>>(0), w.0, "{name} {every}");
+                    let (g, w) = (g.get::<_, Option<f64>>(1), w.1);
+                    let same = g == w || g.zip(w).is_some_and(|(g, w)| (g - w).abs() < 1e-9);
+                    assert!(same, "{tag} {name} {every}: {g:?} {w:?}");
+                }
+            }
+        }
+    }
+
+    // `_` is no wildcard, % is.
+    let of = |tags: &str| {
+        format!("count(DISTINCT tag)) FROM t_export_modes_out.cyclic('{tags}', '2026-03-28', '2026-03-29', '1 hour')")
+    };
+    assert_eq!(rows(&c, &of("A_1.Temp")).await, ["1"]);
+    assert_eq!(rows(&c, &of("A%, B.Late")).await, ["3"]);
+    // Full has every stored value, delta only the changes, and the value at the start.
+    let count = |f: &str| {
+        format!("count(*), count(*) FILTER (WHERE value IS NOT DISTINCT FROM before AND quality = was)) FROM
+        (SELECT *, lag(value) OVER w AS before, lag(quality) OVER w AS was
+           FROM t_export_modes_out.{f}('A_1.Temp', '2026-03-28T05:07:13Z', '2026-04-02') WINDOW w AS (ORDER BY ts)) x")
+    };
+    let full = rows(&c, &count("full")).await;
+    let stored = "count(*)) FROM sample WHERE tag_id = 1 AND ts >= '2026-03-28T05:07:13Z'";
+    assert!(full[0].starts_with(&format!("{}|", rows(&c, stored).await[0])));
+    assert!(!full[0].ends_with("|0"));
+    assert!(rows(&c, &count("delta")).await[0].ends_with("|0"));
+    for wrong in [
+        "'2026-03-29', '2026-03-28', '1 hour'",
+        "'2026-03-28', '2026-03-29', '2 days'",
+        "'2000-01-01', '2026-01-01', '1 second'",
+    ] {
+        let sql = format!("SELECT * FROM t_export_modes_out.average('A_1.Temp', {wrong})");
+        assert!(c.query(&sql, &[]).await.is_err(), "{wrong}");
+    }
+}
+
+fn cell(c: &crate::export::book::Cell) -> Option<f64> {
+    use crate::export::book::Cell;
+    match c {
+        Cell::Number(n) => Some(*n),
+        Cell::Time(t) => Some(t.timestamp_millis() as f64),
+        _ => None,
+    }
 }
