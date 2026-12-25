@@ -4,8 +4,10 @@
 
 Checks what unit tests cannot: that WebView2 really refuses a certificate nobody approved and
 accepts the approved one, that every monitor gets its page, that sound needs no click, that
-the settings window finds a server on the network, and that the client goes to the other server. An update is also tried: a
-good one, one that does not start, and one that waits for the operator. Makes screenshots in OUTPUT_DIR.
+the settings window finds a server on the network, that the client goes to the other server with
+the login when one stops or hangs, and that it sees beforehand that a certificate is not approved.
+An update is also tried: a good one, one that does not start, and one that waits for the
+operator. Makes screenshots in OUTPUT_DIR.
 """
 
 import hashlib
@@ -39,7 +41,8 @@ ALIVE = json.dumps({"cmd": "alive", "role": "active"})
 
 
 class Server:
-    def __init__(self, name, port):
+    def __init__(self, name, port, host="localhost"):
+        self.host, self.hangs, self.login, self.cookies = host, False, None, []
         self.name, self.port, self.requests, self.results, self.command = name, port, [], [], ""
         self.program, self.alive = None, False
         crt, key = (os.path.join(OUT, f"{name}.{e}") for e in ("crt", "key"))
@@ -57,7 +60,7 @@ class Server:
 
     @property
     def url(self):
-        return f"https://localhost:{self.port}"
+        return f"https://{self.host}:{self.port}"
 
     def start(self):
         me = self
@@ -67,11 +70,16 @@ class Server:
                 self.send_response(200)
                 self.send_header("content-type", "text/html")
                 self.send_header("content-length", str(len(body)))
+                if me.login:
+                    self.send_header("set-cookie", f"skipper_session={me.login}; Path=/; HttpOnly; Secure; "
+                                                   "SameSite=Strict; Max-Age=3600")
                 self.end_headers()
                 self.wfile.write(body)
 
             def do_GET(self):
                 me.requests.append(self.path)
+                if self.path.startswith("/station?"):
+                    me.cookies.append(self.headers["cookie"])
                 if self.path == "/command":
                     c, me.command = me.command or (ALIVE if me.alive else ""), ""
                     return self.reply(c.encode())
@@ -94,6 +102,8 @@ class Server:
 
             # The handshake in the thread of the connection: the client also only connects.
             def finish_request(self, request, address):
+                while me.hangs:
+                    time.sleep(0.2)
                 try:
                     request.settimeout(10)
                     with me.tls.wrap_socket(request, server_side=True) as s:
@@ -230,7 +240,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     if os.path.exists(LOG):
         os.remove(LOG)
-    a, b = Server("a", 8443), Server("b", 8444)
+    # Two hosts: a cookie of one does not go to the other by itself.
+    a, b = Server("a", 8443), Server("b", 8444, "127.0.0.1")
     base = {"servers": [a.url, b.url], "station": "TEST-1", "locked": False}
 
     near = Announcer(a.port)
@@ -240,6 +251,13 @@ def main():
     assert 1 <= len(near.questions) <= 2 * len({q[0] for q in near.questions}), near.questions
     picture("1-settings")
     p.kill(); p.wait()
+
+    p = client({**base, "trusted": {a.url: a.fingerprint}})
+    wait("the page loads with one certificate approved", lambda: a.results)
+    wait("sees beforehand that the other is not", lambda: f"certificate of {b.url} is not approved yet: {b.fingerprint}" in log())
+    assert not b.requests, b.requests
+    p.kill(); p.wait()
+    a.requests.clear(); a.results.clear()
 
     p = client(base)
     wait("unknown certificate is refused", lambda: f"certificate of {a.url} not approved: {a.fingerprint}" in log())
@@ -252,6 +270,7 @@ def main():
     p.kill(); p.wait()
     assert not a.requests, a.requests
 
+    a.login = "made-up-login"
     p = client({**base, "trusted": {a.url: a.fingerprint, b.url: b.fingerprint}})
     r = wait("approved certificate: the page loads", lambda: a.results)[0]
     print(json.dumps(r))
@@ -264,11 +283,19 @@ def main():
     b.command = a.command = ""
     a.stop()
     wait("the other server takes over", lambda: b.results)
+    assert b.cookies == ["skipper_session=made-up-login"] * len(b.cookies), b.cookies
+    print("ok    still logged in there")
     a.start(); n = len(a.requests)
     time.sleep(6)
     assert len(a.requests) == n, "went back by itself"
     print("ok    stays with the other server")
-    a.stop(); b.stop()
+    n = len(a.results); b.hangs = True
+    wait("leaves a server that accepts connections but does not answer", lambda: len(a.results) > n)
+    assert "accepts a connection but does not answer" in log()
+    b.hangs = False; n = len(b.results)
+    time.sleep(6); a.stop()
+    wait("goes back to that server when it answers again", lambda: len(b.results) > n)
+    b.stop()
     wait("says that there is no connection", lambda: "no server answers" in log())
     picture("4-no-connection")
     n = len(b.results); b.start()

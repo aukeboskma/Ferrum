@@ -1,11 +1,12 @@
 //! The windows: one per monitor, and the settings.
 
 mod cert;
+mod failover;
 mod log;
 mod updating;
 mod win32;
 
-use crate::config::{host_port, origin_of, Config};
+use crate::config::{origin_of, Config};
 use crate::discovery::{self, Found};
 use crate::monitors::{order, Monitor};
 use crate::servers::{Action, Servers};
@@ -14,7 +15,6 @@ use crate::version::version;
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -32,8 +32,10 @@ const EVERY: Duration = Duration::from_secs(2);
 const RETRY: Duration = Duration::from_secs(5);
 
 enum Ev {
-    /// Which servers accept a connection, for the server list with this number.
-    Probed(u64, Vec<bool>),
+    /// How the servers are, for the server list with this number.
+    Probed(u64, Vec<failover::Probe>),
+    /// The login went along to the server with this number of switches.
+    LoginThere(u64),
     /// From a page on a monitor.
     Page(usize, PageMsg),
     /// From the settings window.
@@ -120,7 +122,8 @@ struct App {
     servers: Servers,
     /// Counts the server lists, so an answer about an old list is dropped.
     probe: u64,
-    probe_list: Arc<Mutex<(u64, Vec<String>)>>,
+    probe_list: Arc<Mutex<failover::ProbeList>>,
+    failover: failover::Failover,
     /// A certificate that waits for approval.
     cert: Option<Pending>,
     rebuild: Option<Instant>,
@@ -193,7 +196,8 @@ fn run(path: Option<PathBuf>, setup: bool, one: win32::OnlyOne) -> Result<()> {
         setup: None,
         servers: Servers::default(),
         probe: 0,
-        probe_list: Arc::new(Mutex::new((0, Vec::new()))),
+        probe_list: Arc::default(),
+        failover: failover::Failover::new(local.join("last-server")),
         cert: None,
         rebuild: None,
         updating: updating::Updating::new(program),
@@ -237,28 +241,6 @@ impl App {
         *self.config.lock().unwrap_or_else(|e| e.into_inner()) = c;
     }
 
-    /// A thread that tries every server. Only a connection: the page itself tells the rest.
-    fn prober(&self) {
-        let (list, proxy) = (self.probe_list.clone(), self.proxy.clone());
-        std::thread::spawn(move || loop {
-            let (nr, servers) = list.lock().map(|l| l.clone()).unwrap_or_default();
-            if !servers.is_empty() {
-                let tries: Vec<_> = servers
-                    .into_iter()
-                    .map(|s| std::thread::spawn(move || reachable(&s)))
-                    .collect();
-                let up = tries
-                    .into_iter()
-                    .map(|t| t.join().unwrap_or(false))
-                    .collect();
-                if proxy.send_event(Ev::Probed(nr, up)).is_err() {
-                    return;
-                }
-            }
-            std::thread::sleep(EVERY);
-        });
-    }
-
     /// Look for servers; the answer comes as [`Ev::Found`].
     fn search(&self) {
         let proxy = self.proxy.clone();
@@ -279,14 +261,11 @@ impl App {
 
     /// Start (again) with the current settings.
     fn connect(&mut self, target: &EventLoopWindowTarget<Ev>) -> Result<()> {
-        let c = self.config();
-        win32::keep_awake(c.keep_awake);
+        win32::keep_awake(self.config().keep_awake);
         self.probe += 1;
         self.servers = Servers::default();
         self.cert = None;
-        if let Ok(mut l) = self.probe_list.lock() {
-            *l = (self.probe, c.servers);
-        }
+        self.probe_these();
         self.open_monitors(target)
     }
 
@@ -345,15 +324,14 @@ impl App {
     ) -> Result<()> {
         match e {
             Ev::Probed(nr, up) if nr == self.probe => {
-                match self.servers.probed(&up, Instant::now()) {
+                let answers: Vec<bool> = up.iter().map(|p| p.up).collect();
+                match self.servers.probed(&answers, Instant::now()) {
                     Some(Action::Go(i)) => {
                         let c = self.config();
                         log::line(format!("server {}", c.servers[i]));
                         self.cert = None;
                         self.update_from();
-                        for n in 0..self.views.len() {
-                            self.load(n);
-                        }
+                        self.go_with_login();
                     }
                     Some(Action::Lost) => {
                         log::line("no server answers");
@@ -363,8 +341,10 @@ impl App {
                     }
                     None => {}
                 }
+                self.certificates(up, target)?;
             }
             Ev::Probed(..) => {}
+            Ev::LoginThere(nr) => self.login_there(nr),
             Ev::Page(n, msg) => match msg {
                 PageMsg::Alive { role } => {
                     self.servers.role(role == "standby", Instant::now());
@@ -379,7 +359,10 @@ impl App {
                         }
                     }
                 }
-                PageMsg::Settings => self.open_setup(target)?,
+                PageMsg::Settings => {
+                    self.show_refused();
+                    self.open_setup(target)?;
+                }
                 PageMsg::Quit => self.quit(flow),
             },
             Ev::Setup(msg) => self.setup_message(msg, target, flow)?,
@@ -467,7 +450,11 @@ impl App {
                     c.save(&self.path)?;
                     self.set_config(c);
                     self.setup = None;
-                    self.connect(target)?;
+                    self.failover.ask();
+                    // Of the server that is not in use: leave the screens alone.
+                    if !self.approved_other() {
+                        self.connect(target)?;
+                    }
                 }
             }
             SetupMsg::Save { config } => {
@@ -486,6 +473,7 @@ impl App {
                         log::line("settings saved");
                         self.set_config(c);
                         self.setup = None;
+                        self.failover.ask();
                         self.connect(target)?;
                     }
                     Err(e) => {
@@ -741,6 +729,7 @@ impl App {
 
     fn close_setup(&mut self, flow: &mut ControlFlow) {
         self.setup = None;
+        self.failover.do_not_ask();
         // Opened before there were any monitors: nothing is left.
         if self.views.is_empty() {
             self.quit(flow);
@@ -771,15 +760,4 @@ fn list_monitors(target: &EventLoopWindowTarget<Ev>) -> (Vec<Monitor>, Vec<Monit
         .into_iter()
         .map(|i| (all[i].clone(), handles[i].clone()))
         .unzip()
-}
-
-fn reachable(server: &str) -> bool {
-    let Some((host, port)) = host_port(server) else {
-        return false;
-    };
-    let Ok(all) = (host.as_str(), port).to_socket_addrs() else {
-        return false;
-    };
-    all.take(4)
-        .any(|a| TcpStream::connect_timeout(&a, Duration::from_millis(1500)).is_ok())
 }

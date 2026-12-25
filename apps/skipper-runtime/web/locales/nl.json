@@ -3814,7 +3814,7 @@
     "program_none": "Er wordt niets uitgedeeld; de pc's houden hun versie.",
     "program_same": "Client is bij",
     "program_waits": "Client moet nog bijwerken",
-    "program_problem": "Client kan niet bijwerken: {why}",
+    "program_problem": "Let op: {why}",
     "try": "Deze monitor in de browser openen",
     "undo": "Ongedaan maken",
     "saved": "Opgeslagen. De werkplek volgt binnen 15 seconden.",

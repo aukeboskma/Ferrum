@@ -15,8 +15,8 @@
 //!
 //! Sessions live in memory and, with a configuration database, also in the
 //! table `app_session` (only a SHA-256 of the token is stored). A node that
-//! takes over (redundancy) or restarts finds the session there, so operators
-//! stay logged in. A session ends after `session_idle_minutes` without use
+//! takes over (redundancy), another screen server or a restarted one finds the session
+//! there, so operators stay logged in. A session ends after `session_idle_minutes` without use
 //! (default 12 hours) and at the latest after `session_max_hours` (default 7 days).
 //! The user's current role is looked up on every request, so a changed role or
 //! a disabled account counts at once; a password change or a disabled account
@@ -57,6 +57,9 @@ pub const FAILURE_WINDOW: Duration = Duration::from_secs(600);
 pub const LOCKOUT: Duration = Duration::from_secs(300);
 /// `last_seen` in the database is updated at most this often per session.
 const DB_TOUCH: Duration = Duration::from_secs(60);
+/// A session that this server has not seen for this long is looked up again first: it may
+/// have been used, or ended, on another server in the meantime.
+const DB_RECHECK: Duration = Duration::from_secs(300);
 
 const MIGRATIONS: &[(i32, &str)] = &[(
     1,
@@ -111,6 +114,8 @@ struct Sess {
     created: DateTime<Utc>,
     last_seen: DateTime<Utc>,
     db_touched: Instant,
+    /// Is in the database, so when it is not there any more it was ended.
+    stored: bool,
 }
 
 pub struct Sessions {
@@ -153,11 +158,23 @@ impl Sessions {
         Some(s.user.clone())
     }
 
+    /// In memory, and sure enough to use without asking the database.
     fn known(&self, token: &str) -> bool {
-        self.map
-            .lock()
-            .map(|m| m.contains_key(&hash(token)))
-            .unwrap_or(false)
+        let now = Utc::now();
+        let sure = |s: &Sess| !s.stored || s.db_touched.elapsed() < DB_RECHECK;
+        self.map.lock().is_ok_and(|m| {
+            m.get(&hash(token))
+                .is_some_and(|s| self.valid(s, now) && sure(s))
+        })
+    }
+
+    /// The database does not have it any more: ended on another server.
+    fn ended(&self, key: &str) {
+        if let Ok(mut m) = self.map.lock() {
+            if m.get(key).is_some_and(|s| s.stored) {
+                m.remove(key);
+            }
+        }
     }
 
     async fn db(&self) -> Option<Client> {
@@ -188,12 +205,16 @@ impl Sessions {
                 &[&key],
             )
             .await;
+        if let Ok(None) = row {
+            self.ended(&key);
+        }
         if let Ok(Some(r)) = row {
             let s = Sess {
                 user: r.get(0),
                 created: r.get(1),
                 last_seen: r.get(2),
                 db_touched: Instant::now(),
+                stored: true,
             };
             if self.valid(&s, Utc::now()) {
                 if let Ok(mut m) = self.map.lock() {
@@ -220,12 +241,15 @@ impl Sessions {
         let me = self.clone();
         tokio::spawn(async move {
             if let Some(c) = me.db().await {
-                let _ = c
+                let found = c
                     .execute(
                         "UPDATE app_session SET last_seen = $2 WHERE token_hash = $1",
                         &[&key, &seen],
                     )
                     .await;
+                if let Ok(0) = found {
+                    me.ended(&key);
+                }
             }
         });
     }
@@ -244,6 +268,7 @@ impl Sessions {
                     created: now,
                     last_seen: now,
                     db_touched: Instant::now(),
+                    stored: false,
                 },
             );
         }
@@ -258,15 +283,22 @@ impl Sessions {
                     ],
                 )
                 .await;
-            if let Err(e) = c
+            let stored = c
                 .execute(
                     "INSERT INTO app_session (token_hash, user_name, station, created_at, last_seen)
                      VALUES ($1, $2, $3, $4, $4)",
                     &[&hash(&token), &user, &station, &now],
                 )
-                .await
-            {
-                warn!(error = %e, "session not stored in the configuration database");
+                .await;
+            match stored {
+                Ok(_) => {
+                    if let Ok(mut m) = self.map.lock() {
+                        if let Some(s) = m.get_mut(&hash(&token)) {
+                            s.stored = true;
+                        }
+                    }
+                }
+                Err(e) => warn!(error = %e, "session not stored in the configuration database"),
             }
         }
         token
@@ -608,6 +640,30 @@ mod tests {
         assert!(s.locked("piet").is_none());
     }
 
+    /// Two screen servers share the sessions: one that was away for a while asks again.
+    #[tokio::test]
+    async fn asks_again_after_a_while() {
+        let hour = Duration::from_secs(3600);
+        let s = Sessions::new(hour, hour, None, true);
+        let t = s.create("auke", None).await;
+        let set = |stored, ago: Duration| {
+            let mut m = s.map.lock().expect("map");
+            let x = m.get_mut(&hash(&t)).expect("session");
+            x.stored = stored;
+            x.db_touched = Instant::now().checked_sub(ago).expect("time");
+        };
+        assert!(s.known(&t));
+        set(true, DB_RECHECK);
+        assert!(!s.known(&t), "may have ended on the other server");
+        set(false, DB_RECHECK);
+        assert!(s.known(&t), "never was in the database");
+        s.ended(&hash(&t));
+        assert!(s.user(&t).is_some(), "so it cannot be gone from there");
+        set(true, DB_RECHECK);
+        s.ended(&hash(&t));
+        assert!(s.user(&t).is_none());
+    }
+
     #[test]
     fn idle_sessions_expire() {
         let s = Sessions::new(
@@ -622,6 +678,7 @@ mod tests {
             created: old,
             last_seen: old,
             db_touched: Instant::now(),
+            stored: false,
         };
         assert!(!s.valid(&sess, Utc::now()));
         assert_eq!(url_encode("/trend?tag=TT 1"), "/trend%3Ftag%3DTT%201");

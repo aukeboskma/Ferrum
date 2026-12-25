@@ -3817,7 +3817,7 @@
     "program_none": "Nothing is handed out; the PCs keep their version.",
     "program_same": "Client is up to date",
     "program_waits": "Client still has to update",
-    "program_problem": "Client cannot update: {why}",
+    "program_problem": "Attention: {why}",
     "try": "Open this monitor in the browser",
     "undo": "Undo",
     "saved": "Saved. The workstation follows within 15 seconds.",
