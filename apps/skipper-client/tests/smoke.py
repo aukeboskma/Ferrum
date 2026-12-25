@@ -77,6 +77,8 @@ class Server:
                 self.wfile.write(body)
 
             def do_GET(self):
+                if self.path == "/api/environment":  # the client looks whether the server works
+                    return self.reply(b"{}")
                 me.requests.append(self.path)
                 if self.path.startswith("/station?"):
                     me.cookies.append(self.headers["cookie"])
