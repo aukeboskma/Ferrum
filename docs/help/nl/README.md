@@ -9,6 +9,7 @@ Nieuw hier? Lees eerst [Aan de slag](getting-started.md). Zoek je wat een woord 
 ## Eerste stappen
 
 - [Aan de slag](getting-started.md): inloggen, de weg vinden, wat er op elk scherm staat
+- [De demofabriek](demo-plant.md): een verzonnen fabriek om alles op uit te proberen
 - [Als er iets niet klopt](troubleshooting.md): wat je ziet en wat je dan doet
 - [Woordenlijst](glossary.md): tag, object, template, deploy en andere woorden
 

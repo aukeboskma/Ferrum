@@ -15,6 +15,15 @@ modules instead of loose tag lists.
 
 ![Process display with layers, faceplates and context menu](docs/images/process-display.png)
 
+## Try it: the demo plant
+
+Skipper comes with a small made-up dairy plant on two simulated PLCs: six tanks, a pasteuriser,
+P&ID displays, alarms, trends and batches. No hardware needed, and nothing you do can break
+anything. What there is to try and how to install it: **[The demo plant](docs/help/en/demo-plant.md)**
+([Nederlands](docs/help/nl/demo-plant.md)).
+
+![Overview of the demo plant](docs/images/demo-overview.png)
+
 ## Why Skipper
 
 - **Built for existing Siemens plants.** A native S7Comm driver talks to S7-300/400 over

@@ -9,6 +9,7 @@ See the [glossary](glossary.md).
 ## First steps
 
 - [Getting started](getting-started.md): log in, find your way, what every screen has
+- [The demo plant](demo-plant.md): a made-up plant to try everything on
 - [When something is wrong](troubleshooting.md): what you see, and what to do
 - [Glossary](glossary.md): tag, object, template, deploy and other words
 
