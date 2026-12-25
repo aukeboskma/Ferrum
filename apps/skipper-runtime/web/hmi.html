@@ -355,7 +355,7 @@ function openFaceplate(obj, explicit, ev) {
   mark();
   x0.onclick = () => { fview.destroy(); node.remove(); openFps.delete(obj); mark(); };
   // Engineers set how a valve is drawn on the tab Config.
-  const valve = info.can_engineer && doc?.elements.find(x => x.type === 'symbol' && x.object === obj && H.symbolOf(x.symbol, lib)?.valve);
+  const valve = info.can_engineer && !window.SKIPPER_ENGINEERING && doc?.elements.find(x => x.type === 'symbol' && x.object === obj && H.symbolOf(x.symbol, lib)?.valve);
   if (valve) H.valve.addTab(content, obj, { rot: valve.rot, get: () => lib.objects?.[obj], saved: cfg => { (lib.objects ||= {})[obj] = cfg; mark(); } });
   let drag = null;
   head.addEventListener('pointerdown', ev => { if (ev.target === x0) return; drag = { x: ev.clientX - node.offsetLeft, y: ev.clientY - node.offsetTop }; head.setPointerCapture(ev.pointerId); node.style.zIndex = 11 + openFps.size; });
@@ -419,7 +419,7 @@ window.onAlarmObject = obj => openFaceplate(obj);
 async function start() {
   try {
     info = await api('/api/info'); showNode();
-    $('#who').textContent = info.user; $('#nav-edit').hidden = !info.can_engineer;
+    $('#who').textContent = info.user; $('#nav-edit').hidden = !info.can_engineer || !!window.SKIPPER_ENGINEERING;
     const [tl, ol, lst, lb] = await Promise.all([api('/api/tags'), api('/api/objects').catch(() => []), api('/api/hmi/list'), api('/api/hmi/library' + (preview ? '?drafts=1' : ''))]);
     tl.forEach(t => tags.set(t.name, t)); ol.forEach(o => objects.set(o.name, o));
     docs = lst.docs.filter(d => d.kind !== 'display' || !d.templates?.length); lib = lb;

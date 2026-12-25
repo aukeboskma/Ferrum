@@ -34,6 +34,7 @@ pub fn state(conn: String) -> Arc<ApiState> {
             false,
         )),
         closed: None,
+        engineering: None,
         rights: crate::rights::Rights::new(false),
         audit: crate::Audit::new(None, None, "test".into()),
         audit_log: None,

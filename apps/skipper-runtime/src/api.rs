@@ -377,6 +377,8 @@ pub struct ApiState {
     pub sessions: Arc<crate::session::Sessions>,
     /// Set when this server shows no screens.
     pub closed: Option<crate::closed::Closed>,
+    /// Set when engineering is done on another server.
+    pub engineering: Option<crate::engineering::Elsewhere>,
     /// Who may operate which function.
     pub rights: crate::rights::Rights,
     pub audit: Arc<Audit>,

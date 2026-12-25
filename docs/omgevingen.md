@@ -42,7 +42,9 @@ de simulatie daarna terug zoals ze was. Zie [performance.md](performance.md).
 
 ## Meerdere VM's
 
-Met [skipper-fleet](beheer-vm.md) beheer je extra omgevingen op de [schermserver](schermserver.md).
+Met [skipper-fleet](beheer-vm.md) beheer je extra omgevingen op de [schermserver](schermserver.md). Is er een
+[ontwikkelserver](ontwikkelserver.md), dan draaien ze daar; lees dan hieronder *ontwikkelserver* voor
+*schermserver*.
 
 - Geef de commando's die het scherm toont op `conf-1` **en** op `hist-1`.
 - Een extra omgeving draait als extra proces op de schermserver zelf. Je kunt er daarom alleen een

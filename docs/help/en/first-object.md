@@ -19,7 +19,8 @@ the template goes to all of them.
 
 ## Step by step
 
-Open *Objects and displays* (`/ide`) in the workspace *Engineering*.
+Open *Objects and displays* (`/ide`) in the workspace *Engineering*. Is that workspace not in the list?
+Then engineering is done on a server of its own: open the address of that one.
 
 1. **The PLC.** Choose **+ New ▾**, then *New PLC*. Fill in the IP address and the rack and slot:
    usually 0 / 2 for an S7-300 and 0 / 3 for an S7-400. Other devices: see

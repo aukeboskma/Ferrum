@@ -183,7 +183,7 @@ function renderVms() {
   if (v.error !== undefined) return fill(box, el('p', { class: 'bad' }, t('vms.failed') + ' ' + v.error));
   if (!v.vms.length) return fill(box, el('p', {}, t('vms.none')));
   const row = x => el('tr', {},
-    el('td', { class: 'nw' }, ['plc', 'scherm', 'script'].includes(x.role) && x.state !== 'problem' && x.role !== 'script'
+    el('td', { class: 'nw' }, ['plc', 'scherm', 'ide'].includes(x.role) && x.state !== 'problem'
       ? el('a', { href: `https://${x.address}:8443/`, target: '_blank', rel: 'noopener' }, x.name) : el('b', {}, x.name)),
     el('td', {}, x.role), el('td', { class: 'nw' }, x.address),
     el('td', {}, el('span', { class: x.state === 'problem' ? 'bad' : x.state === 'ok' || x.state === 'active' ? 'good' : '' }, x.state === 'problem' ? x.text : t('state.' + x.state)),

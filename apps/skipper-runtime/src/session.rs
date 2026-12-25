@@ -427,6 +427,11 @@ pub async fn layer(State(st): State<St>, req: Request, next: Next) -> Response {
         }
     }
     let wants_page = req.method() == Method::GET && wants_html(req.headers());
+    if let Some(e) = &st.engineering {
+        if let Some(refusal) = e.refuse(req.method(), req.uri(), req.headers()) {
+            return refusal;
+        }
+    }
     let next_path = req
         .uri()
         .path_and_query()
@@ -473,10 +478,7 @@ pub fn routes() -> Router<St> {
             "/session.js",
             get(|| script(include_str!("../web/session.js"))),
         )
-        .route(
-            "/workspaces.js",
-            get(|| script(include_str!("../web/workspaces.js"))),
-        )
+        .route("/workspaces.js", get(crate::engineering::workspaces))
         .route("/api/login", post(login))
         .route("/api/logout", post(logout))
 }

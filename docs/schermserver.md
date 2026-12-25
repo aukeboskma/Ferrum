@@ -39,6 +39,9 @@ Je kunt meer schermservers naast elkaar zetten. Valt er een uit of loopt er een 
 [Windows-client](workstations.md#two-servers) vanzelf naar de andere en blijf je ingelogd. In een
 gewone browser open je zelf de andere en log je daar in.
 
+Ontwikkelen gaat op de schermserver, tenzij je er een aparte [ontwikkelserver](ontwikkelserver.md) voor
+hebt.
+
 De schermserver moet bij poort 8443 van de PLC-servers kunnen. Kloppen de adressen niet die de
 database ziet, bijvoorbeeld door NAT, zet dan op de PLC-server bij `[api]`:
 `url = "https://192.168.1.64:8443"`.

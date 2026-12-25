@@ -22,8 +22,8 @@
 
 Rollen: conf (configuratie en audit trail), hist (historian), db (die twee samen, voor een
 kleine test), plc (PLC's lezen; naam eindigt op a of b), scherm (alle PLC-servers samen op
-één scherm), script (de scripts, los van het lezen; naam eindigt op a of b), dwh (datawarehouse) en
-plc-sim (gesimuleerde PLC's voor een test).
+één scherm), ide (ontwikkelen, los van de schermservers), script (de scripts, los van het lezen;
+naam eindigt op a of b), dwh (datawarehouse) en plc-sim (gesimuleerde PLC's voor een test).
 
 Een database met een kopie: twee VM's waarvan de naam eindigt op a en b, zoals conf-1a en
 conf-1b, en een VM met de rol stem. Zie docs/databases-dubbel.md.
@@ -59,10 +59,12 @@ BACKUPS = DATA / "backups"
 KEEP_BACKUPS = 30
 USER = "skipper-fleet"
 # Databases first: the others need them.
-ROLES = ["stem", "db", "conf", "hist", "plc-sim", "plc", "script", "scherm", "dwh"]
+ROLES = ["stem", "db", "conf", "hist", "plc-sim", "plc", "script", "ide", "scherm", "dwh"]
 # Two servers, of which one is active.
 PAIRS = ("plc", "script")
-RUNTIME_ROLES = (*PAIRS, "scherm")
+# They show what all PLC servers read; `ide` is the one for engineering.
+SCREEN_ROLES = ("ide", "scherm")
+RUNTIME_ROLES = (*PAIRS, *SCREEN_ROLES)
 DATABASE_ROLES = ("db", "conf", "hist")
 
 
@@ -120,6 +122,10 @@ def check_list(fleet):
                      else "een stem is alleen nodig bij een database met een kopie, zoals conf-1a en conf-1b")
     if by_role(fleet, "scherm") and not by_role(fleet, "plc"):
         raise Failed("een schermserver toont wat de PLC-servers lezen; voeg eerst een VM toe met de rol plc")
+    if len(by_role(fleet, "ide")) > 1:
+        raise Failed("er kan maar één ontwikkelserver (ide) zijn; er kunnen wel meer mensen tegelijk op werken")
+    if by_role(fleet, "ide") and not by_role(fleet, "scherm"):
+        raise Failed("een ontwikkelserver hoort bij een schermserver; voeg ook een VM toe met de rol scherm")
     if by_role(fleet, "script") and not by_role(fleet, "plc"):
         raise Failed("een scriptserver gebruikt wat de PLC-servers lezen; voeg eerst een VM toe met de rol plc")
     if len({pair_of(n) for n in by_role(fleet, "script")}) > 1:
@@ -162,7 +168,7 @@ def address_of(fleet, name):
 def node_settings(fleet, name):
     vm = fleet["vms"][name]
     addresses = lambda *r: [fleet["vms"][n]["address"] for n in by_role(fleet, *r)]  # noqa: E731
-    runtimes = addresses("plc", "script", "scherm")
+    runtimes = addresses(*RUNTIME_ROLES)
     # The agent on every VM writes to the monitoring database next to the configuration.
     # Itself too: it uses its own address for that.
     everyone = [v["address"] for v in fleet["vms"].values()]
@@ -200,8 +206,11 @@ def node_settings(fleet, name):
     if vm["role"] == "script":
         s["pair"] = pair_of(name)
     if vm["role"] == "scherm":
+        # Only when that one works: until then engineering stays here.
+        s["engineering"] = next((f"https://{address_of(fleet, n)}:8443" for n in by_role(fleet, "ide") if fleet["vms"][n].get("ready")), None)
+    if vm["role"] in SCREEN_ROLES:
         s["databases"] = {address_of(fleet, n): n for n in sorted(by_role(fleet, "db", "conf", "hist"))}
-    if vm["role"] in ("plc", "script", "scherm"):
+    if vm["role"] in RUNTIME_ROLES:
         s["user"] = fleet["user"]
         s["extra"] = EXTRA.read_text() if EXTRA.exists() else ""
         if "secret_key" in fleet:
@@ -535,6 +544,8 @@ def cmd_apply(args):
     say("Klaar")
     for n in by_role(fleet, "scherm") or by_role(fleet, "plc"):
         print(f"Scherm van {n}: https://{fleet['vms'][n]['address']}:8443/")
+    for n in by_role(fleet, "ide"):
+        print(f"Ontwikkelen op {n}: https://{fleet['vms'][n]['address']}:8443/ide")
 
 
 def behind(fleet, name):
@@ -562,6 +573,9 @@ def apply_all(fleet, names, stage=None):
         say(f"{name} ({fleet['vms'][name]['role']})")
         install(name)
         remote(address_of(fleet, name), "skipper-node apply", data=json.dumps(node_settings(fleet, name)).encode())
+        if fleet["vms"][name]["role"] == "ide" and not fleet["vms"][name].get("ready"):
+            fleet["vms"][name]["ready"] = True
+            save(fleet)
         print("klaar")
 
     package_version()  # there must be one
@@ -585,6 +599,30 @@ def apply_all(fleet, names, stage=None):
     for n in fresh:
         work(n)
     rolling(fleet, [n for n in names if n not in databases and n not in fresh], work, interrupts)
+    move_environments(fleet)
+
+
+def move_environments(fleet):
+    """Extra environments have their own engineering, so they go to the server for that. Their
+    databases stay where they are."""
+    to = next((n for n in by_role(fleet, "ide") if fleet["vms"][n].get("ready")), None)
+    if not to:
+        return
+    for name in by_role(fleet, "scherm"):
+        out, there = address_of(fleet, name), address_of(fleet, to)
+        try:
+            # Stops Skipper there when there is something to move.
+            r = remote(out, "skipper-node environments-out", quiet=True, check=False)
+            if r.returncode or not r.stdout:
+                continue
+            say(f"Extra omgevingen van {name} naar {to}")
+            remote(there, "skipper-node environments-in", data=r.stdout)
+            remote(out, "skipper-node environments-gone")
+        finally:
+            remote(out, "systemctl start skipper-runtime", check=False)
+        for address in (there, out):
+            remote(address, "skipper-node check")
+        print("klaar")
 
 
 def overview(fleet, newest):
@@ -830,13 +868,13 @@ def cmd_restore(args):
     with tarfile.open(path) as t:
         if missing := [db for db in wanted if f"{db}.dump" not in t.getnames()]:
             raise Failed(f"in deze back-up zit geen {' en geen '.join(missing)}")
-    # Extra environments run on the screen servers.
-    servers = by_role(fleet, "scherm") if env else order(fleet, by_role(fleet, "plc", "script", "scherm"))
+    # Extra environments run on the engineering server, or else on a screen server.
+    servers = by_role(fleet, *SCREEN_ROLES) if env else order(fleet, by_role(fleet, *RUNTIME_ROLES))
     if not servers:
         raise Failed("extra omgevingen draaien op een schermserver, en die staat niet in de lijst")
     dbs = " ".join(wanted)
     print(f"Dit zet {' en '.join(wanted)} terug naar {path.name}.")
-    print("Tijdens het terugzetten werken de schermservers niet, ongeveer een halve minuut." if env else
+    print("Tijdens het terugzetten werken de schermservers en de ontwikkelserver niet, ongeveer een halve minuut." if env else
           "Tijdens het terugzetten leest geen enkele server de PLC's, ongeveer een halve minuut.")
     if input("Typ ja om door te gaan: ").strip().lower() != "ja":
         raise Failed("niets gedaan")
