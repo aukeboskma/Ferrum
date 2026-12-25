@@ -22,6 +22,18 @@ In de editor toont F1 de sneltoetsen. Deze hulp zit daar onder de knop **?** en 
 
 ![Symbolenbibliotheek](../../images/symbol-library.png)
 
+## Eén kleur per situatie
+
+Klik op een kleur bij de eigenschappen of in de werkbalk. Je kiest een *betekenis*, zoals *Actief /
+draait / open*, *Storing* of *Product*. Dezelfde situatie heeft dan overal dezelfde kleur.
+
+- **Opmaak › Themakleuren…** wijzigt de kleuren voor de hele fabriek. Elk open beeld verandert meteen mee.
+  Je kunt er ook eigen kleuren toevoegen, bijvoorbeeld voor een product.
+- **Opmaak › Vaste kleuren vervangen…** helpt bij een ouder beeld. Je ziet welke vaste kleuren erin
+  staan, met een voorstel voor de themakleur. Kijk de lijst na, vervang, sla op en geef vrij.
+
+Meer: [Themakleuren](../../theme-colours.md) (Engels).
+
 ## Een vast menu
 
 *Schermindeling* (`/hmi/layout`) houdt een header en footer op hun plek terwijl de operator naar andere

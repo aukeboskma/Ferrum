@@ -106,7 +106,7 @@ window.SkipperLayout = (() => {
     const d = name ? menus.get(name) : null;
     r.view?.release?.();
     r.name = name; r.doc = d ? JSON.parse(JSON.stringify(d)) : null; r.view = null; r.svg.textContent = '';
-    r.div.style.background = d?.background || '';
+    r.div.style.background = window.SkipperTheme.css(d?.background || '');
     if (!d) return;
     r.live = r.doc.elements.filter(e => e.type === 'text' && /\{(time|date|display)\}/.test(H.L(e, 'text')));
     for (const e of r.live) { e.template = H.L(e, 'text'); delete e.text_i18n; }

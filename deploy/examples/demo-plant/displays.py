@@ -3,11 +3,11 @@
 from model import STEP_TEXTS, nl, write
 
 W, H = 1920, 856  # 1920 x 1000 with the menu of 144 on top
-RAW, DONE, HOT, STEAM, SIGNAL = "#2f7d8c", "#2b5fa8", "#b5651d", "#8a929a", "#5c6670"
-INK, MUTED = "#1d2329", "#46525f"
+RAW, DONE, HOT, STEAM, SIGNAL = "@product", "@product_done", "@hot_water", "@steam", "@signal"
+INK, MUTED = "@text", "@muted"
 RUNNING = 1152
-STATES = [(512, "Idle", "Rust", "#b8bec4"), (1152, "Running", "Loopt", "#3f9a3f"), (2048, "Complete", "Klaar", "#2f6fb5"),
-          (4224, "Held", "Held", "#e6c700"), (8192, "Aborted", "Afgebroken", "#e8780c"), (16384, "Stopped", "Gestopt", "#5c6670")]  # fmt: skip
+STATES = [(512, "Idle", "Rust", "@shade"), (1152, "Running", "Loopt", "@active"), (2048, "Complete", "Klaar", "@requested"),
+          (4224, "Held", "Held", "@paused"), (8192, "Aborted", "Afgebroken", "@fault"), (16384, "Stopped", "Gestopt", "@muted")]  # fmt: skip
 STATE_MAP = [{"value": v, "text": t, "text_i18n": nl(d), "color": c} for v, t, d, c in STATES]
 STATE_TEXT = [{k: m[k] for k in ("value", "text", "text_i18n")} for m in STATE_MAP]
 
@@ -17,7 +17,7 @@ class Display:
         self.name = name
         self.doc = {
             "title": title, "title_i18n": nl(dutch), "area": "Demo", "order": order, "width": W, "height": H,
-            "background": "#eef0f2", "crossings": "gap", **more,
+            "background": "@background", "crossings": "gap", **more,
             "layers": [
                 {"id": "back", "name": "Background"},
                 {"id": "pipes", "name": "Pipes"},
@@ -33,7 +33,7 @@ class Display:
         self.doc["elements"].append({"id": f"e{len(self.doc['elements']) + 1}", "type": type_, "layer": layer, **e})
 
     def rect(self, x, y, w, h, **more):
-        self.add("rect", "back", x=x, y=y, w=w, h=h, **{"fill": "#ffffff", "stroke": "#c4c9ce", "sw": 1, "rx": 4, **more})
+        self.add("rect", "back", x=x, y=y, w=w, h=h, **{"fill": "@field", "stroke": "@border", "sw": 1, "rx": 4, **more})
 
     def text(self, x, y, text, dutch=None, size=14, **more):
         self.add("text", "val", x=x, y=y, text=text, text_i18n=nl(dutch) if dutch else None, size=size, color=more.pop("color", INK), **more)
@@ -104,7 +104,7 @@ class Display:
 
     def frame(self, title, dutch, sheet, legend):
         """Drawing frame with a title block and the colours of the pipes, like on a P&ID."""
-        self.rect(10, 10, W - 20, H - 20, fill="#f8f9fa", stroke=INK, sw=1.5, rx=0)
+        self.rect(10, 10, W - 20, H - 20, fill="@sheet", stroke=INK, sw=1.5, rx=0)
         x, y = W - 430, 10  # the zoom buttons are at the bottom
         self.rect(x, y, 420, 80, stroke=INK, sw=1.5, rx=0)
         self.add("line", "back", points=[[x, y + 48], [x + 420, y + 48]], stroke=INK, sw=1)
@@ -153,12 +153,12 @@ def overview():
     d.valve("PV150190", 1200, 440)
     d.value("WW150100.Prod_State", 675, 84, 180, 40, 19, map=STATE_TEXT, align="middle", bold=True, unit="",
             anim=[{"type": "color", "target": "fill", "rules": [
-                {"when": [{"attr": "Prod_State", "op": "==", "value": 1152}], "color": "#cfe8cf"},
-                {"when": [{"attr": "Prod_State", "op": "==", "value": 4224}], "color": "#ffe98a"}], "else": "#e3e6e9"}], object="WW150100")  # fmt: skip
+                {"when": [{"attr": "Prod_State", "op": "==", "value": 1152}], "color": "@requested"},
+                {"when": [{"attr": "Prod_State", "op": "==", "value": 4224}], "color": "@paused"}], "else": "@equipment"}], object="WW150100")  # fmt: skip
     for x, tag, text, dutch in ((875, "TT150160.PV", "Temperature", "Temperatuur"), (1010, "FT150130.PV", "Flow", "Debiet"), (1140, "WW150100.Total", "Total", "Totaal")):
         d.text(x, 90, text, dutch, 13, color=MUTED)
         d.value(tag, x, 98, 112, 30, 17, bold=True)
-    d.text(1185, 300, "Too cold", "Te koud", 15, bold=True, color="#d4202a", visibleWhen=[{"tag": "WW150100.Diverted", "op": "==", "value": True}])
+    d.text(1185, 300, "Too cold", "Te koud", 15, bold=True, color="@fault", visibleWhen=[{"tag": "WW150100.Diverted", "op": "==", "value": True}])
     d.add("alarm_list", "val", x=16, y=528, w=932, h=276, size=13, columns="short")
     d.add("trend", "val", x=964, y=528, w=940, h=276, span_s=3600,
           tags=["TA100100.Level", "TA100200.Level", "TA200100.Level", "TA200200.Level", "TT150160.PV"])  # fmt: skip

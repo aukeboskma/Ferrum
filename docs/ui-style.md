@@ -5,7 +5,8 @@ How the screens of Skipper look, for whoever adds or changes one. The shared par
 `scripts/tests/style.test.cjs` checks the rules marked with ✔.
 
 [Process displays](procesbeelden.md) follow ISA-101: calm, grey, and colour only where it means
-something. Nothing here adds decoration to them. The colours of alarms, of
+something. Nothing here adds decoration to them. Their colours come from the
+[theme](theme-colours.md): one colour per meaning. The colours of alarms, of
 [environments](omgevingen.md) and of [workspaces](workspaces.md) are fixed as well.
 
 ## Rules

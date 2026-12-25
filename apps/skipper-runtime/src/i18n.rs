@@ -373,6 +373,10 @@ mod tests {
                 include_str!("../web/hmi-edit-shell.js"),
             ),
             (
+                "hmi-edit-theme.js",
+                include_str!("../web/hmi-edit-theme.js"),
+            ),
+            (
                 "hmi-edit-assist.js",
                 include_str!("../web/hmi-edit-assist.js"),
             ),

@@ -16,10 +16,10 @@
     on('Onderdrukt', 'Automatic, alarms suppressed', 'Automaat, alarmen onderdrukt', C.manual),
     rest('Automatic', 'Automaat')] });
   const fault = (id, extra) => ({ id, type: 'state', label: 'Fault', label_i18n: { nl: 'Storing' }, attrs: ['Storing', 'UnAck_Fault', 'HW_Fault'].concat(extra.map(e => e[0])), map: [
-    on('HW_Fault', 'Hardware fault', 'Hardwarestoring', C.alarm2),
+    on('HW_Fault', 'Hardware fault', 'Hardwarestoring', C.fault),
     ...extra.map(([a, t, nl]) => on(a, t, nl, C.alarm2)),
-    on('UnAck_Fault', 'Fault, not acknowledged', 'Storing, niet bevestigd', C.alarm2),
-    on('Storing', 'Fault', 'Storing', C.alarm2),
+    on('UnAck_Fault', 'Fault, not acknowledged', 'Storing, niet bevestigd', C.fault),
+    on('Storing', 'Fault', 'Storing', C.fault),
     rest('None', 'Geen')] });
   const alarms = id => ({ title: 'Alarms', title_i18n: { nl: 'Alarmen' }, controls: [{ id, type: 'alarms' }] });
   const graph = (id, attrs) => ({ title: 'Graph', title_i18n: { nl: 'Grafiek' }, controls: [{ id, type: 'trend', inline: true, attrs, span_s: 3600 }] });
@@ -52,7 +52,7 @@
       sections: [
         { title: 'Status', controls: [
           { id: 'c1', type: 'state', label: 'Position', label_i18n: { nl: 'Stand' }, attrs: ['IsOpen', 'IsDicht'], map: [
-            { when: [{ attr: 'IsOpen', op: '==', value: true }, { attr: 'IsDicht', op: '==', value: true }], text: 'Fault: both end positions', text_i18n: { nl: 'Storing: beide eindstanden' }, color: C.alarm2 },
+            { when: [{ attr: 'IsOpen', op: '==', value: true }, { attr: 'IsDicht', op: '==', value: true }], text: 'Fault: both end positions', text_i18n: { nl: 'Storing: beide eindstanden' }, color: C.fault },
             on('IsOpen', 'Open'), on('IsDicht', 'Closed', 'Dicht'), rest('Travelling / unknown', 'Loopt / onbekend')] },
           { id: 'c2', type: 'state', label: 'Command', label_i18n: { nl: 'Stuursignaal' }, attrs: ['Open'], map: [on('Open', 'Open'), rest('Closed', 'Dicht')] },
           { id: 'c3', type: 'state', label: 'Seat lift', label_i18n: { nl: 'Zitting lichten' }, attrs: ['UppSeat', 'LowSeat', 'UppSeat_FB', 'LowSeat_FB'], map: [
@@ -110,7 +110,7 @@
       title: '{object}', appliesTo: ['TP_DI', 'TP_DO'], builtin: true, tabs: true, width: 460,
       sections: [
         { title: 'Status', controls: [
-          yesNo('c1', 'Signaal', 'Signal', 'Signaal', C.alarm4),
+          yesNo('c1', 'Signaal', 'Signal', 'Signaal', C.on),
           yesNo('c2', 'IOValue', 'I/O value', 'I/O-waarde'),
           mode('c3', false),
           fault('c4', []),
@@ -123,7 +123,7 @@
       title: '{object}', appliesTo: ['TP_PID'], builtin: true, tabs: true, width: 460,
       sections: [
         { title: 'Values', title_i18n: { nl: 'Waarden' }, controls: [
-          yesNo('c1', 'Actief', 'Active', 'Actief', C.alarm4),
+          yesNo('c1', 'Actief', 'Active', 'Actief', C.on),
           yesNo('c2', 'FixedCVMode', 'Fixed output', 'Vaste uitsturing', C.manual),
           value('c3', 'SP', 'Setpoint', 'Setpunt', 2),
           value('c4', 'PV', 'Process value', 'Proceswaarde', 2),

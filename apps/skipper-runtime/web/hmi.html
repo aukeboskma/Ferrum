@@ -21,7 +21,7 @@
   aside a.disp .v { color:var(--muted); font-size:12px; margin-left:4px; }
   aside a.disp.alarm .t { color:var(--bad); font-weight:600; }
   aside label.layer { display:flex; gap:8px; align-items:center; padding:3px 12px; cursor:pointer; }
-  .canvas { flex:1; position:relative; overflow:hidden; background:#bfc4c9; }
+  .canvas { flex:1; position:relative; overflow:hidden; background:var(--hmi-shade); }
   .canvas svg { position:absolute; inset:0; width:100%; height:100%; user-select:none; touch-action:none; }
   .zoom { position:absolute; right:12px; bottom:12px; display:flex; gap:4px; }
   .canvas:not(.scrolls) :is(#z-out, #z-fit, #z-in) { display:none; }
@@ -49,7 +49,7 @@
   .fp-body { flex:1; display:flex; gap:6px; align-items:center; flex-wrap:wrap; min-width:0; }
   .fp-value { font-variant-numeric:tabular-nums; font-weight:600; }
   .fp-value.big { font-size:24px; }
-  .fp-value.bad { color:#c040c0; }
+  .fp-value.bad { color:var(--hmi-bad); }
   .fp-value.missing { color:var(--muted); font-weight:400; }
   .fp-unit, .fp-muted { color:var(--muted); }
   .fp-state { padding:1px 8px; border-radius:4px; background:var(--bg); border:1px solid var(--line); }
@@ -67,14 +67,14 @@
   .fp-ctl-routes, .fp-ctl-phaselist, .fp-ctl-interlocks { align-items:flex-start; }
   .fp-routes, .fp-phases, .fp-ils { display:flex; flex-direction:column; gap:2px; width:100%; }
   .fp-route, .fp-phase { display:flex; gap:6px; align-items:center; padding:3px 6px; border:1px solid var(--line); border-radius:4px; background:var(--bg); }
-  .fp-route.on { border-color:#5cb85c; }
-  .fp-route.active { background:color-mix(in srgb, #5cb85c 22%, var(--bg)); }
+  .fp-route.on { border-color:var(--hmi-active); }
+  .fp-route.active { background:color-mix(in srgb, var(--hmi-active) 22%, var(--bg)); }
   .fp-route-name, .fp-phase-name { flex:1; font-weight:600; }
   .fp-prio { min-width:16px; text-align:center; font-size:12px; font-weight:700; color:#2348a8; }
   .fp-blocked { font-size:12px; }
   .fp-phase { cursor:pointer; }
   .fp-phase.sel { outline:2px solid #2348a8; }
-  .fp-phase.run .fp-phase-ic { color:#3f9a3f; }
+  .fp-phase.run .fp-phase-ic { color:var(--hmi-active); }
   .fp-phase-ic { width:18px; text-align:center; }
   .fp-phase-st { color:var(--muted); font-size:12px; }
   .fp-il-head { font-weight:600; padding:2px 0; }
@@ -142,6 +142,7 @@
 <script src="/entry.js"></script>
 <script src="/trend-embed.js"></script>
 <script src="/hmi/expr.js"></script>
+<script src="/hmi/theme.js"></script>
 <script src="/hmi/render.js"></script>
 <script src="/hmi/draw.js"></script>
 <script src="/hmi/live.js"></script>

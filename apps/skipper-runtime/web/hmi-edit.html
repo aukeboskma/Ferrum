@@ -114,14 +114,14 @@
   .fp-ctl-routes, .fp-ctl-phaselist, .fp-ctl-interlocks { align-items:flex-start; }
   .fp-routes, .fp-phases, .fp-ils { display:flex; flex-direction:column; gap:2px; width:100%; }
   .fp-route, .fp-phase { display:flex; gap:6px; align-items:center; padding:3px 6px; border:1px solid var(--line); border-radius:4px; background:var(--bg); }
-  .fp-route.on { border-color:#5cb85c; }
-  .fp-route.active { background:color-mix(in srgb, #5cb85c 22%, var(--bg)); }
+  .fp-route.on { border-color:var(--hmi-active); }
+  .fp-route.active { background:color-mix(in srgb, var(--hmi-active) 22%, var(--bg)); }
   .fp-route-name, .fp-phase-name { flex:1; font-weight:600; }
   .fp-prio { min-width:16px; text-align:center; font-size:12px; font-weight:700; color:#2348a8; }
   .fp-blocked { font-size:12px; }
   .fp-phase { cursor:pointer; }
   .fp-phase.sel { outline:2px solid #2348a8; }
-  .fp-phase.run .fp-phase-ic { color:#3f9a3f; }
+  .fp-phase.run .fp-phase-ic { color:var(--hmi-active); }
   .fp-phase-ic { width:18px; text-align:center; }
   .fp-phase-st { color:var(--muted); font-size:12px; }
   .fp-il-head { font-weight:600; padding:2px 0; }
@@ -275,6 +275,7 @@
 <script src="/trend-embed.js"></script>
 <script src="/hmi/expr.js"></script>
 <script src="/hmi/script.js"></script>
+<script src="/hmi/theme.js"></script>
 <script src="/hmi/render.js"></script>
 <script src="/hmi/symbols.js"></script>
 <script src="/hmi/symbols-pm.js"></script>
@@ -419,9 +420,9 @@ function canvasDoc() {
   if (kind === 'display') return doc;
   const sd = H.withParams(doc, H.paramValues(doc, null));
   const st = sd.states?.[previewState] || sd.states?.[0];
-  const fillC = st?.fill || H.C.fill, inv = (fillC === H.C.on || fillC === H.C.dark) ? '#ffffff' : H.C.line;
+  const fillC = st?.fill || H.C.fill, inv = fillC === H.C.dark ? '#ffffff' : H.C.line;
   const map = v => v === 'state' ? fillC : v === 'state-inv' ? inv : v;
-  return { width: doc.w, height: doc.h, background: '#ffffff', layers: [{ id: 's', name: T('hmie.layer_symbol') }], elements: sd.shapes.filter(s => !s.showIn?.length || s.showIn.includes(st?.name)).map(s => Object.assign({}, s, { layer: 's', fill: map(s.fill), stroke: map(s.stroke), color: map(s.color) })) };
+  return { width: doc.w, height: doc.h, background: H.C.field, layers: [{ id: 's', name: T('hmie.layer_symbol') }], elements: sd.shapes.filter(s => !s.showIn?.length || s.showIn.includes(st?.name)).map(s => Object.assign({}, s, { layer: 's', fill: map(s.fill), stroke: map(s.stroke), color: map(s.color) })) };
 }
 let previewState = 0;
 const layerOf = e => kind === 'symbol' ? null : doc.layers.find(l => l.id === e.layer);
@@ -623,9 +624,9 @@ function addSymbol(sym, obj, x, y) {
 // Card with the object's own values: texts first (product), then measurements with a unit.
 // ISA-88 colours for a status square fed by a phase state: running green, paused and
 // held blue, stopped/aborted red, the rest grey.
-const CARD_STATUS = [{ value: 1, text: '', color: '#5cb85c' }, { value: 4, text: '', color: '#2f6fb5' }, { value: 6, text: '', color: '#2f6fb5' }, { value: 9, text: '', color: '#d4202a' }, { value: 11, text: '', color: '#d4202a' }];
+const CARD_STATUS = [{ value: 1, text: '', color: '@active' }, { value: 4, text: '', color: '@paused' }, { value: 6, text: '', color: '@paused' }, { value: 9, text: '', color: '@fault' }, { value: 11, text: '', color: '@fault' }];
 // Phase status word (_STD_PLI_Stat as WORD): Running, Held, Aborted, Stopped.
-const CARD_STATUS_TP = [{ value: 1152, text: '', color: '#5cb85c' }, { value: 4224, text: '', color: '#2f6fb5' }, { value: 8192, text: '', color: '#d4202a' }, { value: 16384, text: '', color: '#d4202a' }];
+const CARD_STATUS_TP = [{ value: 1152, text: '', color: '@active' }, { value: 4224, text: '', color: '@paused' }, { value: 8192, text: '', color: '@fault' }, { value: 16384, text: '', color: '@fault' }];
 // A card in the style of a tank overview: status square from the state attribute,
 // level bar from a percentage, then the text attribute (product) and a few values
 // with their unit and without a label.
@@ -994,12 +995,7 @@ function field(target, [key, label, type, extra], onChange, help) {
   if (type === 'check') { input = h('input', { type: 'checkbox' }); input.checked = extra?.invert ? cur === false : (extra?.defaultOn ? cur !== false : !!cur); input.onchange = () => commit(extra?.invert ? (input.checked ? false : undefined) : (extra?.defaultOn ? (input.checked ? undefined : false) : (input.checked || undefined))); }
   else if (type === 'select') { input = h('select', {}, (extra || []).map(([v, t]) => h('option', { value: v }, t))); input.value = cur ?? extra?.default ?? (extra?.[0]?.[0] ?? ''); input.onchange = () => commit(input.value === '' ? undefined : (extra?.numeric ? Number(input.value) : input.value)); }
   else if (type === 'num') { input = h('input', { type: 'number', step: 'any', value: cur ?? '' }); input.onchange = () => commit(input.value === '' ? undefined : Number(input.value)); }
-  else if (type === 'color') {
-    const c = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(cur || '') ? cur : '#000000' });
-    const t = h('input', { value: cur ?? '', placeholder: extra || T('hmie.default'), style: 'flex:2' });
-    c.oninput = () => { t.value = c.value; }; c.onchange = () => commit(c.value); t.onchange = () => commit(t.value.trim() || undefined);
-    input = h('div', { class: 'pair' }, c, t);
-  }
+  else if (type === 'color') input = HmiEditTheme.control(cur, extra, commit); // hmi-edit-theme.js
   else if (type === 'conds') { input = h('input', { value: condText(cur), placeholder: extra || T('hmie.eg_cond') }); input.onchange = () => { try { commit(input.value.trim() ? parseConds(input.value) : undefined); input.style.borderColor = ''; } catch (e) { input.style.borderColor = 'var(--bad)'; toast(e.message, true); } }; }
   else if (type === 'value') { input = h('input', { value: cur === undefined ? '' : String(cur) }); input.onchange = () => commit(input.value === '' ? undefined : parseVal(input.value)); }
   else if (type === 'script') input = scriptInput(cur, commit); // hmi-edit-script.js
@@ -1157,10 +1153,10 @@ function renderProps() {
       add(['offText', T('hmie.off_text'), 'text', { placeholder: T('common.off') }]);
       add(['steptext', T('hmie.steptext'), 'check'], T('hmie.steptext_help'));
       {
-        const mt = h('textarea', { rows: 3, placeholder: '0=Idle\n1=Running\n9=Stopped #d4202a' }, (e.map || []).map(m => `${m.value}=${m.text}${m.color ? ' ' + m.color : ''}`).join('\n'));
+        const mt = h('textarea', { rows: 3, placeholder: '0=Idle\n1=Running\n9=Stopped @fault' }, (e.map || []).map(m => `${m.value}=${m.text}${m.color ? ' ' + m.color : ''}`).join('\n'));
         mt.onchange = () => {
           checkpoint(); const m = [];
-          for (const line of mt.value.split('\n')) { const i = line.indexOf('='); if (i < 1) continue; let text = line.slice(i + 1).trim(); let color; const c = text.match(/\s(#[0-9a-fA-F]{6})$/); if (c) { color = c[1]; text = text.slice(0, -c[0].length).trim(); } m.push(Object.assign({ value: parseVal(line.slice(0, i)), text }, color ? { color } : {})); }
+          for (const line of mt.value.split('\n')) { const i = line.indexOf('='); if (i < 1) continue; let text = line.slice(i + 1).trim(); let color; const c = text.match(/\s(#[0-9a-fA-F]{6}|@[a-z][a-z0-9_]*)$/); if (c) { color = c[1]; text = text.slice(0, -c[0].length).trim(); } m.push(Object.assign({ value: parseVal(line.slice(0, i)), text }, color ? { color } : {})); }
           if (m.length) e.map = m; else delete e.map; draw(); updateState();
         };
         box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.value_text')), mt), h('div', { class: 'help' }, T('hmie.value_text_help')));
@@ -1170,7 +1166,7 @@ function renderProps() {
       add(['bold', T('hmie.bold'), 'check']);
       add(['color', 'Tekstkleur', 'color', H.C.text]);
       add(['box', 'Kader', 'check', { defaultOn: true }]);
-      add(['bg', 'Achtergrond', 'color', '#f4f5f6']);
+      add(['bg', 'Achtergrond', 'color', H.C.field]);
       add(['sample', T('hmie.sample'), 'text', { placeholder: '##,#' }]);
       box.append(h('h4', {}, T('hmie.value_label')));
       add(['label.show', T('hmie.show'), 'check']);
@@ -1217,7 +1213,7 @@ function renderProps() {
     case 'bar':
       add(['tag', T('eng.col.tag'), 'text', { list: 'dl-tag' }]); exprField(box, e); add(['min', T('trend.col.min'), 'num']); add(['max', T('trend.col.max'), 'num']);
       add(['orient', 'Richting', 'select', [['vertical', 'staand'], ['horizontal', 'liggend']]]);
-      add(['fill', T('hmie.color'), 'color', '#7d868f']); add(['bg', 'Achtergrond', 'color', '#f4f5f6']);
+      add(['fill', T('hmie.color'), 'color', H.C.level]); add(['bg', 'Achtergrond', 'color', H.C.field]);
       break;
     case 'line':
       add(['stroke', T('hmie.color'), 'color', H.C.line]); add(['sw', T('hmie.thickness'), 'num']); add(['dash', T('hmie.dash'), 'text', { placeholder: T('hmie.eg_dash') }]);
@@ -1245,7 +1241,7 @@ function renderProps() {
     case 'button':
       add(['text', T('hmie.t.text'), 'text']);
       actionFields(e, add, false);
-      add(['size', T('hmie.font_size'), 'num']); add(['fill', T('hmie.color'), 'color', '#eceef0']);
+      add(['size', T('hmie.font_size'), 'num']); add(['fill', T('hmie.color'), 'color', H.C.fill]);
       break;
     case 'image':
       add(['opacity', T('hmie.opacity'), 'num'], T('hmie.opacity_help'));
@@ -1284,10 +1280,10 @@ function actionFields(e, add, optional) {
 
 // Animations of one element: a card per animation, fields by type.
 const ANIM_DEFAULTS = {
-  color: () => ({ target: 'fill', rules: [{ when: [{ attr: 'Draait', op: '==', value: true }], color: '#5cb85c' }] }),
-  gradient: () => ({ target: 'fill', attr: '', min: 0, max: 100, from: '#ffffff', to: '#2f6fb5' }),
+  color: () => ({ target: 'fill', rules: [{ when: [{ attr: 'Draait', op: '==', value: true }], color: '@active' }] }),
+  gradient: () => ({ target: 'fill', attr: '', min: 0, max: 100, from: '#ffffff', to: '@paused' }),
   blink: () => ({ when: [{ attr: 'Storing', op: '==', value: true }] }),
-  fillpct: () => ({ attr: 'Niveau', min: 0, max: 100, dir: 'up', color: '#8c8ff0' }),
+  fillpct: () => ({ attr: 'Niveau', min: 0, max: 100, dir: 'up', color: H.C.level }),
   move: () => ({ attr: '', min: 0, max: 100, dx: 100, dy: 0 }),
   rotate: () => ({ attr: '', min: 0, max: 100, from: 0, to: 360 }),
   tooltip: () => ({ text: '{object}: {value}', attr: '' }),
@@ -1297,7 +1293,7 @@ function rulesText(rs) { return (rs || []).map(r => `${condText(r.when) || '*'}:
 function parseRules(text) {
   const out = [];
   for (const line of String(text).split('\n').map(l => l.trim()).filter(Boolean)) {
-    const m = line.match(/^(.*?):\s*(#[0-9a-fA-F]{3,8}|[a-z]+)\s*$/);
+    const m = line.match(/^(.*?):\s*(#[0-9a-fA-F]{3,8}|@[a-z][a-z0-9_]*|[a-z]+)\s*$/);
     if (!m) throw new Error(T('hmie.anim.rule_error', { line }));
     out.push({ when: m[1].trim() === '*' ? [] : parseConds(m[1]), color: m[2] });
   }
@@ -1320,7 +1316,7 @@ function animEditor(box, e) {
     switch (a.type) {
       case 'color': {
         target();
-        const ta = h('textarea', { rows: 3, placeholder: 'Draait == true: #5cb85c\nStoring == true: #d4202a' }, rulesText(a.rules));
+        const ta = h('textarea', { rows: 3, placeholder: 'Draait == true: @active\nStoring == true: @fault' }, rulesText(a.rules));
         ta.onchange = () => { try { checkpoint(); a.rules = parseRules(ta.value); ta.style.borderColor = ''; draw(); updateState(); } catch (err) { ta.style.borderColor = 'var(--bad)'; toast(err.message, true); } };
         card.append(h('div', { class: 'row' }, h('label', {}, T('hmie.anim.rules')), ta), h('div', { class: 'help' }, T('hmie.anim.rules_help')));
         f(['else', T('hmie.anim.else'), 'color']);
@@ -1341,14 +1337,14 @@ function animEditor(box, e) {
   box.append(addSel, h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.anim.help')));
 }
 
-// Value → text/colour list as text: "1=Running #5cb85c", one per line.
+// Value → text/colour list as text: "1=Running @active", one per line.
 function mapText(m) { return (m || []).map(x => `${x.value}=${x.text ?? ''}${x.color ? ' ' + x.color : ''}`).join('\n'); }
 function parseMap(text) {
   const out = [];
   for (const line of String(text).split('\n')) {
     const i = line.indexOf('='); if (i < 1) continue;
     let rest = line.slice(i + 1).trim(), color;
-    const c = rest.match(/(^|\s)(#[0-9a-fA-F]{6})$/); if (c) { color = c[2]; rest = rest.slice(0, rest.length - c[0].length).trim(); }
+    const c = rest.match(/(^|\s)(#[0-9a-fA-F]{6}|@[a-z][a-z0-9_]*)$/); if (c) { color = c[2]; rest = rest.slice(0, rest.length - c[0].length).trim(); }
     out.push(Object.assign({ value: parseVal(line.slice(0, i)), text: rest }, color ? { color } : {}));
   }
   return out;
@@ -1361,7 +1357,7 @@ function cardProps(box, e, add) {
   add(['faceplate', T('hmie.faceplate'), 'select', [['', T('hmie.fp_auto')]].concat(Object.keys(Object.assign({}, H.BUILTIN_FACEPLATES, lib.faceplates)).map(n => [n, n]))]);
   box.append(h('h4', {}, T('hmie.card.status')));
   add(['statusAttr', T('eng.col.attribute'), 'text', { list: attrList(e.object), placeholder: 'FaseStatus' }]);
-  const sm = h('textarea', { rows: 3, placeholder: '1=Running #5cb85c\n6=Held #2f6fb5' }, mapText(e.statusMap));
+  const sm = h('textarea', { rows: 3, placeholder: '1=Running @active\n6=Held @paused' }, mapText(e.statusMap));
   sm.onchange = () => { checkpoint(); const m = parseMap(sm.value); if (m.length) e.statusMap = m; else delete e.statusMap; draw(); updateState(); };
   box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.card.status_colors')), sm), h('div', { class: 'help' }, T('hmie.card.status_help')));
   box.append(h('h4', {}, T('hmie.card.level')));
@@ -1406,7 +1402,7 @@ function symbolProps(box) {
   box.append(h('h4', {}, T('hmie.level_fill')));
   box.append(...field(doc, ['level.attr', T('eng.col.attribute'), 'text', { placeholder: T('hmie.eg_level') }], redraw, T('hmie.level_help')));
   box.append(h('div', { class: 'row' }, h('label', {}, T('hmie.min_max')), h('div', { class: 'pair' }, field(doc, ['level.min', '', 'num'], redraw)[0].lastChild, field(doc, ['level.max', '', 'num'], redraw)[0].lastChild)));
-  box.append(...field(doc, ['level.inset', T('hmie.inset'), 'num'], redraw), ...field(doc, ['level.fill', T('hmie.color'), 'color', '#9aa3ad'], redraw));
+  box.append(...field(doc, ['level.inset', T('hmie.inset'), 'num'], redraw), ...field(doc, ['level.fill', T('hmie.color'), 'color', H.C.level], redraw));
   if (doc.level && !doc.level.attr) delete doc.level;
   box.append(h('h4', {}, T('hmie.states')));
   box.append(h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.states_help')));
@@ -1442,7 +1438,7 @@ function parseParams(text) {
 }
 function symbolParamsEditor(box) {
   box.append(h('h4', {}, T('hmie.par.title')));
-  const ta = h('textarea', { rows: 3, placeholder: 'Status (attr) = Draait\nStoring (attr) = Storing\nKleur (color) = #5cb85c' }, paramsText(doc.params));
+  const ta = h('textarea', { rows: 3, placeholder: 'Status (attr) = Draait\nStoring (attr) = Storing\nKleur (color) = @active' }, paramsText(doc.params));
   ta.onchange = () => { try { checkpoint(); const ps = parseParams(ta.value); if (ps.length) doc.params = ps; else delete doc.params; ta.style.borderColor = ''; draw(); updateState(); } catch (err) { ta.style.borderColor = 'var(--bad)'; toast(err.message, true); } };
   box.append(ta, h('div', { class: 'help', style: 'margin-left:0' }, T('hmie.par.help')));
 }
@@ -1533,7 +1529,7 @@ function controlEditor(sec, c, ci, re) {
     }
     case 'state': {
       grid.append(h('label', {}, T('hmie.texts')), h('div', {}, h('table', { class: 'mini' }, h('tr', {}, h('th', {}, T('hmie.when')), h('th', {}, T('hmie.t.text')), h('th', {}, T('hmie.color')), h('th', {})),
-        (c.map || []).map((m, i) => h('tr', {}, h('td', {}, field(m, ['when', '', 'conds', T('hmie.empty_else')], () => renderFpPreview())[0].lastChild), h('td', {}, field(m, ['text', '', 'text'], () => renderFpPreview())[0].lastChild), h('td', {}, field(m, ['color', '', 'text', { placeholder: '—' }], () => renderFpPreview())[0].lastChild),
+        (c.map || []).map((m, i) => h('tr', {}, h('td', {}, field(m, ['when', '', 'conds', T('hmie.empty_else')], () => renderFpPreview())[0].lastChild), h('td', {}, field(m, ['text', '', 'text'], () => renderFpPreview())[0].lastChild), h('td', {}, field(m, ['color', '', 'color', '—'], () => renderFpPreview())[0].lastChild),
           h('td', {}, h('button', { class: 'icon', onclick: () => { checkpoint(); c.map.splice(i, 1); re(); updateState(); } }, '✕'))))),
         h('button', { onclick: () => { checkpoint(); (c.map = c.map || []).splice(Math.max(0, (c.map || []).length - 1), 0, { when: [], text: '' }); re(); updateState(); } }, T('hmie.add_row'))));
       break;
@@ -1793,6 +1789,7 @@ async function start() {
 }
 I18n.init().then(() => { $('#lang').appendChild(I18n.picker()); start(); });
 </script>
+<script src="/hmi/edit-theme.js"></script>
 <script src="/hmi/edit-shell.js"></script>
 <script src="/hmi/edit-test.js"></script>
 <script src="/hmi/edit-assist.js"></script>

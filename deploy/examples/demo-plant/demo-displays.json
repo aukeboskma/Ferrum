@@ -525,7 +525,7 @@
     "order": 1,
     "width": 1920,
     "height": 856,
-    "background": "#eef0f2",
+    "background": "@background",
     "crossings": "gap",
     "home": true,
     "layers": [
@@ -564,8 +564,8 @@
       "y": 16,
       "w": 610,
       "h": 496,
-      "fill": "#ffffff",
-      "stroke": "#c4c9ce",
+      "fill": "@field",
+      "stroke": "@border",
       "sw": 1,
       "rx": 4
      },
@@ -580,7 +580,7 @@
        "nl": "1  Ontvangst"
       },
       "size": 20,
-      "color": "#1d2329",
+      "color": "@text",
       "bold": true
      },
      {
@@ -609,8 +609,8 @@
       "y": 16,
       "w": 610,
       "h": 496,
-      "fill": "#ffffff",
-      "stroke": "#c4c9ce",
+      "fill": "@field",
+      "stroke": "@border",
       "sw": 1,
       "rx": 4
      },
@@ -625,7 +625,7 @@
        "nl": "2  Pasteur"
       },
       "size": 20,
-      "color": "#1d2329",
+      "color": "@text",
       "bold": true
      },
      {
@@ -654,8 +654,8 @@
       "y": 16,
       "w": 610,
       "h": 496,
-      "fill": "#ffffff",
-      "stroke": "#c4c9ce",
+      "fill": "@field",
+      "stroke": "@border",
       "sw": 1,
       "rx": 4
      },
@@ -670,7 +670,7 @@
        "nl": "3  Opslag"
       },
       "size": 20,
-      "color": "#1d2329",
+      "color": "@text",
       "bold": true
      },
      {
@@ -847,7 +847,7 @@
         440
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true
      },
@@ -869,7 +869,7 @@
         440
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true
      },
@@ -891,7 +891,7 @@
         440
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true
      },
@@ -913,7 +913,7 @@
         440
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV100102.IsOpen",
@@ -943,7 +943,7 @@
         440
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV100202.IsOpen",
@@ -973,7 +973,7 @@
         440
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV100302.IsOpen",
@@ -1141,7 +1141,7 @@
         440
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true
      },
@@ -1163,7 +1163,7 @@
         440
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true
      },
@@ -1185,7 +1185,7 @@
         440
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true
      },
@@ -1207,7 +1207,7 @@
         440
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV200101.IsOpen",
@@ -1237,7 +1237,7 @@
         440
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV200201.IsOpen",
@@ -1267,7 +1267,7 @@
         440
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV200301.IsOpen",
@@ -1314,7 +1314,7 @@
         330
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU100050.Draait"
@@ -1355,7 +1355,7 @@
         440
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV150190.IsOpen"
@@ -1448,7 +1448,7 @@
             "value": 1152
            }
           ],
-          "color": "#cfe8cf"
+          "color": "@requested"
          },
          {
           "when": [
@@ -1458,10 +1458,10 @@
             "value": 4224
            }
           ],
-          "color": "#ffe98a"
+          "color": "@paused"
          }
         ],
-        "else": "#e3e6e9"
+        "else": "@equipment"
        }
       ],
       "object": "WW150100"
@@ -1477,7 +1477,7 @@
        "nl": "Temperatuur"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e47",
@@ -1503,7 +1503,7 @@
        "nl": "Debiet"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e49",
@@ -1529,7 +1529,7 @@
        "nl": "Totaal"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e51",
@@ -1555,7 +1555,7 @@
        "nl": "Te koud"
       },
       "size": 15,
-      "color": "#d4202a",
+      "color": "@fault",
       "bold": true,
       "visibleWhen": [
        {
@@ -1604,7 +1604,7 @@
        "nl": "Klik op een tank, klep, pomp of de pasteur om hem te bedienen. Klik rechts voor meer."
       },
       "size": 14,
-      "color": "#46525f"
+      "color": "@muted"
      }
     ]
    }
@@ -1621,7 +1621,7 @@
     "order": 2,
     "width": 1920,
     "height": 856,
-    "background": "#eef0f2",
+    "background": "@background",
     "crossings": "gap",
     "layers": [
      {
@@ -1659,8 +1659,8 @@
       "y": 10,
       "w": 1900,
       "h": 836,
-      "fill": "#f8f9fa",
-      "stroke": "#1d2329",
+      "fill": "@sheet",
+      "stroke": "@text",
       "sw": 1.5,
       "rx": 0
      },
@@ -1672,8 +1672,8 @@
       "y": 10,
       "w": 420,
       "h": 80,
-      "fill": "#ffffff",
-      "stroke": "#1d2329",
+      "fill": "@field",
+      "stroke": "@text",
       "sw": 1.5,
       "rx": 0
      },
@@ -1691,7 +1691,7 @@
         58
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1
      },
      {
@@ -1708,7 +1708,7 @@
         90
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1
      },
      {
@@ -1722,7 +1722,7 @@
        "nl": "Ontvangst"
       },
       "size": 19,
-      "color": "#1d2329",
+      "color": "@text",
       "bold": true
      },
      {
@@ -1736,7 +1736,7 @@
        "nl": "Demofabriek, gesimuleerde PLC"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e7",
@@ -1749,7 +1749,7 @@
        "nl": "Blad 1 / 3"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e8",
@@ -1765,7 +1765,7 @@
         822
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5
      },
      {
@@ -1779,7 +1779,7 @@
        "nl": "Rauwe melk"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e10",
@@ -1799,7 +1799,7 @@
         200
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true
      },
@@ -1821,7 +1821,7 @@
         200
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true
      },
@@ -1843,7 +1843,7 @@
         200
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true
      },
@@ -1865,7 +1865,7 @@
         200
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV100101.IsOpen",
@@ -1895,7 +1895,7 @@
         200
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV100201.IsOpen",
@@ -1925,7 +1925,7 @@
         200
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV100301.IsOpen",
@@ -1963,7 +1963,7 @@
         660
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true
      },
@@ -1993,7 +1993,7 @@
         660
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true
      },
@@ -2023,7 +2023,7 @@
         660
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true
      },
@@ -2053,7 +2053,7 @@
         660
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV100102.IsOpen",
@@ -2091,7 +2091,7 @@
         660
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV100202.IsOpen",
@@ -2129,7 +2129,7 @@
         660
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV100302.IsOpen",
@@ -2275,7 +2275,7 @@
        "nl": "Vullen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e30",
@@ -2346,7 +2346,7 @@
        "nl": "Legen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e32",
@@ -2540,7 +2540,7 @@
        "nl": "Vullen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e41",
@@ -2611,7 +2611,7 @@
        "nl": "Legen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e43",
@@ -2805,7 +2805,7 @@
        "nl": "Vullen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e52",
@@ -2876,7 +2876,7 @@
        "nl": "Legen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e54",
@@ -2960,7 +2960,7 @@
        "nl": "Tankwagen"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "middle"
      },
      {
@@ -2977,7 +2977,7 @@
         660
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU100010.Draait"
@@ -3017,7 +3017,7 @@
         80
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU100010.Draait"
@@ -3065,7 +3065,7 @@
         330
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1.2
      },
      {
@@ -3109,7 +3109,7 @@
         330
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1.2
      },
      {
@@ -3143,7 +3143,7 @@
         646.5
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU100050.Draait"
@@ -3176,7 +3176,7 @@
        "nl": "Pasteur"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "middle",
       "action": {
        "type": "display",
@@ -3198,7 +3198,7 @@
     "order": 3,
     "width": 1920,
     "height": 856,
-    "background": "#eef0f2",
+    "background": "@background",
     "crossings": "gap",
     "layers": [
      {
@@ -3236,8 +3236,8 @@
       "y": 10,
       "w": 1900,
       "h": 836,
-      "fill": "#f8f9fa",
-      "stroke": "#1d2329",
+      "fill": "@sheet",
+      "stroke": "@text",
       "sw": 1.5,
       "rx": 0
      },
@@ -3249,8 +3249,8 @@
       "y": 10,
       "w": 420,
       "h": 80,
-      "fill": "#ffffff",
-      "stroke": "#1d2329",
+      "fill": "@field",
+      "stroke": "@text",
       "sw": 1.5,
       "rx": 0
      },
@@ -3268,7 +3268,7 @@
         58
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1
      },
      {
@@ -3285,7 +3285,7 @@
         90
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1
      },
      {
@@ -3299,7 +3299,7 @@
        "nl": "Pasteur"
       },
       "size": 19,
-      "color": "#1d2329",
+      "color": "@text",
       "bold": true
      },
      {
@@ -3313,7 +3313,7 @@
        "nl": "Demofabriek, gesimuleerde PLC"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e7",
@@ -3326,7 +3326,7 @@
        "nl": "Blad 2 / 3"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e8",
@@ -3342,7 +3342,7 @@
         822
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5
      },
      {
@@ -3356,7 +3356,7 @@
        "nl": "Rauwe melk"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e10",
@@ -3372,7 +3372,7 @@
         822
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5
      },
      {
@@ -3386,7 +3386,7 @@
        "nl": "Gepasteuriseerde melk"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e12",
@@ -3402,7 +3402,7 @@
         822
        ]
       ],
-      "stroke": "#b5651d",
+      "stroke": "@hot_water",
       "sw": 5
      },
      {
@@ -3416,7 +3416,7 @@
        "nl": "Heet water"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e14",
@@ -3432,7 +3432,7 @@
         822
        ]
       ],
-      "stroke": "#8a929a",
+      "stroke": "@steam",
       "sw": 5
      },
      {
@@ -3446,7 +3446,7 @@
        "nl": "Stoom"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e16",
@@ -3476,7 +3476,7 @@
        "nl": "Ontvangst"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "middle",
       "action": {
        "type": "display",
@@ -3501,7 +3501,7 @@
         250
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU100050.Draait"
@@ -3556,7 +3556,7 @@
         420
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU150120.Draait"
@@ -3592,7 +3592,7 @@
         406.5
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU150120.Draait"
@@ -3640,7 +3640,7 @@
         406.5
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU150120.Draait"
@@ -3659,7 +3659,7 @@
         406.5
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1.2
      },
      {
@@ -3755,7 +3755,7 @@
         406.5
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU150120.Draait"
@@ -3771,7 +3771,7 @@
        "nl": "Houderbuis, 15 s"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "middle"
      },
      {
@@ -3788,7 +3788,7 @@
         406.5
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1.2
      },
      {
@@ -3840,7 +3840,7 @@
         250
        ]
       ],
-      "stroke": "#2f7d8c",
+      "stroke": "@product",
       "sw": 5,
       "pipe": true,
       "flowTag": "WW150100.Diverted"
@@ -3856,7 +3856,7 @@
        "nl": "Te koud: terug naar de voorloopbak"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "middle"
      },
      {
@@ -3885,7 +3885,7 @@
         466
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV150190.IsOpen"
@@ -3925,7 +3925,7 @@
         200
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV150190.IsOpen"
@@ -3944,7 +3944,7 @@
         200
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV150190.IsOpen"
@@ -3963,7 +3963,7 @@
         200
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1.2
      },
      {
@@ -4007,7 +4007,7 @@
         200
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1.2
      },
      {
@@ -4065,7 +4065,7 @@
        "nl": "Opslag"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "middle",
       "action": {
        "type": "display",
@@ -4090,7 +4090,7 @@
         660
        ]
       ],
-      "stroke": "#b5651d",
+      "stroke": "@hot_water",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU150200.Draait"
@@ -4134,7 +4134,7 @@
         590
        ]
       ],
-      "stroke": "#b5651d",
+      "stroke": "@hot_water",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU150200.Draait"
@@ -4157,7 +4157,7 @@
         466
        ]
       ],
-      "stroke": "#b5651d",
+      "stroke": "@hot_water",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU150200.Draait"
@@ -4193,7 +4193,7 @@
         565
        ]
       ],
-      "stroke": "#8a929a",
+      "stroke": "@steam",
       "sw": 5,
       "pipe": true,
       "flowTag": "TIC150160.Actief"
@@ -4209,7 +4209,7 @@
        "nl": "Stoom"
       },
       "size": 14,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e56",
@@ -4262,7 +4262,7 @@
         446
        ]
       ],
-      "stroke": "#5c6670",
+      "stroke": "@signal",
       "sw": 1.2,
       "dash": "5 4"
      },
@@ -4280,7 +4280,7 @@
         489
        ]
       ],
-      "stroke": "#5c6670",
+      "stroke": "@signal",
       "sw": 1.2,
       "dash": "5 4"
      },
@@ -4307,7 +4307,7 @@
       "y": 442,
       "text": "SP",
       "size": 12,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e62",
@@ -4345,7 +4345,7 @@
        "nl": "Regeneratie"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "start"
      },
      {
@@ -4385,7 +4385,7 @@
        "nl": "Koeling"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "middle"
      },
      {
@@ -4399,7 +4399,7 @@
        "nl": "Verhitting"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "middle"
      },
      {
@@ -4422,7 +4422,7 @@
         "text_i18n": {
          "nl": "Rust"
         },
-        "color": "#b8bec4"
+        "color": "@shade"
        },
        {
         "value": 1152,
@@ -4430,7 +4430,7 @@
         "text_i18n": {
          "nl": "Loopt"
         },
-        "color": "#3f9a3f"
+        "color": "@active"
        },
        {
         "value": 2048,
@@ -4438,7 +4438,7 @@
         "text_i18n": {
          "nl": "Klaar"
         },
-        "color": "#2f6fb5"
+        "color": "@requested"
        },
        {
         "value": 4224,
@@ -4446,7 +4446,7 @@
         "text_i18n": {
          "nl": "Held"
         },
-        "color": "#e6c700"
+        "color": "@paused"
        },
        {
         "value": 8192,
@@ -4454,7 +4454,7 @@
         "text_i18n": {
          "nl": "Afgebroken"
         },
-        "color": "#e8780c"
+        "color": "@fault"
        },
        {
         "value": 16384,
@@ -4462,7 +4462,7 @@
         "text_i18n": {
          "nl": "Gestopt"
         },
-        "color": "#5c6670"
+        "color": "@muted"
        }
       ],
       "rows": [
@@ -4554,7 +4554,7 @@
        "nl": "Klik op het blok om de productie te starten, te pauzeren of te stoppen."
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      }
     ]
    }
@@ -4571,7 +4571,7 @@
     "order": 4,
     "width": 1920,
     "height": 856,
-    "background": "#eef0f2",
+    "background": "@background",
     "crossings": "gap",
     "layers": [
      {
@@ -4609,8 +4609,8 @@
       "y": 10,
       "w": 1900,
       "h": 836,
-      "fill": "#f8f9fa",
-      "stroke": "#1d2329",
+      "fill": "@sheet",
+      "stroke": "@text",
       "sw": 1.5,
       "rx": 0
      },
@@ -4622,8 +4622,8 @@
       "y": 10,
       "w": 420,
       "h": 80,
-      "fill": "#ffffff",
-      "stroke": "#1d2329",
+      "fill": "@field",
+      "stroke": "@text",
       "sw": 1.5,
       "rx": 0
      },
@@ -4641,7 +4641,7 @@
         58
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1
      },
      {
@@ -4658,7 +4658,7 @@
         90
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1
      },
      {
@@ -4672,7 +4672,7 @@
        "nl": "Opslag"
       },
       "size": 19,
-      "color": "#1d2329",
+      "color": "@text",
       "bold": true
      },
      {
@@ -4686,7 +4686,7 @@
        "nl": "Demofabriek, gesimuleerde PLC"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e7",
@@ -4699,7 +4699,7 @@
        "nl": "Blad 3 / 3"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e8",
@@ -4715,7 +4715,7 @@
         822
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5
      },
      {
@@ -4729,7 +4729,7 @@
        "nl": "Gepasteuriseerde melk"
       },
       "size": 13,
-      "color": "#1d2329"
+      "color": "@text"
      },
      {
       "id": "e10",
@@ -4749,7 +4749,7 @@
         200
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true
      },
@@ -4771,7 +4771,7 @@
         200
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true
      },
@@ -4793,7 +4793,7 @@
         200
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true
      },
@@ -4815,7 +4815,7 @@
         200
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV200101.IsOpen",
@@ -4845,7 +4845,7 @@
         200
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV200201.IsOpen",
@@ -4875,7 +4875,7 @@
         200
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV200301.IsOpen",
@@ -4913,7 +4913,7 @@
         690
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true
      },
@@ -4943,7 +4943,7 @@
         690
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true
      },
@@ -4973,7 +4973,7 @@
         690
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true
      },
@@ -5003,7 +5003,7 @@
         690
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV200102.IsOpen",
@@ -5041,7 +5041,7 @@
         690
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV200202.IsOpen",
@@ -5079,7 +5079,7 @@
         690
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PV200302.IsOpen",
@@ -5225,7 +5225,7 @@
        "nl": "Vullen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e30",
@@ -5296,7 +5296,7 @@
        "nl": "Legen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e32",
@@ -5490,7 +5490,7 @@
        "nl": "Vullen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e41",
@@ -5561,7 +5561,7 @@
        "nl": "Legen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e43",
@@ -5755,7 +5755,7 @@
        "nl": "Vullen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e52",
@@ -5826,7 +5826,7 @@
        "nl": "Legen"
       },
       "size": 13,
-      "color": "#46525f"
+      "color": "@muted"
      },
      {
       "id": "e54",
@@ -5914,7 +5914,7 @@
        "nl": "Pasteur"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "middle",
       "action": {
        "type": "display",
@@ -5952,7 +5952,7 @@
         676.5
        ]
       ],
-      "stroke": "#2b5fa8",
+      "stroke": "@product_done",
       "sw": 5,
       "pipe": true,
       "flowTag": "PU200010.Draait"
@@ -6000,7 +6000,7 @@
         676.5
        ]
       ],
-      "stroke": "#1d2329",
+      "stroke": "@text",
       "sw": 1.2
      },
      {
@@ -6055,7 +6055,7 @@
        "nl": "Aflevering"
       },
       "size": 13,
-      "color": "#1d2329",
+      "color": "@text",
       "anchor": "middle"
      }
     ]
@@ -6073,7 +6073,7 @@
     "order": 5,
     "width": 1920,
     "height": 856,
-    "background": "#eef0f2",
+    "background": "@background",
     "crossings": "gap",
     "layers": [
      {
@@ -6168,7 +6168,7 @@
     "order": 6,
     "width": 1920,
     "height": 856,
-    "background": "#eef0f2",
+    "background": "@background",
     "crossings": "gap",
     "layers": [
      {
@@ -6266,7 +6266,7 @@
     "order": 7,
     "width": 1920,
     "height": 856,
-    "background": "#eef0f2",
+    "background": "@background",
     "crossings": "gap",
     "layers": [
      {
@@ -6360,7 +6360,7 @@
     "order": 9,
     "width": 1920,
     "height": 144,
-    "background": "#eef0f2",
+    "background": "@background",
     "crossings": "gap",
     "layers": [
      {

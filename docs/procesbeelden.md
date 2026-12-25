@@ -9,6 +9,13 @@ De server controleert alleen wat de schermen nodig hebben (unieke `id`'s, elk el
 een bestaande laag, bekende typen, afmetingen, ingesloten afbeeldingen, max. 8 MB). Extra
 velden blijven bewaard, zodat het formaat kan groeien zonder migratie.
 
+## Kleuren
+
+Een kleur is de naam van een themakleur, zoals `@active` of `@fault`, of een vaste kleur
+(`#5cb85c`). Gebruik themakleuren: dezelfde toestand heeft dan overal dezelfde kleur, en een
+wijziging van het thema zie je meteen op alle beelden. De namen staan in
+[theme-colours.md](theme-colours.md) (Engels).
+
 ## Versies
 
 Opslaan maakt een nieuwe versie. De stap volgt uit de `id`'s in het document:
@@ -26,7 +33,7 @@ pakket, zie [packages.md](packages.md) (Engels).
 
 ```json
 {
-  "title": "Ontvangst rauwe melk", "width": 1920, "height": 1080, "background": "#d6d9dc",
+  "title": "Ontvangst rauwe melk", "width": 1920, "height": 1080, "background": "@background",
   "layers": [
     { "id": "pid",  "name": "P&ID", "visible": true, "operator": true },
     { "id": "eq",   "name": "Tanks, lijnen en machines" },
@@ -40,7 +47,7 @@ pakket, zie [packages.md](packages.md) (Engels).
     { "id": "e2", "type": "value", "layer": "val", "tag": "T101.Temp", "x": 760, "y": 436,
       "w": 110, "h": 26, "format": "{value} {unit}", "decimals": 1 },
     { "id": "e3", "type": "line", "layer": "eq", "points": [[60, 560], [200, 560]],
-      "stroke": "#4a5058", "sw": 5, "pipe": true, "flowTag": "P101.Draait" }
+      "stroke": "@product", "sw": 5, "pipe": true, "flowTag": "P101.Draait" }
   ]
 }
 ```
@@ -89,7 +96,7 @@ hierboven. Animaties werken alleen in het operatorbeeld en in *Voorbeeld*.
 | `enable`   | `when` | klikken en menu alleen zolang de voorwaarde klopt |
 
 In de editor staan ze onder *Animaties* in het eigenschappenpaneel; kleurregels typ je
-als `Draait == true: #5cb85c`, één per regel.
+als `Draait == true: @active`, één per regel.
 
 ### Tijdkiezer en alarmhistorie
 
@@ -359,8 +366,8 @@ voor lijnen met `pipe` of `medium`, behalve `signal`.
 
 ### Media
 
-`medium` op een leiding kiest de kleur: `product` #ec0000, `cip` #ff00ff, `water` en
-`steam` #7f7fff, `signal` #00ff00 gestippeld. Een eigen `stroke` gaat voor.
+`medium` op een leiding kiest de themakleur met dezelfde naam: `product`, `cip`, `water`,
+`steam` of `signal` (gestippeld). Een eigen `stroke` gaat voor.
 
 ## Faceplate (`kind = faceplate`)
 

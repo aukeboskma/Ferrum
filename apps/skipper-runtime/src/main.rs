@@ -87,6 +87,7 @@ mod steptext;
 mod storage;
 #[cfg(test)]
 mod test_support;
+mod theme;
 mod tls;
 mod trend;
 mod trendlib;
@@ -912,6 +913,7 @@ async fn serve_api(s: Serve<'_>) -> Result<()> {
     rights::spawn_refresh(state.clone());
     alarms::classes::spawn_refresh(state.clone());
     alarms::shelving::spawn_refresh(state.clone());
+    theme::spawn_refresh(state.clone());
     let (config, node) = (state.config.clone(), state.node.clone());
     tls::serve(a, api::router(state)).await?;
     if let (Some(store), Some(name), Some(token)) = (config, server, link_token) {

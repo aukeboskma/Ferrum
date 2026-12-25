@@ -26,8 +26,8 @@
     const c = settings(cfg), out = [];
     if (c.utility) {
       out.push({ type: 'rect', x: 0, y: 5, w: 20, h: 20, fill: 'state', stroke: K, sw: 1.2 });
-      for (const [b, [r, l]] of Object.entries(ACTUATORS)) if (c.utility & b) out.push(line(l), { type: 'rect', x: r[0], y: r[1], w: r[2], h: r[3], fill: '#ffffff', stroke: K, sw: 1 });
-      for (const [b, p] of Object.entries(TRIANGLES)) if (c.utility & b) out.push(line(p, { closed: true, fill: '#ffffff', sw: 1 }));
+      for (const [b, [r, l]] of Object.entries(ACTUATORS)) if (c.utility & b) out.push(line(l), { type: 'rect', x: r[0], y: r[1], w: r[2], h: r[3], fill: H.C.field, stroke: K, sw: 1 });
+      for (const [b, p] of Object.entries(TRIANGLES)) if (c.utility & b) out.push(line(p, { closed: true, fill: H.C.field, sw: 1 }));
       return out;
     }
     const bits = active ? c.open : c.closed;
@@ -59,10 +59,10 @@
     function picture(key, parts) {
       const svg = el('svg', { viewBox: turned ? '-6 3 32 24' : '-2 -2 24 34', style: `position:static;width:${turned ? 150 : 110}px;height:${turned ? 112 : 156}px;touch-action:none` });
       const g = el('g', turned ? { transform: 'rotate(90 10 15)' } : {}, svg);
-      el('rect', key === 'utility' ? { x: 0, y: 5, width: 20, height: 20, fill: '#e6e6e6', stroke: K } : { x: 0, y: 0, width: 20, height: 30, fill: key === 'open' ? '#00ff00' : '#e6e6e6', stroke: K }, g);
+      el('rect', key === 'utility' ? { x: 0, y: 5, width: 20, height: 20, fill: H.C.off, stroke: K } : { x: 0, y: 0, width: 20, height: 30, fill: key === 'open' ? H.C.on : H.C.off, stroke: K }, g);
       for (const [bit, draw] of parts) {
         const on = !!(cfg[key] & bit), p = el('g', { style: 'cursor:pointer', 'data-bit': bit }, g);
-        draw(p, on ? { stroke: K, 'stroke-width': 1.3 } : { stroke: '#7d868f', 'stroke-width': 0.6, 'stroke-dasharray': '1.4 1' }, on);
+        draw(p, on ? { stroke: K, 'stroke-width': 1.3 } : { stroke: H.C.border, 'stroke-width': 0.6, 'stroke-dasharray': '1.4 1' }, on);
         el('title', {}, p).textContent = String(bit);
         p.onclick = () => { cfg[key] ^= bit; render(); };
       }
@@ -71,15 +71,15 @@
     const shorter = ([a, b]) => { const f = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return [f(0.12), f(0.88)]; };
     const portParts = [...Object.entries(PORTS).map(([b, p]) => [Number(b), (g, a, on) => { const [m, n] = on ? p : shorter(p); el('line', Object.assign({ x1: m[0], y1: m[1], x2: n[0], y2: n[1] }, a), g); const [q, r] = shorter(p); el('line', { x1: q[0], y1: q[1], x2: r[0], y2: r[1], stroke: 'transparent', 'stroke-width': 3.6 }, g); }]),
       [512, (g, a) => { el('circle', Object.assign({ cx: 10, cy: 15, r: 4, fill: 'none' }, a), g); el('circle', { cx: 10, cy: 15, r: 4, fill: 'none', stroke: 'transparent', 'stroke-width': 1.8, 'pointer-events': 'stroke' }, g); }]];
-    const utilParts = [...Object.entries(TRIANGLES).map(([b, p]) => [Number(b), (g, a, on) => el('polygon', Object.assign({ points: p.join(' '), fill: on ? '#ffffff' : 'transparent' }, a), g)]),
-      ...Object.entries(ACTUATORS).map(([b, [r]]) => [Number(b), (g, a, on) => el('rect', Object.assign({ x: r[0], y: r[1], width: r[2], height: r[3], fill: on ? '#ffffff' : 'transparent' }, a), g)])];
+    const utilParts = [...Object.entries(TRIANGLES).map(([b, p]) => [Number(b), (g, a, on) => el('polygon', Object.assign({ points: p.join(' '), fill: on ? H.C.field : 'transparent' }, a), g)]),
+      ...Object.entries(ACTUATORS).map(([b, [r]]) => [Number(b), (g, a, on) => el('rect', Object.assign({ x: r[0], y: r[1], width: r[2], height: r[3], fill: on ? H.C.field : 'transparent' }, a), g)])];
 
     function namePicture() {
-      const svg = el('svg', { viewBox: '-110 -50 220 100', style: 'position:static;width:260px;height:118px;background:#e6e6e6;touch-action:none' });
+      const svg = el('svg', { viewBox: '-110 -50 220 100', style: 'position:static;width:260px;height:118px;background:var(--hmi-equipment);touch-action:none' });
       const g = el('g', { transform: `translate(-10 -15)${turned ? ' rotate(90 10 15)' : ''}` }, svg);
       // 20x30 symbol plus the 8 px margin of the preview.
       const block = el('svg', { x: -8, y: -8, width: 36, height: 46, style: 'position:static;width:36px;height:46px' }, g);
-      H.renderSymbolPreview(block, { w: 20, h: 30, shapes: shapes(cfg, false).map(s => s.fill === 'state' ? Object.assign({}, s, { fill: '#e6e6e6' }) : s) });
+      H.renderSymbolPreview(block, { w: 20, h: 30, shapes: shapes(cfg, false).map(s => s.fill === 'state' ? Object.assign({}, s, { fill: H.C.off }) : s) });
       const p = labelPos(cfg, 20, 30, 12) || { x: 10, y: 44, anchor: 'middle' };
       const t = el('text', { x: p.x - 10, y: p.y - 15, 'font-size': 12, 'text-anchor': p.anchor, 'font-family': 'system-ui, sans-serif', style: 'cursor:move' }, svg); t.textContent = obj;
       let from = null;
