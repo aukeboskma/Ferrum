@@ -18,12 +18,16 @@
                                               met --environment <omgeving> die van een extra omgeving
   skipper-fleet reader add <naam> <adres>     leesaccount voor een andere pc of server, zoals een
                                               SQL Server; ook: reader list, show, password, remove
+  skipper-fleet mqtt add <naam> --write <topic>   account op de MQTT-broker voor een sensor of camera
+                                              (--read voor wie waarden leest); ook: mqtt list, show,
+                                              password, remove, en unencrypted on of off
   skipper-fleet password                      ander wachtwoord voor de eerste gebruiker
 
 Rollen: conf (configuratie en audit trail), hist (historian), db (die twee samen, voor een
 kleine test), plc (PLC's lezen; naam eindigt op a of b), scherm (alle PLC-servers samen op
 één scherm), ide (ontwikkelen, los van de schermservers), script (de scripts, los van het lezen;
-naam eindigt op a of b), dwh (datawarehouse) en plc-sim (gesimuleerde PLC's voor een test).
+naam eindigt op a of b), dwh (datawarehouse), mqtt (MQTT-broker voor sensoren, camera's en andere
+systemen) en plc-sim (gesimuleerde PLC's voor een test).
 
 Een database met een kopie: twee VM's waarvan de naam eindigt op a en b, zoals conf-1a en
 conf-1b, en een VM met de rol stem. Zie docs/databases-dubbel.md.
@@ -59,7 +63,7 @@ BACKUPS = DATA / "backups"
 KEEP_BACKUPS = 30
 USER = "skipper-fleet"
 # Databases first: the others need them.
-ROLES = ["stem", "db", "conf", "hist", "plc-sim", "plc", "script", "ide", "scherm", "dwh"]
+ROLES = ["stem", "db", "conf", "hist", "mqtt", "plc-sim", "plc", "script", "ide", "scherm", "dwh"]
 # Two servers, of which one is active.
 PAIRS = ("plc", "script")
 # They show what all PLC servers read; `ide` is the one for engineering.
@@ -109,6 +113,8 @@ def check_list(fleet):
         raise Failed("gebruik óf db, óf conf en hist, niet allebei")
     if len(by_role(fleet, "plc-sim")) > 1:
         raise Failed("er kan maar één plc-sim zijn")
+    if len(by_role(fleet, "mqtt")) > 1:
+        raise Failed("er kan maar één MQTT-broker zijn")
     for role in DATABASE_ROLES:
         names = by_role(fleet, role)
         if len(names) > 1 and (len(names) > 2 or not database_pair(fleet, names[0])):
@@ -187,6 +193,7 @@ def node_settings(fleet, name):
         "allow": allow.get(vm["role"], []),
         "updates": part("skipper_updates").for_node(),
         **part("skipper_readers").for_node(fleet, vm["role"]),
+        **part("skipper_mqtt").for_node(fleet, vm["role"]),
     }
     if votes := voters(fleet):
         members = {n: address_of(fleet, n) for n in votes}
@@ -527,6 +534,8 @@ def cmd_apply(args):
         # For passwords in the configuration database: every server needs the same one.
         fleet["secret_key"] = secrets.token_hex(32)
         save(fleet)
+    if part("skipper_mqtt").ensure(fleet):
+        save(fleet)
     todo = stages(fleet)
     change = len(todo) > 1
     if change:
@@ -681,7 +690,7 @@ def cmd_update(args):
     def settle(name):
         """A new version can need other settings. In the same turn, so a pair switches over once."""
         # Without encryption everything is applied afterwards; a new VM waits for `apply`.
-        if fleet["vms"][name]["role"] not in RUNTIME_ROLES or fleet.get("tls") != "only" or not status(fleet["vms"][name]).get("role"):
+        if fleet["vms"][name]["role"] not in (*RUNTIME_ROLES, "mqtt") or fleet.get("tls") != "only" or not status(fleet["vms"][name]).get("role"):
             return False
         if not behind(fleet, name):
             return False
@@ -815,6 +824,10 @@ def cmd_reader(args):
     part("skipper_readers").command(sys.modules[__name__], args)
 
 
+def cmd_mqtt(args):
+    part("skipper_mqtt").command(sys.modules[__name__], args)
+
+
 def cmd_switch(args):
     switch(load(), args.pair)
 
@@ -917,6 +930,8 @@ def main():
     commands["restore"][0].add_argument("--environment", metavar="omgeving")
     commands["update-server"][0].add_argument("address")
     commands["update-server"][0].add_argument("--code")
+    commands["mqtt"] = add("mqtt", cmd_mqtt)
+    part("skipper_mqtt").arguments(commands["mqtt"][0])
     commands["switch"][0].add_argument("pair")
     commands["reader"][0].add_argument("action", choices=["list", "add", "show", "password", "remove"])
     commands["reader"][0].add_argument("name", nargs="?")

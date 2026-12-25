@@ -501,7 +501,6 @@ mod tests {
             link_token: None,
             i18n: Arc::new(ok(crate::i18n::Catalogs::load(&cfg.i18n))),
             secrets: Default::default(),
-            mqtt_prefix: None,
             environments,
         });
         let b = Bench {

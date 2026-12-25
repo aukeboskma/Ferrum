@@ -26,7 +26,7 @@
         ['workspace.monitoring', [['/dashboard', 'sysv.title', { all: true }], ['/system', 'nav.system', { all: true }], ['/logs', 'nav.logs'], ['/diagnostics', 'nav.diagnostics']]],
         ['nav.nodes', [['/nodes', 'nodes.title', { deploy: true }], ['/environments', 'envs.title', { all: true }], ['/simulation', 'workspace.simulation', { sim: true }]]],
         ['workspace.access', [['/users', 'nav.users'], ['/roles', 'nav.roles'], ['/rights', 'nav.rights'], ['/directory', 'nav.directory']]],
-        ['workspace.settings', [['/stations', 'nav.stations'], ['/mail', 'nav.mail']]],
+        ['workspace.settings', [['/stations', 'nav.stations'], ['/mail', 'nav.mail'], ['/mqtt', 'nav.mqtt']]],
       ] },
   ];
   // On a screen server that leaves engineering to another server (src/engineering.rs). The live

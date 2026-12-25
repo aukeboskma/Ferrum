@@ -2976,6 +2976,52 @@
       "script_restart": "Script host stopped and restarted"
     }
   },
+  "mqtt": {
+    "title": "MQTT",
+    "simulation": "This is a simulation. It never publishes on a broker.",
+    "state": "Publishing now",
+    "state_help": "Values from sensors and cameras come in another way: create a PLC of the kind MQTT (receive) under Objects and displays.",
+    "broker": "Broker",
+    "enabled": "Publish values and alarms over MQTT",
+    "own": "The broker of this installation: {broker}, user {user}",
+    "own_none": "The broker of this installation (there is none; it is a machine with the role mqtt)",
+    "other": "Another broker",
+    "host": "Name or address",
+    "port": "Port",
+    "what": "What is published",
+    "prefix": "First part of the topics",
+    "alarms": "Alarms",
+    "alarms_all": "All alarms",
+    "alarms_published": "Only alarms of values that are published",
+    "alarms_none": "No alarms",
+    "flush": "At most one message per tag per (ms)",
+    "qos": "Delivery",
+    "qos0": "At most once (QoS 0)",
+    "qos1": "At least once (QoS 1)",
+    "example": "For example:",
+    "which_values": "You choose per attribute which values go out: tick MQTT at the attribute in the template and deploy.",
+    "test": "Test connection",
+    "testing": "Testing…",
+    "test_ok": "It works: a test message was sent and came back.",
+    "test_echo": "The login works, but the test message did not come back. May this user publish and read below {prefix}/?",
+    "saved": "Saved. The servers use it within five seconds.",
+    "col": {
+      "server": "Server",
+      "state": "State",
+      "broker": "Broker",
+      "topics": "Topics",
+      "sent": "Messages sent"
+    },
+    "st": {
+      "on": "publishes",
+      "off": "off",
+      "standby": "reserve, publishes after a switch-over",
+      "error": "no connection: {msg}",
+      "silent": "server reports nothing",
+      "none": "No server that reads PLCs reports itself.",
+      "unknown": "The state of the servers cannot be read."
+    }
+  },
   "nav": {
     "alarms": "Alarms",
     "audit": "Audit",
@@ -2992,6 +3038,7 @@
     "live": "Live",
     "logs": "Logs",
     "mail": "E-mail",
+    "mqtt": "MQTT",
     "objects": "Objects",
     "nodes": "Servers",
     "notices": "Messages",
@@ -3933,6 +3980,7 @@
       "cpu": "CPU on {node} above {limit} % for more than {after} s ({value} %)",
       "clock": "The clock of {node} is not synchronised (NTP)",
       "postgres": "PostgreSQL on {node} does not answer",
+      "broker": "The MQTT broker on {node} does not answer",
       "switchover": "{group}: {node} took over, {previous} stopped renewing its lease",
       "fencing": "{group}: {node} stopped {work} by itself: {cause}",
       "buffering": "The historian on {node} keeps samples on disk: {cause}",
@@ -4013,6 +4061,7 @@
         "cpu": "CPU above the limit",
         "clock": "Clock not synchronised",
         "postgres": "PostgreSQL does not answer",
+        "broker": "MQTT broker does not answer",
         "switchover": "Switch-over to the reserve",
         "fencing": "Server stopped by itself",
         "buffering": "Historian buffers on disk",
@@ -4034,6 +4083,7 @@
         "cpu": "",
         "clock": "Times in the historian and the audit trail may be off.",
         "postgres": "On VMs with a database.",
+        "broker": "On the VM with the role mqtt. Values from sensors do not arrive then.",
         "switchover": "Only when the active server stopped renewing its lease, not at a clean stop.",
         "fencing": "No answer from the configuration database or the votes in time.",
         "buffering": "Store-and-forward: on until everything is written.",
@@ -4050,6 +4100,19 @@
     "all_servers": "all servers",
     "at_least": "At least",
     "because": "Cause: {why}",
+    "broker": {
+      "title": "MQTT broker on {node} · Mosquitto {version}",
+      "now": "{clients} clients. In: {in} messages/s ({in_kb} kB/s). Out: {out} messages/s ({out_kb} kB/s).",
+      "kept": "{subscriptions} subscriptions, {retained} last values kept.",
+      "dropped": "{count} messages dropped since the start, because a client could not keep up.",
+      "error": "The broker does not answer: {msg}",
+      "clients": "Clients",
+      "in_s": "Messages in (/s)",
+      "out_s": "Messages out (/s)",
+      "dropped_s": "Messages dropped (/s)",
+      "cpu": "CPU of the broker (% of one core)",
+      "mem": "Memory of the broker (MB)"
+    },
     "col": {
       "cpu": "CPU",
       "database": "Database",
@@ -4083,6 +4146,7 @@
     "kind": {
       "battery_low": "The battery of {device} is almost empty ({text})",
       "battery_low_over": "The battery of {device} is no longer almost empty",
+      "broker": "Contact with the MQTT broker",
       "buffering_end": "The historian writes to the database again after {duration_s} s; {spooled} samples were buffered and are being forwarded",
       "buffering_start": "The historian buffers on local disk",
       "calc_refused": "{tag} is not calculated: {reason}",
@@ -4260,6 +4324,7 @@
     "pg": "{conn} of {max} connections · longest query {longest} s · copy (replica): {replica}",
     "problem": {
       "clock": "clock not synchronised",
+      "broker": "MQTT broker does not answer",
       "cpu": "CPU busy for a long time",
       "disk": "disk {what} almost full",
       "memory": "little memory left",
@@ -4590,6 +4655,20 @@
         "rules": { "title": "Who gets which mails", "text": "A rule says for which alarms somebody gets a mail, and when." },
         "server": { "title": "Mail server", "text": "Set the server once and send a test mail." },
         "log": { "title": "Sent mails", "text": "Whether a mail really went out." }
+      },
+      "mqtt": {
+        "state": {
+          "title": "Publishing now",
+          "text": "Which server publishes, and whether it is connected to the broker."
+        },
+        "broker": {
+          "title": "Broker",
+          "text": "Use the broker of this installation or another one, with its own login."
+        },
+        "what": {
+          "title": "What is published",
+          "text": "The first part of all topics, and which alarms go along. Test the connection before you save."
+        }
       }
     }
   },

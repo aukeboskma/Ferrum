@@ -2973,6 +2973,52 @@
       "script_restart": "Scripts gestopt en opnieuw gestart"
     }
   },
+  "mqtt": {
+    "title": "MQTT",
+    "simulation": "Dit is een simulatie. Die verstuurt nooit iets naar een broker.",
+    "state": "Versturen op dit moment",
+    "state_help": "Waarden van sensoren en camera's ontvang je op een andere plek: maak bij Objecten en beelden een PLC van de soort MQTT (ontvangen).",
+    "broker": "Broker",
+    "enabled": "Waarden en alarmen versturen via MQTT",
+    "own": "De broker van deze installatie: {broker}, gebruiker {user}",
+    "own_none": "De broker van deze installatie (die is er niet; dat is een machine met de rol mqtt)",
+    "other": "Een andere broker",
+    "host": "Naam of adres",
+    "port": "Poort",
+    "what": "Wat er verstuurd wordt",
+    "prefix": "Eerste deel van de topics",
+    "alarms": "Alarmen",
+    "alarms_all": "Alle alarmen",
+    "alarms_published": "Alleen alarmen van waarden die verstuurd worden",
+    "alarms_none": "Geen alarmen",
+    "flush": "Hoogstens één bericht per tag per (ms)",
+    "qos": "Aflevering",
+    "qos0": "Hoogstens één keer (QoS 0)",
+    "qos1": "Minstens één keer (QoS 1)",
+    "example": "Bijvoorbeeld:",
+    "which_values": "Welke waarden naar buiten gaan kies je per attribuut: vink in het template MQTT aan bij het attribuut en deploy.",
+    "test": "Verbinding testen",
+    "testing": "Testen…",
+    "test_ok": "Het werkt: een testbericht is verstuurd en kwam terug.",
+    "test_echo": "Inloggen lukt, maar het testbericht kwam niet terug. Mag deze gebruiker schrijven en lezen onder {prefix}/?",
+    "saved": "Opgeslagen. De servers gebruiken het binnen vijf seconden.",
+    "col": {
+      "server": "Server",
+      "state": "Toestand",
+      "broker": "Broker",
+      "topics": "Topics",
+      "sent": "Verstuurde berichten"
+    },
+    "st": {
+      "on": "verstuurt",
+      "off": "uit",
+      "standby": "reserve, verstuurt na een omschakeling",
+      "error": "geen verbinding: {msg}",
+      "silent": "server meldt niets",
+      "none": "Er meldt zich geen server die PLC's leest.",
+      "unknown": "De toestand van de servers is niet te lezen."
+    }
+  },
   "nav": {
     "alarms": "Alarmen",
     "audit": "Audit",
@@ -2989,6 +3035,7 @@
     "live": "Live",
     "logs": "Logs",
     "mail": "E-mail",
+    "mqtt": "MQTT",
     "objects": "Objecten",
     "nodes": "Servers",
     "notices": "Berichten",
@@ -3930,6 +3977,7 @@
       "cpu": "CPU op {node} langer dan {after} s boven {limit} % ({value} %)",
       "clock": "De klok van {node} is niet gesynchroniseerd (NTP)",
       "postgres": "PostgreSQL op {node} antwoordt niet",
+      "broker": "De MQTT-broker op {node} antwoordt niet",
       "switchover": "{group}: {node} heeft het overgenomen, {previous} verlengde zijn lease niet meer",
       "fencing": "{group}: {node} is zelf gestopt met {work}: {cause}",
       "buffering": "De historian op {node} bewaart samples op schijf: {cause}",
@@ -4010,6 +4058,7 @@
         "cpu": "CPU boven de grens",
         "clock": "Klok niet gesynchroniseerd",
         "postgres": "PostgreSQL antwoordt niet",
+        "broker": "MQTT-broker antwoordt niet",
         "switchover": "Omschakeling naar de reserve",
         "fencing": "Server zelf gestopt",
         "buffering": "Historian buffert op schijf",
@@ -4031,6 +4080,7 @@
         "cpu": "",
         "clock": "Tijden in de historian en de audit trail kunnen dan verkeerd zijn.",
         "postgres": "Op VM's met een database.",
+        "broker": "Op de VM met de rol mqtt. Waarden van sensoren komen dan niet binnen.",
         "switchover": "Alleen als de actieve server zijn lease niet meer verlengde, niet bij netjes stoppen.",
         "fencing": "Geen antwoord op tijd van de configuratiedatabase of de stemmen.",
         "buffering": "Store-and-forward: aan tot alles is weggeschreven.",
@@ -4047,6 +4097,19 @@
     "all_servers": "alle servers",
     "at_least": "Minstens",
     "because": "Oorzaak: {why}",
+    "broker": {
+      "title": "MQTT-broker op {node} · Mosquitto {version}",
+      "now": "{clients} clients. In: {in} berichten/s ({in_kb} kB/s). Uit: {out} berichten/s ({out_kb} kB/s).",
+      "kept": "{subscriptions} abonnementen, {retained} laatste waarden bewaard.",
+      "dropped": "{count} berichten weggegooid sinds de start, omdat een client het niet bijhield.",
+      "error": "De broker antwoordt niet: {msg}",
+      "clients": "Clients",
+      "in_s": "Berichten in (/s)",
+      "out_s": "Berichten uit (/s)",
+      "dropped_s": "Berichten weggegooid (/s)",
+      "cpu": "CPU van de broker (% van één kern)",
+      "mem": "Geheugen van de broker (MB)"
+    },
     "col": {
       "cpu": "CPU",
       "database": "Database",
@@ -4080,6 +4143,7 @@
     "kind": {
       "battery_low": "De accu van {device} is bijna leeg ({text})",
       "battery_low_over": "De accu van {device} is niet meer bijna leeg",
+      "broker": "Contact met de MQTT-broker",
       "buffering_end": "De historian schrijft weer naar de database na {duration_s} s; {spooled} samples zijn gebufferd en worden nagestuurd",
       "buffering_start": "De historian buffert op de lokale schijf",
       "calc_refused": "{tag} wordt niet berekend: {reason}",
@@ -4257,6 +4321,7 @@
     "pg": "{conn} van {max} verbindingen · langste query {longest} s · kopie (replica): {replica}",
     "problem": {
       "clock": "klok niet gesynchroniseerd",
+      "broker": "MQTT-broker antwoordt niet",
       "cpu": "CPU al lang druk",
       "disk": "schijf {what} bijna vol",
       "memory": "weinig geheugen over",
@@ -4587,6 +4652,20 @@
         "rules": { "title": "Wie krijgt welke mails", "text": "Een regel zegt bij welke alarmen iemand een mail krijgt, en wanneer." },
         "server": { "title": "Mailserver", "text": "Stel de server één keer in en stuur een testmail." },
         "log": { "title": "Verstuurde mails", "text": "Of een mail echt is verstuurd." }
+      },
+      "mqtt": {
+        "state": {
+          "title": "Versturen op dit moment",
+          "text": "Welke server verstuurt, en of die verbinding heeft met de broker."
+        },
+        "broker": {
+          "title": "Broker",
+          "text": "Gebruik de broker van deze installatie of een andere, met een eigen login."
+        },
+        "what": {
+          "title": "Wat er verstuurd wordt",
+          "text": "Het eerste deel van alle topics, en welke alarmen meegaan. Test de verbinding voor je opslaat."
+        }
       }
     }
   },

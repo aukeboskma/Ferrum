@@ -419,6 +419,7 @@ mod tests {
             ),
             ("hmi-valve.js", include_str!("../web/hmi-valve.js")),
             ("hmi-template.js", include_str!("../web/hmi-template.js")),
+            ("mqtt.html", include_str!("../web/mqtt.html")),
             ("eng-mqtt.js", include_str!("../web/eng-mqtt.js")),
             ("ide.html", include_str!("../web/ide.html")),
             ("ide.js", include_str!("../web/ide.js")),
@@ -466,6 +467,7 @@ mod tests {
             ("station-pane.js", include_str!("../web/station-pane.js")),
             ("stations.html", include_str!("../web/stations.html")),
             ("system.html", include_str!("../web/system.html")),
+            ("system-broker.js", include_str!("../web/system-broker.js")),
             (
                 "system-network.js",
                 include_str!("../web/system-network.js"),

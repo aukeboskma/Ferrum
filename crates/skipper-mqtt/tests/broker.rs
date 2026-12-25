@@ -446,3 +446,102 @@ async fn tls_with_login_and_read_only_consumer() {
     assert!(v.contains("\"v\":1.5"), "{v}");
     p.shutdown().await;
 }
+
+/// The settings are tried before they are used. A message that an account may not publish is
+/// dropped by the broker without a word: only one that comes back proves something.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn trying_the_settings_finds_a_missing_right() {
+    use skipper_mqtt::trial::trial;
+    let have = |b: &str| Command::new(b).arg("--help").output().is_ok();
+    if !(have("mosquitto") && have("mosquitto_passwd")) {
+        eprintln!("mosquitto not installed; skipped");
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("skipper-mqtt-trial-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let passwd = dir.join("passwd");
+    for (create, user) in [(true, "writer"), (false, "reader"), (false, "blind")] {
+        let mut c = Command::new("mosquitto_passwd");
+        c.args(create.then_some("-c")).arg("-b").arg(&passwd);
+        assert!(c.args([user, "secret"]).output().unwrap().status.success());
+    }
+    let acl = "user writer\ntopic readwrite skipper/#\n\nuser reader\ntopic read skipper/#\n\n\
+               user blind\ntopic write skipper/#\n";
+    std::fs::write(dir.join("acl"), acl).unwrap();
+    // Mosquitto started as root drops to its own user, which must read these.
+    let open = std::os::unix::fs::PermissionsExt::from_mode(0o644);
+    std::fs::set_permissions(&passwd, open).unwrap();
+    let b = start(
+        &dir,
+        &format!(
+            "allow_anonymous false\npassword_file {d}/passwd\nacl_file {d}/acl\npersistence false\n",
+            d = dir.display()
+        ),
+    );
+    let with = |user: &str, password: &str| {
+        let mut c = MqttConfig::new("127.0.0.1");
+        c.port = Some(b.1);
+        c.tls = false;
+        c.username = Some(user.into());
+        c.password = Some(password.into());
+        c
+    };
+    let code = |r: Result<(), skipper_mqtt::receive::connection::ConnectError>| r.unwrap_err().code;
+
+    trial(&with("writer", "secret")).await.unwrap();
+    assert_eq!(code(trial(&with("reader", "secret")).await), "echo");
+    assert_eq!(code(trial(&with("blind", "secret")).await), "echo");
+    assert_eq!(code(trial(&with("writer", "wrong")).await), "login");
+    let mut elsewhere = with("writer", "secret");
+    elsewhere.prefix = "plant".into();
+    assert_eq!(code(trial(&elsewhere).await), "echo");
+    let mut gone = with("writer", "secret");
+    gone.port = Some(1);
+    assert_eq!(code(trial(&gone).await), "unreachable");
+}
+
+/// Two pairs of servers below one prefix: each has its own summary, and the one from before
+/// there were several goes away.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn several_pairs_keep_their_own_summary() {
+    if Command::new("mosquitto").arg("-h").output().is_err() {
+        eprintln!("mosquitto not installed; skipped");
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("skipper-mqtt-pairs-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let b = start(&dir, "allow_anonymous true\npersistence false\n");
+    let run = |group: Option<&str>, node: &str| {
+        let mut cfg = MqttConfig::new("127.0.0.1");
+        cfg.port = Some(b.1);
+        cfg.tls = false;
+        cfg.group = group.map(Into::into);
+        let (vtx, _) = broadcast::channel::<Arc<Vec<TagUpdate>>>(16);
+        let (atx, _) = broadcast::channel(16);
+        let sources = Sources {
+            values: vtx.subscribe(),
+            alarms: atx.subscribe(),
+            snapshot: Arc::new(Vec::new),
+            alarm_list: Arc::new(Vec::new),
+            alarm_classes: Arc::new(|| vec![250, 500, 750, 999]),
+        };
+        let known = Arc::default();
+        let p = Publisher::spawn(cfg, node.into(), Arc::default(), sources, known).unwrap();
+        (p, vtx, atx)
+    };
+    let seen = listen(b.1).await;
+    // The channels stay open until the publisher has stopped.
+    let (old, _values, _alarms) = run(None, "plc-1a");
+    wait_for(&seen, "skipper/_alarms/summary", "count").await;
+    old.shutdown().await;
+
+    let _one = run(Some("plc-1"), "plc-1a");
+    let _two = run(Some("plc-2"), "plc-2a");
+    for (pair, node) in [("plc-1", "plc-1a"), ("plc-2", "plc-2a")] {
+        wait_for(&seen, &format!("skipper/_alarms/summary/{pair}"), "count").await;
+        wait_for(&seen, &format!("skipper/_skipper/active/{pair}"), node).await;
+    }
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen["skipper/_alarms/summary"].0, "");
+    assert_eq!(seen["skipper/_skipper/active"].0, "");
+}

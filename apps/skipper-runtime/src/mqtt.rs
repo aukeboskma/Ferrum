@@ -2,10 +2,11 @@
 //! and stopping the publisher together with the drivers (active node only).
 
 use crate::api::{Live, TagInfo};
+use crate::mqtt_publish::Follower;
 use anyhow::Result;
 use skipper_model::deploy::Model;
 use skipper_model::{ResolvedTag, Resolver};
-use skipper_mqtt::{MqttConfig, Publisher, Sources, TagTopic, TopicPlan};
+use skipper_mqtt::{MqttStatus, Publisher, Sources, TagTopic, TopicPlan};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use tracing::{error, info};
@@ -52,38 +53,37 @@ pub fn from_tags(tags: &[TagInfo]) -> Vec<TopicSource> {
 }
 
 pub struct Mqtt {
-    cfg: Option<MqttConfig>,
+    wanted: Follower,
     node: String,
+    /// Name of the server, or of the pair that this one is in.
+    pair: String,
     live: Arc<Live>,
     /// Value topics published so far, to clear the ones a new deployment drops.
     known: Arc<Mutex<HashSet<String>>>,
 }
 
 impl Mqtt {
-    pub fn new(cfg: Option<MqttConfig>, node: String, live: Arc<Live>) -> Result<Mqtt> {
-        let cfg = match cfg {
-            Some(mut c) if c.enabled => {
-                if let Some(p) = &c.password {
-                    c.password = Some(crate::config::expand_env(p)?);
-                }
-                if c.qos > 1 {
-                    anyhow::bail!("[mqtt] qos must be 0 or 1");
-                }
-                Some(c)
-            }
-            _ => None,
-        };
-        Ok(Mqtt {
-            cfg,
+    pub fn new(wanted: Follower, node: String, pair: String, live: Arc<Live>) -> Mqtt {
+        Mqtt {
+            wanted,
             node,
+            pair,
             live,
             known: Arc::default(),
-        })
+        }
     }
 
-    /// Start publishing (call only on the active node). `None` without `[mqtt]`.
-    pub fn start(&self, sources: &[TopicSource]) -> Option<Publisher> {
-        let cfg = self.cfg.clone()?;
+    /// Waits until something else is asked for: stop the publisher and start it again.
+    pub async fn changed(&mut self) {
+        self.wanted.changed().await;
+    }
+
+    /// Start publishing (call only on the active node). `None` when it is off.
+    pub fn start(&self, plan: &crate::Plan) -> Option<Publisher> {
+        let wanted = self.wanted.now();
+        let mut cfg = wanted.map_err(|e| self.failed(String::new(), e)).ok()??;
+        cfg.group = plan.share.is_some().then(|| self.pair.clone());
+        let sources = &plan.mqtt;
         let plan: TopicPlan = sources
             .iter()
             .map(|s| {
@@ -128,18 +128,31 @@ impl Mqtt {
                 Some(p)
             }
             Err(e) => {
-                error!(error = %e, "MQTT publisher cannot start");
+                self.failed(broker, e.0);
                 None
             }
+        }
+    }
+
+    /// Also for the screens, where it otherwise looks as if publishing is off.
+    fn failed(&self, broker: String, error: String) {
+        error!(%error, "MQTT publisher cannot start");
+        let status = MqttStatus {
+            broker,
+            last_error: Some(error),
+            ..Default::default()
+        };
+        if let Ok(mut m) = self.live.mqtt.write() {
+            *m = Some(tokio::sync::watch::channel(status).1);
         }
     }
 
     pub async fn stop(&self, p: &mut Option<Publisher>) {
         if let Some(p) = p.take() {
             p.shutdown().await;
-            if let Ok(mut m) = self.live.mqtt.write() {
-                *m = None;
-            }
+        }
+        if let Ok(mut m) = self.live.mqtt.write() {
+            *m = None;
         }
     }
 }

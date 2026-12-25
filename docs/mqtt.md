@@ -9,9 +9,27 @@ PLC via MQTT komt er niet zonder audit en rechten per tag.
 
 Waarden van andere apparaten ontvangen kan ook, los hiervan: zie [mqtt-receive.md](mqtt-receive.md).
 
-## Instellen in het engineeringscherm
+## De broker kiezen
 
-Per attribuut van een template staan twee kolommen:
+Een engineer stelt dit in op de pagina **MQTT** (`/mqtt`, werkruimte *Beheer*):
+
+![De pagina MQTT](images/mqtt.png)
+
+- **De broker van deze installatie** is de VM met de rol `mqtt`, zie [mqtt-broker.md](mqtt-broker.md).
+  Is die er, dan staat versturen vanzelf aan en hoef je niets in te vullen.
+- **Een andere broker:** adres, versleuteling, gebruiker en wachtwoord. Het wachtwoord wordt
+  versleuteld bewaard, alleen voor die broker en die gebruiker.
+- **Verbinding testen** stuurt een testbericht en kijkt of het terugkomt. Zo zie je ook of het account
+  wel mag schrijven; een broker gooit een verboden bericht namelijk weg zonder dat te zeggen.
+- Bovenaan staat per server of hij verstuurt, en zo niet waarom.
+
+De servers gebruiken een wijziging binnen vijf seconden, zonder deploy. Wat al op een broker staat, blijft
+daar staan als je versturen uitzet of een andere broker kiest.
+
+## Welke waarden
+
+
+Dat kies je in het engineeringscherm. Per attribuut van een template staan twee kolommen:
 
 | Kolom       | Betekenis |
 |-------------|-----------|
@@ -34,13 +52,14 @@ Een wijziging van deze instellingen is een patch-versie van het object; na een d
 publiceert de runtime de nieuwe set en maakt hij topics leeg die niet meer gepubliceerd
 worden.
 
-## Broker en runtime
+## Zelf een broker inrichten
 
-Skipper heeft een broker nodig; [Mosquitto](https://mosquitto.org/) is klein en stabiel en
-staat in Ubuntu (`apt install mosquitto mosquitto-clients`). Voorbeeldbestanden staan in
+Met `skipper-fleet` hoeft dit niet, zie [mqtt-broker.md](mqtt-broker.md). Zonder: [Mosquitto](https://mosquitto.org/)
+is klein en stabiel en staat in Ubuntu (`apt install mosquitto mosquitto-clients`). Voorbeeldbestanden staan in
 [`deploy/examples/mosquitto/`](../deploy/examples/mosquitto/).
 
-In de runtime-configuratie:
+In plaats van op de pagina MQTT kan de broker ook in de runtime-configuratie staan. Dat geldt zolang
+er op de pagina niets is opgeslagen:
 
 ```toml
 [mqtt]
@@ -116,6 +135,9 @@ zuivelfabriek/_alarms/events                           elke alarmovergang (niet 
 zuivelfabriek/_skipper/node/scada-a                     node active/offline (retained, last will)
 zuivelfabriek/_skipper/active                           welke node publiceert (retained)
 ```
+
+Met meer [paren PLC-servers](plc-verdeling.md) heeft elk paar een eigen overzicht:
+`_alarms/summary/plc-1` en `_skipper/active/plc-1`.
 
 *Retained* betekent dat de broker de laatste waarde bewaart: een camera die later
 verbindt, krijgt meteen de actuele waarde. Skipper hoeft onveranderde waarden dus niet
@@ -195,7 +217,7 @@ Conclusie: zelfs alles publiceren past ruim op één server; met een zinnige sel
 deadband is de belasting verwaarloosbaar. QoS 0 is voor waarden de beste keuze: ze zijn
 retained en de volgende wijziging corrigeert een gemist bericht. Elke extra lezer kost
 vooral de broker iets, niet Skipper. Wordt de broker ooit de bottleneck, dan kan hij op
-een eigen server.
+een [eigen VM](mqtt-broker.md).
 
 ## Status
 

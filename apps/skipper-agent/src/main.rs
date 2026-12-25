@@ -6,6 +6,7 @@
 //! (and why: exit code, signal, out of memory), a disk that fills up, a clock that is not
 //! synchronised. It also copies the journal of the VM, for the page *Logs*. While the database is away everything waits in a spool on disk.
 
+mod broker;
 mod central;
 mod checks;
 mod config;
@@ -79,6 +80,7 @@ async fn main() -> Result<()> {
         ));
     }
     let mut pg = cfg.postgres.clone().map(postgres::Postgres::new);
+    let broker = cfg.broker.clone().map(broker::Broker::start);
     let mut levels = checks::Levels::default();
     let mut minute = Minute::default();
     let mut cpu_high_since: Option<Instant> = None;
@@ -222,6 +224,19 @@ async fn main() -> Result<()> {
             }
         }
 
+        let mut mqtt = Json::Null;
+        if let Some(b) = &broker {
+            let r = b.read();
+            if let Some(e) = levels.set("broker", u8::from(r.is_err()) * 2, |lv| match &r {
+                Err(err) => checks::broker_silent(lv, err),
+                Ok(_) => checks::broker_back(),
+            }) {
+                sink.emit(e);
+            }
+            mqtt = r.unwrap_or_else(|e| json!({ "error": e }));
+            broker::trend(&mqtt, &mut flat);
+        }
+
         let up = units.iter().filter(|u| u.active == "active").count();
         let health = levels.health().worst(if up < units.len() {
             skipper_monitor::Health::Fault
@@ -244,6 +259,7 @@ async fn main() -> Result<()> {
                 "services_expected": units.len(),
                 "ntp_synchronized": ntp,
                 "postgres": pg_state,
+                "broker": mqtt,
                 "agent_started": started,
                 "monitor": sink.status(),
             }),

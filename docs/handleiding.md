@@ -578,8 +578,9 @@ ongeveer 100 bytes; met TimescaleDB-compressie en deadband is dat een fractie da
 
 ### MQTT (camerasysteem, dashboards)
 
-Met een `[mqtt]`-sectie publiceert de actieve runtime-node waarden en alarmen naar een
-MQTT-broker, in topics volgens de objecthiërarchie, bijvoorbeeld
+De actieve runtime-node publiceert waarden en alarmen naar een MQTT-broker, in te stellen op de
+pagina **MQTT** (`/mqtt`). `skipper-fleet` kan die broker ook neerzetten, zie
+[docs/mqtt-broker.md](mqtt-broker.md). De waarden staan in topics volgens de objecthiërarchie, bijvoorbeeld
 `zuivelfabriek/Ontvangst/Tank1/Temp` → `{"v":72.1,"q":"good","t":"…","u":"°C"}`.
 Welke attributen meegaan stel je per attribuut in de template in (kolommen **MQTT** en
 **MQTT-db** in het engineeringscherm), per instantie te overschrijven. Alleen bij

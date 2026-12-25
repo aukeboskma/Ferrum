@@ -4386,6 +4386,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "clap",
+ "rumqttc",
  "serde",
  "serde_json",
  "skipper-monitor",

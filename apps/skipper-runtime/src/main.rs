@@ -63,6 +63,7 @@ mod logfilter;
 mod mail;
 mod monitor;
 mod mqtt;
+mod mqtt_publish;
 mod mqtt_receive;
 mod nodes;
 mod notices;
@@ -331,6 +332,7 @@ async fn main() -> Result<()> {
     calc::set_zone(&cfg.calc);
     if !cli.check {
         monitor::start(&cfg)?;
+        mqtt_publish::configure(&cfg)?;
     }
     if cfg
         .config_db
@@ -510,7 +512,14 @@ async fn main() -> Result<()> {
         .map_or_else(|| audit.station.clone(), |r| r.1.clone());
     live.script_memory
         .persist(&historian_conn, &node_id, redundancy.is_some());
-    let mqtt = mqtt::Mqtt::new(cfg.mqtt.clone(), node_id, live.clone())?;
+    let mqtt_conn = match &cfg.config_db {
+        Some(c) => Some(config::expand_env(&c.conn)?),
+        None => None,
+    };
+    let mqtt_wanted =
+        mqtt_publish::follow(mqtt_conn, secrets::Secrets::load(&cfg)?, live.simulation).await;
+    let pair = store.as_ref().map(|s| s.1.clone()).unwrap_or_default();
+    let mut mqtt = mqtt::Mqtt::new(mqtt_wanted, node_id, pair, live.clone());
     let mut active = redundancy.is_none();
     let mut last_renew = tokio::time::Instant::now();
     let node_name = store
@@ -552,7 +561,7 @@ async fn main() -> Result<()> {
     let (script_tx, script_rx) = tokio::sync::mpsc::channel(1024);
     spawn_script_events(&live, &audit, script_rx);
     let mut host = start_workers(&plan, &cfg, active, &live, &script_tx);
-    let mut publisher = if active { mqtt.start(&plan.mqtt) } else { None };
+    let mut publisher = if active { mqtt.start(&plan) } else { None };
     export_views::spawn(historian_conn.clone());
     parameters::spawn(
         live.clone(),
@@ -630,6 +639,12 @@ async fn main() -> Result<()> {
                     info!(connected = m.connected, topics = m.topics, published = m.published, suppressed = m.suppressed, coalesced = m.coalesced, error = ?m.last_error, "mqtt status");
                 }
             }
+            () = mqtt.changed() => {
+                if active {
+                    mqtt.stop(&mut publisher).await;
+                    publisher = mqtt.start(&plan);
+                }
+            }
             _ = lease_tick.tick(), if redundancy.is_some() => {
                 let (Some((s, _, _)), Some((group, me, ttl))) = (&store, &redundancy) else { continue };
                 // A connection that hangs (network gone, no reset) must still end in an
@@ -678,7 +693,7 @@ async fn main() -> Result<()> {
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             set_role(&live, true, true);
                             host = start_workers(&plan, &cfg, true, &live, &script_tx);
-                            publisher = mqtt.start(&plan.mqtt);
+                            publisher = mqtt.start(&plan);
                             record_later(&audit, AuditEvent::new(Category::System, "became_active", "skipper-runtime").object(group.clone()));
                         }
                     }
@@ -729,7 +744,7 @@ async fn main() -> Result<()> {
                     handles = start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await;
                     live.install(plan.tags.clone(), &handles, plan.deployment);
                     host = start_workers(&plan, &cfg, true, &live, &script_tx);
-                    publisher = mqtt.start(&plan.mqtt);
+                    publisher = mqtt.start(&plan);
                 }
             }
             _ = poll.tick(), if store.is_some() => {
@@ -777,7 +792,7 @@ async fn main() -> Result<()> {
                             handles = if active { start(max_interval, &plan, &historian, &historian_conn, &audit, &live, simulator.as_ref()).await } else { Vec::new() };
                             live.install(plan.tags.clone(), &handles, plan.deployment);
                             host = start_workers(&plan, &cfg, active, &live, &script_tx);
-                            publisher = if active { mqtt.start(&plan.mqtt) } else { None };
+                            publisher = if active { mqtt.start(&plan) } else { None };
                             if let Err(e) = s.report_running(node, &plan.running).await {
                                 warn!(error = %e, "could not report running objects");
                             }
@@ -905,7 +920,6 @@ async fn serve_api(s: Serve<'_>) -> Result<()> {
         deploy_node,
         link_token: link_token.clone(),
         i18n: Arc::new(i18n::Catalogs::load(&cfg.i18n)?),
-        mqtt_prefix: cfg.mqtt.as_ref().map(|m| m.prefix.clone()),
         environments: environments.clone(),
         secrets: secrets::Secrets::load(cfg)?,
     });

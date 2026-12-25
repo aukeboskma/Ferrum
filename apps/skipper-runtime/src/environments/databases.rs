@@ -30,6 +30,8 @@ const NOT_COPIED: &[&str] = &[
     // A copy must not mail anybody by itself.
     "mail_rule",
     "mail_server",
+    // A copy must not publish over the values of the original.
+    "mqtt_publish",
     // The certificate that the PLCs know as the original.
     "opcua_identity",
     // Copied together with the accounts, see `fill`.

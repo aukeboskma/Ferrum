@@ -32,6 +32,9 @@ pub struct Config {
     /// `host=127.0.0.1 user=skipper password=${SKIPPER_DB_PASSWORD} dbname=postgres`.
     #[serde(default)]
     pub postgres: Option<String>,
+    /// The MQTT broker on this VM, to report its load.
+    #[serde(default)]
+    pub broker: Option<crate::broker::BrokerConfig>,
 }
 
 fn interval() -> u64 {

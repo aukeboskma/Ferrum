@@ -196,6 +196,11 @@
       ['monitors', ['#desk']],
       ['update', ['#program']],
     ] },
+    { id: 'mqtt', screen: '/mqtt', name: 'nav.mqtt', steps: [
+      ['state', ['section:has(#servers)']],
+      ['broker', ['section:has(#own)']],
+      ['what', ['section:has(#prefix)']],
+    ] },
     { id: 'mail', screen: '/mail', name: 'nav.mail', steps: [
       ['rules', ['section:has(#rules)']],
       ['server', ['section:has(#s-host)']],

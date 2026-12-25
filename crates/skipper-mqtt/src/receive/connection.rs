@@ -204,6 +204,12 @@ impl Connection {
         r.map_err(|e| format!("cannot subscribe: {e}"))
     }
 
+    /// Not kept by the broker.
+    pub fn publish(&self, topic: &str, payload: &[u8]) -> Result<(), String> {
+        let r = (self.client).try_publish(topic, QoS::AtLeastOnce, false, payload);
+        r.map_err(|e| format!("cannot publish: {e}"))
+    }
+
     /// Say goodbye, so that the broker does not wait for us.
     pub async fn close(&mut self) {
         let _ = self.client.try_disconnect();

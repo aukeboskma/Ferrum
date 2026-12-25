@@ -65,6 +65,7 @@
     <div class="tiles" id="tiles"></div>
     <p class="pad muted" id="no-servers" data-i18n="system.no_servers" hidden></p>
   </section>
+  <section id="sys-broker" hidden></section>
   <section id="sys-network" hidden></section>
   <section id="detail" hidden>
     <h2><span id="detail-title"></span>
@@ -163,10 +164,14 @@ function renderTiles() {
 const TRENDS = [['cpu', 'system.trend.cpu'], ['cpu_max_core', 'system.trend.core'], ['mem_pct', 'system.trend.mem'], ['disk_max_pct', 'system.trend.disk'], ['load1', 'system.trend.load'], ['net_rx_kbs', 'system.trend.net']];
 
 async function drawTrends() {
-  const node = selected, minutes = $('#range').value;
-  const parts = await Promise.all(TRENDS.map(([k]) => api(`/api/system/trend?node=${encodeURIComponent(node)}&key=${k}&minutes=${minutes}`).catch(() => [])));
-  if (node !== selected) return;
-  $('#trends').innerHTML = TRENDS.map(([k, label], i) => {
+  const node = selected, html = await trendBoxes(node, TRENDS, $('#range').value);
+  if (node === selected) $('#trends').innerHTML = html;
+}
+
+/** A small chart for each `[key, label]`. */
+async function trendBoxes(node, list, minutes) {
+  const parts = await Promise.all(list.map(([k]) => api(`/api/system/trend?node=${encodeURIComponent(node)}&key=${k}&minutes=${minutes}`).catch(() => [])));
+  return list.map(([k, label], i) => {
     const pts = parts[i];
     if (!pts.length) return `<div class="trend"><div class="t"><span>${esc(T(label))}</span><span>–</span></div></div>`;
     const t0 = Date.parse(pts[0].ts), t1 = Math.max(t0 + 1, Date.parse(pts.at(-1).ts));
@@ -253,6 +258,7 @@ async function refresh() {
     $('#err').hidden = true;
     $('#meta').textContent = T('system.updated', { time: I18n.time(overview.now) });
     renderTiles(); renderDetail(false);
+    window.SystemBroker?.show(overview);
     window.SystemNetwork?.show(overview);
     await loadEvents();
   } catch (e) {
@@ -272,6 +278,7 @@ $('#more').onclick = async () => {
 setInterval(() => { if (selected) drawTrends(); }, 60000);
 (async () => { await I18n.init(); $('#lang').appendChild(I18n.picker()); engineer = await api('/api/info').then(i => i.can_engineer, () => false); refresh(); })();
 </script>
+<script src="/system-broker.js"></script>
 <script src="/system-network.js"></script>
 <script src="/system-alarms.js"></script>
 <script src="/alarm-line.js"></script>

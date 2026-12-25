@@ -25,6 +25,8 @@ server in te loggen. De volledige technische logs van alle VM's staan op de pagi
   dagen, de services met hun laatste resultaat en het aantal herstarts, de schijven, en per
   runtime de PLC-verbindingen en scripts. Op een databaseserver ook verbindingen, grootte
   per database en replicatie.
+- **MQTT-broker:** clients, berichten per seconde, weggegooide berichten, en CPU en geheugen
+  van Mosquitto. Alleen met een VM met de rol `mqtt`, zie [mqtt-broker.md](mqtt-broker.md).
 - **Netwerk en stroom:** een tegel per switch en UPS die via SNMP gelezen wordt, met de
   poorten of de accu. Instellen gaat in het engineeringscherm, zie [snmp.md](snmp.md).
 - **Wat er gebeurde, en waarom:** de tijdlijn over alle servers, te filteren op server, ernst
@@ -76,6 +78,7 @@ grenzen. Wijzigingen staan in de audit trail (`system_settings`).
 | Geheugen, CPU boven de grens | 600, 700 | CPU pas als het langer duurt dan ingesteld |
 | Klok niet gesynchroniseerd | 700 | NTP |
 | PostgreSQL antwoordt niet | 300 | Op VM's met een database |
+| MQTT-broker antwoordt niet | 400 | Op de VM met de rol `mqtt` |
 | Omschakeling naar de reserve | 400 | Alleen als de actieve server zijn lease niet meer verlengde; niet bij netjes stoppen of de eerste start |
 | Server zelf gestopt (fencing) | 200 | Lezen van PLC's of uitvoeren van scripts, met de oorzaak |
 | Historian buffert op schijf | 400 | Aan tot alles is weggeschreven |

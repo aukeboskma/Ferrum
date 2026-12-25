@@ -11,6 +11,7 @@ repository.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 clap.workspace = true
+rumqttc.workspace = true
 skipper-monitor.workspace = true
 skipper-pg.workspace = true
 serde.workspace = true

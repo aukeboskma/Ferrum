@@ -10,7 +10,7 @@ Hebben de VM's van Skipper geen internet, dan halen ze hun updates bij één VM 
 
 | Wat | Waar het vandaan komt | Wie het gebruikt |
 |---|---|---|
-| Ubuntu-updates | `archive.ubuntu.com`, `security.ubuntu.com` | Alle VM's |
+| Ubuntu-updates, PostgreSQL en de MQTT-broker | `archive.ubuntu.com`, `security.ubuntu.com` | Alle VM's |
 | TimescaleDB | `packagecloud.io` | `hist`, `dwh` |
 | Skipper | GitHub, alleen `main` | `beheer-1` |
 | Rust en de bibliotheken om Skipper te bouwen | `static.rust-lang.org`, `crates.io` | `beheer-1` |
