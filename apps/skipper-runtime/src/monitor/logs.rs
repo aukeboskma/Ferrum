@@ -93,8 +93,8 @@ async fn sources(State(st): State<St>, h: HeaderMap) -> Response {
 }
 
 #[derive(Deserialize)]
-struct LogsQ {
-    node: Option<String>,
+pub(crate) struct LogsQ {
+    pub(crate) node: Option<String>,
     source: Option<String>,
     severity: Option<String>,
     from: Option<DateTime<Utc>>,
@@ -126,7 +126,7 @@ impl LogsQ {
     }
 }
 
-async fn lines(State(st): State<St>, h: HeaderMap, Query(q): Query<LogsQ>) -> Response {
+pub(crate) async fn lines(State(st): State<St>, h: HeaderMap, Query(q): Query<LogsQ>) -> Response {
     if let Err(r) = require(&st, &h, Role::Engineer) {
         return r;
     }

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper · Server</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .spacer { flex:1; }
+  a { color:var(--accent); }
+  main { padding:16px; display:grid; gap:16px; grid-template-columns:minmax(0, 1fr); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:10px 12px; }
+  .bar label { display:flex; gap:6px; align-items:center; }
+  .bar input[type=search] { width:340px; max-width:70vw; }
+  .scroll { overflow:auto; }
+  dl { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin:0; padding:12px; }
+  dt { color:var(--muted); font-size:12px; } dd { margin:2px 0 0; overflow-wrap:anywhere; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 12px; border-bottom:1px solid var(--line); white-space:nowrap; vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  td.wrap { white-space:pre-wrap; overflow-wrap:anywhere; min-width:200px; }
+  td.msg { font-family:var(--mono); font-size:12.5px; }
+  input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  .muted { color:var(--muted); } .err { color:var(--bad); } .ok { color:var(--good); } .warn { color:var(--warn); }
+  .pad { padding:10px 12px; margin:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="name" data-i18n="server.title">Server status</h1>
+  <span class="muted" id="env"></span>
+  <span class="spacer"></span>
+  <span id="who"></span>
+  <button type="button" class="btn sec small" id="logout" data-i18n="session.logout">Log out</button>
+  <span id="lang"></span>
+</header>
+<main>
+  <p class="err pad" id="err" role="alert" hidden></p>
+  <section>
+    <h2 data-i18n="server.server">This server</h2>
+    <dl id="server"></dl>
+    <p class="pad muted"><span data-i18n="server.screens">Operating, analysis and engineering:</span> <span id="screens"></span></p>
+  </section>
+  <section>
+    <h2 data-i18n="server.plc">PLC connections</h2>
+    <div class="scroll" id="plc"></div>
+  </section>
+  <section>
+    <h2 data-i18n="server.points">Data points</h2>
+    <div class="bar">
+      <input type="search" id="q" data-i18n-ph="server.search" data-i18n-title="server.search">
+      <label><input type="checkbox" id="bad"> <span data-i18n="server.only_bad">Only without a good value</span></label>
+      <span class="muted" id="count"></span>
+      <span class="spacer"></span>
+      <button type="button" class="btn sec small" id="prev" data-i18n="server.prev">Previous</button>
+      <button type="button" class="btn sec small" id="next" data-i18n="server.next">Next</button>
+    </div>
+    <div class="scroll" id="points"></div>
+  </section>
+  <section id="log" hidden>
+    <h2 data-i18n="server.log">Log of this machine</h2>
+    <div class="bar">
+      <input type="search" id="lq" data-i18n-ph="logs.search_hint" data-i18n-title="logs.search_help">
+      <label><span data-i18n="logs.severity">Severity</span>
+        <select id="sev">
+          <option value="" data-i18n="logs.sev.all">everything</option>
+          <option value="warning" data-i18n="logs.sev.from_warning">warnings and worse</option>
+          <option value="error" data-i18n="logs.sev.from_error">errors and worse</option>
+        </select></label>
+      <span class="err" id="log-err" role="status"></span>
+    </div>
+    <div class="scroll" id="lines"></div>
+    <div class="bar"><button type="button" class="btn sec small" id="older" data-i18n="logs.more">Older lines</button></div>
+  </section>
+</main>
+<script src="/i18n.js"></script>
+<script>
+"use strict";
+// Not /session.js: that belongs to the screens, which this server does not have.
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PAGE = 100, LINES = 100;
+const toLogin = () => { location.href = '/login?next=/server'; };
+
+async function api(path) {
+  const r = await fetch(path, { cache: 'no-store' });
+  if (r.status === 401) toLogin();
+  const text = await r.text();
+  let body = null; try { body = JSON.parse(text); } catch { /* not JSON */ }
+  if (!r.ok) { const e = new Error(body?.error || text || r.status); e.body = body; throw e; }
+  return body;
+}
+/** `rows` hold HTML: escape in the caller. */
+const table = (heads, rows) => `<table><thead><tr>${heads.map(h => `<th>${esc(T(h))}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.join('')}</tr>`).join('')}</tbody></table>`;
+const td = (v, cls) => `<td${cls ? ` class="${cls}"` : ''}>${esc(v ?? '–')}</td>`;
+const note = key => `<p class="pad muted">${esc(T(key))}</p>`;
+/** Not while somebody selects text in it: that would be gone. */
+const fill = (el, html) => { if (el.innerHTML !== html && !(String(getSelection()) && el.contains(getSelection().anchorNode))) el.innerHTML = html; };
+const span = s => s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h`;
+const ago = (ts, now) => ts ? I18n.num(Math.max(0, (Date.parse(now) - Date.parse(ts)) / 1000), 1, 1) + ' s' : null;
+/** 'bad (CommFailure)' in the language of the user. */
+function quality(p) {
+  if (!p.q) return T('server.q.none');
+  const why = /\((\w+)\)/.exec(p.q)?.[1], key = 'server.q.' + (why || p.q);
+  return I18n.has(key) ? T(key) : p.q;
+}
+const problem = b => b?.error === 'no_monitor' ? T('system.no_monitor') : b?.error === 'too_much' ? T('logs.too_much')
+  : b?.error === 'unavailable' ? T('server.log_away') : null;
+
+let standby = false, offset = 0, found = 0, turn = 0, logTurn = 0, lines = [], older = false;
+
+async function status() {
+  const d = await api('/api/server');
+  const h = d.historian, p = d.points;
+  standby = d.role === 'standby';
+  document.title = `${d.machine} · Skipper`;
+  $('#name').textContent = `${d.machine} · ${T('server.title')}`;
+  $('#who').textContent = d.user;
+  const facts = [
+    ['role', (I18n.has('server.role_' + d.role) ? T('server.role_' + d.role) : d.role) + (d.role === 'single' ? '' : ` · ${T('server.pair', { name: d.node })}`), ''],
+    ['uptime', span(d.uptime_s), ''],
+    ['version', d.version + (d.deployment ? ` · ${T('server.deployment', { n: String(d.deployment) })}` : ''), ''],
+    ['values', T('server.values_text', { good: p.good, total: p.total }), standby ? '' : p.good < p.total ? 'warn' : 'ok'],
+  ];
+  if (h) {
+    const waits = h.buffered + h.spool_bytes > 0 && !h.connected;
+    facts.push(['history', T(h.connected ? 'server.db_ok' : waits ? 'server.db_waits' : 'server.db_away') + (h.connected || !h.last_error ? '' : ` (${h.last_error})`), h.connected ? 'ok' : 'err']);
+    if (h.dropped + h.spool_dropped_bytes > 0) facts.push(['lost', T('server.lost_text', { n: h.dropped }), 'err']);
+  }
+  if (d.mqtt) facts.push(['mqtt', T(d.mqtt.connected ? 'server.db_ok' : 'server.db_away') + (d.mqtt.connected || !d.mqtt.last_error ? '' : ` (${d.mqtt.last_error})`), d.mqtt.connected ? 'ok' : 'err']);
+  fill($('#server'), facts.map(([k, v, cls]) => `<div><dt>${esc(T('server.' + k))}</dt><dd class="${cls}">${esc(v)}</dd></div>`).join(''));
+  fill($('#screens'), (d.screens || []).map(s => `<a href="${esc(s)}/">${esc(s)}</a>`).join(' · '));
+  fill($('#plc'), d.drivers.length ? table(['server.col.plc', 'server.col.state', 'server.col.good', 'server.col.errors', 'server.col.late', 'server.col.connects', 'server.col.message'], d.drivers.map(({ name, status: s }) => {
+    const up = s.state.state === 'connected', last = s.scan_groups.map(g => g.last_good).filter(Boolean).sort().at(-1);
+    return [td(name), td(T('diag.link.' + s.state.state), up ? 'ok' : 'err'), td(ago(last, d.ts)), td(I18n.num(s.item_errors)), td(I18n.num(s.overruns)), td(I18n.num(s.connects)), td(s.state.error || '', 'wrap')];
+  })) : note(standby ? 'server.standby' : 'diag.no_plc'));
+  if ($('#log').hidden && d.logs) { $('#log').hidden = false; log(); }
+}
+
+async function points() {
+  const mine = ++turn;
+  const q = new URLSearchParams({ q: $('#q').value, bad: $('#bad').checked, offset, limit: PAGE });
+  const d = await api('/api/server/points?' + q);
+  if (mine !== turn) return;
+  found = d.found;
+  if (offset && offset >= found) { offset = 0; return points(); }
+  $('#count').textContent = found ? T('server.count', { from: offset + 1, to: offset + d.rows.length, found }) : '';
+  $('#prev').hidden = $('#next').hidden = found <= PAGE;
+  $('#prev').disabled = !offset; $('#next').disabled = offset + PAGE >= found;
+  fill($('#points'), d.rows.length ? (standby ? note('server.standby') : '') + table(['server.col.tag', 'server.col.value', 'server.col.quality', 'server.col.time', 'server.col.plc', 'server.col.address', 'server.col.description'], d.rows.map(p => {
+    const v = p.v === true ? '1' : p.v === false ? '0' : typeof p.v === 'number' ? I18n.num(p.v) : p.v;
+    return [td(p.tag), td(v === null ? null : p.unit ? `${v} ${p.unit}` : v), td(quality(p), p.good ? 'ok' : standby ? 'muted' : 'err'), td(p.ts ? I18n.dateTime(p.ts) : null), td(p.device), td(p.address), td(I18n.text(p, 'description'), 'wrap')];
+  })) : note('server.no_points'));
+}
+
+const severity = p => p <= 2 ? 'critical' : p === 3 ? 'error' : p === 4 ? 'warning' : 'info';
+/** `more`: older lines after those that are shown; following stops then. */
+async function log(more) {
+  const mine = ++logTurn, last = lines.at(-1);
+  const q = new URLSearchParams({ q: $('#lq').value, severity: $('#sev').value, limit: LINES });
+  if (more && last) { q.set('before_ts', last.ts); q.set('before_id', last.id); }
+  try {
+    const got = await api('/api/server/logs?' + q);
+    if (mine !== logTurn) return;
+    older = !!more; lines = more ? lines.concat(got) : got;
+    $('#older').hidden = got.length < LINES;
+    $('#log-err').textContent = '';
+    fill($('#lines'), lines.length ? table(['logs.time', 'logs.source', 'logs.severity', 'logs.message'], lines.map(l => {
+      const s = severity(l.priority);
+      return [td(I18n.dateTime(l.ts)), td(l.source), td(T('system.sev.' + s), s === 'info' ? 'muted' : s === 'warning' ? 'warn' : 'err'), td(l.message, 'wrap msg')];
+    })) : note('logs.none'));
+  } catch (e) { if (mine === logTurn) $('#log-err').textContent = problem(e.body) || e.message; }
+}
+
+/** Again and again, but never on top of each other. */
+function every(ms, work) {
+  (async () => {
+    try { if (!document.hidden) { await work(); $('#err').hidden = true; } }
+    catch (e) { $('#err').hidden = false; $('#err').textContent = T('diag.stale', { msg: e.message }); }
+    setTimeout(() => every(ms, work), ms);
+  })();
+}
+function later(el, work) { let t = null; el.oninput = () => { clearTimeout(t); t = setTimeout(work, 300); }; }
+const first = () => { offset = 0; points().catch(() => { /* the next round tells */ }); };
+later($('#q'), first); $('#bad').onchange = first;
+$('#prev').onclick = () => { offset = Math.max(0, offset - PAGE); points().catch(() => {}); };
+$('#next').onclick = () => { offset += PAGE; points().catch(() => {}); };
+later($('#lq'), () => log()); $('#sev').onchange = () => log();
+$('#older').onclick = () => log(true);
+$('#logout').onclick = async () => {
+  try { await fetch('/api/logout', { method: 'POST' }); } catch { /* go anyway */ }
+  new BroadcastChannel('skipper-session').postMessage('logout');
+  toLogin();
+};
+(async () => {
+  await I18n.init(); $('#lang').append(I18n.picker());
+  try { const e = await api('/api/environment'); if (e.kind) $('#env').textContent = `${e.name} · ${T('envs.kind.' + e.kind)}`; } catch { /* only a name */ }
+  every(2000, async () => { await status(); await points(); });
+  every(5000, async () => { if (!$('#log').hidden && !older) await log(); });
+})();
+</script>
+</body>
+</html>

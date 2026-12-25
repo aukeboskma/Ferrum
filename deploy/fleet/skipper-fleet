@@ -62,6 +62,7 @@ USER = "skipper-fleet"
 ROLES = ["stem", "db", "conf", "hist", "plc-sim", "plc", "script", "scherm", "dwh"]
 # Two servers, of which one is active.
 PAIRS = ("plc", "script")
+RUNTIME_ROLES = (*PAIRS, "scherm")
 DATABASE_ROLES = ("db", "conf", "hist")
 
 
@@ -194,7 +195,7 @@ def node_settings(fleet, name):
         }  # fmt: skip
     if vm["role"] == "plc":
         s.update(pair=pair_of(name), demo_plc=host_of(fleet, "plc-sim"))
-        # With these a PLC server shows no screens itself.
+        # With these a PLC server has only a status page.
         s["screens"] = [f"https://{address_of(fleet, n)}:8443" for n in sorted(by_role(fleet, "scherm"))]
     if vm["role"] == "script":
         s["pair"] = pair_of(name)
@@ -536,6 +537,12 @@ def cmd_apply(args):
         print(f"Scherm van {n}: https://{fleet['vms'][n]['address']}:8443/")
 
 
+def behind(fleet, name):
+    """Whether applying the settings changes something that needs a restart there."""
+    data = json.dumps(node_settings(fleet, name)).encode()
+    return remote(address_of(fleet, name), "skipper-node changes", data=data).stdout.strip() != b"no"
+
+
 def apply_all(fleet, names, stage=None):
     """`stage`: of a change-over to encrypted traffic."""
     names = order(fleet, names)
@@ -562,8 +569,7 @@ def apply_all(fleet, names, stage=None):
     databases = by_role(fleet, *DATABASE_ROLES, "stem")
 
     def interrupts(name):
-        data = json.dumps(node_settings(fleet, name)).encode()
-        return remote(fleet["vms"][name]["address"], "skipper-node changes", data=data).stdout.strip() != b"no"
+        return behind(fleet, name)
 
     if stage == "use":
         # The databases of a pair restart for this, so the copy goes first.
@@ -634,10 +640,21 @@ def cmd_update(args):
     check_list(fleet)
     newest = package_version()
 
+    def settle(name):
+        """A new version can need other settings. In the same turn, so a pair switches over once."""
+        # Without encryption everything is applied afterwards; a new VM waits for `apply`.
+        if fleet["vms"][name]["role"] not in RUNTIME_ROLES or fleet.get("tls") != "only" or not status(fleet["vms"][name]).get("role"):
+            return False
+        if not behind(fleet, name):
+            return False
+        say(f"{name}: instellingen bijwerken")
+        remote(address_of(fleet, name), "skipper-node apply", data=json.dumps(node_settings(fleet, name)).encode())
+        return True
+
     def work(name):
         vm = fleet["vms"][name]
         if status(vm).get("version") == newest:
-            print(f"{name}: is al bij")
+            print("gezond" if settle(name) else f"{name}: is al bij")
             return
         say(f"{name} bijwerken naar {newest}")
         send_package(vm["address"])
@@ -653,11 +670,14 @@ def cmd_update(args):
                 + ("Die draait weer op de vorige versie. " if back else f"LET OP: {name} werkt niet. ")
                 + "De VM's daarna zijn niet aangeraakt."
             ) from e
+        settle(name)
         print("gezond")
 
     def interrupts(name):
         # A new Skipper does not touch the databases.
-        return fleet["vms"][name]["role"] in PAIRS and status(fleet["vms"][name]).get("version") != newest
+        if fleet["vms"][name]["role"] not in PAIRS:
+            return False
+        return status(fleet["vms"][name]).get("version") != newest or fleet.get("tls") == "only" and behind(fleet, name)
 
     rolling(fleet, order(fleet), work, interrupts)
     if fleet.get("tls") != "only":
