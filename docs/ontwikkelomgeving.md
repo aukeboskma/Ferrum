@@ -93,7 +93,7 @@ Een PLC waarvan je de instellingen hebt gewijzigd, gaat alleen mee als je hem ze
 stoppen kan pas als geen enkel draaiend object hem nog gebruikt. Een object dat je hebt verwijderd
 en dat nog draait, staat bij *Deployment* onder *Verwijderd, draait nog*; daar kun je het stoppen.
 
-Het werkt ook vanaf een [schermserver](schermserver.md) en met meer PLC-servers. Een server waarvoor
+Het werkt ook vanaf een [schermserver](schermserver.md) of [ontwikkelserver](ontwikkelserver.md) en met meer PLC-servers. Een server waarvoor
 niets verandert, leest gewoon door. Een server waarvoor wel iets verandert, maakt de verbinding met
 al zijn PLC's kort opnieuw, net als bij *Alles deployen*. Een andere verdeling van PLC's over de
 servers gaat alleen mee met *Alles deployen*. Elke deploy en undeploy staat in de audit trail.

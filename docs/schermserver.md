@@ -37,6 +37,9 @@ Zet daarna de schermen op de PLC-servers uit, zie [hieronder](#alleen-status-op-
 
 Je kunt meer schermservers naast elkaar zetten. Valt er een uit, open dan de andere.
 
+Ontwikkelen gaat op de schermserver, tenzij je er een aparte [ontwikkelserver](ontwikkelserver.md) voor
+hebt.
+
 De schermserver moet bij poort 8443 van de PLC-servers kunnen. Kloppen de adressen niet die de
 database ziet, bijvoorbeeld door NAT, zet dan op de PLC-server bij `[api]`:
 `url = "https://192.168.1.64:8443"`.

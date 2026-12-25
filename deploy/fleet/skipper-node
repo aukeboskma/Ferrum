@@ -14,6 +14,8 @@ on the management VM; you do not need to run it by hand.
   skipper-node rollback                 go back to the previous package
   skipper-node backup                   dump of the configuration and audit databases (tar)
   skipper-node restore <db> ... < tar   put databases back; the replaced ones stay as <db>_old
+  skipper-node environments-out         the extra environments of a screen server (tar); then
+                                        environments-in on the engineering server, and -gone here
 
 Everything in the files below /etc/skipper is written from the settings: change them on the
 management VM, not here.
@@ -57,6 +59,7 @@ SERVICES = {
     "plc": ["skipper-runtime"],
     "script": ["skipper-runtime"],
     "scherm": ["skipper-runtime"],
+    "ide": ["skipper-runtime"],
     "dwh": ["postgresql", "skipper-dwh"],
     "plc-sim": [f"skipper-test-plc@{p}" for p in SIM_PORTS],
 }
@@ -280,7 +283,7 @@ def screen_extras(s):
 def runtime_toml(s):
     q = json.dumps  # a JSON string is a valid TOML basic string
     db = lambda n: q(f"host={s['hosts'][n] if n != 'monitor' else monitor_host(s)} user=skipper password=${{SKIPPER_DB_PASSWORD}} dbname=skipper_{n}{tls().conn_words(s)}")  # noqa: E731
-    if s["role"] == "scherm":
+    if s["role"] in ("scherm", "ide"):
         does = f"node = {q(s['name'])}\nscreen = true{screen_extras(s)}"
     else:
         only = "scripts = true\n" if s["role"] == "script" else ""
@@ -291,6 +294,10 @@ def runtime_toml(s):
                 files = {"ca": tls().CA, "cert": tls().CERT, "key": tls().key_of("skipper")}
                 does += f"\nvotes_tls = {{ {', '.join(f'{k} = {q(str(v))}' for k, v in files.items())} }}"
     screens = f"\nscreens = {q(s['screens'])}" if s.get("screens") else ""
+    if s.get("engineering"):
+        screens += f"\nengineering = {q(s['engineering'])}"
+    if s["role"] == "ide":
+        screens += "\ndiscovery = false"  # the clients of operators do not belong here
     secrets = f"\n[secrets]\nkey_file = {q(str(SECRET))}\n" if s.get("secret_key") else ""
     return f"""# {MARK}: change it on the management VM.
 [historian]
@@ -497,7 +504,7 @@ def apply():
     if write(timer, f"# {MARK}\n[Timer]\nOnCalendar=\nOnCalendar={day} {hour}\nRandomizedDelaySec=30m\n", 0o644):
         run("systemctl", "daemon-reload")
         run("systemctl", "try-restart", "apt-daily-upgrade.timer")
-    {"plc": apply_runtime, "script": apply_runtime, "scherm": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim, "stem": check}.get(s["role"], apply_database)(s)
+    {"plc": apply_runtime, "script": apply_runtime, "scherm": apply_runtime, "ide": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim, "stem": check}.get(s["role"], apply_database)(s)
     apply_agent(s)
     write(SETTINGS, json.dumps(s, indent=2) + "\n", 0o600)
 
@@ -536,7 +543,7 @@ def check(s, wait=40, steady=5):
     while True:
         now = [pid(x) for x in services(s) if x != "postgresql"]
         ok = all(output("systemctl", "is-active", x) == "active" for x in services(s))
-        ok = ok and (s["role"] not in ("plc", "script", "scherm") or screen_answers())
+        ok = ok and (s["role"] not in ("plc", "script", "scherm", "ide") or screen_answers())
         if not ok:
             since = None
         elif since is None or now != pids:
@@ -664,6 +671,54 @@ def restore(*dbs):
             ALTER DATABASE {db}_new RENAME TO {db};""")
 
 
+# The extra environments of a screen server: a directory for each, see src/environments.rs.
+ENVIRONMENTS = Path("/var/lib/skipper/environments")
+
+
+def environments():
+    return {p.parent.name: json.loads(p.read_text()) for p in sorted(ENVIRONMENTS.glob("[a-z]*/environment.json"))}
+
+
+def environments_out():
+    """All of them as a tar, with what they still have to store. The other server takes over, so
+    Skipper stops here first; without any nothing happens."""
+    if there := environments():
+        run("systemctl", "stop", "skipper-runtime")
+        run("tar", "-C", str(ENVIRONMENTS), "-c", *there)
+
+
+def environments_in():
+    """Takes them over from another server; one whose port is in use here gets another."""
+    ENVIRONMENTS.mkdir(parents=True, exist_ok=True)
+    have = environments()
+    with tempfile.TemporaryDirectory(dir=ENVIRONMENTS, prefix=".new") as d:
+        run("tar", "-C", d, "-x", stdin=sys.stdin.buffer)
+        new = sorted(p for p in Path(d).iterdir())
+        ports = {m["port"] for m in have.values()}
+        for p in new:
+            if (ENVIRONMENTS / p.name).exists():
+                raise Failed(f"environment {p.name} is on both servers; remove it on one of them first")
+            file = p / "environment.json"
+            meta = json.loads(file.read_text())
+            while meta["port"] in ports:
+                meta["port"] += 1
+            ports.add(meta["port"])
+            file.write_text(json.dumps(meta, indent=2))
+        for p in new:
+            p.rename(ENVIRONMENTS / p.name)
+    owner = ENVIRONMENTS.parent.stat()
+    run("chown", "-R", f"{owner.st_uid}:{owner.st_gid}", str(ENVIRONMENTS))
+    run("systemctl", "restart", "skipper-runtime")
+
+
+def environments_gone():
+    """They run on the other server now. The files stay here, aside."""
+    aside = ENVIRONMENTS / ".moved"
+    aside.mkdir(mode=0o700, exist_ok=True)
+    for name in environments():
+        (ENVIRONMENTS / name).rename(aside / f"{name}-{time.strftime('%Y%m%d%H%M%S')}")
+
+
 def votes():
     pair().setup_votes(sys.modules[__name__], json.load(sys.stdin))
 
@@ -674,6 +729,7 @@ def main():
         "votes": votes, "votes-check": lambda: pair().check_votes(sys.modules[__name__]),
         "install": install, "rollback": rollback, "backup": backup, "demo": demo,
         "restore": restore,
+        "environments-out": environments_out, "environments-in": environments_in, "environments-gone": environments_gone,
     }
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)

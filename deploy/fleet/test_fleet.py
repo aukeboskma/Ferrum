@@ -90,6 +90,112 @@ class ScreenServer(unittest.TestCase):
         self.assertEqual((t["i18n"]["default_language"], t["environments"]), ("de", {"enabled": False}))
 
 
+class EngineeringServer(unittest.TestCase):
+    def setUp(self):
+        vms = {**VMS, "scherm-1": "scherm", "scherm-2": "scherm", "ide-1": "ide"}
+        self.list = {"vms": {n: {"role": r, "address": f"addr-{n}"} for n, r in vms.items()}, "db_password": "pw",
+                     "user": {"name": "u", "hash": "h"}}  # fmt: skip
+
+    def toml(self, name):
+        return tomllib.loads(node.runtime_toml(fleet.node_settings(self.list, name)))
+
+    def test_engineering_leaves_the_screen_servers_once_the_other_one_works(self):
+        fleet.check_list(self.list)
+        self.assertNotIn("engineering", self.toml("scherm-1")["api"])
+        self.list["vms"]["ide-1"]["ready"] = True
+        for n in ("scherm-1", "scherm-2"):
+            self.assertEqual(self.toml(n)["api"]["engineering"], "https://addr-ide-1:8443")
+        for n in ("ide-1", "plc-1a"):
+            self.assertNotIn("engineering", self.toml(n)["api"])
+        # Without it they do engineering again.
+        del self.list["vms"]["ide-1"]
+        self.assertNotIn("engineering", self.toml("scherm-1")["api"])
+
+    def test_what_it_is_itself(self):
+        t = self.toml("ide-1")
+        self.assertEqual((t["config_db"]["node"], t["config_db"]["screen"]), ("ide-1", True))
+        self.assertEqual((t["api"]["discovery"], t["i18n"]["default_language"]), (False, "nl"))
+        self.assertIn("addr-conf-1", t["environments"]["servers"])
+        for db in ("conf-1", "hist-1"):
+            self.assertIn("addr-ide-1", fleet.node_settings(self.list, db)["allow"])
+        # Operators do not go there.
+        self.assertEqual(self.toml("plc-1a")["api"]["screens"], ["https://addr-scherm-1:8443", "https://addr-scherm-2:8443"])
+
+    def test_one_and_only_with_a_screen_server(self):
+        self.list["vms"]["ide-2"] = {"role": "ide", "address": "x"}
+        with self.assertRaises(fleet.Failed):
+            fleet.check_list(self.list)
+        del self.list["vms"]["ide-2"], self.list["vms"]["scherm-1"], self.list["vms"]["scherm-2"]
+        with self.assertRaises(fleet.Failed):
+            fleet.check_list(self.list)
+
+    def move(self, answers):
+        log = []
+
+        def remote(address, command, data=None, **_):
+            log.append((address, command.removeprefix("skipper-node "), data))
+            r = answers.get((address, command.removeprefix("skipper-node ")), b"")
+            if r is None:
+                raise fleet.Failed("no")
+            return mock.Mock(returncode=0, stdout=r)
+
+        with mock.patch.object(fleet, "remote", remote), contextlib.redirect_stdout(io.StringIO()):
+            fleet.move_environments(self.list)
+        return log
+
+    def test_extra_environments_go_along(self):
+        self.assertEqual(self.move({}), [])  # not set up yet
+        self.list["vms"]["ide-1"]["ready"] = True
+        start = "systemctl start skipper-runtime"
+        self.assertEqual(self.move({("addr-scherm-1", "environments-out"): b"tar"}), [
+            ("addr-scherm-1", "environments-out", None), ("addr-ide-1", "environments-in", b"tar"),
+            ("addr-scherm-1", "environments-gone", None), ("addr-scherm-1", start, None),
+            ("addr-ide-1", "check", None), ("addr-scherm-1", "check", None),
+            ("addr-scherm-2", "environments-out", None), ("addr-scherm-2", start, None),
+        ])  # fmt: skip
+
+    def test_they_stay_when_the_other_server_refuses(self):
+        self.list["vms"]["ide-1"]["ready"] = True
+        with mock.patch.object(fleet, "say"), self.assertRaises(fleet.Failed):
+            self.move({("addr-scherm-1", "environments-out"): b"tar", ("addr-ide-1", "environments-in"): None})
+
+    def test_files_on_both_sides(self):
+        def make(d, name, port):
+            (d / name / "spool").mkdir(parents=True)
+            (d / name / "environment.json").write_text(json.dumps({"id": name, "port": port}))
+
+        calls = []
+        own = node.run
+
+        def run(*cmd, **kw):
+            calls.append(cmd[:2])
+            return own(*cmd, **kw) if cmd[0] == "tar" else None
+
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b, mock.patch.object(node, "run", run):
+            a, b = Path(a) / "environments", Path(b) / "environments"
+            with tempfile.TemporaryFile() as out, mock.patch.object(node, "ENVIRONMENTS", a), contextlib.redirect_stdout(out):
+                node.environments_out()
+                self.assertEqual(calls, [])  # nothing there, so Skipper goes on
+            make(a, "sim", 8444)
+            make(a, "test", 8445)
+            make(b, "other", 8444)
+            tar = Path(a.parent) / "x.tar"
+            with mock.patch.object(node, "ENVIRONMENTS", a), tar.open("wb") as out:
+                with mock.patch.object(node, "run", lambda *c, **k: run(*c, **({"stdout": out} if c[0] == "tar" else {}))):
+                    node.environments_out()
+            with mock.patch.object(node, "ENVIRONMENTS", b), tar.open("rb") as f, mock.patch.object(node.sys, "stdin", mock.Mock(buffer=f)):
+                node.environments_in()
+                self.assertEqual({n: m["port"] for n, m in node.environments().items()}, {"other": 8444, "sim": 8445, "test": 8446})
+                self.assertTrue((b / "sim" / "spool").is_dir())
+                f.seek(0)
+                with self.assertRaises(node.Failed):
+                    node.environments_in()
+                self.assertEqual(sorted(p.name for p in b.iterdir()), ["other", "sim", "test"])
+            with mock.patch.object(node, "ENVIRONMENTS", a):
+                node.environments_gone()
+                self.assertEqual(node.environments(), {})
+
+
 class Backup(unittest.TestCase):
     def backup(self, *databases):
         """`skipper-fleet backup` with these dumps from the VM; the names in the kept file."""

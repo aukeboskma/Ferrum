@@ -38,6 +38,7 @@ mod discovery;
 mod drivers;
 mod eng;
 mod eng_partial;
+mod engineering;
 mod entry;
 mod environments;
 mod export;
@@ -880,6 +881,7 @@ async fn serve_api(s: Serve<'_>) -> Result<()> {
             a.tls,
         )),
         closed: closed::Closed::new(cfg)?,
+        engineering: engineering::Elsewhere::new(cfg)?,
         rights: rights::Rights::new(cfg.config_db.is_some()),
         audit,
         audit_log,

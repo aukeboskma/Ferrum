@@ -208,6 +208,9 @@ pub struct ApiConfig {
     /// only a status page, see [`crate::closed`].
     #[serde(default)]
     pub screens: Vec<String>,
+    /// On a screen server: the server where engineering is done, e.g. `https://192.0.2.11:8443`.
+    /// It is then closed here, see [`crate::engineering`].
+    pub engineering: Option<String>,
     /// Answer clients that look for servers on their network, see [`crate::discovery`].
     #[serde(default = "default_true")]
     pub discovery: bool,

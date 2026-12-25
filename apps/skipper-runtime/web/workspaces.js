@@ -10,7 +10,8 @@
   // environment (green, purple, brown, see environment.js).
   // `all`: also for users who are not an engineer, in a workspace for engineers.
   // `also`: other addresses that belong to the same item. `sim`: only in a simulation.
-  const WORKSPACES = [
+  // `deploy`: goes along with engineering when that is done on another server.
+  const ALL = [
     { id: 'operation', color: '#4d5965', icon: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4M7 11h3l2-3 2 5 1-2h2"/>',
       items: [['/hmi', 'nav.displays'], ['/alarms', 'nav.alarms'], ['/entry', 'nav.entry'], ['/#objects', 'nav.objects'], ['/notices', 'nav.notices']] },
     { id: 'analysis', color: '#0f6f80', icon: '<path d="M4 4v16h16M7 15l4-5 3 3 5-7"/>',
@@ -23,11 +24,17 @@
     { id: 'administration', color: '#18212b', engineer: true, icon: '<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01M12 7h5M12 17h5"/>',
       groups: [
         ['workspace.monitoring', [['/dashboard', 'sysv.title', { all: true }], ['/system', 'nav.system', { all: true }], ['/logs', 'nav.logs'], ['/diagnostics', 'nav.diagnostics']]],
-        ['nav.nodes', [['/nodes', 'nodes.title'], ['/environments', 'envs.title', { all: true }], ['/simulation', 'workspace.simulation', { sim: true }]]],
+        ['nav.nodes', [['/nodes', 'nodes.title', { deploy: true }], ['/environments', 'envs.title', { all: true }], ['/simulation', 'workspace.simulation', { sim: true }]]],
         ['workspace.access', [['/users', 'nav.users'], ['/roles', 'nav.roles'], ['/rights', 'nav.rights'], ['/directory', 'nav.directory']]],
         ['workspace.settings', [['/stations', 'nav.stations'], ['/mail', 'nav.mail']]],
       ] },
   ];
+  // On a screen server that leaves engineering to another server (src/engineering.rs). The live
+  // tags stay as a part of the objects: the button Trend there shows them.
+  const withoutEngineering = all => all.filter(w => w.id !== 'engineering').map(w => ({ ...w,
+    items: w.items?.map(i => i[0] === '/#objects' ? [i[0], i[1], { also: ['/#live'] }] : i),
+    groups: w.groups?.map(([title, items]) => [title, items.filter(i => !i[2]?.deploy)]) }));
+  const WORKSPACES = typeof window !== 'undefined' && window.SKIPPER_ENGINEERING ? withoutEngineering(ALL) : ALL;
   const itemsOf = w => w.items || w.groups.flatMap(g => g[1]);
 
   // The workspace and item of an address; null for a screen without one. `/` alone has none.
@@ -48,7 +55,7 @@
     const w = WORKSPACES.find(x => x.id === last && (!x.engineer || info.can_engineer)) || WORKSPACES[0];
     return itemsOf(w)[0][0];
   }
-  if (typeof module !== 'undefined') { module.exports = { WORKSPACES, itemsOf, find, allowed, start }; return; }
+  if (typeof module !== 'undefined') { module.exports = { WORKSPACES, withoutEngineering, itemsOf, find, allowed, start }; return; }
   if (window.top !== window) return;   // a pane of a workstation, or a tab of /ide
 
   const get = async path => { const r = await fetch(path); if (!r.ok) throw new Error(r.status); return r.json(); };

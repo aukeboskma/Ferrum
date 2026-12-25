@@ -1253,6 +1253,8 @@
     "create": "Create",
     "creating": "Making databases and starting. This takes a few seconds.",
     "edit": "Change",
+    "elsewhere": "New environments are made on the engineering server.",
+    "elsewhere_open": "Open it",
     "empty": "Empty (accounts only)",
     "err": {
       "confirm": "The name is not the same.",

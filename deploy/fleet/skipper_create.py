@@ -26,13 +26,14 @@ SIZES = {
     "plc-sim": (1, 1024, 15),
     "plc": (2, 1536, 20),
     "scherm": (2, 1536, 20),
+    "ide": (2, 3072, 20),
     "script": (2, 1536, 20),
     "dwh": (2, 2048, 40),
 }
 # Two servers of a pair never on the same Proxmox server.
 SETS = [
     ("Testopstelling, eerste Proxmox-server", ["conf-1", "hist-1", "plc-1a", "plc-2a", "scherm-1"]),
-    ("Testopstelling, tweede Proxmox-server", ["plc-sim", "plc-1b", "plc-2b"]),
+    ("Testopstelling, tweede Proxmox-server", ["plc-sim", "plc-1b", "plc-2b", "ide-1"]),
 ]
 
 

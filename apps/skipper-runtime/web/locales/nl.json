@@ -1250,6 +1250,8 @@
     "create": "Maken",
     "creating": "Databases maken en starten. Dit duurt een paar seconden.",
     "edit": "Wijzigen",
+    "elsewhere": "Nieuwe omgevingen maak je op de ontwikkelserver.",
+    "elsewhere_open": "Openen",
     "empty": "Leeg (alleen de accounts)",
     "err": {
       "confirm": "De naam is niet gelijk.",

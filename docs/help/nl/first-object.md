@@ -19,7 +19,8 @@ in de template geldt voor allemaal.
 
 ## Stap voor stap
 
-Open *Objecten en beelden* (`/ide`) in de werkruimte *Ontwikkelen*.
+Open *Objecten en beelden* (`/ide`) in de werkruimte *Ontwikkelen*. Staat die werkruimte niet in de
+lijst? Dan is er een aparte server voor ontwikkelen: open het adres daarvan.
 
 1. **De PLC.** Kies **+ Nieuw ▾** en dan *Nieuwe PLC*. Vul het IP-adres in en het rack en slot: meestal
    0 / 2 voor een S7-300 en 0 / 3 voor een S7-400. Andere apparaten: zie

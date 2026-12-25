@@ -132,7 +132,7 @@
     o = options; if (!dlg) build();
     $('#calc-text').value = o.tag ? o.tag.slice(PREFIX.length) : '';
     $('#calc-tags').innerHTML = o.tags.filter(t => !is(t)).map(t => `<button type="button" class="btn small" data-tag="${esc(t)}">${esc(t)}</button>`).join('');
-    $('#calc-keep').hidden = !o.engineer; $('#calc-saved').textContent = ''; $('#calc-name').value = ''; $('#calc-result').textContent = '';
+    $('#calc-keep').hidden = !o.engineer || !!window.SKIPPER_ENGINEERING; $('#calc-saved').textContent = ''; $('#calc-name').value = ''; $('#calc-result').textContent = '';
     dlg.showModal(); $('#calc-text').focus(); check();
   }
 

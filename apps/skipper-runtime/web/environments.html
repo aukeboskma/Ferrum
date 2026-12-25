@@ -52,6 +52,7 @@
     <div id="grant-list"></div>
     <button class="btn sec" id="grant-done" data-i18n="envs.grant_done">Check again</button>
   </div>
+  <p class="box" id="elsewhere" hidden><span data-i18n="envs.elsewhere">New environments are made on the engineering server.</span> <a data-i18n="envs.elsewhere_open">Open it</a></p>
   <p class="box" id="note" hidden></p>
   <div id="list"></div>
   <p class="err" id="err"></p>
@@ -124,12 +125,13 @@ async function load() {
 
 function render() {
   if (S.manager === false) $('#note').hidden = false, $('#note').textContent = T(S.redundant ? 'envs.intro_pair' : 'envs.intro_child');
-  $('#new').hidden = !eng();
+  $('#new').hidden = !eng() || !!window.SKIPPER_ENGINEERING;
+  $('#elsewhere').hidden = !eng() || !window.SKIPPER_ENGINEERING; $('#elsewhere a').href = window.SKIPPER_ENGINEERING + '/environments';
   $('#list').innerHTML = S.environments.map(e => `
     <div class="env ${esc(e.kind || '')}" data-id="${esc(e.id)}">
       <div class="what"><b>${esc(e.name)}</b> ${e.this ? `<span class="muted">(${T('envs.here')})</span>` : ''}<br>
         <span class="muted">${T('envs.kind.' + (e.kind || 'none'))}</span> · <span class="${esc(e.state)}">${T('envs.state.' + e.state)}</span></div>
-      ${e.state === 'running' ? `<a class="btn" href="${esc(link(e, '/ide'))}">${T('envs.open_eng')}</a><a class="btn sec" href="${esc(link(e, '/'))}">${T('envs.open_hmi')}</a>` : ''}
+      ${e.state === 'running' ? `${e.this && window.SKIPPER_ENGINEERING ? '' : `<a class="btn" href="${esc(link(e, '/ide'))}">${T('envs.open_eng')}</a>`}<a class="btn sec" href="${esc(link(e, '/'))}">${T('envs.open_hmi')}</a>` : ''}
       ${e.state === 'running' && e.kind === 'simulation' ? `<a class="btn sec" href="${esc(link(e, '/simulation'))}">${T('simload.open')}</a>` : ''}
       ${eng() && !e.this ? `<button class="btn sec" data-do="${e.state === 'stopped' ? 'start' : 'stop'}">${T(e.state === 'stopped' ? 'envs.start' : 'envs.stop')}</button>` : ''}
       ${eng() ? `<button class="btn sec" data-do="edit">${T('envs.edit')}</button>` : ''}

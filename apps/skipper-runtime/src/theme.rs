@@ -66,7 +66,7 @@ fn check(colors: &Colors) -> Result<(), &'static str> {
     Ok(())
 }
 
-async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
+pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
     let tx = client.transaction().await?;
     tx.execute("SELECT pg_advisory_xact_lock(7_202_641)", &[])
         .await?;

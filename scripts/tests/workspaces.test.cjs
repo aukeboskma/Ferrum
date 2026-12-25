@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const web = path.join(__dirname, '../../apps/skipper-runtime/web');
-const { WORKSPACES, itemsOf, find, allowed, start } = require(path.join(web, 'workspaces.js'));
+const { WORKSPACES, withoutEngineering, itemsOf, find, allowed, start } = require(path.join(web, 'workspaces.js'));
 const operator = { can_engineer: false, can_audit: false }, engineer = { can_engineer: true, can_audit: true };
 const visible = (w, info, packages) => itemsOf(w).filter(i => allowed(w, i, info, packages)).map(i => i[0]);
 const workspace = id => WORKSPACES.find(w => w.id === id);
@@ -53,6 +53,14 @@ test('the start is the last workspace, if the user may be there', () => {
   assert.equal(start('engineering', operator), '/hmi');
   assert.equal(start('analysis', operator), '/trend');
   assert.equal(start(null, engineer), '/hmi');
+});
+
+test('a screen server without engineering shows nothing of it', () => {
+  const left = withoutEngineering(WORKSPACES), at = left.flatMap(w => itemsOf(w).map(i => i[0]));
+  assert.deepEqual(left.map(w => w.id), ['operation', 'analysis', 'recipes', 'administration']);
+  assert.ok(!at.includes('/nodes') && at.includes('/environments') && at.includes('/users'));
+  assert.deepEqual(left[0].items.find(i => i[0] === '/#objects')[2].also, ['/#live']);
+  assert.equal(find('/nodes', '').w.id, 'administration', 'the list itself is not changed');
 });
 
 test('every screen has a page in the help', () => {

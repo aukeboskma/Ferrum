@@ -24,6 +24,7 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 | `plc` | PLC's lezen, alarmen, scripts en het bedienscherm | `plc-1a` en `plc-1b` |
 | `script` | De scripts, los van het lezen van PLC's ([uitleg](scriptserver.md)); niet verplicht | `script-1a` en `script-1b` |
 | `scherm` | Waarden en alarmen van alle PLC-servers samen op één scherm | `scherm-1` |
+| `ide` | Ontwikkelen, los van de operators ([uitleg](ontwikkelserver.md)); niet verplicht | `ide-1` |
 | `dwh` | Datawarehouse, met een eigen database | `dwh-1` |
 | `plc-sim` | Gesimuleerde PLC's, alleen om te testen | `plc-sim` |
 | `stem` | Derde stem bij databases met een kopie, zie [databases-dubbel.md](databases-dubbel.md) | `stem-1` |
@@ -81,7 +82,7 @@ Deze twee groepen staan als keuze 1 en 2 in het menu:
 | Proxmox-server | VM's | Samen |
 |---|---|---|
 | Eerste, met 16 GB geheugen vrij | `beheer-1`, `conf-1`, `hist-1`, `plc-1a`, `plc-2a`, `scherm-1` | 14 GB geheugen, 240 GB schijf |
-| Tweede, met 8 GB geheugen vrij | `plc-sim`, `plc-1b`, `plc-2b` | 4 GB geheugen, 55 GB schijf |
+| Tweede, met 8 GB geheugen vrij | `plc-sim`, `plc-1b`, `plc-2b`, `ide-1` | 7 GB geheugen, 75 GB schijf |
 
 Zo heb je twee paren PLC-servers, elk met de reserve op de andere server. Zet de `a` en de `b` van
 een paar nooit op dezelfde Proxmox-server, anders vallen ze samen uit. Het script waarschuwt daarvoor.
@@ -102,6 +103,7 @@ sudo skipper-fleet create 192.168.1.10 plc-3a dwh-1 --first 192.168.1.70
 | `conf` | 2 | 2048 MB | 20 GB |
 | `hist`, `db` | 2 | 3072 MB | 100 GB |
 | `plc`, `script`, `scherm` | 2 | 1536 MB | 20 GB |
+| `ide` | 2 | 3072 MB | 20 GB |
 | `dwh` | 2 | 2048 MB | 40 GB |
 | `plc-sim`, `stem` | 1 | 1024 MB | 15 GB |
 
@@ -299,7 +301,7 @@ verdwijnen. Is `conf-1` een nieuwe, lege VM, zet er dan `--audit` achter. Wat er
 `conf-1` bewaard als `skipper_config_old`.
 
 Een extra omgeving zet je apart terug, met de naam achter `skipper_config_`. De PLC-servers lezen dan
-gewoon door; alleen de schermservers zijn even weg:
+gewoon door; alleen de schermservers en de ontwikkelserver zijn even weg:
 
 ```bash
 sudo skipper-fleet restore 2026-12-23_023000.tar --environment simulatie

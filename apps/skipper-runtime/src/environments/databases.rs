@@ -263,6 +263,7 @@ pub async fn fill(
         crate::rights::migrate(c).await?;
         crate::stations::migrate(c).await?;
         crate::steptext::migrate(c).await?;
+        crate::theme::migrate(c).await?;
         crate::trendlib::migrate_sets(c).await?;
     }
     let src = src
@@ -509,6 +510,7 @@ mod tests {
             let mut c = connect(&from).await?;
             crate::stations::migrate(&mut c).await?;
             crate::recipes::migrate(&mut c).await?;
+            crate::theme::migrate(&mut c).await?;
             c.batch_execute(
                 "INSERT INTO workstation (name) VALUES ('PC1');
                  INSERT INTO client_program VALUES (true, '1', 'x', 1, 'x', 'eng', now())",
