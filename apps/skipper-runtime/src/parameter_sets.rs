@@ -74,16 +74,13 @@ impl Default for Rule {
         Self {
             min: None,
             max: None,
-            role: Role::Engineer,
+            role: Role::Supervisor,
         }
     }
 }
 impl Rule {
     fn validate(&self) -> anyhow::Result<()> {
-        anyhow::ensure!(
-            self.role >= Role::Operator,
-            "write role must be operator or engineer"
-        );
+        anyhow::ensure!(self.role >= Role::Operator, "a viewer never writes");
         anyhow::ensure!(
             self.min.into_iter().chain(self.max).all(f64::is_finite),
             "limits must be finite"

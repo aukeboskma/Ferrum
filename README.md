@@ -114,7 +114,7 @@ anything. What there is to try and how to install it: **[The demo plant](docs/he
 
 ### Operation
 - **HTML5 operator screen** with live values over WebSocket, quality per tag, writes with
-  role-based access (viewer, operator, engineer) and an object view with an ISA-95 tree
+  role-based access (viewer, operator, maintenance, supervisor, engineer) and an object view with an ISA-95 tree
   and faceplates.
 - **Alarms according to ISA-18.2:** limit and discrete alarms with priorities, deadband,
   acknowledgement and an alarm journal. A banner on every operator screen, an alarm page with

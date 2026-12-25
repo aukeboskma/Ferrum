@@ -67,6 +67,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LEVELS = { none: () => T('operate.level.none'), confirm: () => T('operate.level.confirm'), password: () => T('operate.level.password'), second: () => T('operate.level.second') };
+const ROLES = ['operator', 'maintenance', 'supervisor', 'engineer'];   // a viewer never has a function
 let D = null, shown = new Set(), changes = new Map();
 
 async function api(path, opts) {
@@ -92,8 +93,8 @@ function render() {
   const users = [...shown].sort(I18n.compare), dis = D.editable ? '' : 'disabled';
   const role = Object.fromEntries(D.users.map(u => [u.name, u.role]));
   const rows = D.functions.map((f, i) => {
-    const ks = ['operator', 'engineer'].map(r => key('role', r, f.name));
-    const cells = ['operator', 'engineer'].map((r, n) => `<td><input type="checkbox" ${dis} data-i="${i}" data-role="${r}" aria-label="${esc(r + ' ' + f.name)}" ${cur(ks[n], f[r]) ? 'checked' : ''}></td>`).join('');
+    const ks = ROLES.map(r => key('role', r, f.name));
+    const cells = ROLES.map((r, n) => `<td><input type="checkbox" ${dis} data-i="${i}" data-role="${r}" aria-label="${esc(r + ' ' + f.name)}" ${cur(ks[n], f[r]) ? 'checked' : ''}></td>`).join('');
     const uc = users.map(u => {
       const k = key('user', u, f.name), v = cur(k, D.exceptions[u]?.[f.name] ?? null); ks.push(k);
       return `<td><select ${dis} data-i="${i}" data-user="${esc(u)}" aria-label="${esc(u + ' ' + f.name)}" class="${v === true ? 'yes' : v === false ? 'no' : ''}"><option value="" ${v === null ? 'selected' : ''}>${T('rights.as_role')}</option><option value="1" ${v === true ? 'selected' : ''}>${T('rights.yes')}</option><option value="0" ${v === false ? 'selected' : ''}>${T('rights.no')}</option></select></td>`;
@@ -104,7 +105,7 @@ function render() {
       <td><select ${dis} data-i="${i}" data-confirm aria-label="${esc(f.name)}">${Object.entries(LEVELS).map(([v, l]) => `<option value="${v}" ${v === lv ? 'selected' : ''}>${esc(l())}</option>`).join('')}</select></td>${cells}${uc}</tr>`;
   }).join('');
   $('#table').innerHTML = `<table><thead><tr><th>${T('rights.col.function')}</th><th>${T('rights.col.tags')}</th><th title="${esc(T('rights.col.confirm_tip'))}">${T('rights.col.confirm')}</th>
-    <th class="role">${T('users.role_short.operator')}</th><th class="role">${T('users.role_short.engineer')}</th>
+    ${ROLES.map(r => `<th class="role">${T('users.role_short.' + r)}</th>`).join('')}
     ${users.map(u => `<th>${esc(u)}<br><span class="muted">${esc(role[u] ? T('users.role_short.' + role[u]) : T('rights.gone'))}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
   document.querySelectorAll('#table [data-role]').forEach(e => e.onchange = () => { const f = D.functions[+e.dataset.i]; set(key('role', e.dataset.role, f.name), e.checked, f[e.dataset.role]); });
   document.querySelectorAll('#table [data-user]').forEach(e => e.onchange = () => { const f = D.functions[+e.dataset.i]; set(key('user', e.dataset.user, f.name), e.value === '' ? null : e.value === '1', D.exceptions[e.dataset.user]?.[f.name] ?? null); });

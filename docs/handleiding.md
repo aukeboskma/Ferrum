@@ -131,7 +131,7 @@ tls = true                     # HTTPS, zie hieronder
 [[api.user]]
 name = "auke"
 password_hash = "..."           # skipper-runtime --hash-password 'wachtwoord'
-role = "engineer"               # viewer | operator | engineer
+role = "engineer"               # viewer | operator | maintenance | supervisor | engineer
 ```
 
 Op `https://<server>:8443/` staat een eerste HTML5-bedienscherm: live waarden via
@@ -182,7 +182,7 @@ http_redirect = "0.0.0.0:8080"   # oude http://-links sturen door naar https://
 
 Met een `[config_db]` beheer je de gebruikers in de browser op `/users` (rol
 *engineer*, ook bereikbaar via de link *Users* in het engineeringscherm). Daar maak je
-accounts aan, kies je de rol (viewer, operator, engineer) en taal, zet je een account
+accounts aan, kies je de rol (viewer, operator, maintenance, supervisor, engineer) en taal, zet je een account
 uit of verwijder je het. Elke wijziging komt in de audit trail (categorie *security*),
 zonder wachtwoorden. Iedere gebruiker kan op dezelfde pagina zijn eigen wachtwoord
 wijzigen; daarvoor is het huidige wachtwoord nodig. Wachtwoorden zijn minstens 8 tekens

@@ -3342,7 +3342,7 @@
     "recent": "Last 100 sets",
     "none": "No change sets yet.",
     "rules": "Limits and role",
-    "rules_help": "For change sets only. Without a rule a set needs the engineer role and the limits are those of the data type. The rights per function always count as well.",
+    "rules_help": "For change sets only. Without a rule a set needs the supervisor role and the limits are those of the data type. The rights per function always count as well.",
     "min": "Minimum",
     "max": "Maximum",
     "role": "Role",
@@ -3524,6 +3524,7 @@
       "package_approve": "Packages: approve",
       "package_edit": "Packages: make and publish",
       "package_test": "Packages: test",
+      "parameter_write": "Change parameters",
       "phase_command": "Phases: start, hold, stop",
       "procedure_run": "Procedures (database): run",
       "recipe_approve": "Recipes: approve",
@@ -4520,11 +4521,15 @@
     "role": {
       "viewer": "Viewer (look only)",
       "operator": "Operator (operate the plant)",
+      "maintenance": "Maintenance (devices, faults and service mode)",
+      "supervisor": "Supervisor (operate, recipes and parameters)",
       "engineer": "Engineer (everything)"
     },
     "role_short": {
       "viewer": "Viewer",
       "operator": "Operator",
+      "maintenance": "Maintenance",
+      "supervisor": "Supervisor",
       "engineer": "Engineer"
     },
     "source": {

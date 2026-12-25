@@ -30,7 +30,7 @@
     } catch { /* keep the last known rights */ }
   }
 
-  const fn = tag => tag.operate?.function || 'value.write';
+  const fn = tag => tag.operate?.function || (tag.parameter ? 'parameter.write' : 'value.write');
   const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
   const listed = (tag, value) => tag.operate?.values?.find(v => same(v.value, value));
 

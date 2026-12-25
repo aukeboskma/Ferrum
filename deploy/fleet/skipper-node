@@ -325,11 +325,27 @@ def runtime_env():
     return env
 
 
+def with_parameters(mine, demo):
+    """The attributes `mine`, with those that became a parameter in the demo marked as such."""
+    marked = {a["name"]: a["operate"] for a in demo if a.get("parameter")}
+    return [
+        {**a, "parameter": True, "operate": {**a["operate"], "function": marked[a["name"]]["function"]}}
+        if a["name"] in marked and not a.get("parameter") and (a.get("operate") or {}).get("function") == "value.write" else a
+        for a in mine
+    ]  # fmt: skip
+
+
+def only_simulated(model, address):
+    """Whether every device is a simulated PLC on the VM at `address`."""
+    return all(d["address"].startswith(address + ":") for d in model["devices"])
+
+
 def demo_changes(model, demo):
     """What the configuration lacks of the demo plant. Never anything that is there already.
 
     A demo from before the batches gets them: the attributes that a unit needs for its batches
-    are added to the template, the rest of it stays."""
+    are added to the template, the rest of it stays. In the same way a setpoint from before the
+    right `parameter.write` becomes a parameter."""
     have = {d["name"]: d for d in model["devices"]}
     for d in demo["devices"]:
         # A real PLC would get addresses that mean something else there.
@@ -345,6 +361,8 @@ def demo_changes(model, demo):
             raise Failed(f"template {t['name']} is different here (without {', '.join(other)}); nothing added")
         if batch and not mine.get("batch"):
             more.append({**mine, "attributes": mine["attributes"] + missing, "batch": batch})
+        elif t["name"] in old and (attributes := with_parameters(mine["attributes"], t["attributes"])) != mine["attributes"]:
+            more.append({**mine, "attributes": attributes})
     new = {k: [x for x in demo[k] if x["name"] not in {y["name"] for y in model[k]}] for k in ("devices", "templates", "instances")}
     new["templates"] += more
     return new
@@ -370,6 +388,10 @@ def apply_demo(s, only_empty=True):
         run("skipper", "deploy", "--node", s["pair"], "--comment", "Demo", env=env, quiet=True)
     print(f"demo: {len(new['instances'])} objects and {len(new['templates'])} templates added or extended")
     run("skipper-runtime", "--load-displays", str(SHARE / "demo-displays.json"), env=env, quiet=True)
+    if only_simulated(model, s["demo_plc"]):
+        run("skipper-runtime", "--add-demo-users", env=env)
+    else:
+        print("demo: no demo users, because there is a device here that is not simulated")
 
 
 def demo():

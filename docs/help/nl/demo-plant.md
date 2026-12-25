@@ -25,9 +25,24 @@ Zie je je eigen beelden? Open dan `/hmi?layout=Demo&d=Demo%20overview`.
 
 ![P&ID van de pasteur](../../images/demo-pasteuriser.png)
 
+## Inloggen
+
+Voor elke rol is er een account. Het wachtwoord is hetzelfde als de naam.
+
+| Naam | Rol | Probeer dit |
+|---|---|---|
+| `kijker` | kijker | rondkijken; geen enkele knop werkt |
+| `operator` | operator | kleppen en fases bedienen; het setpunt van `TIC150160` is een parameter, dus dat zie je alleen |
+| `onderhoud` | onderhoud | een storing resetten, de alarmen van een klep onderdrukken |
+| `teamleider` | teamleider | dat setpunt wijzigen, of een wijzigingsset maken onder *Recepten* |
+| `engineer` | engineer | alles |
+
+> Iedereen kan deze wachtwoorden raden. Verwijder de accounts op *Gebruikers* (`/users`) voordat je een
+> echte PLC aansluit. Is die er al, dan worden ze niet toegevoegd.
+
 ## Probeer dit eens
 
-Je hebt de rol *operator* of *engineer* nodig.
+Log in als `teamleider` of `engineer`; als `operator` kun je alles behalve stap 2.
 
 1. **Bedien een klep.** Open de P&ID van de ontvangst en klik op een klep, zoals `PV100101`. Zet
    hem op het tabblad *Bediening* eerst op **Hand** en stuur hem daarna open of dicht. Zet hem na afloop

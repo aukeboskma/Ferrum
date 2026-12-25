@@ -3339,7 +3339,7 @@
     "recent": "Laatste 100 sets",
     "none": "Nog geen wijzigingssets.",
     "rules": "Grenzen en rol",
-    "rules_help": "Alleen voor wijzigingssets. Zonder regel is de rol engineer nodig en gelden de grenzen van het datatype. De rechten per functie gelden altijd ook.",
+    "rules_help": "Alleen voor wijzigingssets. Zonder regel is de rol teamleider nodig en gelden de grenzen van het datatype. De rechten per functie gelden altijd ook.",
     "min": "Minimum",
     "max": "Maximum",
     "role": "Rol",
@@ -3521,6 +3521,7 @@
       "package_approve": "Pakketten: goedkeuren",
       "package_edit": "Pakketten: maken en publiceren",
       "package_test": "Pakketten: testen",
+      "parameter_write": "Parameters wijzigen",
       "phase_command": "Fases: start, hold, stop",
       "procedure_run": "Procedures (database): uitvoeren",
       "recipe_approve": "Recepten: goedkeuren",
@@ -4517,11 +4518,15 @@
     "role": {
       "viewer": "Kijker (alleen kijken)",
       "operator": "Operator (installatie bedienen)",
+      "maintenance": "Onderhoud (apparaten, storingen en servicestand)",
+      "supervisor": "Teamleider (bedienen, recepten en parameters)",
       "engineer": "Engineer (alles)"
     },
     "role_short": {
       "viewer": "Kijker",
       "operator": "Operator",
+      "maintenance": "Onderhoud",
+      "supervisor": "Teamleider",
       "engineer": "Engineer"
     },
     "source": {

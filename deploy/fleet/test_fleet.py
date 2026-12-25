@@ -181,6 +181,26 @@ class Demo(unittest.TestCase):
             t.get("batch", {}).pop("recipe", None)
         self.assertFalse(any(node.demo_changes(self.demo, json.loads(json.dumps(self.demo))).values()))
 
+    def test_a_setpoint_becomes_a_parameter(self):
+        old = json.loads(json.dumps(self.demo))
+        sp = next(t for t in old["templates"] if t["name"] == "Demo_Controller")["attributes"][0]
+        del sp["parameter"]
+        sp["operate"] = {"function": "value.write", "confirm": "password"}
+        new = node.demo_changes(old, self.demo)
+        self.assertEqual([t["name"] for t in new["templates"]], ["Demo_Controller"])
+        got = new["templates"][0]["attributes"][0]
+        self.assertEqual(got, {**sp, "parameter": True, "operate": {"function": "parameter.write", "confirm": "password"}})
+        # A right that somebody chose stays.
+        sp["operate"]["function"] = "own.right"
+        self.assertFalse(any(node.demo_changes(old, self.demo).values()))
+
+    def test_demo_users_only_with_simulated_plcs(self):
+        model = {"devices": [{"name": "PLC1", "address": "192.0.2.5:1102"}]}
+        self.assertTrue(node.only_simulated(model, "192.0.2.5"))
+        self.assertTrue(node.only_simulated({"devices": []}, "192.0.2.5"))
+        model["devices"].append({"name": "PLC9", "address": "192.0.2.50:102"})
+        self.assertFalse(node.only_simulated(model, "192.0.2.5"))
+
     def test_empty_configuration(self):
         new = node.demo_changes({"devices": [], "templates": [], "instances": []}, self.demo)
         self.assertEqual(new, {k: self.demo[k] for k in new})

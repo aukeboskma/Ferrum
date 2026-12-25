@@ -19,7 +19,7 @@
   document.body.append(dlg);
 
   function edit(i) {
-    const a = S.draft.attributes[i], o = clone(a.operate || { function: 'value.write' });
+    const a = S.draft.attributes[i], o = clone(a.operate || { function: a.parameter ? 'parameter.write' : 'value.write' });
     o.values ||= [];
     const known = ['value.write', ...Object.keys(rightsNames)].filter((f, k, l) => l.indexOf(f) === k).sort();
     const draw = () => {

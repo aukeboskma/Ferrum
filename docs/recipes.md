@@ -70,9 +70,9 @@ of it: approval is per environment. Recipes that somebody is working on are left
 
 ## Rights
 
-`recipe.edit`, `recipe.approve` and `recipe.download` on `/rights`. Engineers have them, operators do
-not until they get them. A change set also needs the engineer role unless a rule for the parameter
-says otherwise. Everyone who can log in may look.
+`recipe.edit`, `recipe.approve` and `recipe.download` on `/rights`. Supervisors and engineers have
+them, operators do not until they get them. A change set also needs the role supervisor or engineer
+unless a rule for the parameter says otherwise. Everyone who can log in may look.
 
 ## Database and API
 

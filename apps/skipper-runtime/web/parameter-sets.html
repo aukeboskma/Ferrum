@@ -78,7 +78,7 @@
       <label><span data-i18n="psets.parameter">Parameter</span> <input id="r-tag" class="tag" list="tags" required></label>
       <label><span data-i18n="psets.min">Minimum</span> <input id="r-min" type="number" step="any"></label>
       <label><span data-i18n="psets.max">Maximum</span> <input id="r-max" type="number" step="any"></label>
-      <label><span data-i18n="psets.role">Role</span> <select id="r-role"><option>engineer</option><option>operator</option></select></label>
+      <label><span data-i18n="psets.role">Role</span> <select id="r-role"><option value="supervisor" data-i18n="users.role_short.supervisor">Supervisor</option><option value="engineer" data-i18n="users.role_short.engineer">Engineer</option><option value="operator" data-i18n="users.role_short.operator">Operator</option></select></label>
       <label><span data-i18n="psets.reason">Reason</span> <input id="r-reason" maxlength="500" required></label>
       <button class="btn sec" data-i18n="psets.save_rule">Save rule</button>
       <span id="r-ok" class="ok" role="status"></span>
@@ -87,6 +87,7 @@
 </main>
 <script src="/i18n.js"></script>
 <script src="/session.js"></script>
+<script src="/operate.js"></script>
 <script src="/alarms.js"></script>
 <script src="/alarm-visuals.js"></script>
 <script>
@@ -102,7 +103,7 @@ async function api(path, method, body) {
 /** `rows` hold HTML: escape in the caller. */
 const table = (heads, rows) => `<table><thead><tr>${heads.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.join('')}</tr>`).join('')}</tbody></table>`;
 const td = (v, cls) => `<td${cls ? ` class="${cls}"` : ''}>${esc(v ?? '–')}</td>`;
-let info = {}, D = { sets: [], tags: [], rules: {} }, set = null, picked = null;
+let info = {}, may = false, D = { sets: [], tags: [], rules: {} }, set = null, picked = null;
 // Values come as { type, value }.
 const val = v => v == null ? null : typeof v.value === 'number' ? I18n.num(v.value, 7) : String(v.value);
 const status = s => T('psets.status.' + s);
@@ -151,7 +152,7 @@ function renderSet() {
   $('#summary').textContent = T('psets.summary', { id: d.id, status: status(d.status), reason: d.reason, by: d.created_by }) + (d.executed_by ? ' · ' + T('psets.executed_by', { by: d.executed_by }) : '');
   $('#detail').innerHTML = table([T('psets.parameter'), T('psets.col.address'), T('psets.col.old'), T('psets.col.new'), T('psets.min'), T('psets.max'), T('psets.col.readback'), T('psets.col.status'), T('psets.col.note')],
     d.entries.map(e => [td(e.tag), td(e.device + ' / ' + e.address, 'muted'), td(val(e.old)), td(val(e.new)), td(e.rule.min == null ? null : I18n.num(e.rule.min, 7)), td(e.rule.max == null ? null : I18n.num(e.rule.max, 7)), td(val(e.readback)), td(status(e.status), tone(e.status)), td(e.message || '', 'wrap')]));
-  $('#go').hidden = d.status !== 'draft' || !info.can_write;
+  $('#go').hidden = d.status !== 'draft' || !may;
   $('#unfinished').hidden = d.status !== 'running';
 }
 
@@ -168,7 +169,7 @@ $('#execute').onclick = () => busy($('#execute'), async () => {
   await api('/api/parameter-sets/execute', 'POST', { id });
   await load(); await show(id);
 });
-$('#r-tag').onchange = () => { const r = D.rules[$('#r-tag').value] || {}; $('#r-min').value = r.min ?? ''; $('#r-max').value = r.max ?? ''; $('#r-role').value = r.role || 'engineer'; $('#r-ok').textContent = ''; };
+$('#r-tag').onchange = () => { const r = D.rules[$('#r-tag').value] || {}; $('#r-min').value = r.min ?? ''; $('#r-max').value = r.max ?? ''; $('#r-role').value = r.role || 'supervisor'; $('#r-ok').textContent = ''; };
 $('#rule').onsubmit = ev => {
   ev.preventDefault();
   const n = s => $(s).value === '' ? null : Number($(s).value);
@@ -181,8 +182,11 @@ $('#rule').onsubmit = ev => {
   await I18n.init(); $('#lang').appendChild(I18n.picker());
   try {
     info = await api('/api/info');
-    $('#new').hidden = !info.can_write; $('#rules').hidden = !info.can_engineer;
-    addRow(); await load();
+    $('#rules').hidden = !info.can_engineer;
+    await SkipperOperate.init(); addRow(); await load();
+    // Somebody without the right on any parameter only looks.
+    may = !!info.can_write && (!!SkipperOperate.rights.functions['parameter.write']?.allowed || D.tags.some(t => SkipperOperate.can(t)));
+    $('#new').hidden = !may;
     const id = Number(new URLSearchParams(location.search).get('id')); if (id) await show(id);
   } catch (e) { fail(e); }
 })();

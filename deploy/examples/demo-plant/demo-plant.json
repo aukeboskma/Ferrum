@@ -475,8 +475,9 @@
      "historize": true,
      "unit": "°C",
      "access": "read_write",
+     "parameter": true,
      "operate": {
-      "function": "value.write",
+      "function": "parameter.write",
       "confirm": "confirm"
      }
     },
