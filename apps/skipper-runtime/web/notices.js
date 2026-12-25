@@ -36,7 +36,7 @@
     const color = n.important || n.kind === 'rollback' ? '#a15c07' : '#2457c5';
     const btn = (text, onclick, main) => el('button', { type: 'button', textContent: text, onclick, style: `font:inherit;font-size:13px;border-radius:6px;padding:6px 14px;cursor:pointer;border:1px solid ${main ? color : 'var(--line,#dde1e6)'};background:${main ? color : 'none'};color:${main ? '#fff' : 'inherit'}` });
     const seen = btn(T('notices.seen'), () => { seen.disabled = true; read([n.id]).catch(() => { seen.disabled = false; }); }, true);
-    card = el('section', { style: `position:fixed;right:16px;bottom:56px;z-index:40;width:380px;max-width:calc(100vw - 32px);max-height:60vh;overflow:auto;background:var(--panel,#fff);color:var(--text,#1d2329);border:1px solid var(--line,#dde1e6);border-left:5px solid ${color};border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.3);padding:12px 14px;font:14px/1.45 system-ui,sans-serif` },
+    card = el('section', { style: `position:fixed;right:16px;bottom:56px;z-index:40;width:380px;max-width:calc(100vw - 32px);max-height:60vh;overflow:auto;background:var(--panel,#fff);color:var(--text,#1d2329);border:1px solid var(--line,#dde1e6);border-left:5px solid ${color};border-radius:8px;box-shadow:0 8px 24px rgb(var(--shade, 0 0 0) / .3);padding:12px 14px;font:14px/1.45 system-ui,sans-serif` },
       el('div', { textContent: `${T('notices.kind.' + n.kind)} · ${I18n.dateTime(n.at)}`, style: 'font-size:12px;opacity:.75' }),
       el('strong', { textContent: n.title, style: 'display:block;font-size:16px;margin:2px 0 4px' }),
       el('div', { textContent: n.body, style: 'white-space:pre-wrap;overflow-wrap:anywhere' }),
@@ -71,7 +71,7 @@
     const logout = document.getElementById('logout');
     if (logout && !framed) {
       button = el('a', { id: 'notices', href: '/notices' });
-      button.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg><b hidden style="background:#b42318;color:#fff;border-radius:99px;padding:0 6px;font-size:11px;line-height:16px;margin-left:4px"></b>';
+      button.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg><b hidden style="background:#b42318;color:#fff;border-radius:99px;padding:0 6px;font-size:12px;line-height:16px;margin-left:4px"></b>';
       button.style.cssText = 'border:1px solid currentColor;border-radius:6px;padding:1px 7px;height:22px;color:inherit;opacity:.85;margin-left:6px;display:inline-flex;align-items:center;vertical-align:middle;text-decoration:none';
       logout.before(button);
     }

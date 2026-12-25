@@ -16,11 +16,11 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    .fio-list { position:fixed; z-index:1000; background:var(--panel,#fff); color:var(--text,#111); border:1px solid var(--line,#ccc); border-radius:6px; box-shadow:0 6px 24px rgba(0,0,0,.2); max-height:280px; overflow:auto; min-width:320px; font-size:13px; }
+    .fio-list { position:fixed; z-index:1000; background:var(--panel,#fff); color:var(--text,#111); border:1px solid var(--line,#ccc); border-radius:6px; box-shadow:0 6px 24px rgb(var(--shade, 0 0 0) / .2); max-height:280px; overflow:auto; min-width:320px; font-size:13px; }
     .fio-list div { padding:4px 10px; cursor:pointer; white-space:nowrap; }
     .fio-list div.on { background:color-mix(in srgb, var(--accent,#2457c5) 16%, transparent); }
     .fio-list small { color:var(--muted,#666); margin-left:8px; }
-    .fio-at { display:block; font-size:11px; color:var(--muted,#666); white-space:nowrap; }
+    .fio-at { display:block; font-size:12px; color:var(--muted,#666); white-space:nowrap; }
     .fio-at.bad { color:var(--bad,#b42318); }`;
   document.head.appendChild(css);
 

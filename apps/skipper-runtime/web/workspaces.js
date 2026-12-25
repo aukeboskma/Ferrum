@@ -94,7 +94,7 @@
     header.ws .ws-menu a { display:flex; align-items:center; flex:none; padding:0 10px; border:solid transparent; border-width:4px 0; border-radius:0; color:#fff; opacity:.9; text-decoration:none; white-space:nowrap; background:none; }
     header.ws .ws-menu a:hover { background:#ffffff1f; } header.ws .ws-menu a.on { opacity:1; font-weight:700; border-bottom-color:#fff; }
     #ws-panel { position:absolute; left:10px; top:52px; width:min(1040px, calc(100vw - 20px)); box-sizing:border-box; padding:12px; display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;
-      background:#fff; color:#1d2329; border-radius:10px; box-shadow:0 14px 44px #0007; max-height:calc(100vh - 70px); overflow:auto; }
+      background:#fff; color:#1d2329; border-radius:10px; box-shadow:0 14px 44px #0007; max-height:calc(100svh - 70px); overflow:auto; }
     #ws-panel a { display:flex; flex-direction:column; gap:6px; min-height:120px; padding:13px; box-sizing:border-box; border-radius:8px; color:#fff; text-decoration:none; font-size:13px; line-height:1.35; }
     #ws-panel a:hover { box-shadow:0 0 0 2px #fff, 0 0 0 5px #18263a; } #ws-panel :focus-visible { outline:3px solid #18263a; outline-offset:2px; } #ws-panel b { font-size:17px; }
     #ws-panel p { grid-column:1/-1; margin:0; font-size:12.5px; color:#4b5a6b; }
@@ -105,6 +105,15 @@
     #ws-panel[hidden], #ws-panel [hidden], .ws-side [hidden], .ws-menu [hidden], #views { display:none !important; }
     @media (min-width:901px) { body.ws-sided { padding-left:210px; } body.ws-sided > header.ws { margin-left:-210px; } .ws-side { position:fixed; left:0; bottom:0; top:var(--ws-top, 48px); width:210px; } }
     @media (max-width:900px) { .ws-side { display:flex; border-right:0; border-bottom:1px solid var(--line); padding:4px 8px; } .ws-side h2 { display:none; } .ws-side a { flex:none; white-space:nowrap; } header.ws > .meta:not(#who) { display:none; } }
+    /* A tablet or phone: the logo, the workspace and the buttons first, the screens on a line below. */
+    @media (max-width:900px) {
+      header.ws { height:auto; flex-wrap:wrap; gap:0 6px; padding:6px 10px 0; } header.ws::after { content:''; order:1; flex-basis:100%; }
+      header.ws #ws-switch { font-size:15px; padding:0 9px; margin-right:auto; } header.ws > .spacer { display:none; }
+      header.ws > button, header.ws > #notices { margin-left:0 !important; } header.ws #env-name { max-width:max(40px, calc(100vw - 345px)); overflow:hidden; text-overflow:ellipsis; }
+      header.ws .ws-menu { order:2; flex:1 1 0; height:44px; } header.ws #logout, header.ws #lang { order:3; }
+      header.ws > nav:not(.ws-menu) { order:4; flex:1 0 100%; overflow-x:auto; padding-bottom:6px; }
+    }
+    @media (max-width:600px) { header.ws > #who, header.ws > #nav-edit { display:none; } }
     @media print { header.ws { display:none; } #alarm-line { position:static !important; } body.ws-sided { padding-left:0; } .ws-side { display:none; } }`));
 
   const links = [];   // every link in the header and the side list: { a, w, item }

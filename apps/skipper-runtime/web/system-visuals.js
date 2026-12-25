@@ -19,14 +19,14 @@
   style.textContent = `
   .sv { box-sizing:border-box; font:13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--text, #1d2329); }
   .sv * { box-sizing:border-box; }
-  .sv-el { --panel:#fff; --line:#c4c9ce; --text:#1d2329; --muted:#5c6670; --bg:#f4f5f7; --accent:#2457c5; --good:#1f7a3d; --warn:#9a6700; --bad:#b42318; color-scheme:light; background:var(--panel); border:1px solid var(--line); overflow:auto; height:100%; padding:6px; }
+  .sv-el { background:var(--panel); border:1px solid var(--line); overflow:auto; height:100%; padding:6px; }
   .sv-tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:8px; }
   .sv-tile { display:block; text-decoration:none; color:inherit; border:1px solid var(--line, #dde1e6); border-left:6px solid var(--muted, #66707a); border-radius:6px; padding:6px 8px; background:var(--bg, #f4f5f7); }
   .sv-ok { border-left-color:var(--good, #1f7a3d); } .sv-degraded { border-left-color:var(--warn, #9a6700); } .sv-fault { border-left-color:var(--bad, #b42318); } .sv-unknown { opacity:.7; }
   .sv-tile b { font-size:14px; } .sv-muted { color:var(--muted, #66707a); font-size:12px; }
-  .sv-st { float:right; font-size:11px; font-weight:600; text-transform:uppercase; }
+  .sv-st { float:right; font-size:12px; font-weight:600; text-transform:uppercase; }
   .sv-st.ok { color:var(--good, #1f7a3d); } .sv-st.degraded { color:var(--warn, #9a6700); } .sv-st.fault { color:var(--bad, #b42318); } .sv-st.unknown { color:var(--muted, #66707a); }
-  .sv-bars { display:grid; grid-template-columns:auto 1fr 38px; gap:2px 6px; align-items:center; font-size:11px; margin-top:4px; }
+  .sv-bars { display:grid; grid-template-columns:auto 1fr 38px; gap:2px 6px; align-items:center; font-size:12px; margin-top:4px; }
   .sv-bar { height:6px; background:var(--line, #dde1e6); border-radius:3px; overflow:hidden; } .sv-bar i { display:block; height:100%; background:var(--accent, #2457c5); }
   .sv-bar i.warn { background:var(--warn, #9a6700); } .sv-bar i.bad { background:var(--bad, #b42318); }
   .sv-prob { font-size:12px; color:var(--bad, #b42318); margin-top:3px; }
@@ -51,7 +51,7 @@
   .sv th { color:var(--muted, #66707a); font-weight:500; }
   .sv .ok { color:var(--good, #1f7a3d); } .sv .bad { color:var(--bad, #b42318); } .sv .warn { color:var(--warn, #9a6700); }
   .sv-objs { display:flex; flex-wrap:wrap; gap:3px; padding:4px 0; }
-  .sv-objs span { font-size:11px; border:1px solid var(--line, #dde1e6); border-radius:3px; padding:0 4px; }
+  .sv-objs span { font-size:12px; border:1px solid var(--line, #dde1e6); border-radius:3px; padding:0 4px; }
   `;
   document.head.append(style);
 
@@ -223,7 +223,7 @@
       if (it) { it.view.destroy(); own.delete(e.id); }
       const zoom = Math.max(6, e.size || 13) / 13;
       const inner = document.createElement('div');
-      inner.className = 'sv sv-el'; inner.style.cssText = `zoom:${zoom};width:${w / zoom}px;height:${h / zoom}px`;
+      inner.className = 'sv sv-el on-display'; inner.style.cssText = `zoom:${zoom};width:${w / zoom}px;height:${h / zoom}px`;
       const div = document.createElement('div'); div.style.cssText = `width:${w}px;height:${h}px`; div.append(inner);
       for (const t of ['pointerdown', 'wheel']) div.addEventListener(t, ev => ev.stopPropagation(), { passive: true });
       it = { key, div, view: e.type === 'system_nodes' ? nodes(inner, { node: e.node }) : engines(inner, { group: e.engine }) };

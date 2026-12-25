@@ -19,8 +19,7 @@
   if (A) document.head.append(mk('style', {}, `
   .av { box-sizing:border-box; font:13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--text, #1d2329); }
   .av [hidden] { display:none !important; }
-  /* On a display: the light colours of the displays, whatever the browser prefers. */
-  .av-el { --panel:#fff; --line:#c4c9ce; --text:#1d2329; --muted:#5c6670; --bg:#f4f5f7; --accent:#2457c5; color-scheme:light; background:var(--panel); border:1px solid var(--line); overflow:hidden; display:flex; flex-direction:column; }
+  .av-el { background:var(--panel); border:1px solid var(--line); overflow:hidden; display:flex; flex-direction:column; }
   @keyframes av-blink { 50% { opacity:.25; } }
   .av-blink { animation:av-blink 1s steps(1) infinite; }
 
@@ -40,7 +39,7 @@
   .av-step { display:flex; align-items:center; gap:2px; flex:none; font-variant-numeric:tabular-nums; }
   .av-step .fa-btn { padding:3px 7px; }
   .av-line > .fa-btn { padding:4px 10px; flex:none; }
-  @media (max-width: 800px) { .al .av-line { flex-wrap:wrap; } .al .av-cur { order:-1; flex-basis:100%; } .al .av-cur .sec { display:none; } }
+  @media (max-width: 800px) { .al .av-line { flex-wrap:wrap; } .al .av-cur { order:-1; flex-basis:100%; overflow:hidden; } .al .av-cur .sec { display:none; } }
 
   .av-list { flex:1; min-height:0; }
   .av-foot { flex:none; display:flex; gap:12px; align-items:center; padding:5px 10px; border-top:1px solid var(--line, #dde1e6); color:var(--muted, #66707a); font-size:12px; }
@@ -56,7 +55,7 @@
   .av-node .nm:hover { border-color:currentColor; }
   .av-node.sel > .nm { border-color:var(--accent, #2457c5); box-shadow:inset 4px 0 var(--accent, #2457c5); font-weight:600; }
 
-  .av-pop { position:fixed; z-index:40; display:flex; flex-direction:column; width:min(1100px, 94vw); height:min(440px, 70vh); min-width:360px; min-height:200px; resize:both; overflow:hidden; background:var(--panel, #fff); border:1px solid var(--line, #dde1e6); border-radius:8px; box-shadow:0 12px 32px rgba(0,0,0,.35); }
+  .av-pop { position:fixed; z-index:40; display:flex; flex-direction:column; width:min(1100px, 94vw); height:min(440px, 70vh); min-width:360px; min-height:200px; resize:both; overflow:hidden; background:var(--panel, #fff); border:1px solid var(--line, #dde1e6); border-radius:8px; box-shadow:0 12px 32px rgb(var(--shade, 0 0 0) / .35); }
   .av-title { flex:none; display:flex; align-items:center; gap:10px; padding:7px 10px; cursor:move; user-select:none; border-bottom:1px solid var(--line, #dde1e6); }
   .av-title b { flex:1; }
   .av-title a { color:inherit; text-decoration:none; padding:3px 10px; }
@@ -251,7 +250,7 @@
     if (!it || it.key !== key || !it.div.isConnected) {
       for (const [id, x] of own) if (x === it || !x.div.isConnected) { x.view.destroy(); x.gone?.(); own.delete(id); }
       const zoom = Math.max(6, e.size || 13) / 13;
-      const inner = mk('div', { class: 'av av-el', style: `zoom:${zoom};width:${w / zoom}px;height:${h / zoom}px` });
+      const inner = mk('div', { class: 'av av-el on-display', style: `zoom:${zoom};width:${w / zoom}px;height:${h / zoom}px` });
       const div = mk('div', { style: `width:${w}px;height:${h}px` }, inner);
       // Not for the display: that would move or zoom it instead.
       for (const t of ['pointerdown', 'wheel']) div.addEventListener(t, ev => ev.stopPropagation(), { passive: true });

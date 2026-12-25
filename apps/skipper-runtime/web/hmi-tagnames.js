@@ -7,7 +7,7 @@
   let on = localStorage.getItem(KEY) === '1';
   document.head.append(Object.assign(document.createElement('style'), { textContent: `
     .tagname rect { fill:#1d2733; fill-opacity:.88; stroke:#fff; stroke-opacity:.6; stroke-width:.6; }
-    .tagname text { fill:#fff; font:600 11px ui-monospace, Consolas, monospace; dominant-baseline:central; }
+    .tagname text { fill:#fff; font:600 11px var(--mono); dominant-baseline:central; }
     .tagname { cursor:copy; }
     .tagname:hover rect { fill:#2f6fd0; fill-opacity:1; }
     .zoom button.on { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }

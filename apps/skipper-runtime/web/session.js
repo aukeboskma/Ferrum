@@ -38,9 +38,9 @@
     who.after(b);
   }
   // Help about this screen: the button "?" and F1.
-  document.head.append(Object.assign(document.createElement('script'), { src: '/help-button.js' }));
-  // Camera button and keys (/screenshot.js), next to the button above.
-  document.head.append(Object.assign(document.createElement('script'), { src: '/screenshot.js' }));
+  document.head.append(Object.assign(document.createElement('script'), { src: '/help-button.js', async: false }));
+  // Camera button and keys (/screenshot.js), next to the button above: in this order on every screen.
+  document.head.append(Object.assign(document.createElement('script'), { src: '/screenshot.js', async: false }));
 
   // Same-origin API calls that answer 401 mean the session is over.
   const orig = window.fetch.bind(window);

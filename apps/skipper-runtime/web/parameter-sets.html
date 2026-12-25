@@ -5,11 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>Skipper · Change sets</title>
+<link rel="stylesheet" href="/style.css">
 <style>
-  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --good:#1f7a3d; --warn:#9a6700; --accent:#2457c5; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --good:#4cc27a; --warn:#e3b341; --accent:#6c9cff; --accent-fill:#3a6ce0; } }
-  * { box-sizing:border-box; }
-  [hidden] { display:none !important; }
   body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
   header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:16px; margin:0; }
@@ -24,13 +21,10 @@
   .bar label { display:flex; gap:6px; align-items:center; }
   .scroll { overflow:auto; }
   table { width:100%; border-collapse:collapse; }
-  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th, td { text-align:left; padding:6px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
   th { color:var(--muted); font-weight:500; font-size:12px; }
   td.wrap { white-space:normal; min-width:200px; }
   input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
-  .btn { background:var(--accent-fill, var(--accent)); color:#fff; border:0; border-radius:6px; padding:5px 12px; cursor:pointer; font:inherit; }
-  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
-  .btn:disabled { opacity:.5; cursor:default; }
   .muted { color:var(--muted); } .err { color:var(--bad); } .ok { color:var(--good); } .warn { color:var(--warn); }
   .pad { padding:10px 12px; margin:0; }
   #rows { display:grid; gap:8px; padding:0 12px; } #rows > div { display:flex; gap:8px; flex-wrap:wrap; }

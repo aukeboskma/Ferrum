@@ -42,7 +42,7 @@
 
   const css = `
     .sc { --sc-keyword:#a626a4; --sc-string:#2e7d32; --sc-comment:#6b7580; --sc-number:#b0500a; --sc-own:#1f5fbf; --sc-attr:#0b7285; --sc-def:#8a5a00; --sc-builtin:#5b4bc4;
-      display:flex; border:1px solid var(--line); border-radius:6px; background:var(--bg); overflow:hidden; font:12.5px/18px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+      display:flex; border:1px solid var(--line); border-radius:6px; background:var(--bg); overflow:hidden; font:12.5px/18px var(--mono); }
     @media (prefers-color-scheme: dark) { .sc { --sc-keyword:#d79bf0; --sc-string:#8fd18f; --sc-comment:#8b96a0; --sc-number:#f0a96b; --sc-own:#82b1ff; --sc-attr:#62cfe0; --sc-def:#e6c25c; --sc-builtin:#b3a7ff; } }
     .sc:focus-within { outline:2px solid var(--accent); outline-offset:-1px; }
     .sc-lines { flex:none; min-width:34px; padding:6px 6px 6px 4px; text-align:right; color:var(--muted); border-right:1px solid var(--line); overflow:hidden; user-select:none; white-space:pre; }

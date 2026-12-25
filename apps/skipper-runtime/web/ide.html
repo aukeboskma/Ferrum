@@ -5,12 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>Skipper development</title>
+<link rel="stylesheet" href="/style.css">
 <style>
-  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --chg:#c77700; --accent:#2457c5; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --chg:#f0a33a; --accent:#6c9cff; --accent-fill:#3a6ce0; } }
-  * { box-sizing:border-box; }
-  [hidden] { display:none !important; }
-  body { margin:0; height:100vh; overflow:hidden; display:flex; flex-direction:column; font:13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  body { margin:0; height:100svh; overflow:hidden; display:flex; flex-direction:column; font:13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
   header { display:flex; gap:12px; align-items:center; padding:6px 12px; background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:15px; margin:0; }
   header a { color:var(--accent); text-decoration:none; }
@@ -34,15 +31,15 @@
   .find { display:flex; gap:4px; padding:5px 6px; border-bottom:1px solid var(--line); }
   .find input { flex:1; min-width:0; } .find select { max-width:120px; }
   .find button { border:1px solid var(--line); background:none; border-radius:6px; cursor:pointer; padding:1px 8px; }
-  .tree { flex:1; overflow:auto; padding:4px 0 20px; outline:none; user-select:none; }
+  .tree { flex:1; overflow:auto; padding:4px 0 20px; user-select:none; } .tree:focus-visible { outline-offset:-2px; }
   .row { display:flex; gap:5px; align-items:center; height:23px; padding-right:8px; white-space:nowrap; cursor:default; }
   .row:hover { background:color-mix(in srgb, var(--accent) 7%, transparent); }
   .row.sel { background:color-mix(in srgb, var(--accent) 20%, transparent); }
   .row.drop { outline:2px solid var(--accent); outline-offset:-2px; }
-  .row .tw { width:14px; text-align:center; color:var(--muted); font-size:10px; flex:none; }
+  .row .tw { width:14px; text-align:center; color:var(--muted); font-size:12px; flex:none; }
   .row .ic { width:16px; height:16px; flex:none; }
-  .row .sub { color:var(--muted); font-size:11.5px; overflow:hidden; text-overflow:ellipsis; }
-  .row .co { font-size:11.5px; color:var(--chg); flex:none; } .row .co.me { color:var(--good); }
+  .row .sub { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; }
+  .row .co { font-size:12px; color:var(--chg); flex:none; } .row .co.me { color:var(--good); }
   .dot { width:8px; height:8px; border-radius:50%; flex:none; border:1.5px solid var(--muted); }
   .dot.ok { background:var(--good); border-color:var(--good); } .dot.chg { background:var(--chg); border-color:var(--chg); } .dot.del { background:var(--bad); border-color:var(--bad); }
   .tree .hint { padding:10px 14px; color:var(--muted); white-space:pre-line; }
@@ -58,7 +55,7 @@
   #frames iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--bg); }
   .dragging iframe { pointer-events:none; }
   #start { padding:28px 34px; max-width:760px; } #start h2 { font-size:18px; margin:0 0 10px; } #start p { color:var(--muted); margin:6px 0; }
-  .menu { position:fixed; z-index:50; min-width:210px; background:var(--panel); border:1px solid var(--line); border-radius:7px; box-shadow:0 8px 24px rgba(0,0,0,.2); padding:4px; }
+  .menu { position:fixed; z-index:50; min-width:210px; background:var(--panel); border:1px solid var(--line); border-radius:7px; box-shadow:0 8px 24px rgb(var(--shade, 0 0 0) / .2); padding:4px; }
   .menu button { display:flex; gap:8px; align-items:center; width:100%; text-align:left; background:none; border:0; border-radius:5px; padding:5px 10px; cursor:pointer; }
   .menu button:hover:not(:disabled) { background:color-mix(in srgb, var(--accent) 14%, transparent); }
   .menu button:disabled { opacity:.4; cursor:default; }
@@ -68,11 +65,10 @@
   dialog input:not([type=checkbox]), dialog label + select { width:100%; } dialog p { white-space:pre-line; }
   dialog .foot { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
   dialog table { width:100%; border-collapse:collapse; } dialog td, dialog th { text-align:left; padding:3px 6px; border-bottom:1px solid var(--line); }
-  .btn { background:var(--accent-fill, var(--accent)); color:#fff; border:1px solid transparent; border-radius:6px; padding:5px 13px; cursor:pointer; }
-  .btn.sec { background:none; color:var(--text); border-color:var(--line); } .btn.danger { background:var(--bad); } .btn:disabled { opacity:.5; }
+  .btn.danger { background:var(--bad); color:#fff; }
   .err { color:var(--bad); white-space:pre-line; } .muted { color:var(--muted); }
   .scroll { max-height:50vh; overflow:auto; }
-  #toast { position:fixed; right:16px; bottom:16px; background:var(--panel); border:1px solid var(--good); border-radius:8px; padding:9px 14px; box-shadow:0 4px 16px rgba(0,0,0,.2); z-index:60; white-space:pre-line; max-width:60vw; }
+  #toast { position:fixed; right:16px; bottom:16px; background:var(--panel); border:1px solid var(--good); border-radius:8px; padding:9px 14px; box-shadow:0 4px 16px rgb(var(--shade, 0 0 0) / .2); z-index:60; white-space:pre-line; max-width:60vw; }
   #toast.bad { border-color:var(--bad); color:var(--bad); }
 </style>
 </head>

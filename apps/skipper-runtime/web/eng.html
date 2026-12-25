@@ -5,11 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>Skipper engineering</title>
+<link rel="stylesheet" href="/style.css">
 <style>
-  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --unc:#a15c07; --accent:#2457c5; --chg:#a15c07; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --unc:#f0a33a; --accent:#6c9cff; --accent-fill:#3a6ce0; --chg:#f0a33a; } }
-  * { box-sizing:border-box; }
-  [hidden] { display:none !important; }
   body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
   header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:16px; margin:0; }
@@ -24,47 +21,42 @@
   section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; }
   h3 { font-size:13px; margin:18px 0 6px; display:flex; gap:8px; align-items:center; }
   input, select, textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
-  textarea { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; }
+  textarea { font-family: var(--mono); font-size:12.5px; }
   table { width:100%; border-collapse:collapse; }
   th, td { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); white-space:nowrap; vertical-align:middle; }
   th { color:var(--muted); font-weight:500; font-size:12px; background:var(--panel); }
   td input:not([type=checkbox]), td select { width:100%; min-width:60px; }
   td input.num { width:80px; min-width:0; }
   td select[data-f=type] { min-width:92px; } td select[data-f=access] { min-width:128px; } td select[data-f=role] { min-width:96px; } td select[data-f=historize], td select[data-f=publish] { min-width:120px; }
-  .btn { background:var(--accent-fill, var(--accent)); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
-  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
-  .btn.danger { background:none; color:var(--bad); border:1px solid var(--line); }
-  .btn.small { padding:2px 8px; font-size:12px; }
-  .btn:disabled { opacity:.5; cursor:default; }
   .pad { padding:12px; }
   .muted { color:var(--muted); }
   .err { color:var(--bad); }
   .ok { color:var(--good); }
-  .pill { font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .pill { font-size:12px; padding:1px 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
   .pill.chg { color:var(--chg); border-color:var(--chg); }
   .pill.new { color:var(--good); border-color:var(--good); }
   .pill.del { color:var(--bad); border-color:var(--bad); }
   .side-tools { display:flex; gap:6px; padding:8px; border-bottom:1px solid var(--line); }
   .side-tools input { flex:1; min-width:0; }
-  .scroll { max-height: calc(100vh - 190px); overflow:auto; }
+  .scroll { max-height: calc(100svh - 190px); overflow:auto; }
   .tree ul { list-style:none; margin:0; padding-left:16px; }
   .tree > ul { padding:6px 8px; }
   .tree li > div { display:flex; gap:6px; align-items:center; padding:2px 6px; border-radius:5px; cursor:pointer; white-space:nowrap; }
   .tree li > div:hover { background:color-mix(in srgb, var(--accent) 6%, transparent); }
   .tree li > div.sel { background:color-mix(in srgb, var(--accent) 14%, transparent); }
-  .tree .lvl { font-size:10px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  .tree .lvl { font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
   .tree .sub { color:var(--muted); font-size:12px; }
   .form { display:grid; grid-template-columns: 150px minmax(0,1fr); gap:6px 12px; align-items:center; max-width:760px; }
   .form label { color:var(--muted); font-size:12px; }
   .form .hint { grid-column:2; color:var(--muted); font-size:12px; margin-top:-4px; }
   .ed-head { display:flex; gap:10px; align-items:center; padding:12px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
   .ed-head h3 { margin:0; font-size:18px; }
-  .ed-body { padding:12px; overflow:auto; max-height: calc(100vh - 250px); }
+  .ed-body { padding:12px; overflow:auto; max-height: calc(100svh - 250px); }
   .ed-foot { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); align-items:center; }
   .wide { overflow-x:auto; border:1px solid var(--line); border-radius:6px; }
   body.has-pending { padding-bottom:140px; }
-  body.has-pending .ed-body { max-height: calc(100vh - 330px); }
-  #pending { position:fixed; left:16px; right:16px; bottom:12px; max-height:130px; overflow:auto; box-shadow:0 4px 20px rgba(0,0,0,.12); display:flex; gap:12px; align-items:center; padding:10px 14px; background:var(--panel); border:1px solid var(--chg); border-radius:8px; flex-wrap:wrap; }
+  body.has-pending .ed-body { max-height: calc(100svh - 330px); }
+  #pending { position:fixed; left:16px; right:16px; bottom:12px; max-height:130px; overflow:auto; box-shadow:0 4px 20px rgb(var(--shade, 0 0 0) / .12); display:flex; gap:12px; align-items:center; padding:10px 14px; background:var(--panel); border:1px solid var(--chg); border-radius:8px; flex-wrap:wrap; }
   #pending ul { margin:4px 0 0; padding-left:18px; font-size:12px; }
   #pending .grow { flex:1; min-width:280px; }
   dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); min-width:420px; max-width:90vw; }
@@ -825,7 +817,7 @@ function renderAveva() {
     return `<tr data-aveva="${esc(t.aveva)}">
       <td><input type="checkbox" data-f="use" ${skipped ? '' : 'checked'} title="${esc(T('eng.imp.use_tip'))}"></td>
       <td>${t.members.length > 1 ? `<code title="${esc(t.members.join('\n'))}">${esc(t.members[0])}</code> <span class="pill">+${t.members.length - 1}</span>` : `<code>${esc(t.aveva)}</code>`}</td>
-      <td><input data-f="name" value="${esc(IMP.opts.template_names[t.members[0] || t.aveva] || fname)}" style="width:150px">${t.skipper.includes(',') ? `<div class="muted" style="font-size:11px">${esc(t.skipper)}</div>` : ''}</td>
+      <td><input data-f="name" value="${esc(IMP.opts.template_names[t.members[0] || t.aveva] || fname)}" style="width:150px">${t.skipper.includes(',') ? `<div class="muted" style="font-size:12px">${esc(t.skipper)}</div>` : ''}</td>
       <td><select data-f="level">${LEVELS.map(l => opt(l, IMP.opts.levels[fname] || t.level, levelName(l))).join('')}</select></td>
       <td>${t.instances}</td><td>${t.attributes}</td>
       <td>${t.io_attributes}${t.io_pattern ? ` <span class="pill" title="${esc(T('eng.imp.pattern_tip'))}">${t.db_groups > 1 ? T('eng.imp.db_groups', { count: t.db_groups }) : 'db/base'}</span>` : ''}</td>
@@ -917,7 +909,7 @@ function renderAveva() {
 
 function toast(msg) {
   const t = document.createElement('div');
-  t.textContent = msg; t.style.cssText = 'position:fixed;right:16px;top:60px;background:var(--panel);border:1px solid var(--good);color:var(--text);padding:10px 14px;border-radius:8px;z-index:9;box-shadow:0 4px 16px rgba(0,0,0,.15)';
+  t.textContent = msg; t.style.cssText = 'position:fixed;right:16px;top:60px;background:var(--panel);border:1px solid var(--good);color:var(--text);padding:10px 14px;border-radius:8px;z-index:9;box-shadow:0 4px 16px rgb(var(--shade, 0 0 0) / .15)';
   document.body.appendChild(t); setTimeout(() => t.remove(), 4000);
 }
 

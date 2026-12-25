@@ -43,7 +43,7 @@
     dlg.innerHTML = `<form method="dialog">
       <strong>${esc(T('trend.calc.title'))}</strong>
       <p class="small muted" style="margin:4px 0 8px">${esc(T('trend.calc.help'))}</p>
-      <textarea id="calc-text" rows="3" spellcheck="false" style="width:100%;font:13px ui-monospace,monospace" aria-label="${esc(T('trend.calc.title'))}" placeholder="TA100100.Energy / TA100100.Volume"></textarea>
+      <textarea id="calc-text" rows="3" spellcheck="false" style="width:100%;font:13px var(--mono)" aria-label="${esc(T('trend.calc.title'))}" placeholder="TA100100.Energy / TA100100.Volume"></textarea>
       <div id="calc-result" class="small" role="status" style="min-height:2.6em;white-space:pre-wrap;margin:4px 0"></div>
       <div class="small muted">${esc(T('trend.calc.insert'))}</div>
       <div id="calc-tags" style="display:flex;flex-wrap:wrap;gap:4px;margin:4px 0"></div>

@@ -5,11 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>Skipper · Screenshots</title>
+<link rel="stylesheet" href="/style.css">
 <style>
-  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --accent:#2457c5; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; --accent-fill:#3a6ce0; } }
-  * { box-sizing:border-box; }
-  [hidden] { display:none !important; }
   body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
   header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:16px; margin:0; }
@@ -32,7 +29,7 @@
   .card small { color:var(--muted); }
   #more { margin:0 auto 24px; display:block; }
   .empty { padding:50px 16px; text-align:center; color:var(--muted); }
-  #view { width:100vw; height:100vh; max-width:none; max-height:none; margin:0; border:0; padding:0; background:var(--bg); color:var(--text); }
+  #view { width:100vw; height:100svh; max-width:none; max-height:none; margin:0; border:0; padding:0; background:var(--bg); color:var(--text); }
   #view[open] { display:flex; flex-direction:column; }
   #view .head { display:flex; gap:10px; align-items:center; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
   #view .what { flex:1; min-width:200px; }

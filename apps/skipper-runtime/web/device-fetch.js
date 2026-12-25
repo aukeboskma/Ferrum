@@ -17,7 +17,7 @@
 
   const row = (r, sql, esc) => `<tr data-request>
       <td style="vertical-align:top;width:170px"><input data-f="name" value="${esc(r.name || '')}" placeholder="${sql ? 'order' : 'stock'}"></td>
-      <td><textarea data-f="text" rows="${sql ? 4 : 1}" spellcheck="false" style="width:100%;font-family:monospace;resize:vertical" placeholder="${sql ? 'SELECT line, product FROM orders' : '/stock?site=1'}">${esc(r.text || '')}</textarea>${sql ? window.SkipperRun?.fields(r) ?? '' : ''}</td>
+      <td><textarea data-f="text" rows="${sql ? 4 : 1}" spellcheck="false" style="width:100%;font-family:var(--mono);resize:vertical" placeholder="${sql ? 'SELECT line, product FROM orders' : '/stock?site=1'}">${esc(r.text || '')}</textarea>${sql ? window.SkipperRun?.fields(r) ?? '' : ''}</td>
       <td style="vertical-align:top;white-space:nowrap"><button type="button" class="btn small sec" data-fetch="try">${esc(t('try'))}</button> <button type="button" class="btn small danger" data-fetch="remove">✕</button></td></tr>`;
 
   const requests = (d, sql, esc) => `<div style="grid-column:1/-1;margin-top:8px"><h3 style="margin:0 0 4px">${esc(t('requests'))} <button type="button" class="btn small sec" data-fetch="add">${esc(t('request_add'))}</button></h3>
@@ -28,7 +28,7 @@
   const password = (d, { field, esc }) => field(d.kind === 'rest' && d.auth !== 'basic' ? t('key') : t('password'),
     `<input id="f-ft-password" type="password" autocomplete="new-password" placeholder="${d.password ? '••••••••' : ''}">`, t('password_hint'));
   const security = (d, list, { field, esc }) => field(t('tls'), select('f-ft-tls', d.tls || 'verify', list, k => esc(t('tls_' + k))), t('tls_hint'))
-    + ((d.tls || 'verify') === 'verify' ? field(t('ca'), `<textarea id="f-ft-ca" rows="2" spellcheck="false" style="width:100%;font-family:monospace;font-size:11px" placeholder="-----BEGIN CERTIFICATE-----">${esc(d.ca_pem || '')}</textarea>`, t('ca_hint')) : '');
+    + ((d.tls || 'verify') === 'verify' ? field(t('ca'), `<textarea id="f-ft-ca" rows="2" spellcheck="false" style="width:100%;font-family:var(--mono);font-size:12px" placeholder="-----BEGIN CERTIFICATE-----">${esc(d.ca_pem || '')}</textarea>`, t('ca_hint')) : '');
   const timeout = (d, { field }) => field(t('timeout'), `<input id="f-ft-timeout" type="number" class="num" min="0.1" max="300" step="any" value="${(d.timeout_ms ?? 10000) / 1000}">`);
 
   // Settings that are not used stay away, as the server stores them. An empty password field

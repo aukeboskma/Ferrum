@@ -190,7 +190,7 @@
   function show(...kids) {
     close();
     if (!document.getElementById('shot-css')) document.head.append(el('style', { id: 'shot-css', textContent: `
-      #shot-panel { position:fixed; right:16px; bottom:16px; width:320px; z-index:2147483600; background:var(--panel,#fff); color:var(--text,#1d2329); border:1px solid var(--line,#dde1e6); border-radius:10px; box-shadow:0 10px 32px rgba(0,0,0,.35); padding:12px; font:14px/1.4 system-ui,"Segoe UI",sans-serif; text-align:left; }
+      #shot-panel { position:fixed; right:16px; bottom:16px; width:320px; z-index:2147483600; background:var(--panel,#fff); color:var(--text,#1d2329); border:1px solid var(--line,#dde1e6); border-radius:10px; box-shadow:0 10px 32px rgb(var(--shade, 0 0 0) / .35); padding:12px; font:14px/1.4 system-ui,"Segoe UI",sans-serif; text-align:left; }
       #shot-panel .top { display:flex; align-items:center; gap:8px; margin-bottom:8px; } #shot-panel .top b { flex:1; }
       #shot-panel img { display:block; width:100%; max-height:200px; object-fit:contain; background:#2b3138; border:1px solid var(--line,#dde1e6); border-radius:6px; }
       #shot-panel input { width:100%; box-sizing:border-box; margin:8px 0; font:inherit; color:inherit; background:var(--bg,#f4f5f7); border:1px solid var(--line,#dde1e6); border-radius:6px; padding:5px 8px; }
