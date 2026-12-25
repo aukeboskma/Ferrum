@@ -204,8 +204,8 @@ pub struct ApiConfig {
     /// How screen servers reach this server, e.g. `https://192.0.2.10:8443`. Only needed
     /// when the address that the databases see is not the right one.
     pub url: Option<String>,
-    /// Screen servers, e.g. `["https://192.0.2.10:8443"]`. Operating and engineering are then
-    /// closed on this server and browsers go there, see [`crate::closed`].
+    /// Screen servers, e.g. `["https://192.0.2.10:8443"]`. This server then has
+    /// only a status page, see [`crate::closed`].
     #[serde(default)]
     pub screens: Vec<String>,
     /// Answer clients that look for servers on their network, see [`crate::discovery`].

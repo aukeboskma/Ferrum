@@ -1,42 +1,30 @@
 //! A server that reads PLCs, in a plant with screen servers, shows no screens.
 //!
-//! With `[api] screens = ["https://…"]` operating and engineering are closed here: a browser
-//! goes to a screen server, and the API answers 401 with its address. What other servers need
+//! With `[api] screens = ["https://…"]` there is no operating, analysis or engineering here,
+//! for nobody: only the page *Status of this server* ([`page`]), which changes nothing. The
+//! rest of the API answers 401 with the address of the screen servers. What other servers need
 //! stays open ([`crate::link`]), so the screen servers notice nothing.
-//!
-//! | Route              | What                                                         |
-//! |--------------------|--------------------------------------------------------------|
-//! | `GET /maintenance` | Log in here after all, for engineers; ends after [`PERMIT`]  |
-//!
-//! That is for when no screen server works. Whoever still has a session of before is not let
-//! in by it, and a restart ends it too.
 
-use crate::api::{identify, ApiState};
-use crate::auth::Role;
+mod page;
+
 use crate::config::Config;
-use anyhow::{bail, Context, Result};
-use axum::extract::{Query, State};
+use anyhow::{bail, Result};
+use axum::extract::Query;
 use axum::http::{header, HeaderMap, Method, StatusCode, Uri};
 use axum::response::{Html, IntoResponse, Redirect, Response};
-use axum::routing::get;
-use axum::Router;
 use serde::Deserialize;
 use serde_json::json;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-use tokio::net::TcpStream;
 
-type St = Arc<ApiState>;
+pub use page::routes;
 
-/// How long an engineer can use the screens of this server after logging in here.
-pub const PERMIT: Duration = Duration::from_secs(3600);
-const CONNECT: Duration = Duration::from_secs(1);
-
-/// For the login screen, and for the other servers.
+/// For logging in, for the status page, and for the other servers.
 const OPEN: &[&str] = &[
     crate::link::ROUTE,
-    "/maintenance",
+    page::PAGE,
+    "/api/server",
+    "/api/server/points",
+    "/api/server/logs",
+    "/login",
     "/api/login",
     "/api/logout",
     "/api/environment",
@@ -52,8 +40,6 @@ const OPEN: &[&str] = &[
 pub struct Closed {
     /// Without a slash at the end, the preferred one first.
     screens: Vec<String>,
-    /// Session token -> when it was let in.
-    permits: Mutex<HashMap<String, Instant>>,
 }
 
 impl Closed {
@@ -67,160 +53,95 @@ impl Closed {
             bail!("[api] screens is for the servers that read PLCs, not for a screen server");
         }
         for s in screens {
-            address(s)
-                .with_context(|| format!("[api] screens: `{s}` is not like https://host:8443"))?;
+            if !is_address(s) {
+                bail!("[api] screens: `{s}` is not like https://host:8443");
+            }
         }
         Ok(Some(Closed {
             screens: screens
                 .iter()
                 .map(|s| s.trim_end_matches('/').to_string())
                 .collect(),
-            permits: Mutex::default(),
         }))
     }
 
-    pub fn permit(&self, token: &str) {
-        if let Ok(mut p) = self.permits.lock() {
-            p.retain(|_, at| at.elapsed() < PERMIT);
-            p.insert(token.to_string(), Instant::now());
-        }
-    }
-
-    fn permitted(&self, headers: &HeaderMap) -> bool {
-        crate::session::token(headers).is_some_and(|t| {
-            self.permits
-                .lock()
-                .is_ok_and(|p| p.get(&t).is_some_and(|at| at.elapsed() < PERMIT))
-        })
-    }
-
     /// `Some`: the answer to a request that has no business here.
-    pub async fn refuse(
-        &self,
-        st: &ApiState,
-        method: &Method,
-        uri: &Uri,
-        headers: &HeaderMap,
-    ) -> Option<Response> {
+    pub fn refuse(&self, method: &Method, uri: &Uri, headers: &HeaderMap) -> Option<Response> {
+        let browser = method == Method::GET && crate::session::wants_html(headers);
+        // The Windows client asks for the screens of a workstation, if need be after its login.
+        if browser && wants_station(uri) {
+            return Some(self.client());
+        }
         let path = uri.path();
         if OPEN.contains(&path) || path.starts_with("/api/i18n/") {
             return None;
         }
-        if self.permitted(headers) && identify(st, headers).is_some_and(|x| x.1 >= Role::Engineer) {
-            return None;
+        if browser {
+            return Some(Redirect::to(page::PAGE).into_response());
         }
-        if method != Method::GET || !crate::session::wants_html(headers) {
-            let text = format!(
-                "this server reads PLCs and shows no screens; use {}",
-                self.screens.join(" or ")
-            );
-            return Some((StatusCode::UNAUTHORIZED, text).into_response());
-        }
-        Some(self.elsewhere(uri).await)
+        let text = format!(
+            "this server reads PLCs and shows no screens; use {}",
+            self.screens.join(" or ")
+        );
+        Some((StatusCode::UNAUTHORIZED, text).into_response())
     }
 
-    /// To the same page on the first screen server that answers.
-    async fn elsewhere(&self, uri: &Uri) -> Response {
-        let page = wanted(uri);
-        let mut up = None;
-        for s in &self.screens {
-            if answers(s).await {
-                up = Some(format!("{s}{page}"));
-                break;
-            }
-        }
-        // The Windows client only opens servers that are in its settings, so it gets a page
-        // that says so instead of a redirect.
-        if let (Some(url), false) = (&up, page.starts_with("/station?")) {
-            return ([(header::CACHE_CONTROL, "no-store")], Redirect::to(url)).into_response();
-        }
-        let data = json!({ "up": up, "screens": self.screens })
-            .to_string()
-            .replace('<', "\\u003c");
-        let html = include_str!("../web/closed.html").replace("/*DATA*/null", &data);
-        let status = match up {
-            Some(_) => StatusCode::OK,
-            None => StatusCode::SERVICE_UNAVAILABLE,
-        };
-        (status, [(header::CACHE_CONTROL, "no-store")], Html(html)).into_response()
+    /// The client goes to another server of its list, or its user reads which one it must be.
+    fn client(&self) -> Response {
+        let data = json!(self.screens).to_string().replace('<', "\\u003c");
+        let html = include_str!("../web/closed.html").replace("/*SCREENS*/[]", &data);
+        ([(header::CACHE_CONTROL, "no-store")], Html(html)).into_response()
     }
 }
 
-/// `host:port` of an address such as `https://192.0.2.10:8443`.
-fn address(url: &str) -> Option<String> {
-    let uri: Uri = url.parse().ok()?;
-    let port = match uri.scheme_str()? {
-        "https" => 443,
-        "http" => 80,
-        _ => return None,
-    };
-    let host = uri.host().filter(|h| !h.is_empty())?;
-    (uri.path() == "/" && uri.query().is_none())
-        .then(|| format!("{host}:{}", uri.port_u16().unwrap_or(port)))
+/// Like `https://192.0.2.10:8443`, without a page.
+fn is_address(url: &str) -> bool {
+    url.parse::<Uri>().is_ok_and(|u| {
+        matches!(u.scheme_str(), Some("https" | "http"))
+            && u.host().is_some_and(|h| !h.is_empty())
+            && u.path() == "/"
+            && u.query().is_none()
+    })
 }
 
-async fn answers(url: &str) -> bool {
-    let Some(a) = address(url) else { return false };
-    matches!(
-        tokio::time::timeout(CONNECT, TcpStream::connect(a)).await,
-        Ok(Ok(_))
-    )
-}
-
-/// The page that was asked for; of the login screen the one that comes after it.
-fn wanted(uri: &Uri) -> String {
+fn wants_station(uri: &Uri) -> bool {
     #[derive(Deserialize)]
     struct Next {
         next: Option<String>,
     }
-    let page = if uri.path() == "/login" {
-        Query::<Next>::try_from_uri(uri)
-            .ok()
-            .and_then(|q| q.0.next)
-            .filter(|n| n.starts_with('/'))
-    } else {
-        uri.path_and_query().map(|p| p.as_str().to_string())
-    };
-    // It was decoded, and goes into a header.
-    page.unwrap_or_else(|| "/".into())
-        .bytes()
-        .map(|b| match b {
-            b'!'..=b'~' if !b"\"<>\\^`{|}".contains(&b) => (b as char).to_string(),
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
-}
-
-pub fn routes() -> Router<St> {
-    Router::new().route("/maintenance", get(page))
-}
-
-async fn page(State(st): State<St>) -> Response {
-    if st.closed.is_none() {
-        return Redirect::to("/login").into_response();
+    let station = |page: &str| page == "/station" || page.starts_with("/station?");
+    match uri.path() {
+        "/login" => {
+            Query::<Next>::try_from_uri(uri).is_ok_and(|q| q.0.next.is_some_and(|n| station(&n)))
+        }
+        path => station(path),
     }
-    Html(include_str!("../web/login.html")).into_response()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{headers, state};
+    use crate::api::ApiState;
+    use crate::test_support::{body, headers, state};
     use axum::body::Body;
     use axum::extract::Request;
-    use tokio::net::TcpListener;
+    use skipper_core::{Quality, Sample, Value};
+    use std::sync::Arc;
     use tower::ServiceExt;
 
-    fn closed(screens: &[&str]) -> St {
-        let toml = format!("[historian]\nconn='x'\n[api]\nbind='x'\nscreens={screens:?}");
-        let cfg: Config = toml::from_str(&toml).unwrap_or_else(|e| panic!("{e}"));
+    type St = Arc<ApiState>;
+
+    fn closed() -> St {
+        let toml = "[historian]\nconn='x'\n[api]\nbind='x'\nscreens=['https://192.0.2.1:8443/']";
+        let cfg: Config = toml::from_str(toml).unwrap_or_else(|e| panic!("{e}"));
         let mut st = Arc::into_inner(state("unused".into())).unwrap_or_else(|| panic!("shared"));
         st.closed = Closed::new(&cfg).unwrap_or_else(|e| panic!("{e:#}"));
         Arc::new(st)
     }
 
-    async fn ask(st: &St, path: &str, html: bool, more: HeaderMap) -> Response {
+    async fn ask(st: &St, method: &str, path: &str, html: bool, more: HeaderMap) -> Response {
         let mut r = Request::new(Body::empty());
+        *r.method_mut() = method.parse().unwrap_or_else(|e| panic!("{method}: {e}"));
         *r.uri_mut() = path.parse().unwrap_or_else(|e| panic!("{path}: {e}"));
         *r.headers_mut() = more;
         if html {
@@ -240,134 +161,149 @@ mod tests {
             .unwrap_or("-")
     }
 
-    async fn log_in(st: &St, user: &str) -> Response {
-        let r = Request::builder()
-            .method("POST")
-            .uri("/api/login")
-            .header("content-type", "application/json")
-            .body(Body::from(
-                json!({ "user": user, "password": "test" }).to_string(),
-            ));
-        let r = r.unwrap_or_else(|e| panic!("{e}"));
-        match crate::api::router(st.clone()).oneshot(r).await {
-            Ok(r) => r,
-            Err(e) => match e {},
-        }
-    }
-
     #[tokio::test]
-    async fn browsers_go_to_a_screen_server_that_answers() {
-        let l = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-        let up = format!("http://{}", l.local_addr().expect("address"));
-        let gone = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-        let down = format!("http://{}", gone.local_addr().expect("address"));
-        drop(gone);
-        let st = closed(&[&down, &format!("{up}/")]);
-        for (path, there) in [
-            ("/", "/"),
-            ("/hmi?d=Tank%201", "/hmi?d=Tank%201"),
-            ("/ide", "/ide"),
-            ("/login", "/"),
-            ("/login?next=%2Ftrend%3Ftag%3DTT%25201", "/trend?tag=TT%201"),
-            ("/login?next=%2Fa%0D%0Ab", "/a%0D%0Ab"),
-            ("/login?next=https%3A%2F%2Fevil.example", "/"),
+    async fn there_is_only_the_status_page_also_for_an_engineer() {
+        let st = closed();
+        for path in [
+            "/",
+            "/hmi?d=Tank%201",
+            "/ide",
+            "/trend",
+            "/logs",
+            "/maintenance",
         ] {
-            let r = ask(&st, path, true, HeaderMap::new()).await;
+            let r = ask(&st, "GET", path, true, headers("engineer")).await;
             assert_eq!(r.status(), StatusCode::SEE_OTHER, "{path}");
-            assert_eq!(to(&r), format!("{up}{there}"), "{path}");
+            assert_eq!(to(&r), "/server", "{path}");
         }
-        // The client gets a page, also after its login screen.
-        for path in ["/station?station=A", "/login?next=%2Fstation%3Fstation%3DA"] {
-            let r = ask(&st, path, true, HeaderMap::new()).await;
-            assert_eq!(r.status(), StatusCode::OK, "{path}");
+        for (method, path) in [
+            ("GET", "/api/values"),
+            ("GET", "/api/ws"),
+            ("GET", "/api/history"),
+            ("GET", "/api/eng/model"),
+            ("GET", "/api/system/logs"),
+            ("POST", "/api/write"),
+            ("POST", "/api/system/engines/switch"),
+        ] {
+            let r = ask(&st, method, path, false, headers("engineer")).await;
+            assert_eq!(r.status(), StatusCode::UNAUTHORIZED, "{method} {path}");
         }
-        let r = ask(&closed(&[&down]), "/hmi", true, HeaderMap::new()).await;
-        assert_eq!(r.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let r = ask(&st, "GET", "/server", true, headers("viewer")).await;
+        assert_eq!(r.status(), StatusCode::OK);
+        // Without logging in first the login screen.
+        let r = ask(&st, "GET", "/server", true, HeaderMap::new()).await;
+        assert_eq!(to(&r), "/login?next=/server");
     }
 
     #[tokio::test]
-    async fn only_an_engineer_who_logs_in_here_gets_in() {
-        let st = closed(&["https://127.0.0.1:1"]);
-        for path in ["/api/values", "/api/ws", "/api/eng/model"] {
-            // A password with every request does not open it either.
-            let r = ask(&st, path, false, headers("engineer")).await;
-            assert_eq!(r.status(), StatusCode::UNAUTHORIZED, "{path}");
-        }
-        let cookie = |t: &str| {
-            let mut h = HeaderMap::new();
-            h.insert(
-                "cookie",
-                format!("skipper_session={t}").parse().expect("cookie"),
-            );
-            h
-        };
-        // A session from the shared database, made elsewhere or before.
-        let old = st.sessions.create("engineer", None).await;
-        let r = ask(&st, "/api/values", false, cookie(&old)).await;
-        assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
-
-        assert_eq!(log_in(&st, "viewer").await.status(), StatusCode::FORBIDDEN);
-        let r = log_in(&st, "engineer").await;
-        assert_eq!(r.status(), StatusCode::OK);
-        let set = r.headers()["set-cookie"].to_str().expect("text");
-        let token = set
-            .split(['=', ';'])
-            .nth(1)
-            .expect("a session in the cookie");
-        for path in ["/api/values", "/hmi", "/ide"] {
-            let r = ask(&st, path, true, cookie(token)).await;
+    async fn the_windows_client_hears_where_to_go() {
+        let st = closed();
+        for path in ["/station?station=A", "/login?next=%2Fstation%3Fstation%3DA"] {
+            let r = ask(&st, "GET", path, true, HeaderMap::new()).await;
             assert_eq!(r.status(), StatusCode::OK, "{path}");
-        }
-        // It ends by itself.
-        if let (Some(c), Some(long_ago)) = (&st.closed, Instant::now().checked_sub(PERMIT)) {
-            c.permits
-                .lock()
-                .expect("lock")
-                .insert(token.into(), long_ago);
-            let r = ask(&st, "/api/values", false, cookie(token)).await;
-            assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
+            let html = axum::body::to_bytes(r.into_body(), 1 << 20)
+                .await
+                .expect("body");
+            assert!(String::from_utf8_lossy(&html).contains("\"https://192.0.2.1:8443\""));
         }
     }
 
     #[tokio::test]
     async fn what_others_need_stays_open() {
-        let st = closed(&["https://127.0.0.1:1"]);
-        for path in OPEN.iter().filter(|p| !p.starts_with("/api/log")) {
-            let r = ask(&st, path, false, HeaderMap::new()).await;
-            if *path == crate::link::ROUTE {
+        let st = closed();
+        for path in OPEN.iter().filter(|p| !p.contains("server")) {
+            let r = ask(&st, "GET", path, false, HeaderMap::new()).await;
+            match *path {
                 // Not a WebSocket here; the question got through to the link.
-                assert_ne!(r.status(), StatusCode::UNAUTHORIZED);
-            } else {
-                assert_eq!(r.status(), StatusCode::OK, "{path}");
+                crate::link::ROUTE => assert_ne!(r.status(), StatusCode::UNAUTHORIZED),
+                "/api/login" | "/api/logout" => {
+                    assert_eq!(r.status(), StatusCode::METHOD_NOT_ALLOWED);
+                }
+                _ => assert_eq!(r.status(), StatusCode::OK, "{path}"),
             }
         }
-        // Without screen servers nothing changes.
+    }
+
+    #[tokio::test]
+    async fn without_screen_servers_nothing_changes() {
         let open = state("unused".into());
-        let r = ask(&open, "/api/values", false, headers("viewer")).await;
+        let r = ask(&open, "GET", "/api/values", false, headers("viewer")).await;
         assert_eq!(r.status(), StatusCode::OK);
+        let r = ask(&open, "GET", "/server", true, headers("viewer")).await;
+        assert_eq!(to(&r), "/");
+    }
+
+    #[tokio::test]
+    async fn status_and_data_points() {
+        let st = closed();
+        for (name, sample) in [
+            ("TA100100.Level", Some((Value::Real(42.5), Quality::Good))),
+            (
+                "TA100100.Temp",
+                Some((Value::Real(7.0), Quality::Uncertain)),
+            ),
+            ("TA100200.Level", None),
+        ] {
+            st.live
+                .tags
+                .write()
+                .expect("lock")
+                .insert(name.into(), page::tests::tag(name));
+            if let Some((v, q)) = sample {
+                let s = Sample {
+                    value: Some(v),
+                    quality: q,
+                    timestamp: chrono::Utc::now(),
+                };
+                st.live.values.write().expect("lock").insert(name.into(), s);
+            }
+        }
+        let get = |path| ask(&st, "GET", path, false, headers("viewer"));
+        let s = body(get("/api/server").await).await;
         assert_eq!(
-            to(&ask(&open, "/maintenance", true, HeaderMap::new()).await),
-            "/login"
+            s["points"],
+            json!({ "total": 3, "good": 1, "bad": 1, "none": 1 })
         );
+        assert_eq!(s["screens"], json!(["https://192.0.2.1:8443"]));
+        assert_eq!(s["logs"], json!(false));
+
+        let names = |b: &serde_json::Value| -> Vec<String> {
+            let rows = b["rows"].as_array().into_iter().flatten();
+            rows.map(|r| r["tag"].as_str().unwrap_or("").to_string())
+                .collect()
+        };
+        let b = body(get("/api/server/points?q=ta100100%20level").await).await;
+        assert_eq!(names(&b), ["TA100100.Level"]);
+        assert_eq!(
+            (&b["rows"][0]["v"], &b["rows"][0]["good"]),
+            (&json!(42.5), &json!(true))
+        );
+        let b = body(get("/api/server/points?bad=true").await).await;
+        assert_eq!(names(&b), ["TA100100.Temp", "TA100200.Level"]);
+        let b = body(get("/api/server/points?limit=1&offset=1").await).await;
+        assert_eq!(
+            (names(&b), &b["found"]),
+            (vec!["TA100100.Temp".into()], &json!(3))
+        );
+
+        // The log is for engineers, as on the page Logs.
+        let r = get("/api/server/logs").await;
+        assert_eq!(r.status(), StatusCode::FORBIDDEN);
+        let r = ask(&st, "GET", "/api/server/points", false, HeaderMap::new()).await;
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
     }
 
     #[test]
     fn addresses() {
-        let a = |s| address(s);
-        assert_eq!(
-            a("https://192.0.2.1:8443").as_deref(),
-            Some("192.0.2.1:8443")
-        );
-        assert_eq!(
-            a("https://screen.example/").as_deref(),
-            Some("screen.example:443")
-        );
-        assert_eq!(
-            a("https://[2001:db8::1]:8443").as_deref(),
-            Some("[2001:db8::1]:8443")
-        );
+        for right in [
+            "https://192.0.2.1:8443",
+            "https://screen.example/",
+            "https://[2001:db8::1]:8443",
+        ] {
+            assert!(is_address(right), "{right}");
+        }
         for wrong in ["192.0.2.1:8443", "ftp://a", "https://a/hmi", ""] {
-            assert_eq!(a(wrong), None, "{wrong}");
+            assert!(!is_address(wrong), "{wrong}");
         }
     }
 }

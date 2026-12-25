@@ -28,7 +28,7 @@ pub mod alarms;
 mod dashboard;
 pub mod engine;
 mod limits;
-mod logs;
+pub(crate) mod logs;
 mod network;
 
 #[derive(Debug, Clone, Deserialize)]

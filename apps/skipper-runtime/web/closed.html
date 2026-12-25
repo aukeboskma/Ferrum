@@ -13,37 +13,31 @@
   p { margin:0 0 12px; }
   ul { margin:0 0 12px; padding-left:20px; }
   a { color:var(--accent); }
-  .muted { color:var(--muted); font-size:13px; margin:18px 0 0; }
   button { background:var(--accent-fill, var(--accent)); color:#fff; border:0; border-radius:6px; padding:8px 14px; cursor:pointer; font:inherit; }
 </style>
 </head>
 <body>
 <main id="box" hidden>
   <h1 data-i18n="closed.title">This server shows no screens</h1>
-  <p id="why"></p>
+  <p data-i18n="closed.client">Operating and engineering is done on a screen server.</p>
   <ul id="screens"></ul>
   <button type="button" id="settings" data-i18n="closed.settings" hidden>Client settings</button>
-  <p class="muted" id="engineer" hidden><span data-i18n="closed.engineer">For engineers, when no screen server works:</span>
-    <a href="/maintenance" data-i18n="closed.maintenance">log in on this server</a></p>
 </main>
 <script src="/i18n.js"></script>
 <script>
 "use strict";
-// Filled in by the server: the page on a screen server that answers, and all screen servers.
-const D = /*DATA*/null;
+// Filled in by the server. Only the Windows client comes here: it asks for a workstation.
+const SCREENS = /*SCREENS*/[];
 const $ = s => document.querySelector(s);
 const native = window.skipperClient || window.ferrumClient;
 const tell = msg => window.ipc?.postMessage(JSON.stringify(msg));
-if (D.up && !native) location.replace(D.up);
-else (async () => {
+(async () => {
   await I18n.init();
-  $('#why').textContent = T(!D.up ? 'closed.down' : 'closed.client');
-  for (const s of D.screens) {
+  for (const s of SCREENS) {
     const li = document.createElement('li'), a = document.createElement(native ? 'span' : 'a');
     a.textContent = s; if (!native) a.href = s;
     li.append(a); $('#screens').append(li);
   }
-  $('#engineer').hidden = !!native;
   $('#box').hidden = false;
   if (native) {
     $('#settings').hidden = !!native.locked;
@@ -52,8 +46,6 @@ else (async () => {
     const alive = () => tell({ cmd: 'alive', role: 'standby' });
     tell({ cmd: 'show' }); alive(); setInterval(alive, 5000);
   }
-  // Goes to the screen server as soon as it is back.
-  if (!D.up) setTimeout(() => location.reload(), 10000);
 })();
 </script>
 </body>

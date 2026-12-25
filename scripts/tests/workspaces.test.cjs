@@ -20,7 +20,7 @@ test('every address belongs to one workspace', () => {
 });
 
 test('every screen with a header has the bar and a workspace', () => {
-  for (const f of fs.readdirSync(web).filter(f => f.endsWith('.html') && !['login.html', 'closed.html', 'station.html', 'help.html'].includes(f))) {
+  for (const f of fs.readdirSync(web).filter(f => f.endsWith('.html') && !['login.html', 'closed.html', 'server.html', 'station.html', 'help.html'].includes(f))) {
     const html = fs.readFileSync(path.join(web, f), 'utf8');
     assert.match(html, /<\/header>\n<script src="\/workspaces\.js"><\/script>/, f);
     const at = { 'hmi-edit.html': '/hmi/edit', 'hmi-layout.html': '/hmi/layout', 'index.html': '/' }[f] || '/' + f.replace('.html', '');

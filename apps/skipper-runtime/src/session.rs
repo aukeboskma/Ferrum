@@ -26,7 +26,6 @@
 //! [`FAILURE_WINDOW`], logging in as that user is refused for [`LOCKOUT`].
 
 use crate::api::ApiState;
-use crate::auth::Role;
 use argon2::password_hash::rand_core::{OsRng, RngCore};
 use axum::body::Body;
 use axum::extract::{Request, State};
@@ -391,7 +390,7 @@ pub async fn layer(State(st): State<St>, req: Request, next: Next) -> Response {
         st.sessions.touch_later(&t);
     }
     if let Some(c) = &st.closed {
-        if let Some(refusal) = c.refuse(&st, req.method(), req.uri(), req.headers()).await {
+        if let Some(refusal) = c.refuse(req.method(), req.uri(), req.headers()) {
             return refusal;
         }
     }
@@ -521,24 +520,11 @@ async fn login(State(st): State<St>, headers: HeaderMap, Json(req): Json<LoginRe
     };
     st.sessions.succeeded(&user);
     let user = name;
-    if st.closed.is_some() && role < Role::Engineer {
-        st.audit
-            .record(
-                AuditEvent::new(Category::Security, "login", user)
-                    .details(json!({ "client": client, "maintenance": true }))
-                    .failed("this server is for engineers only"),
-            )
-            .await;
-        return (StatusCode::FORBIDDEN, Json(json!({ "error": "engineer" }))).into_response();
-    }
     let token = st.sessions.create(&user, station(&headers)).await;
-    if let Some(c) = &st.closed {
-        c.permit(&token);
-    }
     st.audit
         .record(
             AuditEvent::new(Category::Security, "login", user.clone())
-                .details(json!({ "role": role, "maintenance": st.closed.is_some() })),
+                .details(json!({ "role": role })),
         )
         .await;
     let mut res = Json(json!({ "ok": true, "user": user, "role": role })).into_response();
