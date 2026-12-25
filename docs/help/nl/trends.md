@@ -46,6 +46,6 @@ weggelaten. Een rechte lijn is dus niet meteen een storing.
 | een andere meting, zoals druk tegen flow | **X tegen Y** |
 | een berekening | **Formule…**, zie [Berekeningen en scripts](calculations-and-scripts.md) |
 
-**Excel** bewaart de waarden van de periode, zie [Excel en de audit trail](excel-and-audit.md).
+**Tabel** toont dezelfde tags als [regels en kolommen](tables.md). **Excel** bewaart de waarden van de periode, zie [Excel en de audit trail](excel-and-audit.md).
 
 Meer, in het Engels: [X tegen Y](../../trend-xy.md) · [Berekende waarden](../../calculations.md).

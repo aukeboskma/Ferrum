@@ -354,6 +354,7 @@ mod tests {
             ("dashboard.html", include_str!("../web/dashboard.html")),
             ("diagnostics.html", include_str!("../web/diagnostics.html")),
             ("environment.js", include_str!("../web/environment.js")),
+            ("query.html", include_str!("../web/query.html")),
             ("trend.html", include_str!("../web/trend.html")),
             ("trend-embed.js", include_str!("../web/trend-embed.js")),
             ("trend-events.js", include_str!("../web/trend-events.js")),

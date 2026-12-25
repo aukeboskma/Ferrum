@@ -3390,6 +3390,49 @@
       "skipped": "Skipped"
     }
   },
+  "query": {
+    "open": "Table",
+    "open_tip": "Show these tags as a table",
+    "title": "Table",
+    "what": "Data",
+    "kind": {
+      "trend": "Values of tags",
+      "alarms": "Alarms",
+      "alarm_events": "Alarm log, a row per event",
+      "occurrences": "Events with a reason",
+      "batches": "Batches",
+      "audit": "Audit trail"
+    },
+    "period": "Period",
+    "periods": {
+      "1h": "Last hour",
+      "8h": "Last 8 hours",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "own": "Own period"
+    },
+    "tags": "Tags",
+    "remove": "Remove {tag}",
+    "clear": "Remove all",
+    "no_tags": "Choose one or more tags first.",
+    "max_tags": "At most {n} tags at a time.",
+    "unknown_tag": "No tag with history is called {tag}.",
+    "search": "Search",
+    "alarm_search": "Part of a tag, message or user",
+    "object": "Object and below",
+    "search_all": "Searching looks in all batches, not only in this period.",
+    "run": "Show table",
+    "start": "Choose what you want to see and click “Show table”.",
+    "none": "Nothing found in this period.",
+    "bad_period": "“To” must be after “From”.",
+    "count": "Rows: {n}",
+    "cut": "These are the first {n} rows. Choose a shorter period or a larger interval, or take everything along with Excel.",
+    "cut_new": "These are the newest {n} rows. Choose a shorter period, or take everything along with Excel.",
+    "link_tip": "Copy a link to this table"
+  },
   "recipes": {
     "add_parameter": "Add parameter",
     "add_step": "Add step",

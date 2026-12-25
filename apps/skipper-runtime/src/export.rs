@@ -9,6 +9,9 @@
 //! | `GET /api/export/occurrences.xlsx` | viewer | Events with their reasons in a period    |
 //! | `GET /api/export/audit.xlsx`   | engineer | Audit trail in a period                    |
 //!
+//! With `rows`, the answer is not a file but the first rows as JSON, for the screen `/query`
+//! ([`query`]).
+//!
 //! Every request has `lang` and `tz`: the texts and times are those of the reader. Times and
 //! numbers are real Excel times and numbers. Texts are always written as text, so a value
 //! that starts with `=` is never a formula. The last sheet says who made it, when, and
@@ -16,6 +19,7 @@
 
 mod book;
 mod events;
+mod query;
 mod series;
 
 use crate::api::{require, ApiState};
@@ -55,6 +59,7 @@ pub fn routes() -> Router<St> {
         .route("/api/export/batches.xlsx", get(batches))
         .route("/api/export/occurrences.xlsx", get(events::occurrences))
         .route("/api/export/audit.xlsx", get(audit))
+        .merge(query::routes())
 }
 
 async fn script() -> Response {
@@ -71,10 +76,14 @@ struct Reader {
     lang: Option<String>,
     /// IANA name of the time zone.
     tz: Option<String>,
+    /// The first rows as JSON instead of a file.
+    rows: Option<usize>,
 }
 
 struct Job {
     user: String,
+    /// See [`Reader::rows`].
+    screen: Option<usize>,
     texts: Texts,
     zone: chrono_tz::Tz,
 }
@@ -88,7 +97,13 @@ fn job(st: &ApiState, headers: &HeaderMap, r: &Reader, role: Role) -> Result<Job
     };
     let lang = r.lang.as_deref().or(st.i18n.default_language());
     let texts = Texts::new(&st.i18n, lang.unwrap_or("en"));
-    Ok(Job { user, texts, zone })
+    let screen = r.rows.map(|n| n.clamp(1, query::MAX_ROWS));
+    Ok(Job {
+        user,
+        screen,
+        texts,
+        zone,
+    })
 }
 
 fn bad(e: &'static str) -> Response {
@@ -114,6 +129,9 @@ impl Job {
         mut table: Table,
         about: Vec<(String, Cell)>,
     ) -> Response {
+        if let Some(n) = self.screen {
+            return query::answer(table, n);
+        }
         let t = |k: &str| self.texts.get(&format!("export.info.{k}"), &[]);
         let now = Utc::now();
         let mut info = vec![
@@ -207,19 +225,37 @@ async fn trend(
         Ok(c) => c,
         Err(e) => return (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response(),
     };
-    let mut cut = false;
+    let how = q.how;
+    let limit = job
+        .screen
+        .unwrap_or(MAX_ROWS.min(MAX_CELLS / (names.len() + 1)));
+    let (mut cut, mut to) = (false, to);
+    let mut samples = MAX_SAMPLES;
+    if let Some(n) = job.screen {
+        // Read no more than the rows on the screen need, however long the period is.
+        if how == How::Changes {
+            samples = n as i64 + 1;
+        } else if let Some(end) = series::after(q.from, every, job.zone, n) {
+            cut = end < to;
+            to = to.min(end);
+        }
+    }
     let mut pens: Vec<Vec<Point>> = Vec::new();
     for tag in &names {
         let read = async {
             let before = reader::last_before(&client, tag, q.from).await?;
-            let rows = reader::raw(&client, tag, q.from, to, MAX_SAMPLES).await?;
+            let rows = reader::raw(&client, tag, q.from, to, samples).await?;
             Ok::<_, tokio_postgres::Error>((before, rows))
         };
         let (before, rows) = match read.await {
             Ok(x) => x,
             Err(e) => return failed(e),
         };
-        cut |= rows.len() as i64 == MAX_SAMPLES;
+        if rows.len() as i64 == samples {
+            cut = true;
+            // What came after it was not read, so the rows have to stop here for all tags.
+            to = rows.last().map_or(to, |p| p.ts);
+        }
         pens.push(before.into_iter().chain(rows).map(Point::from).collect());
     }
     let heads = {
@@ -233,10 +269,10 @@ async fn trend(
             .chain(names.iter().map(head))
             .collect()
     };
-    let limit = MAX_ROWS.min(MAX_CELLS / (names.len() + 1));
-    let how = q.how;
-    let rows =
-        tokio::task::spawn_blocking(move || series::rows(&pens, q.from, to, how, every, limit));
+    let zone = job.zone;
+    let rows = tokio::task::spawn_blocking(move || {
+        series::rows(&pens, (q.from, to), how, (every, zone), limit)
+    });
     let (rows, more) = match rows.await {
         Ok(r) => r,
         Err(e) => return failed(e),

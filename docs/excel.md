@@ -25,11 +25,21 @@ rows:
 
 A cell is empty where the quality was bad or nothing was stored yet.
 
+A step of 24 hours is a day on the clock of your PC, from midnight to midnight.
+
+## The same rows on the screen
+
+`/query` shows these rows as a table: values of tags, alarms, events, batches and, for engineers,
+the audit trail. It is not in the menu; the button **Table** of the trend tool opens it, and the
+address holds the question, so it can be a bookmark. It asks for the same addresses as below with
+`rows=1000` (at most 5,000): the answer is then JSON with the first rows, and `cut` says whether
+there is more. For averages it reads only as much history as those rows need.
+
 ## Limits
 
 At most 50 tags, 500,000 stored values per tag and 3 million cells for a trend, and 100,000 rows
 for the lists. Choose a shorter period or a larger step when *About* says that the file is not
-complete.
+complete. When a tag has more stored values than that, the rows stop at the last one that was read.
 
 The same files are at `/api/export/trend.xlsx`, `alarms.xlsx`, `batches.xlsx` and `audit.xlsx`,
 for a script with a user of Skipper:

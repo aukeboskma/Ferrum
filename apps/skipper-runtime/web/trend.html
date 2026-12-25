@@ -93,6 +93,7 @@
       <button class="btn" id="save-set" data-i18n="common.save">Save</button>
       <button class="btn" id="missing" hidden data-i18n-title="trend.step_texts_tip" data-i18n="trend.step_texts">Step texts</button>
       <button class="btn" id="csv" data-i18n="trend.csv">CSV</button>
+      <button class="btn" id="table" data-i18n-title="query.open_tip" data-i18n="query.open">Table</button>
       <button class="btn" id="xlsx" data-i18n="export.excel">Excel</button>
       <button class="btn" id="share" data-i18n-title="trend.link_tip" data-i18n="trend.link">Link</button>
     </div>
@@ -1221,6 +1222,12 @@ $('#note-delete').onclick = deleteNote;
 cv.addEventListener('contextmenu', e => { if (st.mode !== 'time') return; e.preventDefault(); const L = draw.L; if (e.offsetX < L.left || e.offsetX > L.right) return; openNote(tAt(e.offsetX), null); });
 $('#csv').onclick = exportCsv;
 $('#xlsx').onclick = () => { const shown = st.pens.filter(p => p.visible).map(p => p.tag), tags = shown.filter(t => !TrendCalc.is(t)); if (tags.length < shown.length) setMsg(T('trend.calc.no_excel')); if (tags.length) SkipperExport.trend(tags, ...windowRange()); };
+// The same tags and period as a table, see query.html.
+$('#table').onclick = () => {
+  const tags = st.pens.filter(p => p.visible).map(p => p.tag).filter(t => !TrendCalc.is(t)), [from, to] = windowRange();
+  const o = { what: 'trend', tags: [...new Set(tags)], ...(st.mode === 'compare' ? {} : { period: 'own', from, to }) };
+  location.href = '/query#' + encodeURIComponent(JSON.stringify(o));
+};
 $('#missing').onclick = () => openTexts(null);
 $('#texts-save').onclick = saveTexts;
 $('#phase-save-unit').onclick = () => savePhaseView(st.phase.unit);

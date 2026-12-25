@@ -23,6 +23,7 @@ See the [glossary](glossary.md).
 ## Looking back
 
 - [Trends](trends.md): draw, compare and save values
+- [Values in a table](tables.md): values, alarms and batches as rows, without a chart
 - [Batches](batches.md): the report of a batch, compared with a good one
 - [Events with a reason](events.md): why did the machine stand still?
 - [Excel and the audit trail](excel-and-audit.md): take data along, see who did what

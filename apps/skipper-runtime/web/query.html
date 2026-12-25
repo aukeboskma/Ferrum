@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper · Table</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --bad:#ff6b5e; --accent:#6c9cff; --accent-fill:#3a6ce0; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; white-space:nowrap; }
+  header .spacer, .grow { flex:1; }
+  .meta, .muted { color:var(--muted); } .meta, .small { font-size:12px; }
+  main { padding:12px; display:grid; gap:12px; grid-template-columns:minmax(0, 1fr); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  form.ask { padding:12px; display:grid; gap:12px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; }
+  .field { display:grid; gap:3px; } .field > span { color:var(--muted); font-size:12px; }
+  input, select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; height:32px; max-width:100%; color-scheme:light dark; }
+  button { font:inherit; font-size:13px; color:var(--text); background:none; border:1px solid var(--line); border-radius:6px; padding:5px 12px; min-height:32px; cursor:pointer; }
+  button.pri, .btn.on { background:var(--accent-fill, var(--accent)); border-color:var(--accent-fill, var(--accent)); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  #tags { display:flex; flex-wrap:wrap; gap:6px; }
+  #tags span { display:inline-flex; align-items:center; gap:4px; border:1px solid var(--line); border-radius:14px; padding:1px 4px 1px 10px; }
+  #tags span button { border:0; padding:0 6px; min-height:24px; color:var(--muted); font-size:15px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); }
+  .scroll { overflow:auto; max-height:max(320px, calc(100vh - 130px)); }
+  table { border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums; min-width:100%; }
+  th, td { text-align:left; padding:5px 12px; border-bottom:1px solid var(--line); white-space:nowrap; vertical-align:top; }
+  th { position:sticky; top:0; background:var(--panel); color:var(--muted); font-weight:500; font-size:12px; }
+  th.n, td.n { text-align:right; }
+  td.long { white-space:normal; min-width:260px; overflow-wrap:anywhere; }
+  tbody tr:hover td { background:color-mix(in srgb, var(--accent) 7%, transparent); }
+  .err { color:var(--bad); } .pad { padding:12px; margin:0; }
+  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+</style>
+</head>
+<body>
+<header>
+  <h1><img src="/logo.svg" alt="" width="22" height="22" style="vertical-align:-5px;margin-right:6px">Skipper</h1>
+  <span class="spacer"></span>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<script src="/workspaces.js"></script>
+<main>
+  <section>
+    <form class="ask" id="ask">
+      <div class="row">
+        <label class="field"><span data-i18n="query.what"></span><select id="what">
+          <option value="trend" data-i18n="query.kind.trend"></option><option value="alarms" data-i18n="query.kind.alarms"></option><option value="alarm_events" data-i18n="query.kind.alarm_events"></option>
+          <option value="occurrences" data-i18n="query.kind.occurrences"></option><option value="batches" data-i18n="query.kind.batches"></option><option value="audit" data-i18n="query.kind.audit" hidden disabled></option></select></label>
+        <label class="field"><span data-i18n="query.period"></span><select id="period">
+          <option value="1h" data-i18n="query.periods.1h"></option><option value="8h" data-i18n="query.periods.8h"></option><option value="today" data-i18n="query.periods.today"></option><option value="yesterday" data-i18n="query.periods.yesterday"></option>
+          <option value="24h" data-i18n="query.periods.24h"></option><option value="7d" data-i18n="query.periods.7d"></option><option value="30d" data-i18n="query.periods.30d"></option><option value="own" data-i18n="query.periods.own"></option></select></label>
+        <label class="field"><span data-i18n="export.from"></span><input type="datetime-local" step="1" id="from" required></label>
+        <label class="field"><span data-i18n="export.to"></span><input type="datetime-local" step="1" id="to" required></label>
+        <label class="field" data-for="trend"><span data-i18n="export.trend_how"></span><select id="how"><option value="average" data-i18n="export.trend_avg"></option><option value="last" data-i18n="export.trend_last"></option><option value="changes" data-i18n="export.trend_changes"></option></select></label>
+        <label class="field" data-for="trend" id="every-field"><span data-i18n="export.every"></span><select id="every"></select></label>
+        <label class="field" data-for="alarms alarm_events"><span data-i18n="query.object"></span><input id="object" autocomplete="off"></label>
+        <label class="field" data-for="alarms alarm_events"><span data-i18n="query.search"></span><input id="q" type="search" size="32" data-i18n-ph="query.alarm_search"></label>
+        <label class="field" data-for="batches"><span data-i18n="batch.unit"></span><input id="unit" autocomplete="off"></label>
+        <label class="field" data-for="batches" data-i18n-title="query.search_all"><span data-i18n="query.search"></span><input id="search" type="search" size="32" data-i18n-ph="trend.batch_search"></label>
+      </div>
+      <div class="row" data-for="trend">
+        <label class="field" style="flex:0 1 420px"><span data-i18n="query.tags"></span><input id="tag" list="tag-list" autocomplete="off" data-i18n-ph="trend.tag_search"></label><datalist id="tag-list"></datalist>
+        <button type="button" id="objects" data-i18n="trend.whole_object" data-i18n-title="trend.whole_object_tip"></button>
+        <button type="button" id="clear" data-i18n="query.clear"></button>
+      </div>
+      <div id="tags" data-for="trend"></div>
+      <p class="muted small" id="all-note" style="margin:0" data-i18n="query.search_all" hidden></p>
+      <p class="err" id="err" role="alert" style="margin:0" hidden></p>
+      <div class="row"><button class="pri" id="run" data-i18n="query.run"></button></div>
+    </form>
+  </section>
+  <section>
+    <div class="bar"><span id="count" role="status"></span><span class="grow"></span>
+      <button id="chart" hidden data-i18n="nav.trend"></button><button id="link" data-i18n="trend.link" data-i18n-title="query.link_tip"></button><button id="xlsx" data-i18n="export.excel">Excel</button></div>
+    <p class="pad" id="cut" hidden></p>
+    <div class="scroll" id="out"></div>
+  </section>
+</main>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script src="/export.js"></script>
+<script src="/alarms.js"></script>
+<script src="/trend-objects.js"></script>
+<script>
+'use strict';
+// What to fetch is in the address after the #, so a table can be a bookmark or a link:
+// { what, period, from, to, tags, how, every, object, q, unit, search }. The rows are the first
+// ones of the Excel file (/api/export/*.xlsx with `rows`).
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const ROWS = 1000, MAX_TAGS = 50, STEPS = [1, 10, 60, 300, 900, 3600, 86400];
+const TEXTS = ['object', 'q', 'unit', 'search'];
+let catalog = [], tags = [], seq = 0, stepChosen = false;
+
+// ---- period ----
+const local = ms => { const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 19); };
+function preset(p) {
+  const now = Date.now(), day = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return +d; };
+  if (p === 'today') return [day(0), now];
+  if (p === 'yesterday') return [day(-1), day(0)];
+  return [now - parseInt(p, 10) * (p.endsWith('h') ? 3600e3 : 864e5), now];
+}
+function range() { return [+new Date($('#from').value), +new Date($('#to').value)]; }
+function setPeriod() {
+  if ($('#period').value !== 'own') { const [a, b] = preset($('#period').value); $('#from').value = local(a); $('#to').value = local(b); }
+  if (!stepChosen) { const [a, b] = range(); $('#every').value = STEPS.find(s => (b - a) / 1000 / s <= 200) || 86400; }
+}
+
+// ---- form ----
+function show() {
+  const what = $('#what').value;
+  document.querySelectorAll('[data-for]').forEach(n => { n.hidden = !n.dataset.for.split(' ').includes(what); });
+  if ($('#how').value === 'changes') $('#every-field').hidden = true;
+  $('#chart').hidden = what !== 'trend' || !tags.length;
+  $('#all-note').hidden = what !== 'batches' || !$('#search').value.trim();
+}
+function renderTags() {
+  $('#tags').innerHTML = tags.map(t => `<span>${esc(t)}<button type="button" data-tag="${esc(t)}" aria-label="${esc(T('query.remove', { tag: t }))}">×</button></span>`).join('');
+  $('#clear').hidden = !tags.length; show();
+}
+function addTags(list) {
+  const more = list.filter(t => !tags.includes(t));
+  if (tags.length + more.length > MAX_TAGS) fail(T('query.max_tags', { n: MAX_TAGS })); else fail('');
+  tags = [...tags, ...more].slice(0, MAX_TAGS); renderTags();
+}
+/** Add what is typed: a tag, or everything of an object when it ends with a dot. */
+function typed(complain) {
+  const v = $('#tag').value.trim(); if (!v) return true;
+  const low = v.toLowerCase(), hits = v.endsWith('.') ? catalog.filter(t => t.name.toLowerCase().startsWith(low)) : catalog.filter(t => t.name.toLowerCase() === low);
+  if (!hits.length) { if (complain) fail(T('query.unknown_tag', { tag: v })); return false; }
+  $('#tag').value = ''; addTags(hits.map(t => t.name)); suggest(); return true;
+}
+function suggest() {
+  const words = $('#tag').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = words.length ? catalog.filter(t => { const s = `${t.name} ${I18n.text(t, 'description')}`.toLowerCase(); return words.every(w => s.includes(w)); }).slice(0, 50) : [];
+  $('#tag-list').replaceChildren(...hits.map(t => Object.assign(document.createElement('option'), { value: t.name, label: [t.name, I18n.text(t, 'description')].filter(Boolean).join(' · ') })));
+}
+function fail(msg) { $('#err').textContent = msg; $('#err').hidden = !msg; }
+
+// ---- address ----
+function state() {
+  const what = $('#what').value, period = $('#period').value, o = { what, period };
+  if (period === 'own') [o.from, o.to] = range();
+  if (what === 'trend') { Object.assign(o, { tags, how: $('#how').value }); if (stepChosen) o.every = +$('#every').value; }
+  for (const k of TEXTS) { const v = $('#' + k).value.trim(); if (v && !$('#' + k).closest('[data-for]').hidden) o[k] = v; }
+  return o;
+}
+function apply(o) {
+  const pick = (id, v) => { if ([...$(id).options].some(x => x.value === String(v) && !x.disabled)) $(id).value = v; };
+  pick('#what', o.what); pick('#how', o.how); pick('#period', o.period);
+  if ($('#period').value === 'own') { if (o.from && o.to) { $('#from').value = local(o.from); $('#to').value = local(o.to); } else $('#period').value = '24h'; }
+  stepChosen = STEPS.includes(o.every); if (stepChosen) $('#every').value = o.every;
+  for (const k of TEXTS) $('#' + k).value = o[k] || '';
+  tags = Array.isArray(o.tags) ? [...new Set(o.tags.map(String))].slice(0, MAX_TAGS) : [];
+  setPeriod(); renderTags();
+}
+
+// ---- fetch ----
+/** The request for the form as it is now: [name of the export, parameters], or null. */
+function request() {
+  setPeriod(); fail('');
+  const what = $('#what').value, [from, to] = range(), o = state();
+  if (!(to > from)) { fail(T('query.bad_period')); return null; }
+  if (what === 'trend' && !tags.length) { fail(T('query.no_tags')); return null; }
+  const p = { from: new Date(from).toISOString(), to: new Date(to).toISOString() };
+  if (what === 'trend') Object.assign(p, { tags: tags.join(), how: o.how, every: $('#every').value });
+  if (what === 'alarm_events') p.per = 'event';
+  for (const k of TEXTS) if (o[k]) p[k] = o[k];
+  return [what === 'alarm_events' ? 'alarms' : what, p];
+}
+// Short, but never so short that a small value reads as 0.
+function number(n) { return n.toLocaleString(I18n.locale, { useGrouping: false, ...(Math.abs(n) >= 1 || n === 0 ? { maximumFractionDigits: 3 } : { maximumSignificantDigits: 4 }) }); }
+function when(ms, exact) { return I18n.dateTime(ms) + (exact ? '.' + String(ms % 1000).padStart(3, '0') : ''); }
+async function run() {
+  const r = request(); if (!r) return;
+  history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(state())));
+  const my = ++seq, [name, params] = r;
+  $('#run').disabled = true; $('#count').textContent = T('common.loading');
+  try {
+    const p = new URLSearchParams({ ...params, rows: ROWS, lang: I18n.lang, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' });
+    const a = await fetch(`/api/export/${name}.xlsx?${p}`, { cache: 'no-store' });
+    if (!a.ok) throw new Error((await a.text()) || a.status);
+    const d = await a.json(); if (my !== seq) return;
+    table(d, name, params);
+  } catch (e) { if (my === seq) { $('#count').textContent = ''; $('#cut').hidden = true; $('#out').innerHTML = ''; fail(T('common.error', { msg: e.message })); } }
+  finally { if (my === seq) $('#run').disabled = false; }
+}
+function table({ heads, rows, cut }, name, params) {
+  const numeric = heads.map((_, i) => rows.some(r => typeof r[i] === 'number') && rows.every(r => r[i] === null || typeof r[i] === 'number'));
+  const exact = rows.some(r => r.some(c => c?.t % 1000));
+  const cell = (c, i) => c === null ? '<td></td>' : typeof c === 'number' ? `<td class="${numeric[i] ? 'n' : ''}">${esc(number(c))}</td>`
+    : typeof c === 'object' ? `<td>${esc(when(c.t, exact))}</td>` : `<td class="${c.length > 60 ? 'long' : ''}">${esc(c)}</td>`;
+  $('#count').textContent = T('query.count', { n: I18n.num(rows.length) });
+  // A trend starts at the oldest row, a list at the newest.
+  $('#cut').hidden = !cut; $('#cut').textContent = cut ? T(name === 'trend' ? 'query.cut' : 'query.cut_new', { n: I18n.num(rows.length) }) : '';
+  $('#out').innerHTML = rows.length ? `<table><thead><tr>${heads.map((h, i) => `<th class="${numeric[i] ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table>`
+    : `<p class="pad">${esc(T(params.search ? 'common.nothing_found' : 'query.none'))}</p>`;
+  $('#out').scrollTop = 0;
+}
+
+$('#ask').onsubmit = e => { e.preventDefault(); if ($('#what').value !== 'trend' || typed(true)) run(); };
+$('#what').onchange = $('#how').onchange = () => { fail(''); show(); };
+$('#search').oninput = show;
+$('#period').onchange = () => { stepChosen = false; setPeriod(); };
+$('#from').onchange = $('#to').onchange = () => { $('#period').value = 'own'; setPeriod(); };
+$('#every').onchange = () => { stepChosen = true; };
+$('#tag').oninput = e => { suggest(); if (!e.inputType || e.inputType === 'insertReplacementText') typed(false); };   // chosen from the list
+$('#tag').onkeydown = e => { if (e.key === 'Enter' && $('#tag').value.trim()) { e.preventDefault(); typed(true); } };
+$('#tags').onclick = e => { const t = e.target.dataset.tag; if (t) { tags = tags.filter(x => x !== t); renderTags(); } };
+$('#clear').onclick = () => { tags = []; renderTags(); };
+$('#objects').onclick = () => TrendObjects.open({ catalog, query: $('#tag').value.trim(), room: MAX_TAGS - tags.length, add: list => { $('#tag').value = ''; addTags(list); } });
+$('#xlsx').onclick = e => { const r = request(); if (r) SkipperExport.get(...r, e.currentTarget); };
+$('#link').onclick = async () => {
+  history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(state())));
+  try { await navigator.clipboard.writeText(location.href); $('#count').textContent = T('trend.link_copied'); } catch { $('#count').textContent = location.href; }
+};
+$('#chart').onclick = () => { const [from, to] = range(); location.href = '/trend#' + encodeURIComponent(JSON.stringify({ pens: tags.slice(0, 16).map(tag => ({ tag })), span: to - from, to })); };
+
+(async () => {
+  await I18n.init(); document.title = 'Skipper · ' + T('query.title'); $('#lang').append(I18n.picker());
+  const step = s => s < 60 ? T('export.sec', { n: s }) : s < 3600 ? T('export.min', { n: s / 60 }) : T('export.hour', { n: s / 3600 });
+  $('#every').replaceChildren(...STEPS.map(s => new Option(step(s), s)));
+  $('#out').innerHTML = `<p class="pad muted">${esc(T('query.start'))}</p>`;
+  const get = async path => { const r = await fetch(path); if (!r.ok) throw new Error((await r.text()) || r.status); return r.json(); };
+  try { const i = await get('/api/info'); $('#who').textContent = i.user; const a = $('#what option[value=audit]'); a.hidden = a.disabled = !(i.can_audit || i.can_engineer); } catch { /* /session.js handles a 401 */ }
+  let o = null; try { o = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { /* no or a broken address */ }
+  $('#period').value = '24h'; apply(o || {});
+  get('/api/trend/tags').then(c => { catalog = c; suggest(); }, e => fail(T('trend.tags_err', { msg: e.message })));
+  if (o && (o.what !== 'trend' || tags.length)) run();
+})();
+</script>
+<script src="/alarm-visuals.js"></script>
+<script src="/alarm-line.js"></script>
+</body>
+</html>

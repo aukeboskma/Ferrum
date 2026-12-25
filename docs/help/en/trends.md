@@ -45,6 +45,7 @@ line does not have to be a fault.
 | another measurement, such as pressure against flow | **X against Y** |
 | a calculation | **Formula…**, see [Calculations and scripts](calculations-and-scripts.md) |
 
-**Excel** saves the values of the period, see [Excel and the audit trail](excel-and-audit.md).
+**Table** shows the same tags as [rows and columns](tables.md). **Excel** saves the values of the
+period, see [Excel and the audit trail](excel-and-audit.md).
 
 More: [X against Y](../../trend-xy.md) · [Calculated values](../../calculations.md).
