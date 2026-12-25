@@ -125,7 +125,7 @@ pub struct Live {
     pub procedures: crate::procedures::Procedures,
     /// Set on a screen server: values, alarms and commands go by the servers of the nodes.
     pub screen: std::sync::OnceLock<Arc<crate::link::screen::Screen>>,
-    /// MQTT publisher status while it runs (active node with `[mqtt]`).
+    /// MQTT publisher status while it runs (active node that publishes).
     pub mqtt: RwLock<Option<tokio::sync::watch::Receiver<skipper_mqtt::MqttStatus>>>,
 }
 
@@ -395,8 +395,6 @@ pub struct ApiState {
     pub link_token: Option<String>,
     /// Message catalogues of the screens.
     pub i18n: Arc<crate::i18n::Catalogs>,
-    /// MQTT topic prefix of this node (to show topics in the engineering screen).
-    pub mqtt_prefix: Option<String>,
     /// This environment, and the manager of the others.
     pub environments: Arc<crate::environments::Environments>,
     /// For passwords in the database that Skipper has to use itself.
@@ -443,6 +441,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::link::screen::routes())
         .merge(crate::mail::routes())
         .merge(crate::monitor::routes())
+        .merge(crate::mqtt_publish::routes())
         .merge(crate::mqtt_receive::routes())
         .merge(crate::nodes::routes())
         .merge(crate::notices::routes())

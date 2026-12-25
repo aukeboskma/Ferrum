@@ -63,6 +63,8 @@ anything. What there is to try and how to install it: **[The demo plant](docs/he
 - **MQTT publishing** of values and alarms in a unified namespace that follows the object
   hierarchy, with per-attribute selection, deadband, retained messages and TLS.
   See [docs/mqtt.md](docs/mqtt.md).
+- **MQTT broker** on a VM of its own, with an account per device, encrypted, and its load on
+  the page System. See [docs/mqtt-broker.md](docs/mqtt-broker.md).
 - **MQTT receiving** from smart sensors, cameras and gateways: listen to a broker, pick the
   values you need, and use them as ordinary tags. See [docs/mqtt-receive.md](docs/mqtt-receive.md).
 

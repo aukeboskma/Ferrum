@@ -88,6 +88,19 @@ fn down(comp: &str, u: &Unit, params: serde_json::Value) -> Event {
     .params(params)
 }
 
+/// The MQTT broker on this VM cannot be read.
+pub fn broker_silent(level: u8, error: &str) -> Event {
+    let text = format!("the MQTT broker on this VM does not answer: {error}");
+    Event::new("service:mosquitto", "broker", severity(level), text)
+        .cause(skipper_monitor::cause::classify(error))
+        .details(json!({ "error": error }))
+}
+
+pub fn broker_back() -> Event {
+    let text = "the MQTT broker on this VM answers again";
+    Event::new("service:mosquitto", "broker", Severity::Info, text).cause("cleared")
+}
+
 /// Level of one check: 0 fine, 1 warning, 2 fault.
 #[derive(Default)]
 pub struct Levels {

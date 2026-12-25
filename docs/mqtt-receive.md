@@ -5,7 +5,7 @@ broker. Skipper can subscribe to them. What arrives becomes an ordinary tag: log
 trends, displays and scripts work the same as for a tag in a PLC.
 
 This page is about receiving. For publishing the values and alarms of Skipper itself, and for
-setting up a broker, see [mqtt.md](mqtt.md). The two are independent: receiving needs no
+setting up a broker, see [mqtt.md](mqtt.md) and [mqtt-broker.md](mqtt-broker.md) (both Dutch). The two are independent: receiving needs no
 `[mqtt]` section in `runtime.toml`, and may use another broker.
 
 ## Add a broker
@@ -22,7 +22,10 @@ behind it.
 | User, password | An account that may read the topics. The password is stored encrypted, for this broker and user only |
 | Bad after | Seconds without a message after which a value is bad. 0 = never |
 
-Give Skipper an account of its own that can only read. With Mosquitto, for example:
+With the [broker of the installation](mqtt-broker.md) (Dutch) there is such an account:
+`sudo skipper-fleet mqtt show skipper-in` shows all you have to fill in.
+
+On another broker, give Skipper an account of its own that can only read. With Mosquitto, for example:
 
 ```
 user skipper-in

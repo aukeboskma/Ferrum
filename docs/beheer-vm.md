@@ -21,6 +21,7 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 |---|---|---|
 | `conf` | Configuratie, audit trail en de keuze welke server actief is | `conf-1` |
 | `hist` | Historian: meetwaarden, alarmjournaal en batches | `hist-1` |
+| `mqtt` | Broker voor MQTT: sensoren, camera's en andere systemen, zie [mqtt-broker.md](mqtt-broker.md); niet verplicht | `mqtt-1` |
 | `plc` | PLC's lezen, alarmen, scripts en het bedienscherm | `plc-1a` en `plc-1b` |
 | `script` | De scripts, los van het lezen van PLC's ([uitleg](scriptserver.md)); niet verplicht | `script-1a` en `script-1b` |
 | `scherm` | Waarden en alarmen van alle PLC-servers samen op één scherm | `scherm-1` |
@@ -105,7 +106,7 @@ sudo skipper-fleet create 192.168.1.10 plc-3a dwh-1 --first 192.168.1.70
 | `plc`, `script`, `scherm` | 2 | 1536 MB | 20 GB |
 | `ide` | 2 | 3072 MB | 20 GB |
 | `dwh` | 2 | 2048 MB | 40 GB |
-| `plc-sim`, `stem` | 1 | 1024 MB | 15 GB |
+| `mqtt`, `plc-sim`, `stem` | 1 | 1024 MB | 15 GB |
 
 Dit is genoeg voor een test. Voor echt gebruik geef je `hist` en `plc` meer: zet de VM uit, pas in
 Proxmox bij **Hardware** het geheugen, de cores of de schijf aan en start hem weer. Ubuntu gebruikt een
@@ -271,7 +272,7 @@ een Microsoft SQL Server plakt. Er herstart niets. Met `reader list` zie je wie 
 
 De schermserver is standaard Nederlands. Elke gebruiker kan een andere taal kiezen.
 
-Eigen instellingen voor de PLC-servers, zoals MQTT, zet je op de beheer-VM in
+Eigen instellingen voor de PLC-servers zet je op de beheer-VM in
 `/etc/skipper-fleet/runtime-extra.toml`. Daarna `sudo skipper-fleet apply`. Verander niets in
 `/etc/skipper` op de VM's zelf: dat wordt overschreven.
 
@@ -281,6 +282,7 @@ Eigen instellingen voor de PLC-servers, zoals MQTT, zet je op de beheer-VM in
 |---|---|
 | Configuratie en audit trail, ook van [extra omgevingen](omgevingen.md) | Elke nacht om 02:30 vanzelf, de laatste 30 blijven bewaard op de beheer-VM |
 | `beheer-1` (sleutels, wachtwoorden en de back-ups) | Proxmox: **Datacenter > Backup**, op een andere schijf of server |
+| `mqtt-1` | Niet nodig: de accounts staan op `beheer-1` |
 | `hist-1` (meetwaarden) | Proxmox: **Datacenter > Backup**, op een andere schijf of server |
 
 Nu meteen een back-up maken, en de lijst bekijken:

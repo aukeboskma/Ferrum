@@ -10,7 +10,7 @@
 use crate::api::{require, ApiState, Live};
 use crate::auth::Role;
 use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -770,6 +770,12 @@ fn health(live: &Live, node: &str) -> ComponentReport {
         Some(s) if s.spool_bytes > 0 => parts.push("historian forwards its buffer".into()),
         _ => {}
     }
+    let mqtt = live.mqtt.read().ok();
+    let mqtt = mqtt.and_then(|m| m.as_ref().map(|r| r.borrow().clone()));
+    if (mqtt.as_ref()).is_some_and(|m| !m.connected && m.last_error.is_some()) {
+        parts.push("not connected to the MQTT broker".into());
+        h = h.worst(Health::Degraded);
+    }
     let sink = SINK.get().map(Sink::status);
     ComponentReport {
         node: skipper_monitor::hostname(),
@@ -786,6 +792,7 @@ fn health(live: &Live, node: &str) -> ComponentReport {
             "group": engine::group().unwrap_or_else(|| node.to_string()),
             "kind": kind,
             "historian": hist,
+            "mqtt": mqtt,
             "scripts": scripts,
             "monitor": sink,
             "threads": std::thread::available_parallelism().map_or(1, |n| n.get()),
@@ -821,6 +828,7 @@ type St = Arc<ApiState>;
 pub fn routes() -> Router<St> {
     Router::new()
         .route("/system", get(page))
+        .route("/system-broker.js", get(broker_js))
         .route("/api/system/overview", get(overview))
         .route("/api/system/events", get(events))
         .route("/api/system/trend", get(trend))
@@ -882,6 +890,11 @@ fn unavailable(e: &str) -> Response {
         Json(json!({ "error": "unavailable", "cause": cause::classify(e) })),
     )
         .into_response()
+}
+
+async fn broker_js() -> Response {
+    let kind = [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")];
+    (kind, include_str!("../web/system-broker.js")).into_response()
 }
 
 async fn overview(State(st): State<St>, h: HeaderMap) -> Response {

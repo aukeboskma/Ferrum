@@ -27,6 +27,7 @@ install -m 755 deploy/fleet/skipper-node deploy/fleet/skipper-fleet "$ROOT/usr/b
 install -m 644 deploy/fleet/skipper_pair.py deploy/fleet/skipper_tls.py "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_updates.py "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_manage.py "$ROOT/usr/share/skipper/"
+install -m 644 deploy/fleet/skipper_mqtt.py "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_readers.py "$ROOT/usr/share/skipper/"
 install -d "$ROOT/usr/share/skipper/manage"
 install -m 644 deploy/fleet/manage/* assets/logo.svg "$ROOT/usr/share/skipper/manage/"

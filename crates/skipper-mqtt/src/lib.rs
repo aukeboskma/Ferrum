@@ -18,6 +18,9 @@
 //! <prefix>/_skipper/active                                       which node publishes (retained)
 //! ```
 //!
+//! With several servers that each read their own PLCs, `_alarms/summary` and `_skipper/active`
+//! have the name of the server behind them ([`MqttConfig::group`]).
+//!
 //! ## Load
 //!
 //! * Only attributes with *publish* switched on are sent, and only when they
@@ -38,6 +41,7 @@
 pub mod config;
 pub mod payload;
 pub mod receive;
+pub mod trial;
 
 pub use config::{AlarmScope, MqttConfig};
 
@@ -181,7 +185,7 @@ fn options(cfg: &MqttConfig, node: &str, will_topic: &str) -> Result<MqttOptions
         let read = |p: &std::path::Path| {
             std::fs::read(p).map_err(|e| SetupError(format!("read {}: {e}", p.display())))
         };
-        let ca = read(&cfg.ca_file)?;
+        let ca = cfg.ca()?;
         let client_auth = match (&cfg.client_cert, &cfg.client_key) {
             (Some(c), Some(k)) => Some((read(c)?, read(k)?)),
             (None, None) => None,
@@ -507,7 +511,7 @@ impl Worker {
         );
         let active = serde_json::json!({ "node": self.node, "t": now }).to_string();
         self.send(
-            payload::topic(&self.cfg.prefix, ["_skipper", "active"]),
+            self.cfg.server_topic(["_skipper", "active"]),
             QoS::AtLeastOnce,
             true,
             active.into_bytes(),
@@ -526,7 +530,11 @@ impl Worker {
                 .lock()
                 .map(|k| k.difference(&topics).cloned().collect())
                 .unwrap_or_default();
-            for t in stale {
+            // From before there were several servers.
+            let shared = [["_skipper", "active"], ["_alarms", "summary"]];
+            let shared = shared.map(|l| payload::topic(&self.cfg.prefix, l));
+            let shared = shared.into_iter().filter(|_| self.cfg.group.is_some());
+            for t in stale.into_iter().chain(shared) {
                 self.send(t, QoS::AtLeastOnce, true, Vec::new());
             }
             if let Ok(mut k) = self.known.lock() {
@@ -592,7 +600,7 @@ impl Worker {
                     .filter(|a| self.alarm_topic(&a.tag, &a.alarm).is_some())
                     .collect();
                 self.send(
-                    payload::topic(&self.cfg.prefix, ["_alarms", "summary"]),
+                    self.cfg.server_topic(["_alarms", "summary"]),
                     QoS::AtLeastOnce,
                     true,
                     payload::alarm_summary(&visible, &(src.alarm_classes)(), now, 20),

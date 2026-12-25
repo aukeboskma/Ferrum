@@ -259,16 +259,16 @@ async fn tags(State(st): State<St>, headers: HeaderMap, Query(q): Query<InstQ>) 
         Ok(r) => r,
         Err(e) => return fail(ConfigError::Invalid(vec![e])),
     };
+    let prefix = crate::mqtt_publish::prefix(&st).await;
     match resolve_instance(&r, inst) {
         Ok(tags) => {
             let path = r.path(&inst.name);
             let tags: Vec<_> = tags
                 .iter()
                 .map(|t| {
-                    // The topic this tag gets on a node with [mqtt] (prefix from this node).
+                    // The topic this tag gets once publishing is on.
                     let mqtt_topic = t.publish.then(|| {
-                        let prefix = st.mqtt_prefix.as_deref().unwrap_or("skipper");
-                        skipper_mqtt::payload::topic(prefix, [path.as_str(), t.attribute.as_str()])
+                        skipper_mqtt::payload::topic(&prefix, [path.as_str(), t.attribute.as_str()])
                     });
                     json!({
                         "name": t.name, "attribute": t.attribute, "data_type": t.data_type.to_string(),

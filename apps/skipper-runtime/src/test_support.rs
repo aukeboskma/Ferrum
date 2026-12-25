@@ -45,7 +45,6 @@ pub fn state(conn: String) -> Arc<ApiState> {
         deploy_node: "test".into(),
         link_token: None,
         i18n: Arc::new(crate::i18n::Catalogs::load(&Default::default()).expect("catalogs")),
-        mqtt_prefix: None,
         environments: crate::environments::Environments::new(&cfg),
         secrets: Default::default(),
     })

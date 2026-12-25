@@ -61,6 +61,7 @@ SERVICES = {
     "scherm": ["skipper-runtime"],
     "ide": ["skipper-runtime"],
     "dwh": ["postgresql", "skipper-dwh"],
+    "mqtt": ["mosquitto"],
     "plc-sim": [f"skipper-test-plc@{p}" for p in SIM_PORTS],
 }
 
@@ -145,6 +146,11 @@ def tls():
 def readers():
     """skipper_readers.py: read-only accounts for other software."""
     return part("skipper_readers")
+
+
+def mqtt():
+    """skipper_mqtt.py: the MQTT broker, and the connection to it."""
+    return part("skipper_mqtt")
 
 
 # --- databases ---------------------------------------------------------------
@@ -253,6 +259,7 @@ def conn(s, name):
 def env_text(s, names):
     text = f"# {MARK}. Holds the database password: do not share.\nHOSTNAME={s['name']}\n"
     text += f"SKIPPER_DB_PASSWORD={s['db_password']}\n"
+    text += mqtt().runtime_env(s)
     text += "".join(f'SKIPPER_{n.upper()}_DB="{conn(s, n)}"\n' for n in names)
     return text
 
@@ -326,7 +333,7 @@ name = {q(s["user"]["name"])}
 password_hash = {q(s["user"]["hash"])}
 role = "engineer"
 language = "nl"
-{secrets}
+{secrets}{mqtt().runtime_toml(s, tls().CA)}
 {s.get("extra", "")}"""
 
 
@@ -444,6 +451,10 @@ def apply_sim(s):
     check(s)
 
 
+def apply_mqtt(s):
+    mqtt().apply(sys.modules[__name__], s)
+
+
 AGENT = ETC / "agent.toml"
 
 
@@ -462,6 +473,7 @@ spool_dir = "/var/lib/skipper-agent/spool"
     if s["role"] in DATABASES:
         local = "host=127.0.0.1 user=skipper password=" + s["db_password"] + " dbname=postgres"
         text += f"postgres = {q(local)}\n"
+    text += mqtt().agent_toml(s)
     return text
 
 
@@ -504,16 +516,18 @@ def apply():
     if write(timer, f"# {MARK}\n[Timer]\nOnCalendar=\nOnCalendar={day} {hour}\nRandomizedDelaySec=30m\n", 0o644):
         run("systemctl", "daemon-reload")
         run("systemctl", "try-restart", "apt-daily-upgrade.timer")
-    {"plc": apply_runtime, "script": apply_runtime, "scherm": apply_runtime, "ide": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim, "stem": check}.get(s["role"], apply_database)(s)
+    {"plc": apply_runtime, "script": apply_runtime, "scherm": apply_runtime, "ide": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim, "stem": check, "mqtt": apply_mqtt}.get(s["role"], apply_database)(s)
     apply_agent(s)
     write(SETTINGS, json.dumps(s, indent=2) + "\n", 0o600)
 
 
 def changes():
-    """Only asked for a server of a pair: applying a change there means a switch-over."""
+    """For a server of a pair applying a change means a switch-over."""
     s = json.load(sys.stdin)
     if s.get("cluster"):
         return print("yes" if pair().needs_restart(s) else "no")
+    if s["role"] == "mqtt":
+        return print("yes" if mqtt().needs_apply(sys.modules[__name__], s) else "no")
     files = {ENV: env_text(s, PLC_CONNECTIONS), RUNTIME: runtime_toml(s)}
     same = all(p.exists() and p.read_text() == text for p, text in files.items())
     print("no" if same else "yes")
@@ -586,8 +600,8 @@ def status():
 
 def restart_services():
     if SETTINGS.exists():
-        # The databases and the votes stay up: this package does not change them.
-        own = [x for x in SERVICES.get(settings()["role"], []) if x != "postgresql"]
+        # The databases, the votes and the broker stay up: this package does not change them.
+        own = [x for x in SERVICES.get(settings()["role"], []) if x not in ("postgresql", "mosquitto")]
         if AGENT.exists():
             own.append("skipper-agent")
         if own:

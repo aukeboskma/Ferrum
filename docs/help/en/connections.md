@@ -1,4 +1,5 @@
 # Connections
+<!-- screens: /mqtt -->
 
 In `/ide` choose **+ New ▾**, *New PLC*, and then the **Kind of device**. Its values are
 then ordinary tags: for displays, trends, alarms and scripts.
@@ -24,6 +25,19 @@ and you tick what you need.
 | Something started in a database | [Stored procedures](../../stored-procedures.md) |
 | Data in your own SQL Server, or running queries yourself | [Fetching data with SQL](sql.md), [connecting](../../data-for-others.md) |
 | Reports in Excel or Power BI | [Excel](excel-and-audit.md), [Data warehouse](../../datawarehouse.md) |
+
+## Publishing over MQTT
+
+Other systems, such as a camera or a dashboard, read the values of Skipper from an MQTT broker.
+
+1. On *MQTT* (`/mqtt`), choose the broker: the one of this installation, or another one with its own login.
+2. Click **Test connection** and save. At the top you see whether the servers publish.
+3. In the template, tick **MQTT** at every attribute that must go out, and deploy.
+
+![The page MQTT](../../images/mqtt.png)
+
+How busy the broker of this installation is, you see on *System* (`/system`). An account for a sensor or
+camera is made on the management VM: see [The MQTT broker](../../mqtt-broker.md) (Dutch).
 
 ## No connection?
 

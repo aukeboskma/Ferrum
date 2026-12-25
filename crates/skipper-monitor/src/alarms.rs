@@ -30,6 +30,7 @@ const FROM_REPORT: &[&str] = &[
     "cpu",
     "clock",
     "postgres",
+    "broker",
 ];
 /// Kinds that start and end with an event.
 const FROM_EVENTS: &[&str] = &["buffering", "plc_lost"];
@@ -171,7 +172,7 @@ fn from_report(s: &Settings, n: &NodeRow, out: &mut Vec<Want>) {
                 let params = json!({ "value": round(m["cpu"].as_f64()), "limit": l.cpu_warn_pct, "after": l.cpu_warn_after_s });
                 want(s, &n.node, key.clone(), "cpu", params)
             }
-            "clock" | "postgres" => want(s, &n.node, key.clone(), check, json!({})),
+            "clock" | "postgres" | "broker" => want(s, &n.node, key.clone(), check, json!({})),
             _ => None,
         };
         out.extend(w);
