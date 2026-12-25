@@ -9,7 +9,7 @@ Kijk eerst rechtsboven naar de **naam van de omgeving**. In een simulatie zijn d
 | De alarmregel is paars | Dit scherm heeft geen verbinding met de server; de lijst is oud | Controleer het netwerk van deze pc. Het herstelt vanzelf |
 | Een rode balk *Geen verbinding met …* | Een serverpaar antwoordt niet. De waarden van die PLC's zijn oud en je kunt ze niet bedienen | Waarschuw een engineer |
 | Waarden zijn gemarkeerd als niet goed | Skipper kan de PLC of het adres niet lezen | Engineer: open `/diagnostics` |
-| *Deze server toont geen schermen* | Je hebt het adres geopend van een server die alleen PLC's leest | Open het adres van de schermserver |
+| *Status van deze server* of *Deze server toont geen schermen* | Je hebt het adres geopend van een server die alleen PLC's leest | Open het adres van de schermserver; de statuspagina verwijst ernaar |
 | Er ontbreekt een beeld | Het is nog niet vrijgegeven | Vraag een engineer |
 | Een commando wordt geweigerd | De melding zegt waarom | Zie [Een knop is grijs of weigert](displays.md#een-knop-is-grijs-of-weigert) |
 | *Te vaak een verkeerd wachtwoord* | Vijf verkeerde wachtwoorden | Wacht vijf minuten |

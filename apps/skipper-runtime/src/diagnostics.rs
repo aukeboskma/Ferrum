@@ -93,6 +93,9 @@ async fn status(State(st): State<St>, h: HeaderMap) -> Response {
     if let Err(r) = require(&st, &h, Role::Engineer) {
         return r;
     }
+    Json(facts(&st)).into_response()
+}
+pub(crate) fn facts(st: &ApiState) -> serde_json::Value {
     let m = &st.live.diagnostics;
     let drivers = st.live.driver_status();
     let historian = m.historian.get().map(|r| r.borrow().clone());
@@ -108,7 +111,7 @@ async fn status(State(st): State<St>, h: HeaderMap) -> Response {
         .read()
         .map(|v| (v.len(), v.values().filter(|s| !s.quality.is_good()).count()))
         .unwrap_or_default();
-    Json(json!({"ts":chrono::Utc::now(),"node":st.node,"role":st.live.role.read().map(|r| *r).unwrap_or("unknown"),"uptime_s":m.started.elapsed().as_secs(),"drivers":drivers,"historian":historian,"mqtt":mqtt,"known_values":known,"bad_values":bad,"websocket":{"clients":m.clients.load(Relaxed),"scoped_subscriptions":m.subscriptions.load(Relaxed),"scoped_samples_sent":m.samples.load(Relaxed),"scoped_bytes_sent":m.bytes.load(Relaxed),"scoped_resyncs":m.lagged.load(Relaxed)}})).into_response()
+    json!({"ts":chrono::Utc::now(),"node":st.node,"role":st.live.role.read().map(|r| *r).unwrap_or("unknown"),"uptime_s":m.started.elapsed().as_secs(),"drivers":drivers,"historian":historian,"mqtt":mqtt,"known_values":known,"bad_values":bad,"websocket":{"clients":m.clients.load(Relaxed),"scoped_subscriptions":m.subscriptions.load(Relaxed),"scoped_samples_sent":m.samples.load(Relaxed),"scoped_bytes_sent":m.bytes.load(Relaxed),"scoped_resyncs":m.lagged.load(Relaxed)}})
 }
 async fn database(State(st): State<St>, h: HeaderMap) -> Response {
     if let Err(r) = require(&st, &h, Role::Engineer) {

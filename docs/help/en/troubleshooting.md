@@ -10,7 +10,7 @@ real.
 | The alarm line is purple | This screen has no connection with the server; the list is old | Check the network of this PC. It comes back by itself |
 | A red bar *No connection to …* | A server pair does not answer. The values of its PLCs are old and you cannot operate them | Warn an engineer |
 | Values are marked as not good | Skipper cannot read the PLC or the address | Engineer: open `/diagnostics` |
-| *This server shows no screens* | You opened the address of a server that only reads PLCs | Open the address of the screen server |
+| *Status of this server* or *This server shows no screens* | You opened the address of a server that only reads PLCs | Open the address of the screen server; the status page links to it |
 | A display is missing | It was not released yet | Ask an engineer |
 | A command is refused | The message says why | See [A button is grey or refuses](displays.md#a-button-is-grey-or-refuses) |
 | *Too many wrong attempts* | Five wrong passwords | Wait five minutes |

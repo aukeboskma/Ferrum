@@ -78,7 +78,7 @@ class ScreenServer(unittest.TestCase):
         # A change there means a switch-over.
         self.assertNotIn("i18n", self.toml("plc-1a"))
 
-    def test_plc_servers_send_browsers_to_the_screen_server(self):
+    def test_plc_servers_know_the_screen_servers(self):
         self.assertEqual(self.toml("plc-1a")["api"]["screens"], ["https://addr-scherm-1:8443"])
         self.assertNotIn("screens", self.toml("scherm-1")["api"])
         # Without a screen server they keep their own screens.
@@ -394,6 +394,64 @@ class Rolling(unittest.TestCase):
         self.list["vms"]["script-2a"] = {"role": "script", "address": "192.0.2.8"}
         with self.assertRaises(fleet.Failed):
             fleet.check_list(self.list)
+
+
+class Update(unittest.TestCase):
+    """New settings go along with an update: `apply` is not needed for them."""
+
+    def setUp(self):
+        vms = {**VMS, "scherm-1": "scherm"}
+        self.list = {"vms": {n: {"role": r, "address": n} for n, r in vms.items()}, "tls": "only"}
+        self.version = dict.fromkeys(vms, "1")
+        self.behind, self.active, self.log = {"plc-1a", "plc-1b"}, "plc-1a", []
+        self.fresh = set()
+        for name, new in {"load": lambda: self.list, "check_list": lambda f: None, "package_version": lambda: "2", "send_package": lambda a: None,
+                          "node_settings": lambda f, n: {}, "status": self.status, "remote": self.remote}.items():  # fmt: skip
+            self.addCleanup(setattr, fleet, name, getattr(fleet, name))
+            setattr(fleet, name, new)
+
+    def status(self, vm):
+        n = vm["address"]
+        role = None if n in self.fresh else self.list["vms"][n]["role"]
+        return {"role": role, "version": self.version[n], "name": n, "down": [], "holder": self.active}
+
+    def remote(self, address, command, **_):
+        what = command.split()[1]
+        if what == "changes":
+            return mock.Mock(stdout=b"yes\n" if address in self.behind else b"no\n")
+        if what == "install":
+            self.version[address] = "2"
+        elif what == "apply":
+            self.behind.discard(address)
+        elif what == "release":
+            self.active = "plc-1b" if address == "plc-1a" else "plc-1a"
+        if what != "check":
+            self.log.append(f"{what} {address}")
+        return mock.Mock(returncode=0)
+
+    def update(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            fleet.cmd_update(None)
+
+    def test_settings_and_version_with_one_switch_over(self):
+        self.update()
+        self.assertEqual(self.log, [
+            "install conf-1", "install hist-1", "install plc-1b", "apply plc-1b", "release plc-1a",
+            "install plc-1a", "apply plc-1a", "install scherm-1", "install dwh-1",
+        ])  # fmt: skip
+        self.log.clear()
+        self.update()
+        self.assertEqual(self.log, [])
+
+    def test_settings_of_a_version_that_is_already_there(self):
+        self.version = dict.fromkeys(self.version, "2")
+        self.update()
+        self.assertEqual(self.log, ["apply plc-1b", "release plc-1a", "apply plc-1a"])
+
+    def test_a_vm_that_is_not_set_up_waits_for_apply(self):
+        self.fresh, self.behind = {"scherm-1"}, {"scherm-1"}
+        self.update()
+        self.assertNotIn("apply scherm-1", self.log)
 
 
 FACTS = """memory=15000
