@@ -36,6 +36,17 @@ The button at the top left shows in which workspace you are. Click it to go to a
 
 Next to the button are the screens of that workspace. You only see what you may open.
 
+## Taking the tour
+
+Click **Tour** at the bottom left. Choose *This screen* or *Skipper in general*. The screen turns
+grey, except for the part that the explanation is about.
+
+![The tour points at the menu of the demo plant](../../images/tour.png)
+
+- **Next** and **Previous**, or the arrow keys, take you through the steps. **Skip** or Esc stops.
+- You only see steps about what you may use yourself.
+- The tour never operates anything. The alarm line stays in view, and a new alarm stops the tour.
+
 ## What every screen has
 
 - **Alarm line** below the bar: the newest alarm. See [Alarms](alarms.md).

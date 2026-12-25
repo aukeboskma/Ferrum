@@ -125,6 +125,7 @@ anything. What there is to try and how to install it: **[The demo plant](docs/he
   nothing is mailed twice ([docs](docs/mail.md)).
 - **Environments:** fully separate installations on one server (production, test, simulation), each with its own process and databases; a simulation never reaches a PLC ([docs](docs/omgevingen.md)).
 - **Workspaces:** operation, analysis, recipes, engineering and administration each have their own colour and menu, with one button to switch ([docs](docs/workspaces.md)). All screens share one style ([rules](docs/ui-style.md)).
+- **Tour:** a button below every screen explains its parts one by one, only those that the user may use ([docs](docs/tour.md)).
 - **Help on every screen:** the button *?* or F1 opens the page about that screen, in English or Dutch, with search and without internet. The same pages are on GitHub: [help](docs/help/en/README.md) ([Nederlands](docs/help/nl/README.md)).
 - **Heavy load in a simulation:** one switch makes every value of every simulated PLC change with each scan, and shows what the server, the database and each core do ([docs](docs/performance.md)).
 - **Operating with rights:** commands with a right per function, a confirmation, password or second person for critical ones, and simulation-only commands that the runtime refuses for a real PLC. Roles of your own say per area what somebody may operate, only see, or not see at all ([docs](docs/operating.md)).

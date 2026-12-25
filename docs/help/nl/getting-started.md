@@ -36,6 +36,19 @@ De knop linksboven laat zien in welke werkruimte je bent. Klik erop om naar een 
 
 Naast de knop staan de schermen van die werkruimte. Je ziet alleen wat je mag openen.
 
+## De rondleiding
+
+Klik linksonder op **Rondleiding**. Kies *Dit scherm* of *Skipper in het algemeen*. Het scherm wordt
+grijs, behalve het deel waar de uitleg over gaat.
+
+![De rondleiding wijst het menu van de demofabriek aan](../../images/tour.png)
+
+- Met **Volgende** en **Vorige**, of met de pijltjestoetsen, ga je door de stappen. **Overslaan** of
+  Esc stopt.
+- Je ziet alleen stappen over wat je zelf mag gebruiken.
+- De rondleiding bedient nooit iets. De alarmregel blijft in beeld en een nieuw alarm stopt de
+  rondleiding.
+
 ## Wat er op elk scherm staat
 
 - **Alarmregel** onder de balk: het nieuwste alarm. Zie [Alarmen](alarms.md).

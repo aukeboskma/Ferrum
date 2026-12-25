@@ -4319,6 +4319,221 @@
       "group_help": "Leeg: alle engines. De naam van het paar, bijv. pair1."
     }
   },
+  "tour": {
+    "button": "Rondleiding",
+    "about": "Korte uitleg van de knoppen op dit scherm",
+    "choose": "Wat wil je zien?",
+    "safe": "De rondleiding legt alleen uit en bedient nooit iets. Bij een nieuw alarm stopt hij.",
+    "this_screen": "Dit scherm: {name}",
+    "inside": "Hierin open: {name}",
+    "whole": "Skipper in het algemeen",
+    "steps": {
+      "one": "{count} stap",
+      "other": "{count} stappen"
+    },
+    "progress": "{n} van {total}",
+    "back": "Vorige",
+    "next": "Volgende",
+    "skip": "Overslaan",
+    "done": "Klaar",
+    "more": "Meer in de hulp",
+    "alarm": "De rondleiding is gestopt: er is een nieuw alarm.",
+    "on": {
+      "general": {
+        "workspace": { "title": "Werkruimtes", "text": "Skipper heeft een werkruimte voor elk soort werk, zoals bedienen, terugkijken en recepten. Met deze knop ga je naar een andere." },
+        "menu": { "title": "Schermen", "text": "Dit zijn de schermen van deze werkruimte. Je ziet alleen wat je mag openen." },
+        "panes": { "title": "Je monitor", "text": "Wat deze monitor laat zien, stelt een engineer in: procesbeelden, alarmen of trends." },
+        "alarms": { "title": "Alarmregel", "text": "Het nieuwste alarm, en hoeveel er zijn per prioriteit. Alarmlijst opent ze allemaal. Deze regel blijft ook tijdens de rondleiding in beeld." },
+        "environment": { "title": "Omgeving", "text": "Hier zie je of je in de echte fabriek werkt of bijvoorbeeld in een simulatie. Kijk hier voordat je iets bedient." },
+        "help": { "title": "Hulp", "text": "Uitleg over het scherm waar je bent, en zoeken in de hele handleiding. De toets F1 doet hetzelfde." },
+        "screenshot": { "title": "Screenshot", "text": "Maakt een foto van het scherm, bijvoorbeeld om een collega te laten zien wat jij ziet. De toets F8 doet hetzelfde." },
+        "notices": { "title": "Berichten", "text": "Wat er in de beelden is veranderd, en berichten voor iedereen. Een getal laat zien hoeveel je er nog niet hebt gelezen." },
+        "account": { "title": "Uitloggen", "text": "Je bent ingelogd met de naam naast deze knop. Wat je doet, wordt op die naam vastgelegd. Log dus uit als je weggaat." },
+        "language": { "title": "Taal", "text": "Kies hier je taal. Deze browser onthoudt je keuze." }
+      },
+      "displays": {
+        "menu": { "title": "Menu", "text": "Hiermee ga je naar een ander deel van de fabriek. Het procesbeeld wisselt mee." },
+        "list": { "title": "Beelden en lagen", "text": "Alle procesbeelden die je mag zien. Met de lagen toon of verberg je delen van een beeld." },
+        "display": { "title": "Procesbeeld", "text": "De fabriek met de actuele waarden. Grijs is normaal, een felle kleur vraagt je aandacht." },
+        "object": { "title": "Klik op een object", "text": "Klik op een tank, klep of pomp voor de details en, als je dat mag, om hem te bedienen. Met de rechtermuisknop zie je meer keuzes." },
+        "tags": { "title": "Tagnamen", "text": "Toont de tagnamen in het beeld, zodat je ze kunt opzoeken op de P&ID." },
+        "edit": { "title": "Beelden bewerken", "text": "Opent dit beeld in de editor." }
+      },
+      "alarms": {
+        "tree": { "title": "Deel van de fabriek", "text": "Kies een gebied om alleen de alarmen daarvan te zien." },
+        "view": { "title": "Nu of eerder", "text": "Actueel laat zien wat er nu speelt. Historie laat zien wat er eerder gebeurde." },
+        "priorities": { "title": "Prioriteiten", "text": "Hoe lager het getal, hoe dringender. Klik op een prioriteit om alleen die alarmen te zien." },
+        "search": { "title": "Zoeken", "text": "Zoek op een tag of op een woord uit de melding." },
+        "list": { "title": "De alarmen", "text": "Elk alarm met de tijd, het object en de melding. Klik op het object om het te openen." },
+        "acknowledge": { "title": "Accepteren", "text": "Met accepteren zeg je dat je het alarm hebt gezien. De oorzaak is dan nog niet weg." }
+      },
+      "entry": {
+        "values": { "title": "Waarden om in te vullen", "text": "Waarden die niet vanzelf binnenkomen, zoals een labuitslag. Mag je er een invullen, dan staat er een knop achter." },
+        "search": { "title": "Zoeken", "text": "Typ een deel van een naam om een waarde snel te vinden." }
+      },
+      "objects": {
+        "tree": { "title": "Alle objecten", "text": "De fabriek als boom. Klik op een driehoekje om te zien wat eronder zit." },
+        "search": { "title": "Zoeken", "text": "Typ een deel van een tag om een object snel te vinden." },
+        "details": { "title": "Details", "text": "De waarden en alarmen van het object dat je kiest." }
+      },
+      "notices": {
+        "list": { "title": "Berichten", "text": "Wat engineers hebben gewijzigd, en wat collega's je willen laten weten. Het nieuwste staat bovenaan." },
+        "read": { "title": "Alles gelezen", "text": "Markeert alle berichten als gelezen. Het getal in de balk verdwijnt dan." },
+        "write": { "title": "Bericht schrijven", "text": "Je bericht verschijnt daarna op de schermen van alle operators." }
+      },
+      "trend": {
+        "pick": { "title": "Kies een waarde", "text": "Typ een deel van een tag en kies een waarde. Die krijgt een eigen lijn in de grafiek." },
+        "object": { "title": "Heel object", "text": "Voegt in één keer de belangrijkste waarden van een object toe, zoals een tank." },
+        "period": { "title": "Periode", "text": "Hoe ver je terugkijkt. Met Live loopt de grafiek steeds mee." },
+        "chart": { "title": "Grafiek", "text": "Sleep om in te zoomen, dubbelklik om terug te gaan. Met de pijltjestoetsen ga je door de tijd." },
+        "mode": { "title": "Vergelijken", "text": "Vergelijk ook twee waarden met elkaar, of de ene batch met de andere." },
+        "library": { "title": "Opgeslagen trends", "text": "Opent trends die jij of collega's hebben opgeslagen." },
+        "excel": { "title": "Naar Excel", "text": "Bewaart de waarden van deze periode als Excel-bestand." }
+      },
+      "query": {
+        "what": { "title": "Wat je zoekt", "text": "Waarden van tags, alarmen of batches." },
+        "period": { "title": "Periode", "text": "Kies een periode, of vul de tijden ernaast in." },
+        "run": { "title": "Tabel tonen", "text": "Klik hierop na elke wijziging om de gegevens op te halen." },
+        "excel": { "title": "Naar Excel", "text": "Bewaart de tabel als Excel-bestand." }
+      },
+      "batches": {
+        "search": { "title": "Zoek een batch", "text": "Zoek op nummer of product, of kies een periode en een unit." },
+        "list": { "title": "De batches", "text": "Klik op een batch om het rapport te openen." },
+        "report": { "title": "Rapport", "text": "Hier staan de stappen, waarden, trends en alarmen van de batch. Je kunt het ook als pdf bewaren." }
+      },
+      "events": {
+        "list": { "title": "Gebeurtenissen", "text": "Bijvoorbeeld elke keer dat een machine stilstond, met hoe lang het duurde." },
+        "open": { "title": "Zonder reden", "text": "Toont alleen de gebeurtenissen waar nog niemand een reden bij heeft ingevuld." },
+        "overview": { "title": "Tijd per reden", "text": "Telt op hoeveel tijd elke reden in deze periode kostte." }
+      },
+      "screenshots": {
+        "list": { "title": "Screenshots", "text": "Alle foto's die met de cameraknop zijn gemaakt. Klik erop om er een groot te bekijken, te downloaden of te verwijderen." },
+        "search": { "title": "Zoeken", "text": "Zoek op titel, notitie of gebruiker." }
+      },
+      "audit": {
+        "list": { "title": "Audit trail", "text": "Wie wat deed en wanneer, met de oude en de nieuwe waarde. Niemand kan deze lijst wijzigen." },
+        "excel": { "title": "Naar Excel", "text": "Bewaart een langere periode als Excel-bestand." }
+      },
+      "recipes": {
+        "search": { "title": "Zoek een recept", "text": "Zoek op naam, of kies een unit of een status." },
+        "list": { "title": "De recepten", "text": "Klik op een recept om het rechts te openen." },
+        "recipe": { "title": "Het recept", "text": "Hier staan de waarden en de versies. Een wijziging telt pas als die is goedgekeurd." },
+        "new": { "title": "Nieuw recept", "text": "Begin met een leeg recept." }
+      },
+      "parameters": {
+        "daily": { "title": "Dagelijkse back-up", "text": "Skipper leest elke dag alle parameters uit de PLC's en bewaart ze." },
+        "backups": { "title": "Back-ups", "text": "Klik op een back-up om te zien wat erin staat." },
+        "changes": { "title": "Wat er veranderde", "text": "Elke parameter die een andere waarde kreeg, ook als dat buiten Skipper om gebeurde." }
+      },
+      "parameter_sets": {
+        "new": { "title": "Meerdere tegelijk", "text": "Kies de parameters en hun nieuwe waarden. Er wordt nog niets geschreven." },
+        "proposal": { "title": "Eerst controleren", "text": "Hier zie je de oude en nieuwe waarden naast elkaar. Daarna voer je de set pas uit." },
+        "recent": { "title": "Eerdere sets", "text": "Wat er eerder is gewijzigd, door wie en waarom." }
+      },
+      "ide": {
+        "templates": { "title": "Templates en visualisaties", "text": "Een template beschrijft een soort object, zoals een klep. Wijzig je hem, dan wijzigen alle kleppen mee." },
+        "model": { "title": "Je fabriek", "text": "De objecten, per gebied of per PLC. Sleep een template hierheen om een nieuw object te maken." },
+        "work": { "title": "Werkvlak", "text": "Waar je op dubbelklikt, opent hier als tabblad." },
+        "new": { "title": "Nieuw", "text": "Maak een template, visualisatie, object of PLC." },
+        "deploy": { "title": "Deploy", "text": "Je wijzigingen werken pas na een deploy. Tot die tijd draait de fabriek door met de oude versie." }
+      },
+      "objects_edit": {
+        "list": { "title": "Lijst", "text": "Kies wat je wilt wijzigen, of maak met de knop iets nieuws." },
+        "editor": { "title": "Instellingen", "text": "De instellingen van wat je hebt gekozen. Een wijziging wordt bewaard als nieuwe versie." }
+      },
+      "editor": {
+        "choose": { "title": "Welk beeld", "text": "Kies het beeld dat je wilt wijzigen." },
+        "tools": { "title": "Gereedschap", "text": "Kies een vorm, waarde of knop en klik in de tekening om die te plaatsen." },
+        "canvas": { "title": "Tekening", "text": "Sleep om te verplaatsen. Houd Shift ingedrukt om meer elementen te kiezen." },
+        "properties": { "title": "Eigenschappen", "text": "Kleur, tekst, tag en wat er bij een klik gebeurt, voor het element dat je kiest." },
+        "save": { "title": "Opslaan", "text": "Bewaart je werk als nieuwe versie. Operators zien die nog niet." },
+        "release": { "title": "Vrijgeven", "text": "Vanaf dat moment zien operators deze versie." }
+      },
+      "io": {
+        "grid": { "title": "De IO-lijst", "text": "Alle adressen in de PLC's. Typ erin zoals in Excel, of plak regels." },
+        "attributes": { "title": "Koppelen", "text": "De attributen van alle objecten, zodat je ze aan de IO-lijst kunt koppelen." },
+        "import": { "title": "Importeren", "text": "Leest een lijst uit Excel of STEP 7. Je ziet eerst wat er verandert." }
+      },
+      "calc": {
+        "list": { "title": "Berekende waarden", "text": "Waarden die Skipper met een formule berekent en bewaart als elke andere. De formule maak je op het scherm Trend." },
+        "search": { "title": "Zoeken", "text": "Typ een deel van een tag." }
+      },
+      "packages": {
+        "list": { "title": "Pakketten", "text": "Een pakket bevat wijzigingen aan beelden die bij elkaar horen." },
+        "package": { "title": "Testen, goedkeuren, publiceren", "text": "Die stappen doorloop je hier. Operators krijgen alles in één keer, en je kunt ook weer terug." },
+        "new": { "title": "Nieuw pakket", "text": "Begin hier als je meerdere wijzigingen samen wilt publiceren." }
+      },
+      "layout": {
+        "list": { "title": "Indelingen", "text": "Een indeling zet een vast menu om de procesbeelden heen." },
+        "plan": { "title": "Voorbeeld", "text": "Hoe het scherm is verdeeld, en hoeveel ruimte er voor het procesbeeld overblijft." },
+        "areas": { "title": "Header, footer en zijkanten", "text": "Zet een vlak aan en kies wat erin staat." },
+        "release": { "title": "Opslaan en vrijgeven", "text": "Bedienschermen tonen de indeling nadat ze opnieuw zijn geladen." }
+      },
+      "live": {
+        "tags": { "title": "Live tags", "text": "Elke tag met de waarde van nu. Kwaliteit zegt of je de waarde kunt vertrouwen." },
+        "filter": { "title": "Filter", "text": "Typ een deel van een tag." },
+        "trend": { "title": "Snelle trend", "text": "Klik op een tag en zie hier het verloop van de laatste uren." }
+      },
+      "dashboard": {
+        "servers": { "title": "Servers", "text": "Of elke server draait en hoe druk hij het heeft." },
+        "engines": { "title": "Engines", "text": "Welke server van een paar het werk doet. Open een PLC om de objecten te zien." }
+      },
+      "system": {
+        "servers": { "title": "Servers", "text": "Klik op een server voor de processor, het geheugen en de schijven." },
+        "alarms": { "title": "Systeemalarmen", "text": "Alarmen over Skipper zelf, zoals een volle schijf. De grenzen stel je hier ook in." },
+        "events": { "title": "Wat er gebeurde, en waarom", "text": "Elke omschakeling en elke storing met de oorzaak. Kijk hier als eerste als er iets mis is." }
+      },
+      "logs": {
+        "filters": { "title": "Filters", "text": "Kies een machine, een service of een periode, of zoek op een woord." },
+        "list": { "title": "Logregels", "text": "De logs van alle machines bij elkaar. Klik op een regel om te zien wat de andere op dat moment schreven." }
+      },
+      "diagnostics": {
+        "plc": { "title": "PLC-verbindingen", "text": "Of elke PLC antwoordt, en of het uitlezen op tijd klaar is." },
+        "historian": { "title": "Historian", "text": "Of alle waarden in de database komen. Zo niet, dan bewaart Skipper ze zolang op schijf." }
+      },
+      "nodes": {
+        "servers": { "title": "Servers", "text": "De serverparen die de PLC's uitlezen." },
+        "plcs": { "title": "PLC's", "text": "Kies welk paar welke PLC leest. Dat werkt na de volgende deploy." }
+      },
+      "environments": {
+        "list": { "title": "Omgevingen", "text": "Bijvoorbeeld productie en test. Ze delen niets, dus proberen in test raakt de fabriek niet." },
+        "new": { "title": "Nieuwe omgeving", "text": "Maakt een lege omgeving naast de andere." }
+      },
+      "simulation": {
+        "load": { "title": "Zware belasting", "text": "Laat alle gesimuleerde waarden veranderen, om te zien wat de server aankan." },
+        "figures": { "title": "Hoe het gaat", "text": "Volg hier of de server het bijhoudt." }
+      },
+      "users": {
+        "list": { "title": "Gebruikers", "text": "Wie er kan inloggen, en met welke rol. De rol bepaalt wat iemand mag." },
+        "new": { "title": "Nieuwe gebruiker", "text": "Geef iedereen een eigen account, dan laat de audit trail zien wie wat deed." },
+        "password": { "title": "Je wachtwoord", "text": "Wijzig hier je eigen wachtwoord." }
+      },
+      "roles": {
+        "table": { "title": "Wie mag wat waar", "text": "Per rol en gebied: bedienen, alleen kijken of niet zichtbaar." },
+        "new": { "title": "Nieuwe rol", "text": "Bijvoorbeeld een rol voor één afdeling, gebaseerd op Operator." },
+        "save": { "title": "Opslaan", "text": "Er verandert niets totdat je opslaat." }
+      },
+      "rights": {
+        "table": { "title": "Wie mag wat bedienen", "text": "Vink per functie aan welke rollen die hebben. Je kiest ook of er een bevestiging nodig is." },
+        "exception": { "title": "Uitzondering", "text": "Geeft één gebruiker meer of minder rechten dan de rol." }
+      },
+      "directory": {
+        "domain": { "title": "Domein", "text": "Vul het domein in, dan loggen mensen in met hun Windows-account." },
+        "groups": { "title": "Groepen", "text": "Kies welke Windows-groep welke rol krijgt." },
+        "test": { "title": "Eerst testen", "text": "Probeer hier een account voordat je opslaat." }
+      },
+      "stations": {
+        "list": { "title": "Bedien-pc's", "text": "Elke pc met de Skipper-client verschijnt hier zodra er iemand op is ingelogd." },
+        "monitors": { "title": "Monitoren", "text": "Kies wat elke monitor laat zien." },
+        "update": { "title": "Update van de client", "text": "Deel een nieuwe versie in één keer uit aan alle pc's." }
+      },
+      "mail": {
+        "rules": { "title": "Wie krijgt welke mails", "text": "Een regel zegt bij welke alarmen iemand een mail krijgt, en wanneer." },
+        "server": { "title": "Mailserver", "text": "Stel de server één keer in en stuur een testmail." },
+        "log": { "title": "Verstuurde mails", "text": "Of een mail echt is verstuurd." }
+      }
+    }
+  },
   "trend": {
     "add_analog_first": "Voeg eerst een analoge pen toe",
     "after_start": "+{dur} na start",

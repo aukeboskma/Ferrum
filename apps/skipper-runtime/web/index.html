@@ -26,7 +26,7 @@
   td.v { font-variant-numeric: tabular-nums; text-align:right; }
   tr.sel { background:color-mix(in srgb, var(--accent) 12%, transparent); }
   tr:hover { background:color-mix(in srgb, var(--accent) 6%, transparent); cursor:pointer; }
-  .scroll { max-height: calc(100svh - 150px); overflow:auto; }
+  .scroll { max-height: calc(100svh - 150px - var(--foot, 0px)); overflow:auto; }
   .q-good { color:var(--good); } .q-bad { color:var(--bad); } .q-unc { color:var(--chg); }
   .pill { font-size:12px; padding:1px 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
   .pad { padding:12px; }

@@ -34,5 +34,6 @@ those of alarms and of environments.
 3. Load `/style.css` before the `<style>` of the page and follow the [style rules](ui-style.md).
 4. Name the address in a page of the [help](help/README.md), in every language, so that the
    button **?** has something to open.
+5. Add its steps to the [tour](tour.md), so that the button *Tour* explains it.
 
 `scripts/tests/workspaces.test.cjs` checks that every page has a place and every name a text.

@@ -56,7 +56,7 @@
   .wide { overflow-x:auto; border:1px solid var(--line); border-radius:6px; }
   body.has-pending { padding-bottom:140px; }
   body.has-pending .ed-body { max-height: calc(100svh - 330px); }
-  #pending { position:fixed; left:16px; right:16px; bottom:12px; max-height:130px; overflow:auto; box-shadow:0 4px 20px rgb(var(--shade, 0 0 0) / .12); display:flex; gap:12px; align-items:center; padding:10px 14px; background:var(--panel); border:1px solid var(--chg); border-radius:8px; flex-wrap:wrap; }
+  #pending { position:fixed; left:16px; right:16px; bottom:calc(12px + var(--foot, 0px)); max-height:130px; overflow:auto; box-shadow:0 4px 20px rgb(var(--shade, 0 0 0) / .12); display:flex; gap:12px; align-items:center; padding:10px 14px; background:var(--panel); border:1px solid var(--chg); border-radius:8px; flex-wrap:wrap; }
   #pending ul { margin:4px 0 0; padding-left:18px; font-size:12px; }
   #pending .grow { flex:1; min-width:280px; }
   dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); min-width:420px; max-width:90vw; }

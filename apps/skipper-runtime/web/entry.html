@@ -30,7 +30,7 @@
   table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
   th { text-align:left; color:var(--muted); font-size:12px; font-weight:500; } th, td { padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
   tr:last-child td { border-bottom:0; } .val { font-size:19px; font-variant-numeric:tabular-nums; white-space:nowrap; } td:last-child { text-align:right; } td button { padding:9px 16px !important; }
-  #said { position:sticky; bottom:12px; margin-top:12px; padding:10px 14px; border-radius:8px; background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--good); } #said.bad { border-left-color:var(--bad); }
+  #said { position:sticky; bottom:calc(12px + var(--foot, 0px)); margin-top:12px; padding:10px 14px; border-radius:8px; background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--good); } #said.bad { border-left-color:var(--bad); }
 </style>
 </head>
 <body>

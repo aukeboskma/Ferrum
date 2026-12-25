@@ -4322,6 +4322,221 @@
       "group_help": "Empty: all engines. The name of the pair, e.g. pair1."
     }
   },
+  "tour": {
+    "button": "Tour",
+    "about": "Short explanation of the buttons on this screen",
+    "choose": "What would you like to see?",
+    "safe": "The tour only explains and never operates anything. A new alarm stops it.",
+    "this_screen": "This screen: {name}",
+    "inside": "Open here: {name}",
+    "whole": "Skipper in general",
+    "steps": {
+      "one": "{count} step",
+      "other": "{count} steps"
+    },
+    "progress": "{n} of {total}",
+    "back": "Previous",
+    "next": "Next",
+    "skip": "Skip",
+    "done": "Done",
+    "more": "More in the help",
+    "alarm": "The tour has stopped: there is a new alarm.",
+    "on": {
+      "general": {
+        "workspace": { "title": "Workspaces", "text": "Skipper has a workspace for each kind of work, such as operating, looking back and recipes. Use this button to go to another one." },
+        "menu": { "title": "Screens", "text": "These are the screens of this workspace. You only see what you may open." },
+        "panes": { "title": "Your monitor", "text": "What this monitor shows is set up by an engineer: process displays, alarms or trends." },
+        "alarms": { "title": "Alarm line", "text": "The newest alarm, and how many there are per priority. Alarm list opens all of them. This line also stays in view during the tour." },
+        "environment": { "title": "Environment", "text": "Shows whether you are working in the real plant or, for example, in a simulation. Look here before you operate anything." },
+        "help": { "title": "Help", "text": "Explains the screen you are on, and lets you search the whole manual. The key F1 does the same." },
+        "screenshot": { "title": "Screenshot", "text": "Takes a picture of the screen, for example to show a colleague what you see. The key F8 does the same." },
+        "notices": { "title": "Messages", "text": "What has changed in the displays, and messages for everybody. A number shows how many you have not read yet." },
+        "account": { "title": "Logging out", "text": "You are logged in with the name next to this button. What you do is recorded under that name, so log out when you leave." },
+        "language": { "title": "Language", "text": "Choose your language here. This browser remembers it." }
+      },
+      "displays": {
+        "menu": { "title": "Menu", "text": "Go to another part of the plant here. The process display below it changes along." },
+        "list": { "title": "Displays and layers", "text": "All process displays that you may see. With the layers you show or hide parts of a display." },
+        "display": { "title": "Process display", "text": "The plant with its live values. Grey is normal; a bright colour asks for your attention." },
+        "object": { "title": "Click an object", "text": "Click a tank, valve or pump to see its details and, if you may, to operate it. A right-click shows more choices." },
+        "tags": { "title": "Tag names", "text": "Shows the tag names in the display, so that you can look one up on the P&ID." },
+        "edit": { "title": "Edit displays", "text": "Opens this display in the editor." }
+      },
+      "alarms": {
+        "tree": { "title": "Part of the plant", "text": "Choose an area to see only its alarms." },
+        "view": { "title": "Now or earlier", "text": "Current shows what is going on now. History shows what happened before." },
+        "priorities": { "title": "Priorities", "text": "The lower the number, the more urgent. Click a priority to see only those alarms." },
+        "search": { "title": "Search", "text": "Search for a tag or for a word in the message." },
+        "list": { "title": "The alarms", "text": "Every alarm with its time, object and message. Click the object to open it." },
+        "acknowledge": { "title": "Acknowledge", "text": "By acknowledging you say that you have seen the alarm. The cause is not gone yet." }
+      },
+      "entry": {
+        "values": { "title": "Values to fill in", "text": "Values that do not come in by themselves, such as a lab result. If you may fill one in, there is a button behind it." },
+        "search": { "title": "Search", "text": "Type part of a name to find a value quickly." }
+      },
+      "objects": {
+        "tree": { "title": "All objects", "text": "The plant as a tree. Click a triangle to see what is below it." },
+        "search": { "title": "Search", "text": "Type part of a tag to find an object quickly." },
+        "details": { "title": "Details", "text": "The values and alarms of the object that you choose." }
+      },
+      "notices": {
+        "list": { "title": "Messages", "text": "What engineers have changed, and what colleagues want you to know. The newest is at the top." },
+        "read": { "title": "All read", "text": "Marks all messages as read. The number in the bar then disappears." },
+        "write": { "title": "Write a message", "text": "Your message then appears on the screens of all operators." }
+      },
+      "trend": {
+        "pick": { "title": "Choose a value", "text": "Type part of a tag and choose a value. It gets its own line in the chart." },
+        "object": { "title": "Whole object", "text": "Adds the main values of an object, such as a tank, in one go." },
+        "period": { "title": "Period", "text": "How far you look back. With Live the chart keeps moving along." },
+        "chart": { "title": "Chart", "text": "Drag to zoom in, double-click to go back. The arrow keys move through time." },
+        "mode": { "title": "Compare", "text": "Also compare two values with each other, or one batch with another." },
+        "library": { "title": "Saved trends", "text": "Opens trends that you or colleagues have saved." },
+        "excel": { "title": "To Excel", "text": "Saves the values of this period as an Excel file." }
+      },
+      "query": {
+        "what": { "title": "What you look for", "text": "Values of tags, alarms or batches." },
+        "period": { "title": "Period", "text": "Choose a period, or fill in the times next to it." },
+        "run": { "title": "Show the table", "text": "Click here after every change to fetch the data." },
+        "excel": { "title": "To Excel", "text": "Saves the table as an Excel file." }
+      },
+      "batches": {
+        "search": { "title": "Find a batch", "text": "Search by number or product, or choose a period and a unit." },
+        "list": { "title": "The batches", "text": "Click a batch to open its report." },
+        "report": { "title": "Report", "text": "Here are the steps, values, trends and alarms of the batch. You can also save it as a PDF." }
+      },
+      "events": {
+        "list": { "title": "Events", "text": "For example every time a machine stood still, with how long it took." },
+        "open": { "title": "Without a reason", "text": "Shows only the events for which nobody has filled in a reason yet." },
+        "overview": { "title": "Time per reason", "text": "Adds up how much time each reason took in this period." }
+      },
+      "screenshots": {
+        "list": { "title": "Screenshots", "text": "All pictures made with the camera button. Click one to view it large, to download or to delete it." },
+        "search": { "title": "Search", "text": "Search by title, note or user." }
+      },
+      "audit": {
+        "list": { "title": "Audit trail", "text": "Who did what and when, with the old and the new value. Nobody can change this list." },
+        "excel": { "title": "To Excel", "text": "Saves a longer period as an Excel file." }
+      },
+      "recipes": {
+        "search": { "title": "Find a recipe", "text": "Search by name, or choose a unit or a state." },
+        "list": { "title": "The recipes", "text": "Click a recipe to open it on the right." },
+        "recipe": { "title": "The recipe", "text": "Here are the values and the versions. A change only counts once it has been approved." },
+        "new": { "title": "New recipe", "text": "Start with an empty recipe." }
+      },
+      "parameters": {
+        "daily": { "title": "Daily backup", "text": "Skipper reads all parameters from the PLCs every day and keeps them." },
+        "backups": { "title": "Backups", "text": "Click a backup to see what is in it." },
+        "changes": { "title": "What changed", "text": "Every parameter that got another value, also when that happened outside Skipper." }
+      },
+      "parameter_sets": {
+        "new": { "title": "Several at once", "text": "Choose the parameters and their new values. Nothing is written yet." },
+        "proposal": { "title": "Check first", "text": "You see the old and new values next to each other here. Only then you execute the set." },
+        "recent": { "title": "Earlier sets", "text": "What was changed before, by whom and why." }
+      },
+      "ide": {
+        "templates": { "title": "Templates and visuals", "text": "A template describes a kind of object, such as a valve. Change it and all valves change along." },
+        "model": { "title": "Your plant", "text": "The objects, by area or by PLC. Drag a template here to make a new object." },
+        "work": { "title": "Working area", "text": "What you double-click opens here as a tab." },
+        "new": { "title": "New", "text": "Make a template, visual, object or PLC." },
+        "deploy": { "title": "Deploy", "text": "Your changes only start working after a deploy. Until then the plant runs on with the old version." }
+      },
+      "objects_edit": {
+        "list": { "title": "List", "text": "Choose what you want to change, or make something new with the button." },
+        "editor": { "title": "Settings", "text": "The settings of what you have chosen. A change is saved as a new version." }
+      },
+      "editor": {
+        "choose": { "title": "Which display", "text": "Choose the display that you want to change." },
+        "tools": { "title": "Tools", "text": "Choose a shape, value or button and click in the drawing to place it." },
+        "canvas": { "title": "Drawing", "text": "Drag to move. Hold Shift to select several elements." },
+        "properties": { "title": "Properties", "text": "Colour, text, tag and what happens on a click, for the element that you select." },
+        "save": { "title": "Save", "text": "Saves your work as a new version. Operators do not see it yet." },
+        "release": { "title": "Release", "text": "From then on operators see this version." }
+      },
+      "io": {
+        "grid": { "title": "The I/O list", "text": "All addresses in the PLCs. Type in it as in Excel, or paste rows." },
+        "attributes": { "title": "Linking", "text": "The attributes of all objects, so that you can link them to the I/O list." },
+        "import": { "title": "Import", "text": "Reads a list from Excel or from STEP 7. You see first what will change." }
+      },
+      "calc": {
+        "list": { "title": "Calculated values", "text": "Values that Skipper calculates with a formula and keeps like any other. You make the formula on the screen Trend." },
+        "search": { "title": "Search", "text": "Type part of a tag." }
+      },
+      "packages": {
+        "list": { "title": "Packages", "text": "A package holds changes to displays that belong together." },
+        "package": { "title": "Test, approve, publish", "text": "You go through these steps here. Operators get everything in one go, and you can also go back." },
+        "new": { "title": "New package", "text": "Start here when you want to publish several changes together." }
+      },
+      "layout": {
+        "list": { "title": "Layouts", "text": "A layout puts a fixed menu around the process displays." },
+        "plan": { "title": "Preview", "text": "How the screen is divided, and how much room is left for the process display." },
+        "areas": { "title": "Header, footer and sides", "text": "Switch an area on and choose what it shows." },
+        "release": { "title": "Save and release", "text": "Operator screens show the layout after they are reloaded." }
+      },
+      "live": {
+        "tags": { "title": "Live tags", "text": "Every tag with its value now. Quality tells whether the value can be trusted." },
+        "filter": { "title": "Filter", "text": "Type part of a tag." },
+        "trend": { "title": "Quick trend", "text": "Click a tag to see here how it went over the last hours." }
+      },
+      "dashboard": {
+        "servers": { "title": "Servers", "text": "Whether every server is running and how busy it is." },
+        "engines": { "title": "Engines", "text": "Which server of a pair is doing the work. Open a PLC to see its objects." }
+      },
+      "system": {
+        "servers": { "title": "Servers", "text": "Click a server to see its processor, memory and disks." },
+        "alarms": { "title": "System alarms", "text": "Alarms about Skipper itself, such as a full disk. You also set the limits here." },
+        "events": { "title": "What happened, and why", "text": "Every switch-over and every fault with its cause. Look here first when something is wrong." }
+      },
+      "logs": {
+        "filters": { "title": "Filters", "text": "Choose a machine, a service or a period, or search for a word." },
+        "list": { "title": "Log lines", "text": "The logs of all machines together. Click a line to see what the others wrote at that moment." }
+      },
+      "diagnostics": {
+        "plc": { "title": "PLC connections", "text": "Whether every PLC answers, and whether reading keeps up." },
+        "historian": { "title": "Historian", "text": "Whether all values reach the database. If not, Skipper keeps them on disk for the time being." }
+      },
+      "nodes": {
+        "servers": { "title": "Servers", "text": "The server pairs that read the PLCs." },
+        "plcs": { "title": "PLCs", "text": "Choose which pair reads which PLC. It works after the next deploy." }
+      },
+      "environments": {
+        "list": { "title": "Environments", "text": "For example production and test. They share nothing, so trying something in test does not touch the plant." },
+        "new": { "title": "New environment", "text": "Makes an empty environment next to the others." }
+      },
+      "simulation": {
+        "load": { "title": "Heavy load", "text": "Lets all simulated values change, to see what the server can handle." },
+        "figures": { "title": "How it copes", "text": "Follow here whether the server keeps up." }
+      },
+      "users": {
+        "list": { "title": "Users", "text": "Who can log in, and with which role. The role decides what somebody may do." },
+        "new": { "title": "New user", "text": "Give everybody their own account, and the audit trail shows who did what." },
+        "password": { "title": "Your password", "text": "Change your own password here." }
+      },
+      "roles": {
+        "table": { "title": "Who may do what where", "text": "For each role and area: operate, view only or not visible." },
+        "new": { "title": "New role", "text": "For example a role for one department, based on Operator." },
+        "save": { "title": "Save", "text": "Nothing changes until you save." }
+      },
+      "rights": {
+        "table": { "title": "Who may operate what", "text": "Tick for each function which roles have it. You also choose whether a confirmation is needed." },
+        "exception": { "title": "Exception", "text": "Gives one user more or fewer rights than their role." }
+      },
+      "directory": {
+        "domain": { "title": "Domain", "text": "Fill in the domain, and people log in with their Windows account." },
+        "groups": { "title": "Groups", "text": "Choose which Windows group gets which role." },
+        "test": { "title": "Test first", "text": "Try an account here before you save." }
+      },
+      "stations": {
+        "list": { "title": "Operator PCs", "text": "Every PC with the Skipper client appears here after somebody has logged in on it." },
+        "monitors": { "title": "Monitors", "text": "Choose what each monitor shows." },
+        "update": { "title": "Update of the client", "text": "Hand out a new version to all PCs at once." }
+      },
+      "mail": {
+        "rules": { "title": "Who gets which mails", "text": "A rule says for which alarms somebody gets a mail, and when." },
+        "server": { "title": "Mail server", "text": "Set the server once and send a test mail." },
+        "log": { "title": "Sent mails", "text": "Whether a mail really went out." }
+      }
+    }
+  },
   "trend": {
     "add_analog_first": "Add an analog pen first",
     "after_start": "+{dur} after start",

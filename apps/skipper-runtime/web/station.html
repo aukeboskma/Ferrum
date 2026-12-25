@@ -125,6 +125,7 @@ function size() {
   if (!screen || screen.off) return;
   const fixed = screen.zoom / 100;
   $('#top').style.zoom = fixed || auto(innerWidth, innerHeight, .85);
+  const foot = $('#foot-bar'); if (foot) foot.style.zoom = $('#top').style.zoom; // of /tour.js
   document.querySelectorAll('.pane').forEach(d => {
     const w = d.clientWidth, h = d.clientHeight, z = fixed || auto(w, h, .7), f = d.firstChild;
     f.style.width = w / z + 'px'; f.style.height = h / z + 'px'; f.style.transform = z === 1 ? '' : `scale(${z})`;
