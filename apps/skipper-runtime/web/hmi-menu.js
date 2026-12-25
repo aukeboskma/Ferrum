@@ -105,7 +105,7 @@
   }
 
   document.head.append(Object.assign(document.createElement('style'), { textContent: `
-  .mn { box-sizing:border-box; display:flex; flex-direction:column; transform-origin:0 0; background:#eef1f3; color:#18263a; font:16px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; overflow:hidden; }
+  .mn { box-sizing:border-box; display:flex; flex-direction:column; transform-origin:0 0; background:var(--hmi-background, #eef1f3); color:#18263a; font:16px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; overflow:hidden; }
   .mn * { box-sizing:border-box; }
   .mn-r { display:flex; align-items:center; gap:6px; padding:0 16px; flex:none; min-width:0; }
   .mn-1 { height:52px; align-items:flex-end; gap:4px; background:#18263a; color:#fff; }
@@ -114,14 +114,14 @@
   .mn-title { align-self:center; font-size:20px; font-weight:700; white-space:nowrap; margin-right:18px; }
   .mn-clock { align-self:center; margin-left:auto; padding-left:18px; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .mn-sep { flex:none; width:1px; height:28px; margin:0 10px 9px; background:#5a6b82; }
-  .mn button { display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; height:38px; padding:0 14px; border:1px solid #8995a1; border-radius:4px; background:#fff; color:#18263a; font:inherit; font-weight:500; cursor:pointer; }
+  .mn button { display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; height:38px; padding:0 14px; border:1px solid #8995a1; border-radius:4px; background:var(--hmi-field, #fff); color:#18263a; font:inherit; font-weight:500; cursor:pointer; }
   .mn-2 button, .mn-3 button { flex:0 1 auto; min-width:min(132px, 9%); }
   .mn button > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .mn button:hover:not(:disabled) { background:#dde3e8; }
   .mn button.on, .mn button.on:hover { background:#2457c5; border-color:#2457c5; color:#fff; font-weight:600; }
   .mn-1 button { height:44px; border:0; border-radius:6px 6px 0 0; background:#24354c; color:#fff; font-weight:600; }
   .mn-1 button:hover:not(:disabled) { background:#34496a; }
-  .mn-1 button.on, .mn-1 button.on:hover { background:#eef1f3; color:#18263a; }
+  .mn-1 button.on, .mn-1 button.on:hover { background:var(--hmi-background, #eef1f3); color:#18263a; }
   .mn button:focus-visible, .mn input:focus-visible { outline:3px solid #6ea0ff; outline-offset:-3px; }
   .mn button:disabled { cursor:default; opacity:.62; }
   .mn button.held { box-shadow:inset 0 0 0 4px #ffd400, inset 0 0 0 5px #18263a; }
@@ -131,11 +131,11 @@
   .mn-a { flex:none; min-width:22px; height:22px; line-height:22px; border-radius:3px; font-size:15px; font-weight:700; text-align:center; background:var(--pc); color:var(--pi); }
   .mn-a[hidden] { display:none; }
   .mn-a.new { animation:mn-new 1s step-start infinite; }
-  @keyframes mn-new { 50%, 100% { background:#fff; color:#18263a; box-shadow:inset 0 0 0 2px var(--pc); } }
+  @keyframes mn-new { 50%, 100% { background:var(--hmi-field, #fff); color:#18263a; box-shadow:inset 0 0 0 2px var(--pc); } }
   @media (prefers-reduced-motion:reduce) { .mn-a.new { animation:none; } }
-  .mn-q { flex:none; width:280px; height:36px; margin-left:auto; padding:0 12px; border:1px solid #7b8794; border-radius:4px; background:#fff; color:#18263a; font:inherit; }
+  .mn-q { flex:none; width:280px; height:36px; margin-left:auto; padding:0 12px; border:1px solid #7b8794; border-radius:4px; background:var(--hmi-field, #fff); color:#18263a; font:inherit; }
   .mn-1 .mn-q { align-self:center; } .mn-1 .mn-q + .mn-clock { margin-left:0; }
-  .mn-hits { position:fixed; z-index:80; padding:4px; background:#fff; color:#18263a; border:1px solid #7b8794; border-radius:4px; box-shadow:0 8px 20px rgba(24,38,58,.3); font:15px/1.25 system-ui, sans-serif; }
+  .mn-hits { position:fixed; z-index:80; padding:4px; background:var(--hmi-field, #fff); color:#18263a; border:1px solid #7b8794; border-radius:4px; box-shadow:0 8px 20px rgba(24,38,58,.3); font:15px/1.25 system-ui, sans-serif; }
   .mn-hits button { display:block; width:100%; min-height:40px; padding:4px 10px; border:0; border-radius:3px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
   .mn-hits button.on, .mn-hits button:hover { background:#dde6fa; }
   .mn-hits small { display:block; color:#46525f; font-size:13px; } .mn-hits p { margin:0; padding:10px; }

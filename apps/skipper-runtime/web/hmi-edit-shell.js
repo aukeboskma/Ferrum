@@ -36,7 +36,6 @@
   .tbar label svg { width:18px; height:18px; flex:none; }
   .tbar label { display:inline-flex; gap:3px; align-items:center; color:var(--muted); font-size:12px; margin:0 2px; }
   .tbar select, .tbar input { height:24px; padding:1px 4px; }
-  .tbar input[type=color] { width:30px; padding:0 1px; }
   .tbar .zoom { width:62px; }
   #tools.ws-tools { display:flex; flex-wrap:wrap; gap:1px; padding:4px 6px 6px; }
   .left.ws { width:260px; }
@@ -237,7 +236,7 @@
     const fb = $('#ws-fmt'); if (!fb) return;
     const l = selList();
     const cur = what => { const e = l.find(x => FMT[what](x)); return e ? getK(e, FMT[what](e)) : undefined; };
-    for (const what of ['fill', 'stroke', 'color']) { const c = cur(what); const i = fb.querySelector(`[data-f=${what}]`); i.value = /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#000000'; i.disabled = !l.some(e => FMT[what](e)); }
+    for (const what of ['fill', 'stroke', 'color']) { const c = cur(what); const i = fb.querySelector(`[data-f=${what}]`); i.dataset.value = c || ''; i.classList.toggle('th-none', !c); i.style.background = c ? SkipperTheme.css(c) : ''; i.disabled = !l.some(e => FMT[what](e)); }
     const s = fb.querySelector('[data-f=size]'); s.value = cur('size') ?? ''; s.disabled = !l.some(e => FMT.size(e));
     const w = fb.querySelector('[data-f=sw]'); w.value = String(cur('sw') ?? ''); w.disabled = !l.some(e => FMT.sw(e));
     const d = fb.querySelector('[data-f=dash]'); d.value = cur('dash') ? (['6 4', '2 3', '10 4 2 4'].includes(cur('dash')) ? cur('dash') : 'x') : ''; d.disabled = !l.some(e => FMT.dash(e));
@@ -304,6 +303,9 @@
       ['solid', '', () => setFormat('dash', ''), () => selList().some(e => FMT.dash(e))],
       ['dashed', '', () => setFormat('dash', '6 4'), () => selList().some(e => FMT.dash(e))],
       ['dotted', '', () => setFormat('dash', '2 3'), () => selList().some(e => FMT.dash(e))],
+      null,
+      ['to_theme', '', () => HmiEditTheme.convert(), () => !!doc],
+      ['theme', '', () => HmiEditTheme.edit()],
     ]],
     ['special', [
       ['layout', '', () => open('/hmi/layout', '_blank')],
@@ -354,14 +356,15 @@
   $('#b-undo').before(editBar);
   for (const [id, n] of [['#b-undo', 'undo'], ['#b-redo', 'redo']]) { const b = $(id); b.classList.add('ib'); b.replaceChildren(icon(n)); }
   const fontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48];
+  const colorButton = what => { const b = mk('button', { type: 'button', 'data-f': what, class: 'th-sw', style: 'width:30px', onclick: () => HmiEditTheme.pick(b, b.dataset.value, v => setFormat(what, v)) }); return b; };
   const fmt = mk('div', { class: 'tbar canvas-only', id: 'ws-fmt' },
     mk('label', { 'data-i18n-title': 'hmie.ui.m.fontsize', title: T('hmie.ui.m.fontsize') }, icon('fontsize'), mk('input', { 'data-f': 'size', type: 'number', min: 4, max: 200, list: 'ws-sizes', style: 'width:54px', onchange: ev => setFormat('size', ev.target.value === '' ? '' : +ev.target.value) })),
     mk('datalist', { id: 'ws-sizes' }, fontSizes.map(s => mk('option', { value: s }))),
     ib('bold', 'hmie.ui.m.bold', () => setFormat('bold'), { 'data-f': 'bold' }),
     sep(),
-    mk('label', { 'data-i18n-title': 'hmie.ui.f.color', title: T('hmie.ui.f.color') }, icon('tcolor'), mk('input', { type: 'color', 'data-f': 'color', onchange: ev => setFormat('color', ev.target.value) })),
-    mk('label', { 'data-i18n-title': 'hmie.ui.f.fill', title: T('hmie.ui.f.fill') }, icon('fillc'), mk('input', { type: 'color', 'data-f': 'fill', onchange: ev => setFormat('fill', ev.target.value) })),
-    mk('label', { 'data-i18n-title': 'hmie.ui.f.stroke', title: T('hmie.ui.f.stroke') }, icon('strokec'), mk('input', { type: 'color', 'data-f': 'stroke', onchange: ev => setFormat('stroke', ev.target.value) })),
+    mk('label', { 'data-i18n-title': 'hmie.ui.f.color', title: T('hmie.ui.f.color') }, icon('tcolor'), colorButton('color')),
+    mk('label', { 'data-i18n-title': 'hmie.ui.f.fill', title: T('hmie.ui.f.fill') }, icon('fillc'), colorButton('fill')),
+    mk('label', { 'data-i18n-title': 'hmie.ui.f.stroke', title: T('hmie.ui.f.stroke') }, icon('strokec'), colorButton('stroke')),
     sep(),
     mk('select', { 'data-f': 'sw', 'data-i18n-title': 'hmie.ui.f.sw', title: T('hmie.ui.f.sw'), onchange: ev => setFormat('sw', ev.target.value === '' ? '' : +ev.target.value) }, mk('option', { value: '' }, '—'), [0.5, 1, 1.5, 2, 3, 4, 6, 8, 10].map(v => mk('option', { value: String(v) }, v + ' px'))),
     mk('select', { 'data-f': 'dash', 'data-i18n-title': 'hmie.ui.f.dash', title: T('hmie.ui.f.dash'), onchange: ev => ev.target.value !== 'x' && setFormat('dash', ev.target.value) },

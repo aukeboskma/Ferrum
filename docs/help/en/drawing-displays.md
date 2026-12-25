@@ -23,6 +23,18 @@ In the editor, F1 shows the keyboard shortcuts. This help is under the button **
 
 ![Symbol library](../../images/symbol-library.png)
 
+## One colour for each situation
+
+Click a colour in the properties or in the toolbar. You choose a *meaning*, such as *Active / running /
+open*, *Fault* or *Product*. The same situation then has the same colour everywhere.
+
+- **Format › Theme colours…** changes the colours for the whole plant. Every open display changes at once.
+  You can also add colours of your own, for example for a product.
+- **Format › Replace fixed colours…** helps with an older display. It lists the fixed colours in it and
+  suggests a theme colour for each one. Check the list, replace, save and release.
+
+More: [Theme colours](../../theme-colours.md).
+
 ## A fixed menu
 
 *Screen layout* (`/hmi/layout`) keeps a header and footer in place while the operator goes to other

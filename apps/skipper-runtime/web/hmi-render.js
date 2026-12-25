@@ -13,17 +13,22 @@
 window.SkipperHMI = (() => {
   const NS = 'http://www.w3.org/2000/svg';
 
-  // ---- ISA-101 palette: grey for normal, colour only for abnormal ----
+  // ---- Colours: @name is a colour of the theme (hmi-theme.js), one per meaning ----
+  const { css, hex, ink, isRef } = window.SkipperTheme;
   const C = {
-    bg: '#d6d9dc', line: '#4a5058', dark: '#30353b', fill: '#eceef0', on: '#30353b', off: '#ffffff',
-    text: '#1d2329', muted: '#5c6670', alarm1: '#d4202a', alarm2: '#e8780c', alarm3: '#e6c700', alarm4: '#2f6fb5',
-    bad: '#c040c0', manual: '#2f6fb5', select: '#2a7de1',
+    bg: '@background', line: '@line', dark: '#30353b', fill: '@equipment', on: '@active', off: '@inactive',
+    text: '@text', muted: '@muted', field: '@field', border: '@border', shade: '@shade', level: '@level',
+    requested: '@requested', paused: '@paused', fault: '@fault', bad: '@bad', manual: '@manual',
+    alarm1: '#d4202a', alarm2: '#e8780c', alarm3: '#e6c700', alarm4: '#2f6fb5', select: '#2a7de1',
   };
   // Pipe media: colour (and pattern) of a line with `medium`, unless it has its own stroke.
   const MEDIA = {
-    product: { color: '#ec0000' }, cip: { color: '#ff00ff' }, water: { color: '#7f7fff' },
-    steam: { color: '#7f7fff' }, signal: { color: '#00ff00', dash: '4 3' },
+    product: { color: '@product' }, cip: { color: '@cip' }, water: { color: '@water' },
+    steam: { color: '@steam' }, signal: { color: '@signal', dash: '4 3' },
   };
+
+  // Text on a status colour; on a fixed colour it has always been white.
+  const inkOn = c => isRef(c) ? ink(c) : '#ffffff';
 
   // Translated text of a document field (see the header), base text without I18n.
   const L = (o, f) => !o ? '' : window.I18n ? I18n.text(o, f) : (o[f] ?? '');
@@ -41,7 +46,7 @@ window.SkipperHMI = (() => {
         { id: 's2', type: 'line', points: [[40, 0], [20, 13], [40, 26]], closed: true, fill: 'state', stroke: C.line, sw: 1.5 },
       ],
       states: [
-        { name: 'storing', when: [{ attr: 'IsOpen', op: '==', value: true }, { attr: 'IsDicht', op: '==', value: true }], fill: C.alarm2, blink: true },
+        { name: 'storing', when: [{ attr: 'IsOpen', op: '==', value: true }, { attr: 'IsDicht', op: '==', value: true }], fill: C.fault, blink: true },
         { name: 'open', when: [{ attr: 'IsOpen', op: '==', value: true }], fill: C.on },
         { name: 'loopt', when: [{ attr: 'Open', op: '==', value: true }, { attr: 'IsOpen', op: '!=', value: true }], fill: C.fill, blink: true },
         { name: 'dicht', when: [], fill: C.off },
@@ -64,7 +69,7 @@ window.SkipperHMI = (() => {
         { id: 's2', type: 'line', points: [[20, 2], [39, 20], [20, 38]], stroke: 'state-inv', sw: 1.5 },
       ],
       states: [
-        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm1, blink: true },
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.fault, blink: true },
         { name: 'draait', when: [{ attr: 'Draait', op: '==', value: true }], fill: C.on },
         { name: 'stil', when: [], fill: C.off },
       ],
@@ -76,7 +81,7 @@ window.SkipperHMI = (() => {
         { id: 's2', type: 'text', x: 18, y: 23, text: 'M', size: 15, color: 'state-inv', anchor: 'middle', bold: true },
       ],
       states: [
-        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm1, blink: true },
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.fault, blink: true },
         { name: 'draait', when: [{ attr: 'Draait', op: '==', value: true }], fill: C.on },
         { name: 'stil', when: [], fill: C.off },
       ],
@@ -89,7 +94,7 @@ window.SkipperHMI = (() => {
         { id: 's3', type: 'ellipse', x: 10, y: 0, w: 20, h: 16, fill: 'state', stroke: C.line, sw: 1.5 },
       ],
       states: [
-        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm1, blink: true },
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.fault, blink: true },
         { name: 'draait', when: [{ attr: 'Draait', op: '==', value: true }], fill: C.on },
         { name: 'stil', when: [], fill: C.off },
       ],
@@ -99,7 +104,7 @@ window.SkipperHMI = (() => {
       shapes: [
         { id: 's1', type: 'rect', x: 0, y: 0, w: 100, h: 180, rx: 22, fill: C.fill, stroke: C.line, sw: 2 },
       ],
-      level: { attr: 'Niveau', min: 0, max: 100, inset: 6, fill: '#9aa3ad' },
+      level: { attr: 'Niveau', min: 0, max: 100, inset: 6, fill: C.level },
       states: [{ name: 'normaal', when: [], fill: C.fill }],
     },
     'Silo': {
@@ -107,7 +112,7 @@ window.SkipperHMI = (() => {
       shapes: [
         { id: 's1', type: 'line', points: [[0, 10], [10, 0], [90, 0], [100, 10], [100, 150], [56, 200], [44, 200], [0, 150]], closed: true, fill: C.fill, stroke: C.line, sw: 2 },
       ],
-      level: { attr: 'Niveau', min: 0, max: 100, inset: 8, fill: '#9aa3ad' },
+      level: { attr: 'Niveau', min: 0, max: 100, inset: 8, fill: C.level },
       states: [{ name: 'normaal', when: [], fill: C.fill }],
     },
     'Warmtewisselaar': {
@@ -125,7 +130,7 @@ window.SkipperHMI = (() => {
         { id: 's2', type: 'line', points: [[0, 22], [44, 22]], stroke: C.line, sw: 1 },
       ],
       states: [
-        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm2 },
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.fault },
         { name: 'normaal', when: [], fill: C.off },
       ],
     },
@@ -151,29 +156,29 @@ window.SkipperHMI = (() => {
     'Xfer in': {
       title: 'Transfer into tank (▽)', title_i18n: { nl: 'Xfer naar tank (▽)' }, w: 20, h: 20, faceplate: 'Xfer', builtin: true,
       shapes: [
-        { id: 's1', type: 'rect', x: 0, y: 0, w: 20, h: 20, rx: 2, fill: 'state', stroke: '#8a929a', sw: 1 },
+        { id: 's1', type: 'rect', x: 0, y: 0, w: 20, h: 20, rx: 2, fill: 'state', stroke: C.line, sw: 1 },
         { id: 's2', type: 'line', points: [[5, 6], [15, 6], [10, 15]], closed: true, fill: 'none', stroke: 'state-inv', sw: 1.4 },
       ],
       badge: { attr: 'Volgorde' },
       states: [
-        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm2, blink: true },
-        { name: 'actief', when: [{ attr: 'Actief', op: '==', value: true }], fill: '#5cb85c' },
-        { name: 'gevraagd', when: [{ attr: 'Gevraagd', op: '==', value: true }], fill: '#cfe8cf', blink: true },
-        { name: 'vrij', when: [], fill: '#f4f5f6' },
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.fault, blink: true },
+        { name: 'actief', when: [{ attr: 'Actief', op: '==', value: true }], fill: C.on },
+        { name: 'gevraagd', when: [{ attr: 'Gevraagd', op: '==', value: true }], fill: C.requested, blink: true },
+        { name: 'vrij', when: [], fill: C.off },
       ],
     },
     'Xfer uit': {
       title: 'Transfer out of tank (△)', title_i18n: { nl: 'Xfer uit tank (△)' }, w: 20, h: 20, faceplate: 'Xfer', builtin: true,
       shapes: [
-        { id: 's1', type: 'rect', x: 0, y: 0, w: 20, h: 20, rx: 2, fill: 'state', stroke: '#8a929a', sw: 1 },
+        { id: 's1', type: 'rect', x: 0, y: 0, w: 20, h: 20, rx: 2, fill: 'state', stroke: C.line, sw: 1 },
         { id: 's2', type: 'line', points: [[5, 14], [15, 14], [10, 5]], closed: true, fill: 'none', stroke: 'state-inv', sw: 1.4 },
       ],
       badge: { attr: 'Volgorde' },
       states: [
-        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.alarm2, blink: true },
-        { name: 'actief', when: [{ attr: 'Actief', op: '==', value: true }], fill: '#5cb85c' },
-        { name: 'gevraagd', when: [{ attr: 'Gevraagd', op: '==', value: true }], fill: '#cfe8cf', blink: true },
-        { name: 'vrij', when: [], fill: '#f4f5f6' },
+        { name: 'storing', when: [{ attr: 'Storing', op: '==', value: true }], fill: C.fault, blink: true },
+        { name: 'actief', when: [{ attr: 'Actief', op: '==', value: true }], fill: C.on },
+        { name: 'gevraagd', when: [{ attr: 'Gevraagd', op: '==', value: true }], fill: C.requested, blink: true },
+        { name: 'vrij', when: [], fill: C.off },
       ],
     },
   };
@@ -227,7 +232,7 @@ window.SkipperHMI = (() => {
       sections: [
         { title: 'Status', controls: [
           { id: 'c1', type: 'state', label: 'Position', label_i18n: { nl: 'Stand' }, attrs: ['IsOpen', 'IsDicht'], map: [
-            { when: [{ attr: 'IsOpen', op: '==', value: true }, { attr: 'IsDicht', op: '==', value: true }], text: 'Fault: both end positions', text_i18n: { nl: 'Storing: beide eindstanden' }, color: C.alarm2 },
+            { when: [{ attr: 'IsOpen', op: '==', value: true }, { attr: 'IsDicht', op: '==', value: true }], text: 'Fault: both end positions', text_i18n: { nl: 'Storing: beide eindstanden' }, color: C.fault },
             { when: [{ attr: 'IsOpen', op: '==', value: true }], text: 'Open' },
             { when: [{ attr: 'IsDicht', op: '==', value: true }], text: 'Closed', text_i18n: { nl: 'Dicht' } },
             { when: [], text: 'Travelling / unknown', text_i18n: { nl: 'Loopt / onbekend' } }] },
@@ -247,7 +252,7 @@ window.SkipperHMI = (() => {
       sections: [
         { title: 'Status', controls: [
           { id: 'c1', type: 'state', label: 'State', label_i18n: { nl: 'Toestand' }, attrs: ['Draait', 'Storing'], map: [
-            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Fault', text_i18n: { nl: 'Storing' }, color: C.alarm1 },
+            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Fault', text_i18n: { nl: 'Storing' }, color: C.fault },
             { when: [{ attr: 'Draait', op: '==', value: true }], text: 'Running', text_i18n: { nl: 'Draait' } }, { when: [], text: 'Stopped', text_i18n: { nl: 'Stil' } }] },
           { id: 'c2', type: 'value', label: 'Speed', label_i18n: { nl: 'Toerental' }, attr: 'Toerental', decimals: 0 },
           { id: 'c3', type: 'value', label: 'Flow', label_i18n: { nl: 'Debiet' }, attr: 'Debiet', decimals: 1 },
@@ -290,8 +295,8 @@ window.SkipperHMI = (() => {
       sections: [
         { title: 'Status', controls: [
           { id: 'c1', type: 'state', label: 'Transfer', label_i18n: { nl: 'Xfer' }, map: [
-            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Fault', text_i18n: { nl: 'Storing' }, color: C.alarm2 },
-            { when: [{ attr: 'Actief', op: '==', value: true }], text: 'Active', text_i18n: { nl: 'Actief' }, color: '#3f9a3f' },
+            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Fault', text_i18n: { nl: 'Storing' }, color: C.fault },
+            { when: [{ attr: 'Actief', op: '==', value: true }], text: 'Active', text_i18n: { nl: 'Actief' }, color: C.on },
             { when: [{ attr: 'Gevraagd', op: '==', value: true }], text: 'Requested', text_i18n: { nl: 'Gevraagd' } },
             { when: [], text: 'Free', text_i18n: { nl: 'Vrij' } }] },
           { id: 'c2', type: 'value', label: 'Order', label_i18n: { nl: 'Volgorde' }, attr: 'Volgorde', decimals: 0 },
@@ -314,9 +319,9 @@ window.SkipperHMI = (() => {
       sections: [
         { title: 'Status', controls: [
           { id: 'c1', type: 'state', label: 'Transfer', label_i18n: { nl: 'Xfer' }, map: [
-            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Fault', text_i18n: { nl: 'Storing' }, color: C.alarm2 },
-            { when: [{ attr: 'Held', op: '==', value: true }], text: 'Held', color: '#2f6fb5' },
-            { when: [{ attr: 'Actief', op: '==', value: true }], text: 'Active', text_i18n: { nl: 'Actief' }, color: '#3f9a3f' },
+            { when: [{ attr: 'Storing', op: '==', value: true }], text: 'Fault', text_i18n: { nl: 'Storing' }, color: C.fault },
+            { when: [{ attr: 'Held', op: '==', value: true }], text: 'Held', color: C.paused },
+            { when: [{ attr: 'Actief', op: '==', value: true }], text: 'Active', text_i18n: { nl: 'Actief' }, color: C.on },
             { when: [{ attr: 'Geselecteerd', op: '==', value: true }], text: 'Selected', text_i18n: { nl: 'Geselecteerd' } },
             { when: [{ attr: 'Gevraagd', op: '==', value: true }], text: 'Queued', text_i18n: { nl: 'Gevraagd (queue)' } },
             { when: [], text: 'Free', text_i18n: { nl: 'Vrij' } }] },
@@ -406,7 +411,7 @@ window.SkipperHMI = (() => {
   // ---- helpers ----
   function el(name, attrs, parent) {
     const e = document.createElementNS(NS, name);
-    for (const [k, v] of Object.entries(attrs || {})) if (v !== undefined && v !== null && v !== '') e.setAttribute(k, v);
+    for (const [k, v] of Object.entries(attrs || {})) if (v !== undefined && v !== null && v !== '') e.setAttribute(k, css(v));
     if (parent) parent.appendChild(e);
     return e;
   }
@@ -520,13 +525,9 @@ window.SkipperHMI = (() => {
 
   // ---- symbol instance ----
   let clipSeq = 0;
-  // A display is drawn in block-style colours (open/running green, rest light grey) unless its
-  // `symbolStyle` is 'isa101' (open/running dark, rest white).
-  function styleFill(c, style, sym, state) {
-    if (style === 'isa101') return c;
-    if (sym?.markers && /^(storing|beide eindstanden)$/.test(state?.name)) return '#ffff00';
-    return c === C.on ? '#00ff00' : c === C.off ? '#e6e6e6' : c;
-  }
+  // Open or running is the colour `active` of the theme, or dark in a display with
+  // `symbolStyle: 'isa101'`.
+  const styleFill = (c, style) => style === 'isa101' && c === C.on ? C.dark : c;
   // Block-style marks: dots on the corners (alarm suppressed, manual, simulation, fault bit).
   const MARKS = { sup: ['#ff8000', 0, 0], man: ['#0000ff', 1, 0], sim: ['#ffffff', 0, 1], flt: ['#ffff00', 1, 1] };
   function drawMarks(e, g, sym, ctx, w, h) {
@@ -548,8 +549,8 @@ window.SkipperHMI = (() => {
     if (!ctx.editor) state = (sym.states || []).find(s => test(s.when, e.object, ctx, map)) || null;
     else state = (sym.states || [])[e.previewState ?? (sym.states || []).length - 1] || null;
     const badQ = !ctx.editor && e.object && sym.states?.some(s => (s.when || []).some(c => { const v = ctx.value(tagOf(e.object, c.attr, map)); return v && !v.good; }));
-    const fillC = badQ ? C.bad : styleFill(state?.fill || C.fill, ctx.symbolStyle, sym, state);
-    const inv = (fillC === C.on || fillC === C.dark) ? '#ffffff' : C.line;
+    const fillC = badQ ? C.bad : styleFill(state?.fill || C.fill, ctx.symbolStyle);
+    const inv = fillC === C.dark ? '#ffffff' : C.line;
     const inner = el('g', { transform: `scale(${w / sym.w} ${h / sym.h})` }, g);
     // Tag letters and number for instrument bubbles (PT110311 -> PT / 110311); centred
     // text stays upright when the symbol is turned or mirrored.
@@ -655,9 +656,9 @@ window.SkipperHMI = (() => {
   function drawCard(e, g, ctx) {
     const w = e.w || 190, h = cardHeight(e), rh = e.rowH || 20, fs = e.size || 11;
     const obj = e.object;
-    el('rect', { x: 0, y: 0, width: w, height: h, rx: 3, fill: e.bg || '#f2f3f4', stroke: '#9aa3ad', 'stroke-width': 1 }, g);
+    el('rect', { x: 0, y: 0, width: w, height: h, rx: 3, fill: e.bg || C.field, stroke: C.border, 'stroke-width': 1 }, g);
     // Status indicator: colour from the status list (first match), grey otherwise.
-    let stColor = '#b8bec4';
+    let stColor = C.shade;
     if (e.statusAttr && !ctx.editor) {
       const smp = ctx.value(tagOf(obj, e.statusAttr));
       const m = smp ? (e.statusMap || []).find(x => same(x.value, smp.v)) : null;
@@ -681,7 +682,7 @@ window.SkipperHMI = (() => {
       const min = lv.min ?? 0, max = lv.max ?? 100;
       const frac = smp && smp.v !== null && smp.v !== undefined ? Math.max(0, Math.min(1, (num(smp.v) - min) / ((max - min) || 1))) : 0;
       const bh = h - CARD_HEAD - 6;
-      el('rect', { x: w - barW - 5, y: CARD_HEAD - 18, width: barW, height: bh + 18, fill: '#ffffff', stroke: '#b8bec4', 'stroke-width': 0.8 }, g);
+      el('rect', { x: w - barW - 5, y: CARD_HEAD - 18, width: barW, height: bh + 18, fill: '#ffffff', stroke: C.border, 'stroke-width': 0.8 }, g);
       el('rect', { x: w - barW - 5, y: CARD_HEAD - 18 + (bh + 18) * (1 - frac), width: barW, height: (bh + 18) * frac, fill: lv.fill || '#8c8ff0' }, g);
     }
     const inner = w - 10 - (barW ? barW + 6 : 0);
@@ -691,15 +692,15 @@ window.SkipperHMI = (() => {
       const smp = ctx.editor ? null : ctx.value(tagOf(obj, r.attr));
       const m = smp ? (r.map || []).find(x => same(x.value, smp.v)) : null;
       if (r.label) {
-        el('rect', { x: 5, y, width: lw - 2, height: rh, fill: m?.labelColor || r.labelBg || '#dde1e5', stroke: '#c4c9ce', 'stroke-width': 0.6 }, g);
+        el('rect', { x: 5, y, width: lw - 2, height: rh, fill: m?.labelColor || r.labelBg || C.fill, stroke: C.border, 'stroke-width': 0.6 }, g);
         const lt = el('text', { x: 8, y: y + rh / 2 + fs * 0.36, 'font-size': fs, fill: C.text, 'font-family': 'system-ui, sans-serif' }, g); lt.textContent = L(r, 'label');
       }
       const vx = 5 + lw, vw = inner - lw;
-      el('rect', { x: vx, y, width: vw, height: rh, fill: m?.color || '#ffffff', stroke: '#c4c9ce', 'stroke-width': 0.6 }, g);
+      el('rect', { x: vx, y, width: vw, height: rh, fill: m?.color || C.field, stroke: C.border, 'stroke-width': 0.6 }, g);
       const unit = r.duration ? '' : r.unit ?? ctx.tags?.get?.(tagOf(obj, r.attr))?.unit ?? '';
       const txt = ctx.editor ? (r.attr ? `${r.attr}${unit ? ' ' + unit : ''}` : '') : `${valueText(smp, r, obj, ctx)}${unit && !m ? ' ' + unit : ''}`;
       const right = r.align !== 'start' && (!smp || typeof smp.v === 'number');
-      const vt = el('text', { x: right ? vx + vw - 4 : vx + 4, y: y + rh / 2 + fs * 0.36, 'font-size': fs, 'text-anchor': right ? 'end' : 'start', fill: smp && !smp.good ? C.bad : (m?.color ? '#ffffff' : C.text), 'font-family': 'system-ui, sans-serif', 'font-variant-numeric': 'tabular-nums' }, g);
+      const vt = el('text', { x: right ? vx + vw - 4 : vx + 4, y: y + rh / 2 + fs * 0.36, 'font-size': fs, 'text-anchor': right ? 'end' : 'start', fill: smp && !smp.good ? C.bad : (m?.color ? inkOn(m.color) : C.text), 'font-family': 'system-ui, sans-serif', 'font-variant-numeric': 'tabular-nums' }, g);
       vt.textContent = txt;
     });
   }
@@ -758,6 +759,7 @@ window.SkipperHMI = (() => {
     return Math.max(0, Math.min(1, (num(smp.v) - min) / ((max - min) || 1)));
   }
   function mix(c1, c2, f) {
+    c1 = hex(c1); c2 = hex(c2);
     const p = c => /^#[0-9a-f]{6}$/i.test(c || '') ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : null;
     const a = p(c1), b = p(c2); if (!a || !b) return f < 0.5 ? c1 : c2;
     return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * f).toString(16).padStart(2, '0')).join('');
@@ -844,7 +846,7 @@ window.SkipperHMI = (() => {
         const obj = tag.includes('.') ? tag.slice(0, tag.lastIndexOf('.')) : '';
         const a = !ctx.editor && obj ? (ctx.alarms ? ctx.alarms(obj).filter(x => x.tag === tag) : []) : [];
         const inAlarm = a.length > 0;
-        if (e.box !== false) el('rect', { x: 0, y: 0, width: w, height: h, rx: 2, fill: e.bg || '#f4f5f6', stroke: inAlarm ? prioColor(Math.min(...a.map(x => x.priority || 999))) : (e.border || '#9aa3ad'), 'stroke-width': inAlarm ? 2.5 : 1 }, g);
+        if (e.box !== false) el('rect', { x: 0, y: 0, width: w, height: h, rx: 2, fill: e.bg || C.field, stroke: inAlarm ? prioColor(Math.min(...a.map(x => x.priority || 999))) : (e.border || C.border), 'stroke-width': inAlarm ? 2.5 : 1 }, g);
         // Optional value → text list ("0=Idle", "1=Running"), with colour.
         const mapped = smp && smp.v !== null && smp.v !== undefined ? (e.map || []).find(m => same(m.value, smp.v)) : null;
         const vtext = ctx.editor ? (e.sample ?? '12,3') : (mapped ? L(mapped, 'text') : smp ? fmtValue(smp.v, e) : '–');
@@ -869,14 +871,14 @@ window.SkipperHMI = (() => {
         const w = e.w || 16, h = e.h || 100, min = e.min ?? 0, max = e.max ?? 100;
         const smp = ctx.editor ? { v: min + (max - min) * 0.6 } : e.expr ? { v: evalExpr(e.expr, e.object, ctx) } : ctx.value(e.tag);
         const frac = smp && smp.v !== null && smp.v !== undefined ? Math.max(0, Math.min(1, (num(smp.v) - min) / ((max - min) || 1))) : 0;
-        el('rect', { x: 0, y: 0, width: w, height: h, fill: e.bg || '#f4f5f6', stroke: '#7d868f' }, g);
-        if (e.orient === 'horizontal') el('rect', { x: 0, y: 0, width: w * frac, height: h, fill: e.fill || '#7d868f' }, g);
-        else el('rect', { x: 0, y: h * (1 - frac), width: w, height: h * frac, fill: e.fill || '#7d868f' }, g);
+        el('rect', { x: 0, y: 0, width: w, height: h, fill: e.bg || C.field, stroke: C.line }, g);
+        if (e.orient === 'horizontal') el('rect', { x: 0, y: 0, width: w * frac, height: h, fill: e.fill || C.level }, g);
+        else el('rect', { x: 0, y: h * (1 - frac), width: w, height: h * frac, fill: e.fill || C.level }, g);
         break;
       }
       case 'button': {
         const w = e.w || 100, h = e.h || 30;
-        el('rect', { x: 0, y: 0, width: w, height: h, rx: 4, fill: e.fill || '#eceef0', stroke: e.stroke || '#7d868f' }, g);
+        el('rect', { x: 0, y: 0, width: w, height: h, rx: 4, fill: e.fill || C.fill, stroke: e.stroke || C.line }, g);
         const t = el('text', { x: w / 2, y: h / 2 + (e.size || 13) * 0.36, 'font-size': e.size || 13, 'text-anchor': 'middle', fill: e.color || C.text, 'font-family': 'system-ui, sans-serif' }, g);
         t.textContent = L(e, 'text') || T('hmi.button');
         break;
@@ -1057,7 +1059,7 @@ window.SkipperHMI = (() => {
           }
           case 'state': {
             const v = h('span', 'fp-state', '–', body);
-            updaters.push(() => { const m = (c.map || []).find(x => test(x.when, obj, ctx)); v.textContent = m ? L(m, 'text') : '–'; v.style.background = m?.color || ''; v.style.color = m?.color ? '#fff' : ''; });
+            updaters.push(() => { const m = (c.map || []).find(x => test(x.when, obj, ctx)); v.textContent = m ? L(m, 'text') : '–'; v.style.background = css(m?.color || ''); v.style.color = m?.color ? inkOn(m.color) : ''; });
             break;
           }
           case 'buttons': {

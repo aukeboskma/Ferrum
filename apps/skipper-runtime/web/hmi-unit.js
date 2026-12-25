@@ -31,7 +31,7 @@
   .fp-table td { padding:3px 8px; border-top:1px solid var(--line); }
   .fp-table td.n { text-align:right; white-space:nowrap; font-weight:600; }
   .fp-table td.first { color:var(--muted); white-space:nowrap; }
-  .fp-table .bad { color:#c040c0; }
+  .fp-table .bad { color:var(--hmi-bad); }
   .ub { display:grid; gap:8px 12px; width:100%; align-items:start; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr); }
   .ub.phases { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); }
   .ub-bar { grid-column:1/-1; display:flex; gap:4px; }
@@ -40,9 +40,9 @@
   .ub-title span, .ub-title label { font-weight:400; text-transform:none; letter-spacing:0; }
   .ub-list { display:flex; flex-direction:column; gap:3px; }
   .ub-item { display:flex; gap:5px; align-items:center; padding:3px 5px; border:1px solid var(--line); border-radius:4px; background:var(--bg); cursor:pointer; min-height:32px; }
-  .ub-item.on { border-color:#5cb85c; }
-  .ub-item.run { background:color-mix(in srgb, #5cb85c 22%, var(--bg)); }
-  .ub-item.fault { border-color:${C.alarm2}; }
+  .ub-item.on { border-color:var(--hmi-active); }
+  .ub-item.run { background:color-mix(in srgb, var(--hmi-active) 22%, var(--bg)); }
+  .ub-item.fault { border-color:var(--hmi-fault); }
   .ub-item.sel { outline:2px solid #2348a8; }
   .ub-ic { width:18px; text-align:center; flex:none; font-size:12px; font-weight:700; }
   .ub-name { flex:1; min-width:0; font-weight:600; }
@@ -379,9 +379,9 @@
     const side = (list, x, x1, x2) => list.forEach((t, i) => {
       const y = mid + (i - (list.length - 1) / 2) * row;
       const points = x < x1 ? [[x + 150, y], [x1, y], [x1, mid], [x2, mid]] : [[x2, mid], [x1, mid], [x1, y], [x, y]];
-      add({ type: 'line', points, stroke: '#9aa2aa', sw: 3 });
+      add({ type: 'line', points, stroke: '@shade', sw: 3 });
       // On top of every grey line, as they share the last part.
-      active.push({ type: 'line', object: t.object, points, stroke: '#2f8f3f', sw: 4, visibleWhen: [{ attr: 'Actief', op: '==', value: true }] });
+      active.push({ type: 'line', object: t.object, points, stroke: C.on, sw: 4, visibleWhen: [{ attr: 'Actief', op: '==', value: true }] });
       add({ type: 'button', x, y: y - 14, w: 150, h: 28, text: t.text, action: { type: 'faceplate', object: t.object } });
     });
     side(src, 20, 230, 320); side(dst, 730, 670, 580);
@@ -448,7 +448,7 @@
         { id: 'c4', type: 'value', ...nl('Cleaned time', 'Schoontijd'), attr: 'RemainTimeCleaned', duration: 'h' },
         { id: 'c5', type: 'value', label: 'Work id', label_i18n: { nl: 'Work-id' }, attr: 'WorkID', decimals: 0 },
         { id: 'c6', type: 'state', ...nl('Queue', 'Wachtrij'), map: [
-          { when: [{ attr: 'BatchPause', op: '==', value: true }], text: 'Paused', text_i18n: { nl: 'Gepauzeerd' }, color: '#2f6fb5' },
+          { when: [{ attr: 'BatchPause', op: '==', value: true }], text: 'Paused', text_i18n: { nl: 'Gepauzeerd' }, color: C.paused },
           { when: [{ attr: 'BatchQueued', op: '==', value: true }], text: 'Batch queued', text_i18n: { nl: 'Batch in wachtrij' } },
           { when: [], text: 'Empty', text_i18n: { nl: 'Leeg' } }] },
       ]),

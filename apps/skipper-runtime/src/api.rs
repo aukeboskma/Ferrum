@@ -114,6 +114,8 @@ pub struct Live {
     pub alarm_tx: broadcast::Sender<Arc<Vec<Transition>>>,
     /// Changes of the alarm list for the screens.
     pub alarm_feed: crate::alarms::feed::Feed,
+    /// Colours of the process displays.
+    pub theme: crate::theme::Current,
     pub scripts: RwLock<std::collections::BTreeMap<String, crate::scripts::ScriptStatus>>,
     /// What the scripts of this server remember.
     pub script_memory: Arc<crate::scripts::memory::Store>,
@@ -202,6 +204,7 @@ impl Live {
             alarms: std::sync::Mutex::new(AlarmEngine::new()),
             alarm_tx,
             alarm_feed: Default::default(),
+            theme: Default::default(),
             values: RwLock::new(HashMap::new()),
             tags: RwLock::new(HashMap::new()),
             drivers: RwLock::new(HashMap::new()),
@@ -414,6 +417,7 @@ pub fn router(state: St) -> Router {
         .route("/api/objects", get(objects))
         .route("/api/alarms/journal", get(journal))
         .merge(crate::alarms::routes())
+        .merge(crate::theme::routes())
         .merge(crate::batchreport::routes())
         .merge(crate::brand::routes())
         .merge(crate::dali::routes())

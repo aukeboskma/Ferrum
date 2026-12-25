@@ -29,17 +29,17 @@
 
   // ---- states (first match wins, the last is the resting state) ----
   const is = (attr, value = true) => ({ attr, op: '==', value });
-  const FAULT = { name: 'storing', when: [is('Storing')], fill: C.alarm1, blink: true };
+  const FAULT = { name: 'storing', when: [is('Storing')], fill: C.fault, blink: true };
   const VALVE = [
-    { name: 'storing', when: [is('Storing')], fill: C.alarm2, blink: true },
-    { name: 'beide eindstanden', when: [is('IsOpen'), is('IsDicht')], fill: C.alarm2, blink: true },
+    { name: 'storing', when: [is('Storing')], fill: C.fault, blink: true },
+    { name: 'beide eindstanden', when: [is('IsOpen'), is('IsDicht')], fill: C.fault, blink: true },
     { name: 'open', when: [is('IsOpen')], fill: C.on },
     { name: 'loopt', when: [is('Open'), { attr: 'IsOpen', op: '!=', value: true }], fill: C.fill, blink: true },
     { name: 'dicht', when: [], fill: C.off },
   ];
   const MOTOR = [FAULT, { name: 'draait', when: [is('Draait')], fill: C.on }, { name: 'stil', when: [], fill: C.off }];
-  const SWITCH = [{ name: 'storing', when: [is('Storing')], fill: C.alarm2 }, { name: 'aan', when: [is('Signaal')], fill: C.on }, { name: 'uit', when: [], fill: C.off }];
-  const SENSOR = [{ name: 'storing', when: [is('Storing')], fill: C.alarm2 }, { name: 'normaal', when: [], fill: C.off }];
+  const SWITCH = [{ name: 'storing', when: [is('Storing')], fill: C.fault }, { name: 'aan', when: [is('Signaal')], fill: C.on }, { name: 'uit', when: [], fill: C.off }];
+  const SENSOR = [{ name: 'storing', when: [is('Storing')], fill: C.fault }, { name: 'normaal', when: [], fill: C.off }];
   const STATIC = [{ name: 'normaal', when: [], fill: C.fill }];
 
   const lib = {};
@@ -51,7 +51,7 @@
   }
   const V = { faceplate: 'Klep', states: VALVE }, M = { faceplate: 'Motor', states: MOTOR };
   const PV = { faceplate: 'Meting', states: SENSOR }, SW = { states: SWITCH };
-  const level = inset => ({ faceplate: 'Tank', level: { attr: 'Niveau', min: 0, max: 100, inset, fill: '#9aa3ad', shape: 's1' } });
+  const level = inset => ({ faceplate: 'Tank', level: { attr: 'Niveau', min: 0, max: 100, inset, fill: C.level, shape: 's1' } });
 
   // ---- valves; pipe axis is the centre of the body ----
   const stem = (y, top) => line([[20, y], [20, top]]);
@@ -125,11 +125,11 @@
     [cone(100, 150, 12, 26), line([[-4, 40], [-4, 118], [40, 156]]), line([[104, 40], [104, 118], [60, 156]]), text(50, 62, 'ZS', 18), legs(100, 134, 170)], level(0));
   add('tank', 'Wrongelbereider', 'Cheese vat (curd maker)', 'Wrongelbereider', 180, 110,
     [poly([...arc(145, 50, 35, 40, -90, 90), ...arc(35, 50, 35, 40, 90, 270)], THICK), line([[10, 50], [170, 50]], { dash: '6 3' }), ...[40, 75, 105, 140].map(x => line([[x, 24], [x, 76]], THICK)), rect(80, 0, 20, 12), legs(180, 80, 110)],
-    { faceplate: 'Tank', level: { attr: 'Niveau', min: 0, max: 100, inset: 0, fill: '#9aa3ad', shape: 's1' } });
+    { faceplate: 'Tank', level: { attr: 'Niveau', min: 0, max: 100, inset: 0, fill: C.level, shape: 's1' } });
   add('tank', 'Expansievat', 'Expansion vessel', 'Expansievat', 50, 60, [oval(0, 0, 50, 50, THICK), line([[1, 25], ...wave(1, 25, 48, 5, 1), [49, 25]]), line([[25, 50], [25, 60]], THICK)]);
   add('tank', 'IBC', 'IBC / container', 'IBC / container', 60, 64, [rect(0, 0, 60, 54, { rx: 3 }), line([[20, 0], [20, 54]], { sw: 0.8 }), line([[40, 0], [40, 54]], { sw: 0.8 }), line([[0, 18], [60, 18]], { sw: 0.8 }), line([[0, 36], [60, 36]], { sw: 0.8 }), rect(0, 56, 60, 8, { fill: C.line })], level(0));
   add('tank', 'Tankwagen', 'Road tanker', 'Tankwagen', 160, 66,
-    [rect(0, 4, 112, 42, { rx: 18, sw: 2 }), poly([[118, 16], [142, 16], [156, 34], [156, 50], [118, 50]], THICK), line([[4, 50], [156, 50]], { sw: 3 }), ...[14, 34, 128].map(x => oval(x, 48, 18, 18, { fill: C.line })), poly([[124, 21], [140, 21], [149, 34], [124, 34]], { fill: '#ffffff', sw: 1 })], SW);
+    [rect(0, 4, 112, 42, { rx: 18, sw: 2 }), poly([[118, 16], [142, 16], [156, 34], [156, 50], [118, 50]], THICK), line([[4, 50], [156, 50]], { sw: 3 }), ...[14, 34, 128].map(x => oval(x, 48, 18, 18, { fill: C.line })), poly([[124, 21], [140, 21], [149, 34], [124, 34]], { fill: C.field, sw: 1 })], SW);
 
   // ---- agitators and mixers ----
   const drive = [rect(12, 0, 16, 14, ST), line([[20, 14], [20, 56]], THICK)];
@@ -141,18 +141,18 @@
 
   // ---- heating and cooling ----
   add('heat', 'Platenwarmtewisselaar', 'Plate heat exchanger', 'Platenwarmtewisselaar', 70, 70,
-    [rect(0, 0, 8, 70, { fill: '#b8bec4' }), rect(62, 0, 8, 70, { fill: '#b8bec4' }), rect(8, 6, 54, 58), ...[17, 26, 35, 44, 53].map(x => line([[x, 6], [x, 64]], { sw: 1 }))]);
+    [rect(0, 0, 8, 70, { fill: C.shade }), rect(62, 0, 8, 70, { fill: C.shade }), rect(8, 6, 54, 58), ...[17, 26, 35, 44, 53].map(x => line([[x, 6], [x, 64]], { sw: 1 }))]);
   add('heat', 'Pasteur', 'Pasteuriser (3 sections)', 'Pasteur (3 secties)', 150, 80,
-    [rect(0, 0, 8, 80, { fill: '#b8bec4' }), rect(142, 0, 8, 80, { fill: '#b8bec4' }), ...[8, 53, 98].flatMap(x => [rect(x, 6, 40, 68), ...[8, 16, 24, 32].map(d => line([[x + d, 6], [x + d, 74]], { sw: 0.8 }))]), rect(48, 2, 5, 76, { fill: C.line }), rect(93, 2, 5, 76, { fill: C.line })]);
+    [rect(0, 0, 8, 80, { fill: C.shade }), rect(142, 0, 8, 80, { fill: C.shade }), ...[8, 53, 98].flatMap(x => [rect(x, 6, 40, 68), ...[8, 16, 24, 32].map(d => line([[x + d, 6], [x + d, 74]], { sw: 0.8 }))]), rect(48, 2, 5, 76, { fill: C.line }), rect(93, 2, 5, 76, { fill: C.line })]);
   add('heat', 'Buizenwarmtewisselaar', 'Tubular heat exchanger', 'Buizenwarmtewisselaar', 110, 36,
     [rect(0, 0, 110, 36, { rx: 12 }), line([[14, 0], [14, 36]]), line([[96, 0], [96, 36]]), ...[10, 18, 26].map(y => line([[14, y], [96, y]], { sw: 1 }))]);
   add('heat', 'Elektrische verwarmer', 'Electric heater', 'Elektrische verwarmer', 70, 34, [rect(0, 0, 70, 34, ST), line([[8, 17], [16, 17], [20, 7], [28, 27], [36, 7], [44, 27], [50, 17], [62, 17]], INV)],
     { faceplate: 'Motor', states: [FAULT, { name: 'aan', when: [is('Draait')], fill: C.on }, { name: 'uit', when: [], fill: C.off }] });
   add('heat', 'Stoominjectie', 'Steam injector', 'Stoominjectie', 60, 40, [poly([[0, 16], [22, 22], [38, 22], [60, 16], [60, 40], [38, 34], [22, 34], [0, 40]]), line([[30, 0], [30, 22]], THICK), poly([[25, 14], [35, 14], [30, 24]], { fill: C.line })]);
-  add('heat', 'Houderbuis', 'Holding tube', 'Houderbuis', 110, 50, [line([[0, 6], [96, 6], ...arc(96, 13, 8, 7, -90, 90, 6), [14, 20], ...arc(14, 27, 8, 7, 270, 90, 6), [96, 34], ...arc(96, 41, 8, 7, -90, 90, 6), [0, 48]], { sw: 5, stroke: '#8a929a' })]);
+  add('heat', 'Houderbuis', 'Holding tube', 'Houderbuis', 110, 50, [line([[0, 6], [96, 6], ...arc(96, 13, 8, 7, -90, 90, 6), [14, 20], ...arc(14, 27, 8, 7, 270, 90, 6), [96, 34], ...arc(96, 41, 8, 7, -90, 90, 6), [0, 48]], { sw: 5, stroke: C.line })]);
   add('heat', 'Koelmachine', 'Chiller', 'Koelmachine', 60, 50, [rect(0, 0, 60, 50, { rx: 3, fill: 'state' }), ...[0, 60, 120].map(a => { const c = Math.cos(a * Math.PI / 180) * 16, s = Math.sin(a * Math.PI / 180) * 16; return line([[30 - c, 25 - s], [30 + c, 25 + s]], Object.assign({}, INV, THICK)); })], M);
   add('heat', 'Koeltoren', 'Cooling tower', 'Koeltoren', 80, 90, [poly([[14, 0], [66, 0], [58, 34], [72, 90], [8, 90], [22, 34]], THICK), oval(22, 8, 18, 8, ST), oval(40, 8, 18, 8, ST), line(wave(14, 76, 52, 3, 3))], M);
-  add('heat', 'Stoomketel', 'Steam boiler', 'Stoomketel', 120, 70, [rect(0, 10, 104, 50, { rx: 20, fill: 'state' }), rect(80, 0, 12, 12), rect(104, 24, 16, 20, { fill: '#b8bec4' }), line(wave(18, 36, 66, 5, 3), INV), rect(16, 60, 12, 10), rect(76, 60, 12, 10)], M);
+  add('heat', 'Stoomketel', 'Steam boiler', 'Stoomketel', 120, 70, [rect(0, 10, 104, 50, { rx: 20, fill: 'state' }), rect(80, 0, 12, 12), rect(104, 24, 16, 20, { fill: C.shade }), line(wave(18, 36, 66, 5, 3), INV), rect(16, 60, 12, 10), rect(76, 60, 12, 10)], M);
 
   // ---- separation and dairy equipment ----
   const bowl = [poly([[8, 34], [28, 12], [52, 12], [72, 34], [66, 56], [14, 56]], Object.assign({}, ST, THICK)), line([[40, 0], [40, 12]], THICK), rect(28, 56, 24, 18), line([[14, 76], [66, 76]], { sw: 3 })];
@@ -161,7 +161,7 @@
   add('separation', 'Homogenisator', 'Homogeniser', 'Homogenisator', 90, 60, [rect(0, 14, 56, 46, { rx: 3, fill: 'state' }), rect(56, 24, 34, 26, ST), ...[64, 73, 82].map(x => line([[x, 24], [x, 50]], INV)), rect(66, 8, 14, 16), text(28, 43, 'H', 18, { color: 'state-inv' })], M);
   add('separation', 'Membraansectie', 'Membrane section (RO/NF/UF/MF)', 'Membraansectie (RO/NF/UF/MF)', 120, 56, [0, 20, 40].flatMap(y => [rect(0, y, 120, 16, { rx: 7 }), line([[8, y + 15], [112, y + 1]], { sw: 1, dash: '5 3' })]));
   add('separation', 'Membraanmodule', 'Membrane module', 'Membraanmodule', 90, 30, [rect(0, 0, 90, 30, THICK), line([[0, 30], [90, 0]], { dash: '6 3' })]);
-  add('separation', 'Ontluchter', 'Deaerator', 'Ontluchter', 60, 110, [poly([...arc(30, 14, 30, 12, 180, 360), [60, 70], [36, 110], [24, 110], [0, 70]], THICK), line([[0, 40], [14, 40]], THICK), ...[[26, 56, 5], [36, 46, 6], [28, 32, 7], [38, 22, 5]].map(([x, y, d]) => oval(x, y, d, d, { fill: '#ffffff', sw: 1 }))], level(0));
+  add('separation', 'Ontluchter', 'Deaerator', 'Ontluchter', 60, 110, [poly([...arc(30, 14, 30, 12, 180, 360), [60, 70], [36, 110], [24, 110], [0, 70]], THICK), line([[0, 40], [14, 40]], THICK), ...[[26, 56, 5], [36, 46, 6], [28, 32, 7], [38, 22, 5]].map(([x, y, d]) => oval(x, y, d, d, { fill: C.field, sw: 1 }))], level(0));
   add('separation', 'Verdamper', 'Falling-film evaporator', 'Valfilmverdamper', 70, 180, [poly([...arc(35, 14, 26, 14, 180, 360), [61, 140], [42, 180], [28, 180], [9, 140]], THICK), line([[9, 28], [61, 28]]), line([[9, 130], [61, 130]]), ...[19, 27, 35, 43, 51].map(x => line([[x, 28], [x, 130]], { sw: 1 }))]);
   add('separation', 'Sproeidroger', 'Spray dryer', 'Sproeidroger', 110, 180, [poly([[0, 14], [110, 14], [110, 90], [62, 180], [48, 180], [0, 90]], THICK), rect(47, 0, 16, 22, ST), ...[-34, -17, 0, 17, 34].map(d => line([[55, 24], [55 + d, 66]], { sw: 1, dash: '3 3' }))], M);
   add('separation', 'Cycloon', 'Cyclone', 'Cycloon', 60, 110, [poly([[6, 14], [54, 14], [54, 50], [34, 110], [26, 110], [6, 50]], THICK), line([[30, 0], [30, 36]], THICK), line([[0, 22], [14, 22]], { sw: 4 }), line(arc(30, 50, 16, 6, 0, 300))]);
@@ -188,9 +188,9 @@
   add('piping', 'Verloopstuk', 'Reducer', 'Verloopstuk', 30, 24, [poly([[0, 0], [30, 6], [30, 18], [0, 24]])]);
   add('piping', 'Afsluitkap', 'Blind cap', 'Afsluitkap', 12, 24, [line([[3, 0], [3, 24]], THICK), poly(arc(4, 12, 8, 11, -90, 90))]);
   add('piping', 'Slang', 'Hose', 'Slang', 80, 20, [line(wave(4, 10, 72, 8, 3), { sw: 3 }), line([[1, 2], [1, 18]], THICK), line([[79, 2], [79, 18]], THICK)]);
-  add('piping', 'Koppelpaneel', 'Flow plate / swing bend panel', 'Koppelpaneel (omzwaaibocht)', 70, 70, [rect(0, 0, 70, 70, { rx: 4 }), line(arc(35, 35, 20, 22, 180, 360), { sw: 6, stroke: 'state' }), ...[[9, 29], [49, 29], [29, 51]].map(([x, y]) => oval(x, y, 12, 12, { fill: '#ffffff' }))], SW);
+  add('piping', 'Koppelpaneel', 'Flow plate / swing bend panel', 'Koppelpaneel (omzwaaibocht)', 70, 70, [rect(0, 0, 70, 70, { rx: 4 }), line(arc(35, 35, 20, 22, 180, 360), { sw: 6, stroke: 'state' }), ...[[9, 29], [49, 29], [29, 51]].map(([x, y]) => oval(x, y, 12, 12, { fill: C.field }))], SW);
   add('piping', 'Sproeibol', 'CIP spray ball', 'CIP-sproeibol', 40, 44, [line([[20, 0], [20, 14]], { sw: 3 }), oval(12, 14, 16, 16, ST), ...[20, 55, 90, 125, 160].map(a => { const r = a * Math.PI / 180; return line([[20 + 11 * Math.cos(r), 22 + 11 * Math.sin(r)], [20 + 19 * Math.cos(r), 22 + 19 * Math.sin(r)]].map(p => p.map(v => Math.round(v * 10) / 10)), { sw: 1.2, dash: '3 2' }); })], SW);
-  add('piping', 'Kijkglas', 'Sight glass', 'Kijkglas', 40, 26, [rect(0, 3, 40, 20), oval(10, 3, 20, 20, { fill: '#ffffff' }), line([[14, 17], [23, 8]], { sw: 1 })]);
+  add('piping', 'Kijkglas', 'Sight glass', 'Kijkglas', 40, 26, [rect(0, 3, 40, 20), oval(10, 3, 20, 20, { fill: C.field }), line([[14, 17], [23, 8]], { sw: 1 })]);
   add('piping', 'Condenspot', 'Steam trap', 'Condenspot', 34, 34, [oval(0, 0, 34, 34), poly([[29, 5], [29, 29], [5, 29]], { fill: C.line })]);
   add('piping', 'Pulsatiedemper', 'Pulsation damper', 'Pulsatiedemper', 36, 56, [oval(0, 0, 36, 44, THICK), line([[1, 22], [35, 22]], { dash: '4 2' }), line([[18, 44], [18, 56]], THICK)]);
   add('piping', 'Breekplaat', 'Rupture disc', 'Breekplaat', 24, 30, [line([[2, 0], [2, 30]], THICK), line([[22, 0], [22, 30]], THICK), line([[2, 3], ...arc(2, 15, 14, 12, -90, 90, 8), [2, 27]], { stroke: 'state', sw: 2.5 })],
@@ -208,7 +208,7 @@
 
   // ---- general ----
   add('general', 'Frequentieregelaar', 'Variable speed drive', 'Frequentieregelaar', 36, 36, [rect(0, 0, 36, 36, ST), line([[0, 36], [36, 0]], INV), line(wave(4, 11, 14, 4, 1), INV), line(wave(18, 27, 14, 4, 1), INV)], M);
-  add('general', 'Noodstop', 'Emergency stop', 'Noodstop', 36, 36, [oval(0, 0, 36, 36, { fill: '#ffffff' }), oval(6, 6, 24, 24, ST)],
+  add('general', 'Noodstop', 'Emergency stop', 'Noodstop', 36, 36, [oval(0, 0, 36, 36, { fill: C.field }), oval(6, 6, 24, 24, ST)],
     { states: [{ name: 'bediend', when: [is('Signaal')], fill: C.alarm1, blink: true }, { name: 'normaal', when: [], fill: C.fill }] });
   add('general', 'Mangat', 'Manhole / door contact', 'Mangat / deurcontact', 34, 34, [oval(0, 0, 34, 34, ST), oval(5, 5, 24, 24, { fill: 'none', stroke: 'state-inv', sw: 1 }), line([[17, 10], [17, 24]], INV), line([[10, 17], [24, 17]], INV)],
     { states: [{ name: 'open', when: [is('Signaal')], fill: C.on }, { name: 'dicht', when: [], fill: C.off }] });

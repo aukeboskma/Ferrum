@@ -4,7 +4,7 @@
 
 :root {
   color-scheme:light;
-  --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#5c6670;
+  --bg:#dfe2e5; --panel:#eff1f3; --line:#bfc5cb; --text:#1d2329; --muted:#4d5761;
   --accent:#2457c5; --accent-fill:#2457c5;             /* text and lines; filled, with white text */
   --good:#1f7a3d; --warn:#9a6700; --bad:#b42318; --chg:#a15c07; --sim:#7a3fc4;
   --shade:24 38 58;                                    /* of shadows: rgb(var(--shade) / .2) */
@@ -22,7 +22,7 @@
 /* HTML inside a process display: a display is light, also when the browser is dark. */
 .on-display {
   color-scheme:light;
-  --bg:#f4f5f7; --panel:#fff; --line:#c4c9ce; --text:#1d2329; --muted:#5c6670;
+  --bg:#dfe2e5; --panel:#eff1f3; --line:#aab1b7; --text:#1d2329; --muted:#4d5761;
   --accent:#2457c5; --accent-fill:#2457c5;
   --good:#1f7a3d; --warn:#9a6700; --bad:#b42318; --chg:#a15c07;
   --shade:24 38 58;
