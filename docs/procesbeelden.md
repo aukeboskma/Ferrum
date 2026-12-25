@@ -131,9 +131,17 @@ eigen tabblad te openen.
 - Sommige sites weigeren zich in een andere pagina te tonen. De browser laat dan een
   foutpagina zien; open de site met ↗ in een eigen tabblad.
 
+### Scrollen en zoomen
+
+Een beeld staat voor operators vast: het past altijd helemaal in het scherm, en het scrollwiel
+en slepen doen niets. Met `"scroll": true` op het beeld (in de editor: *Scrollen en zoomen* bij
+de eigenschappen van het beeld) kan de operator zoomen met het scrollwiel, schuiven door aan de
+achtergrond te slepen, en staan de knoppen **−**, **Passend** en **+** rechtsonder. Handig voor
+grote P&ID's. Lijsten in een beeld, zoals de alarmhistorie, scrollen altijd.
+
 ### Tagnamen tonen
 
-In het operatorscherm zet de knop **Tags** (rechtsonder, naast de zoomknoppen, of
+In het operatorscherm zet de knop **Tags** (rechtsonder, of
 **Alt+T**) boven elk element de naam van het object of de tag. Handig om aan de telefoon
 te zeggen welke klep je bedoelt. Klik op een naam om hem te kopiëren. De browser onthoudt
 of de namen aan staan.

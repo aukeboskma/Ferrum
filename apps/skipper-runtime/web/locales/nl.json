@@ -1890,6 +1890,8 @@
       "ref": "Tag := waarde       schrijven (zelfde rechten en bevestiging als een faceplate)\nvar x = formule     lokale waarde\nals A en niet B dan … einde   (ook anders als / anders)\nopen('Beeld')       popup('Beeld', 'Object')\nfaceplate('Object') terug()  start()\nbericht('Niveau', Niveau, '%')   stop()\nuitvoeren('ERP.melding', batch: BatchId)    var nr = uitvoeren('ERP.nieuw')\n// commentaar",
       "ref_title": "Wat kan een script?"
     },
+    "scroll": "Scrollen en zoomen",
+    "scroll_help": "Aan: operators kunnen het beeld verschuiven en in- en uitzoomen. Uit: het hele beeld blijft in zicht en staat vast.",
     "sec_control": "Bediening",
     "select_hint": "Selecteer een element om het in te stellen. Sleep met Alt/middelste muisknop/spatie om te schuiven, scroll om te zoomen. Ctrl+D dupliceert, pijltjes verplaatsen (Shift = raster).",
     "setpoint": "Setpoint",

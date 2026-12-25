@@ -8,7 +8,9 @@
 ## Rondkijken
 
 - Kies een beeld in de lijst links of in het menu van jullie fabriek.
-- Zoom met de knoppen **−**, **Passend** en **+**.
+- Een beeld is normaal helemaal zichtbaar en staat vast. Bij sommige beelden heeft de engineer
+  scrollen en zoomen aangezet. Daar zoom je met het scrollwiel of de knoppen **−**, **Passend**
+  en **+**, en sleep je aan de achtergrond om het beeld te verschuiven.
 - Bij **Lagen** zet je delen van de tekening aan en uit, zoals de tagnamen.
 - **Tags** (Alt+T) toont de naam van elk object en elke tag. Klik op een naam om hem te kopiëren.
 

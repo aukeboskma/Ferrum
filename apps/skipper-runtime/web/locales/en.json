@@ -1893,6 +1893,8 @@
       "ref": "Tag := value        write (same rights and confirmation as a faceplate)\nvar x = formula     local value\nif A and not B then … end   (also elseif / else)\nopen('Display')     popup('Display', 'Object')\nfaceplate('Object') back()  home()\nmessage('Level', Niveau, '%')   stop()\nrun('ERP.report', batch: BatchId)    var nr = run('ERP.new')\n// comment",
       "ref_title": "What can a script do?"
     },
+    "scroll": "Scroll and zoom",
+    "scroll_help": "On: operators can move the display and zoom in and out. Off: the whole display stays in view and in place.",
     "sec_control": "Control",
     "select_hint": "Select an element to set it up. Drag with Alt/middle mouse button/space to pan, scroll to zoom. Ctrl+D duplicates, arrow keys move (Shift = grid).",
     "setpoint": "Setpoint",
