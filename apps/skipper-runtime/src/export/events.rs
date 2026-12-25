@@ -38,8 +38,10 @@ pub(super) async fn occurrences(
     };
     let at = |ms: i64| DateTime::from_timestamp_millis(ms).unwrap_or_default();
     let cut = events.len() as i64 == MAX_LIST;
+    let scope = Scope::asking(&st, &headers);
     let rows = events
         .into_iter()
+        .filter(|e| scope.sees_tag(&e.tag))
         .map(|e| {
             vec![
                 Cell::Text(e.tag),

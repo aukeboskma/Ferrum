@@ -38,6 +38,7 @@
     if (!tag) return T('operate.no_tag');
     if (tag.sim_only && !rights.simulation) return T('operate.sim_only');
     if (!tag.writable) return T('operate.read_only');
+    if (tag.view_only) return T('operate.view_only');
     if (!rights.functions[fn(tag)]?.allowed) return T('operate.no_right', { function: fn(tag) });
     if (value !== undefined && tag.operate?.values?.length && !listed(tag, value)) return T('operate.not_allowed');
     return '';

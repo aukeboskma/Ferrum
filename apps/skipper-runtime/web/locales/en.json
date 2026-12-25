@@ -2941,6 +2941,7 @@
     "parameter_sets": "Change sets",
     "recipes": "Recipes",
     "rights": "Rights",
+    "roles": "Roles",
     "screenshots": "Screenshots",
     "stations": "Workstations",
     "system": "System",
@@ -3080,7 +3081,8 @@
     "second": "Second person",
     "sim_only": "Operating works in a simulation environment only. For the real PLC it is blocked.",
     "state_changed": "The state has changed in the meantime; the command was not sent.",
-    "user": "User name"
+    "user": "User name",
+    "view_only": "Your role may only look here."
   },
   "packages": {
     "add": "Add visuals",
@@ -3555,6 +3557,40 @@
     "title": "Rights",
     "undo": "Undo",
     "yes": "yes"
+  },
+  "roles": {
+    "add_object": "Add place",
+    "area": "Area or object",
+    "as_above": "↑ {access}",
+    "based_on": "based on {role}",
+    "based_on_help": "The new role starts with the rights of this role. What it may do is on the Rights page.",
+    "comment": "Reason (audit trail)",
+    "delete": "Delete role",
+    "delete_confirm": "Click again to delete",
+    "engineer": "An engineer always sees and operates everything.",
+    "gone": "no longer in the plant",
+    "help": "For each role, choose what it may do in an area. The setting also counts for everything below that area, until a deeper line says something else. ↑ means: the same as the area above it, or as the rest of the plant. Commands, acknowledging and shelving alarms need Operate.",
+    "level": {
+      "none": "Not visible",
+      "operate": "Operate",
+      "view": "View only"
+    },
+    "matrix": "Who may do what where",
+    "name": "Name",
+    "name_help": "For example Operator intake.",
+    "new": "+ New role",
+    "new_title": "New role",
+    "no_areas": "No areas have been deployed yet. Add areas in the IDE, or choose any object below.",
+    "object": "Object",
+    "rest": "Rest of the plant",
+    "saved": "Saved. Every screen follows within a few seconds.",
+    "title": "Roles",
+    "undo": "Undo",
+    "unknown_object": "There is no object {name}.",
+    "users": {
+      "one": "{count} user",
+      "other": "{count} users"
+    }
   },
   "shot": {
     "back": "‹ Back",

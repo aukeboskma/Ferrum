@@ -151,8 +151,12 @@ async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
     };
     match c.query("SELECT object, config FROM hmi_object", &[]).await {
         Ok(rows) => {
-            let objects: serde_json::Map<String, Value> =
-                rows.iter().map(|r| (r.get(0), r.get(1))).collect();
+            let scope = crate::roles::Scope::asking(&st, &headers);
+            let objects: serde_json::Map<String, Value> = rows
+                .iter()
+                .filter(|r| scope.sees(r.get(0)))
+                .map(|r| (r.get(0), r.get(1)))
+                .collect();
             Json(json!({ "objects": objects })).into_response()
         }
         Err(e) => db_err(e),

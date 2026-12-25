@@ -19,6 +19,7 @@
 
 use crate::api::{identify, require, ApiState};
 use crate::auth::Role;
+use crate::roles::Rule;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
@@ -127,39 +128,19 @@ const SCHEMA: &str = r#"
     COMMENT ON TABLE operate_function IS 'Minimum confirmation for every command of a function';
 "#;
 
+const MIGRATIONS: &[(i32, &str)] = &[(1, SCHEMA), (2, crate::roles::SCHEMA)];
+
 pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
-    let tx = client.transaction().await?;
-    tx.execute("SELECT pg_advisory_xact_lock(7_202_617)", &[])
-        .await?;
-    tx.batch_execute(
-        "CREATE TABLE IF NOT EXISTS skipper_schema (
-            component  text NOT NULL,
-            version    integer NOT NULL,
-            applied_at timestamptz NOT NULL DEFAULT now(),
-            PRIMARY KEY (component, version)
-        )",
-    )
-    .await?;
-    let done = tx
-        .query_opt(
-            "SELECT 1 FROM skipper_schema WHERE component = 'rights' AND version = 1",
-            &[],
-        )
-        .await?;
-    if done.is_none() {
-        tx.batch_execute(SCHEMA).await?;
-        tx.execute(
-            "INSERT INTO skipper_schema (component, version) VALUES ('rights', 1)",
-            &[],
-        )
-        .await?;
-    }
-    tx.commit().await
+    crate::trendlib::migrate(client, "rights", 7_202_617, MIGRATIONS).await
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Table {
     roles: BTreeMap<(Role, String), bool>,
+    /// The same for the roles of [`crate::roles`]: role, then function.
+    custom: BTreeMap<String, BTreeMap<String, bool>>,
+    /// What the roles may see and operate where, by the name of the role.
+    rules: BTreeMap<String, Arc<Rule>>,
     /// User, then function.
     users: BTreeMap<String, BTreeMap<String, bool>>,
     confirm: BTreeMap<String, Confirm>,
@@ -177,14 +158,19 @@ impl Table {
         }
     }
 
-    fn allowed(&self, user: &str, role: Role, function: &str) -> bool {
+    /// `custom`: the role of the user on `/roles`, where `role` is only the base of.
+    fn allowed(&self, user: &str, role: Role, custom: Option<&str>, function: &str) -> bool {
+        let of_role = || {
+            let own = custom.and_then(|c| self.custom.get(c)?.get(function));
+            own.copied().unwrap_or_else(|| self.role(role, function))
+        };
         role >= Role::Operator
             && self
                 .users
                 .get(user)
                 .and_then(|f| f.get(function))
                 .copied()
-                .unwrap_or_else(|| self.role(role, function))
+                .unwrap_or_else(of_role)
     }
 }
 
@@ -198,10 +184,16 @@ impl Rights {
         Rights(RwLock::new((!stored).then(Table::default)))
     }
 
-    pub fn allowed(&self, user: &str, role: Role, function: &str) -> bool {
-        self.0
-            .read()
-            .is_ok_and(|t| t.as_ref().is_some_and(|t| t.allowed(user, role, function)))
+    pub fn allowed(&self, user: &str, role: Role, custom: Option<&str>, function: &str) -> bool {
+        self.0.read().is_ok_and(|t| {
+            t.as_ref()
+                .is_some_and(|t| t.allowed(user, role, custom, function))
+        })
+    }
+
+    /// What the role `name` may see and operate where; `None`: nothing was set.
+    pub fn rule(&self, name: &str) -> Option<Arc<Rule>> {
+        self.0.read().ok()?.as_ref()?.rules.get(name).cloned()
     }
 
     /// Minimum confirmation for commands of `function`.
@@ -228,9 +220,10 @@ impl Rights {
     }
 }
 
-/// Whether `user` may use `function` (see the module).
+/// Whether `user` may use `function` (see the module). Where in the plant: [`crate::roles`].
 pub fn allowed(st: &ApiState, user: &str, role: Role, function: &str) -> bool {
-    st.rights.allowed(user, role, function)
+    let custom = st.auth.custom_role(user);
+    st.rights.allowed(user, role, custom.as_deref(), function)
 }
 
 async fn read(c: &Client) -> Result<Table, tokio_postgres::Error> {
@@ -248,7 +241,12 @@ async fn read(c: &Client) -> Result<Table, tokio_postgres::Error> {
             t.users.entry(who).or_default().insert(function, allowed);
         } else if let Some(role) = Role::parse(&who) {
             t.roles.insert((role, function), allowed);
+        } else {
+            t.custom.entry(who).or_default().insert(function, allowed);
         }
+    }
+    for r in crate::roles::read(c).await? {
+        t.rules.insert(r.name.clone(), Arc::new(r));
     }
     for r in c
         .query("SELECT function, confirm FROM operate_function", &[])
@@ -307,6 +305,12 @@ pub fn spawn_refresh(st: St) {
     });
 }
 
+/// Read the rights again after a change on this node.
+pub async fn reload(st: &ApiState, c: &Client) -> Result<(), tokio_postgres::Error> {
+    st.rights.set(read(c).await?);
+    Ok(())
+}
+
 /// Drop the exceptions of a deleted user, so that a new account with the same name does
 /// not inherit them.
 pub async fn forget_user(st: &ApiState, name: &str) -> Result<(), String> {
@@ -352,6 +356,7 @@ fn functions(st: &ApiState, t: &Table) -> BTreeMap<String, usize> {
         .keys()
         .map(|(_, f)| f)
         .chain(t.users.values().flat_map(BTreeMap::keys))
+        .chain(t.custom.values().flat_map(BTreeMap::keys))
         .chain(t.confirm.keys());
     for f in named {
         out.entry(f.clone()).or_default();
@@ -396,8 +401,11 @@ async fn overview(State(st): State<St>, headers: HeaderMap) -> Response {
         .collect();
     Json(json!({
         "functions": list,
-        "users": users.iter().map(|(n, r)| json!({ "name": n, "role": r })).collect::<Vec<_>>(),
+        "users": users.iter().map(|(n, r)| json!({ "name": n, "role": r, "custom_role": st.auth.custom_role(n) })).collect::<Vec<_>>(),
         "exceptions": t.users,
+        "custom_roles": t.rules.values().filter(|r| r.is_custom() && r.base >= Role::Operator)
+            .map(|r| json!({ "name": r.name, "base": r.base })).collect::<Vec<_>>(),
+        "role_exceptions": t.custom,
         "simulation": st.live.simulation,
         "editable": st.config_conn.is_some(),
     }))
@@ -415,7 +423,7 @@ async fn me(State(st): State<St>, headers: HeaderMap) -> Response {
         .into_keys()
         .map(|f| {
             let v = json!({
-                "allowed": st.rights.allowed(&user, role, &f),
+                "allowed": allowed(&st, &user, role, &f),
                 "confirm": st.rights.confirm(&f),
             });
             (f, v)
@@ -439,9 +447,9 @@ struct SaveReq {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RightChange {
-    /// Any role but `viewer`; or `user`.
+    /// Any role but `viewer`, also one from [`crate::roles`]; or `user`.
     #[serde(default)]
-    role: Option<Role>,
+    role: Option<String>,
     #[serde(default)]
     user: Option<String>,
     function: String,
@@ -473,8 +481,10 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
     let known: BTreeMap<String, Role> = st.auth.all_users().into_iter().collect();
     for r in &req.rights {
         let ok = match (&r.role, &r.user) {
-            (Some(Role::Viewer), None) | (None, None) | (Some(_), Some(_)) => false,
-            (Some(_), None) => true,
+            (None, None) | (Some(_), Some(_)) => false,
+            (Some(r), None) => Role::parse(r)
+                .or_else(|| st.rights.rule(r).map(|r| r.base))
+                .is_some_and(|r| r > Role::Viewer),
             // Taking an exception away is fine for an account that is gone or disabled.
             (None, Some(u)) => known.contains_key(u) || r.allowed.is_none(),
         };
@@ -513,7 +523,14 @@ async fn store(st: &ApiState, me: &str, req: &SaveReq) -> Result<Vec<AuditEvent>
             (Some(role), _) => (
                 "role",
                 role.as_str(),
-                old.roles.get(&(*role, r.function.clone())).copied(),
+                match Role::parse(role) {
+                    Some(x) => old.roles.get(&(x, r.function.clone())).copied(),
+                    None => old
+                        .custom
+                        .get(role)
+                        .and_then(|f| f.get(&r.function))
+                        .copied(),
+                },
             ),
             (None, Some(u)) => (
                 "user",
@@ -582,10 +599,10 @@ mod tests {
     #[test]
     fn exceptions_win_from_the_role() {
         let r = Rights::new(false);
-        assert!(r.allowed("jan", Role::Operator, "valve.operate"));
-        assert!(!r.allowed("jan", Role::Viewer, "valve.operate"));
-        assert!(!r.allowed("jan", Role::Operator, "mode.service"));
-        assert!(r.allowed("piet", Role::Engineer, "mode.service"));
+        assert!(r.allowed("jan", Role::Operator, None, "valve.operate"));
+        assert!(!r.allowed("jan", Role::Viewer, None, "valve.operate"));
+        assert!(!r.allowed("jan", Role::Operator, None, "mode.service"));
+        assert!(r.allowed("piet", Role::Engineer, None, "mode.service"));
 
         let mut t = Table::default();
         t.roles
@@ -600,10 +617,13 @@ mod tests {
             .insert("valve.operate".into(), true);
         t.confirm.insert("valve.operate".into(), Confirm::Password);
         r.set(t);
-        assert!(r.allowed("jan", Role::Operator, "valve.operate"));
-        assert!(!r.allowed("piet", Role::Operator, "valve.operate"));
+        assert!(r.allowed("jan", Role::Operator, None, "valve.operate"));
+        assert!(!r.allowed("piet", Role::Operator, None, "valve.operate"));
         // A viewer stays a viewer, also with an exception from when it was an operator.
-        assert!(!r.allowed("kijker", Role::Viewer, "valve.operate"));
+        assert!(!r.allowed("kijker", Role::Viewer, None, "valve.operate"));
+        // A role of its own has what its base has, until something else is set.
+        let own = |f| r.allowed("els", Role::Operator, Some("Intake"), f);
+        assert!(own("motor.operate") && !own("valve.operate") && !own("recipe.edit"));
         assert_eq!(r.confirm("valve.operate"), Confirm::Password);
         assert_eq!(r.confirm("motor.operate"), Confirm::None);
     }
@@ -611,7 +631,7 @@ mod tests {
     #[test]
     fn every_role_has_its_own_work() {
         let r = Rights::new(false);
-        let has = |role, f| r.allowed("x", role, f);
+        let has = |role, f| r.allowed("x", role, None, f);
         for (function, roles) in [
             // operator, maintenance, supervisor, engineer
             ("valve.operate", [true, true, true, true]),
@@ -642,8 +662,8 @@ mod tests {
     #[test]
     fn nobody_operates_before_the_rights_are_read() {
         let r = Rights::new(true);
-        assert!(!r.allowed("piet", Role::Engineer, "valve.operate"));
+        assert!(!r.allowed("piet", Role::Engineer, None, "valve.operate"));
         r.set(Table::default());
-        assert!(r.allowed("piet", Role::Engineer, "valve.operate"));
+        assert!(r.allowed("piet", Role::Engineer, None, "valve.operate"));
     }
 }

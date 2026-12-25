@@ -67,6 +67,7 @@ const MIGRATIONS: &[(i32, &str)] = &[
         "ALTER TABLE directory_user DROP CONSTRAINT directory_user_role_check, ADD CONSTRAINT directory_user_role_check
          CHECK (role IN ('viewer', 'operator', 'maintenance', 'supervisor', 'engineer'))",
     ),
+    (3, "ALTER TABLE directory_user ADD COLUMN custom_role text"),
 ];
 
 pub async fn migrate(c: &mut Client) -> Result<(), tokio_postgres::Error> {
@@ -88,6 +89,9 @@ pub enum Transport {
 pub struct Group {
     pub name: String,
     pub role: Role,
+    /// A role from [`crate::roles`]; `role` is what it is based on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_role: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -180,6 +184,9 @@ pub struct Found {
     pub full_name: String,
     /// The highest role of its groups; `None`: in none of them, so no access.
     pub role: Option<Role>,
+    /// The role from [`crate::roles`] that belongs to it. Of groups with an equally high role
+    /// the first one in the settings counts.
+    pub custom_role: Option<String>,
     /// The groups of the settings it is in.
     pub groups: Vec<String>,
     /// Groups of the settings that the domain does not have.
@@ -224,6 +231,7 @@ impl Fail {
 pub struct Member {
     pub full_name: String,
     pub role: Role,
+    pub custom_role: Option<String>,
     pub checked_at: DateTime<Utc>,
     until: DateTime<Utc>,
 }
@@ -246,6 +254,11 @@ impl Directory {
     pub fn role_of(&self, name: &str) -> Option<Role> {
         let m = self.members.read().ok()?;
         m.get(name).filter(|m| m.until > Utc::now()).map(|m| m.role)
+    }
+
+    pub fn custom_role(&self, name: &str) -> Option<String> {
+        let m = self.members.read().ok()?;
+        m.get(name)?.custom_role.clone()
     }
 
     pub fn members(&self) -> Vec<(String, Member)> {
@@ -317,11 +330,15 @@ pub async fn verify(st: &ApiState, typed: &str, password: &str) -> Result<(Strin
     if dir.is_taken(&found.name) || st.auth.is_own(&found.name) {
         return Err(Fail::Wrong);
     }
-    let role = found.role.ok_or(Fail::NoRole)?;
+    let mut role = found.role.ok_or(Fail::NoRole)?;
+    if let Some(r) = found.custom_role.as_deref().and_then(|r| st.rights.rule(r)) {
+        role = r.base;
+    }
     let now = Utc::now();
     let member = Member {
         full_name: found.full_name,
         role,
+        custom_role: found.custom_role,
         checked_at: now,
         until: now + chrono::Duration::hours(s.hours.into()),
     };
@@ -353,10 +370,10 @@ async fn store_member(
     connect(st)
         .await?
         .execute(
-            "INSERT INTO directory_user (name, full_name, role, groups, checked_at, until)
-             VALUES ($1, $2, $3, $4, $5, $6)
+            "INSERT INTO directory_user (name, full_name, role, groups, checked_at, until, custom_role)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              ON CONFLICT (name) DO UPDATE SET full_name = $2, role = $3, groups = $4,
-                    checked_at = $5, until = $6",
+                    checked_at = $5, until = $6, custom_role = $7",
             &[
                 &name,
                 &m.full_name,
@@ -364,13 +381,14 @@ async fn store_member(
                 &groups,
                 &m.checked_at,
                 &m.until,
+                &m.custom_role,
             ],
         )
         .await?;
     Ok(())
 }
 
-async fn read_settings(c: &Client) -> anyhow::Result<Settings> {
+pub(crate) async fn read_settings(c: &Client) -> anyhow::Result<Settings> {
     let row = c
         .query_opt("SELECT settings FROM directory_setting", &[])
         .await?;
@@ -380,13 +398,13 @@ async fn read_settings(c: &Client) -> anyhow::Result<Settings> {
     })
 }
 
-async fn load(st: &ApiState, c: &Client) -> anyhow::Result<()> {
+pub(crate) async fn load(st: &ApiState, c: &Client) -> anyhow::Result<()> {
     let settings = read_settings(c).await?;
     let mut members = HashMap::new();
     if settings.enabled {
         let rows = c
             .query(
-                "SELECT name, full_name, role, checked_at, until FROM directory_user WHERE until > now()",
+                "SELECT name, full_name, role, checked_at, until, custom_role FROM directory_user WHERE until > now()",
                 &[],
             )
             .await?;
@@ -397,6 +415,7 @@ async fn load(st: &ApiState, c: &Client) -> anyhow::Result<()> {
             let member = Member {
                 full_name: r.get(1),
                 role,
+                custom_role: r.get(5),
                 checked_at: r.get(3),
                 until: r.get(4),
             };
@@ -477,12 +496,18 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(new): Json<Settings
         Ok(u) => u,
         Err(r) => return r,
     };
-    let new = new.tidy();
+    let mut new = new.tidy();
     if let Err(e) = new.check() {
         return (StatusCode::BAD_REQUEST, e).into_response();
     }
     let stored = async {
         let c = connect(&st).await?;
+        for g in &mut new.groups {
+            if let Some(custom) = &g.custom_role {
+                let base = crate::roles::base_of(&c, custom).await?;
+                g.role = base.ok_or_else(|| anyhow::anyhow!("no such role `{custom}`"))?;
+            }
+        }
         let old = read_settings(&c).await?;
         c.execute(
             "INSERT INTO directory_setting (settings, changed_by) VALUES ($1, $2)

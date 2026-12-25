@@ -22,6 +22,7 @@ use crate::api::{require, ApiState};
 use crate::auth::Role;
 use crate::batchreport::gather;
 use crate::i18n::Texts;
+use crate::roles::Scope;
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -190,6 +191,10 @@ async fn trend(
     if names.is_empty() || names.len() > MAX_PENS {
         return bad("choose 1 to 50 tags");
     }
+    let scope = Scope::asking(&st, &headers);
+    if let Some(t) = names.iter().find(|t| !scope.sees_tag(t)) {
+        return (StatusCode::FORBIDDEN, crate::trend::not_visible(t)).into_response();
+    }
     let to = q.to.min(Utc::now());
     if q.from >= to {
         return bad("the period is empty");
@@ -274,7 +279,8 @@ async fn alarms(
         about.push((job.col("export.info.filter"), Cell::Text(used.join(" · "))));
     }
     let per_event = per.per.as_deref() == Some("event");
-    let rows = match crate::alarms::export(&st, q, per_event, MAX_LIST).await {
+    let scope = Scope::asking(&st, &headers);
+    let rows = match crate::alarms::export(&st, &scope, q, per_event, MAX_LIST).await {
         Ok(r) => r,
         Err(r) => return r,
     };
@@ -418,8 +424,10 @@ async fn batches(
     ];
     let text = |s: &Option<String>| s.clone().map_or(Cell::Empty, Cell::Text);
     let at = |ms: i64| DateTime::from_timestamp_millis(ms).unwrap_or_default();
+    let scope = Scope::asking(&st, &headers);
     let rows: Vec<Vec<Cell>> = runs
         .iter()
+        .filter(|b| scope.sees(&b.unit))
         .map(|b| {
             let recipe = match (&b.recipe, &b.recipe_version) {
                 (Some(r), Some(v)) => Cell::Text(format!("{r} ({v})")),
@@ -439,7 +447,7 @@ async fn batches(
             ]
         })
         .collect();
-    let cut = rows.len() as i64 == MAX_LIST;
+    let cut = runs.len() as i64 == MAX_LIST;
     let table = Table::new(cols.iter().map(|c| job.col(c)).collect(), rows, cut);
     job.answer(&st, "batches", table, about).await
 }

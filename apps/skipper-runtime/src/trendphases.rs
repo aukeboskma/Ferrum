@@ -14,6 +14,7 @@
 
 use crate::api::{require, ApiState};
 use crate::auth::Role;
+use crate::roles::Scope;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -172,6 +173,7 @@ async fn phases(State(st): State<St>, headers: HeaderMap, Query(q): Query<Q>) ->
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
+    let scope = Scope::asking(&st, &headers);
     let units: Vec<&str> = q
         .units
         .split(',')
@@ -188,6 +190,9 @@ async fn phases(State(st): State<St>, headers: HeaderMap, Query(q): Query<Q>) ->
         let mut out = Vec::new();
         for unit in &units {
             for (phase, tag) in phase_tags(unit, catalog.iter().map(|t| t.name.as_str())) {
+                if !scope.sees_tag(&tag) {
+                    continue;
+                }
                 let samples = samples(&client, &tag, q.from, q.to).await?;
                 let list: Vec<Run> = runs(&samples)
                     .into_iter()

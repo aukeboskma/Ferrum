@@ -13,6 +13,8 @@ use tokio_postgres::Client;
 /// Tables that belong to one environment and are never copied: logins, what is or was
 /// running, and the administration of the schema itself.
 const NOT_COPIED: &[&str] = &[
+    // Copied together with the accounts, see `fill`.
+    "access_role",
     "app_session",
     "app_user",
     // Large, and handed out by the original.
@@ -273,6 +275,7 @@ pub async fn fill(
     copy_table(&src, &dst, "app_user").await?;
     copy_table(&src, &dst, "directory_setting").await?;
     // Without these somebody could do more in the new environment than in this one.
+    copy_table(&src, &dst, "access_role").await?;
     copy_table(&src, &dst, "operate_right").await?;
     copy_table(&src, &dst, "operate_function").await?;
     let mut notes = Vec::new();

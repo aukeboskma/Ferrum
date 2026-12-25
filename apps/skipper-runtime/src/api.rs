@@ -21,6 +21,7 @@
 
 use crate::auth::{Authenticator, Role};
 use crate::drivers::Handle;
+use crate::roles::{Scope, Shown, Watch};
 use crate::Audit;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
@@ -454,6 +455,7 @@ pub fn router(state: St) -> Router {
         .merge(crate::procedures::api::routes())
         .merge(crate::recipes::routes())
         .merge(crate::rights::routes())
+        .merge(crate::roles::routes())
         .merge(crate::screenshots::routes())
         .merge(crate::session::routes())
         .merge(crate::simload::routes())
@@ -540,6 +542,8 @@ async fn info(State(st): State<St>, headers: HeaderMap) -> Response {
         "node": st.node, "role": node_role, "version": env!("CARGO_PKG_VERSION"), "deployment": deployment,
         "tags": tags, "devices": devices, "user": user, "mqtt": mqtt,
         "can_write": node_role != "standby" && role.is_some_and(|r| r >= Role::Operator),
+        // Whether something is hidden or cannot be operated because of the role.
+        "limited": !Scope::of(&st, &user).everything(),
         "can_audit": role.is_some_and(|r| r >= Role::Engineer),
         "can_engineer": st.config.is_some() && role.is_some_and(|r| r >= Role::Engineer),
     }))
@@ -557,15 +561,24 @@ async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
         .map(|t| t.values().cloned().collect())
         .unwrap_or_default();
     list.sort_by(|a, b| a.name.cmp(&b.name));
-    Json(list).into_response()
+    let scope = Scope::asking(&st, &headers);
+    let list = list
+        .into_iter()
+        .filter(|t| scope.sees_tag(&t.name))
+        .map(|row| Shown {
+            view_only: !scope.operates_tag(&row.name),
+            row,
+        });
+    Json(list.collect::<Vec<_>>()).into_response()
 }
 
-fn snapshot(live: &Live) -> Vec<serde_json::Value> {
+fn snapshot(live: &Live, scope: &Scope) -> Vec<serde_json::Value> {
     let mut out: Vec<(String, serde_json::Value)> = live
         .values
         .read()
         .map(|v| {
             v.iter()
+                .filter(|(k, _)| scope.sees_tag(k))
                 .map(|(k, s)| (k.to_string(), sample_json(k, s)))
                 .collect()
         })
@@ -578,7 +591,7 @@ async fn values(State(st): State<St>, headers: HeaderMap) -> Response {
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
-    Json(snapshot(&st.live)).into_response()
+    Json(snapshot(&st.live, &Scope::asking(&st, &headers))).into_response()
 }
 
 #[derive(Deserialize)]
@@ -596,26 +609,28 @@ async fn ws(
     Query(q): Query<WsQ>,
     upgrade: WebSocketUpgrade,
 ) -> Response {
-    if let Err(r) = require(&st, &headers, Role::Viewer) {
-        return r;
-    }
+    let user = match require(&st, &headers, Role::Viewer) {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let watch = Watch::new(st.clone(), user);
     if q.scoped {
         return upgrade
             .max_message_size(crate::live_stream::MAX_MESSAGE)
-            .on_upgrade(move |socket| crate::live_stream::serve(st, socket));
+            .on_upgrade(move |socket| crate::live_stream::serve(st, socket, watch));
     }
-    upgrade.on_upgrade(move |socket| live_socket(st, socket, q.alarms.unwrap_or(true)))
+    upgrade.on_upgrade(move |socket| live_socket(st, socket, q.alarms.unwrap_or(true), watch))
 }
 
 /// Sends `{"snapshot":[...]}` first, then `{"updates":[...]}` at most every 100 ms and
 /// (with `alarms`) the whole alarm list at most every second.
-async fn live_socket(st: St, mut socket: WebSocket, alarms: bool) {
+async fn live_socket(st: St, mut socket: WebSocket, alarms: bool, mut watch: Watch) {
     let _connection = crate::diagnostics::Connection::new(st.live.clone());
     let mut rx = st.live.tx.subscribe();
     let mut arx = st.live.alarm_tx.subscribe();
-    let mut first = json!({ "snapshot": snapshot(&st.live) });
+    let mut first = json!({ "snapshot": snapshot(&st.live, watch.scope()) });
     if alarms {
-        first["alarms"] = json!(st.live.alarm_list());
+        first["alarms"] = json!(crate::alarms::visible(&st.live, watch.scope()));
     }
     if socket
         .send(Message::Text(first.to_string().into()))
@@ -630,11 +645,11 @@ async fn live_socket(st: St, mut socket: WebSocket, alarms: bool) {
     loop {
         tokio::select! {
             r = rx.recv() => match r {
-                Ok(batch) => for u in batch.iter() { pending.insert(u.tag.clone(), u.sample.clone()); },
+                Ok(batch) => for u in batch.iter().filter(|u| watch.sees_tag(&u.tag)) { pending.insert(u.tag.clone(), u.sample.clone()); },
                 Err(broadcast::error::RecvError::Lagged(_)) => {
                     // Too slow: resend everything.
                     pending.clear();
-                    let msg = json!({ "snapshot": snapshot(&st.live) }).to_string();
+                    let msg = json!({ "snapshot": snapshot(&st.live, watch.scope()) }).to_string();
                     if socket.send(Message::Text(msg.into())).await.is_err() { return; }
                 }
                 Err(_) => return,
@@ -644,9 +659,15 @@ async fn live_socket(st: St, mut socket: WebSocket, alarms: bool) {
                 Err(_) => return,
             },
             _ = tick.tick() => {
+                if watch.changed() {
+                    pending.clear();
+                    alarms_changed = alarms;
+                    let msg = json!({ "snapshot": snapshot(&st.live, watch.scope()) }).to_string();
+                    if socket.send(Message::Text(msg.into())).await.is_err() { return; }
+                }
                 if alarms_changed && alarms_sent.elapsed() >= Duration::from_secs(1) {
                     (alarms_changed, alarms_sent) = (false, tokio::time::Instant::now());
-                    let msg = json!({ "alarms": st.live.alarm_list() }).to_string();
+                    let msg = json!({ "alarms": crate::alarms::visible(&st.live, watch.scope()) }).to_string();
                     if socket.send(Message::Text(msg.into())).await.is_err() { return; }
                 }
                 if !pending.is_empty() {
@@ -672,19 +693,22 @@ async fn objects(State(st): State<St>, headers: HeaderMap) -> Response {
         .read()
         .map(|o| o.clone())
         .unwrap_or_default();
-    Json(list).into_response()
+    Json(Scope::asking(&st, &headers).objects(list)).into_response()
 }
 
 async fn scripts(State(st): State<St>, headers: HeaderMap) -> Response {
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
-    let list = st
+    let mut list = st
         .live
         .scripts
         .read()
         .map(|s| s.clone())
         .unwrap_or_default();
+    // `<object>.<script>`, like a tag.
+    let scope = Scope::asking(&st, &headers);
+    list.retain(|id, _| scope.sees_tag(id));
     Json(list).into_response()
 }
 
@@ -700,6 +724,9 @@ struct HistQ {
 async fn history(State(st): State<St>, headers: HeaderMap, Query(q): Query<HistQ>) -> Response {
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
+    }
+    if !Scope::asking(&st, &headers).sees_tag(&q.tag) {
+        return (StatusCode::FORBIDDEN, "not visible for your role").into_response();
     }
     let client = match skipper_historian::connect(&st.historian_conn).await {
         Ok(c) => c,
@@ -765,6 +792,7 @@ async fn journal(State(st): State<St>, headers: HeaderMap, Query(q): Query<Journ
     if let Err(e) = skipper_alarms::journal::migrate(&mut client).await {
         return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
     }
+    let scope = Scope::asking(&st, &headers);
     match skipper_alarms::journal::query(
         &client,
         None,
@@ -774,7 +802,10 @@ async fn journal(State(st): State<St>, headers: HeaderMap, Query(q): Query<Journ
     )
     .await
     {
-        Ok(rows) => Json(rows).into_response(),
+        Ok(mut rows) => {
+            rows.retain(|r| scope.sees_tag(&r.tag));
+            Json(rows).into_response()
+        }
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }

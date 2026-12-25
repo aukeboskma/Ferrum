@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Skipper · Roles</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#66707a; --good:#1f7a3d; --bad:#b42318; --accent:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --panel:#1d2227; --line:#2e353c; --text:#e6e9ec; --muted:#9aa4ad; --good:#4cc27a; --bad:#ff6b5e; --accent:#6c9cff; --accent-fill:#3a6ce0; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .spacer { flex:1; }
+  header a { color:var(--accent); text-decoration:none; font-size:13px; }
+  header .meta { color:var(--muted); font-size:12px; }
+  main { padding:16px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin-bottom:16px; }
+  section h2 { font-size:13px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; min-width:100%; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; vertical-align:bottom; }
+  th.role { color:var(--text); font-weight:600; }
+  td:first-child code { display:block; color:var(--muted); font-size:11px; }
+  select, input:not([type=checkbox]) { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:3px 6px; }
+  .btn { background:var(--accent-fill, var(--accent)); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  .btn.sec { background:none; color:var(--text); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .muted { color:var(--muted); } .err { color:var(--bad); white-space:pre-wrap; }
+  .pad { padding:10px 12px; margin:0; }
+  .bar { display:flex; gap:8px; align-items:center; padding:12px; flex-wrap:wrap; } .bar .grow { flex:1; }
+  td.place { padding-left:calc(10px + var(--deep, 0) * 20px); }
+  td select.as { color:var(--muted); } select.none { color:var(--bad); } select.operate { color:var(--good); }
+  td.changed { box-shadow:inset 3px 0 var(--accent); }
+  tr.rest td { border-bottom-width:3px; }
+  th .muted { font-weight:400; }
+  #table select { width:100%; min-width:120px; }
+  #table th:first-child, #table td:first-child { position:sticky; left:0; background:var(--panel); z-index:1; }
+  .btn.danger { background:none; color:var(--bad); border:1px solid var(--line); }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); width:420px; max-width:92vw; }
+  dialog h3 { margin:0; font-size:16px; } dialog label { display:block; margin:10px 0 4px; color:var(--muted); font-size:12px; }
+  dialog input, dialog select { width:100%; } dialog .help { color:var(--muted); font-size:12px; margin:3px 0 0; }
+  dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+  .note { padding:10px 12px; border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:6px; background:var(--panel); margin-bottom:16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="roles.title">Roles</h1>
+  <span class="spacer"></span>
+  <span class="meta" id="who"></span><span id="lang"></span>
+</header>
+<script src="/workspaces.js"></script>
+<main>
+  <section>
+    <h2 data-i18n="roles.matrix">Who may do what where</h2>
+    <p class="pad muted" data-i18n="roles.help"></p>
+    <p class="pad muted" data-i18n="roles.engineer"></p>
+    <p class="pad" id="no-areas" data-i18n="roles.no_areas" hidden></p>
+    <div class="scroll" id="table"></div>
+    <div class="bar">
+      <button class="btn sec" id="new" data-i18n="roles.new">+ New role</button>
+      <input id="object" list="objects" data-i18n-ph="roles.object" placeholder="Object" size="16"><datalist id="objects"></datalist>
+      <button class="btn sec" id="add" data-i18n="roles.add_object">Add place</button>
+      <span class="grow" id="msg" role="status"></span>
+      <input id="comment" data-i18n-ph="roles.comment" placeholder="Reason (audit trail)" size="26">
+      <button class="btn sec" id="undo" data-i18n="roles.undo">Undo</button>
+      <button class="btn" id="save" data-i18n="common.save">Save</button>
+    </div>
+  </section>
+  <p class="err" id="err" role="alert"></p>
+</main>
+<dialog id="dlg"><form method="dialog" id="form">
+  <h3 data-i18n="roles.new_title">New role</h3>
+  <label for="f-name" data-i18n="roles.name">Name</label>
+  <input id="f-name" required maxlength="40" autocomplete="off"><p class="help" data-i18n="roles.name_help"></p>
+  <label for="f-base" id="f-base-label" data-i18n="users.col.role">Role</label>
+  <select id="f-base"></select><p class="help" data-i18n="roles.based_on_help"></p>
+  <label for="f-rest" data-i18n="roles.rest">Rest of the plant</label>
+  <select id="f-rest"></select>
+  <p class="err" id="dlg-err" role="alert"></p>
+  <div class="row"><button class="btn sec" value="cancel" formnovalidate data-i18n="common.cancel">Cancel</button><button class="btn" value="ok" data-i18n="common.save">Save</button></div>
+</form></dialog>
+<script src="/i18n.js"></script>
+<script src="/session.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BASES = ['viewer', 'operator', 'maintenance', 'supervisor'];
+const REST = '';   // key of the line for the rest of the plant; no object has this name
+// roles: as stored; changes: "role\nplace" -> level, or null for "as above"
+let D = null, extra = [], changes = new Map();
+
+async function api(path, body) {
+  const r = await fetch(path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), text = await r.text();
+  if (!r.ok) throw new Error(text || r.status);
+  return text ? JSON.parse(text) : null;
+}
+// A viewer never operates, so for a role based on it that level is the same as looking.
+const levels = role => role.base === 'viewer' ? ['view', 'none'] : ['operate', 'view', 'none'];
+const level = (role, l) => l === 'operate' && role.base === 'viewer' ? 'view' : l;
+const label = l => T('roles.level.' + l), title = r => r.custom ? r.name : T('users.role_short.' + r.name);
+const key = (role, place) => role.name + '\n' + place;
+const stored = (role, place) => place === REST ? level(role, role.elsewhere) : level(role, role.areas[place] ?? null);
+const now = (role, place) => changes.has(key(role, place)) ? changes.get(key(role, place)) : stored(role, place);
+
+async function load() {
+  D = await api('/api/roles'); changes.clear();
+  $('#objects').replaceChildren(...Object.keys(D.objects).map(o => new Option(o, o)));
+  $('#no-areas').hidden = D.places.length > 0;
+  render();
+}
+function pathOf(name) {
+  const path = [];
+  for (let p = D.objects[name]; p && p in D.objects && path.length < 32; p = D.objects[p]) path.unshift(p);
+  return path;
+}
+/** The lines: the places to choose from, and every other object that has a setting. */
+function places() {
+  const list = D.places.map(p => ({ ...p, known: true })), have = new Set(list.map(p => p.name));
+  for (const name of [...extra, ...D.roles.flatMap(r => Object.keys(r.areas))]) {
+    if (have.has(name)) continue;
+    have.add(name); list.push({ name, path: pathOf(name), known: name in D.objects, description: '' });
+  }
+  const whole = p => [...p.path, p.name].join('\n');
+  return list.sort((a, b) => I18n.compare(whole(a), whole(b))).map(p => ({ ...p, deep: p.path.filter(x => have.has(x)).length }));
+}
+/** What counts on this line when it has no setting of its own. */
+function above(role, p) {
+  for (const o of [...p.path].reverse()) { const l = now(role, o); if (l) return l; }
+  return now(role, REST);
+}
+function render() {
+  const dis = D.editable ? '' : 'disabled', shown = places();
+  const cell = (r, i, p) => {
+    const own = now(r, p.name), rest = p.name === REST, up = rest ? '' : above(r, p);
+    return `<td class="${changes.has(key(r, p.name)) ? 'changed' : ''}"><select ${dis} data-role="${i}" data-place="${esc(p.name)}" class="${own || 'as'}" aria-label="${esc(title(r) + ' · ' + (p.name || T('roles.rest')))}">
+      ${rest ? '' : `<option value="" ${own ? '' : 'selected'}>${esc(T('roles.as_above', { access: label(up) }))}</option>`}${levels(r).map(l => `<option value="${l}" ${l === own ? 'selected' : ''}>${esc(label(l))}</option>`).join('')}</select></td>`;
+  };
+  const line = p => `<tr class="${p.name === REST ? 'rest' : ''}"><td class="place" style="--deep:${p.deep || 0}">${p.name === REST ? esc(T('roles.rest')) : esc(p.name)}<span class="muted"> ${esc(p.name === REST ? '' : p.known ? I18n.text(p, 'description') : T('roles.gone'))}</span></td>${D.roles.map((r, i) => cell(r, i, p)).join('')}</tr>`;
+  const users = r => `<span class="muted" title="${esc(r.users.join(', '))}">${esc(T('roles.users', { count: r.users.length }))}</span>`;
+  $('#table').innerHTML = `<table><thead><tr><th>${T('roles.area')}</th>${D.roles.map((r, i) => `<th class="role">${esc(title(r))}<br>${r.custom ? `<span class="muted">${esc(T('roles.based_on', { role: T('users.role_short.' + r.base) }))}</span><br>` : ''}${users(r)}${r.custom && D.editable && !r.users.length ? `<br><button class="btn danger" data-del="${i}">${T('roles.delete')}</button>` : ''}</th>`).join('')}</tr></thead>
+    <tbody>${[{ name: REST, path: [] }, ...shown].map(line).join('')}</tbody></table>`;
+  document.querySelectorAll('#table select').forEach(e => e.onchange = () => {
+    const r = D.roles[+e.dataset.role], p = e.dataset.place, v = e.value || null;
+    if (v === stored(r, p)) changes.delete(key(r, p)); else changes.set(key(r, p), v);
+    $('#msg').textContent = ''; render();
+    document.querySelector(`#table select[data-role="${e.dataset.role}"][data-place="${CSS.escape(p)}"]`)?.focus();
+  });
+  document.querySelectorAll('#table [data-del]').forEach(b => b.onclick = () => {
+    // Two clicks instead of a browser dialog.
+    if (b.dataset.armed) return act(() => api('/api/roles/delete', { name: D.roles[+b.dataset.del].name, comment: $('#comment').value }));
+    b.dataset.armed = 1; b.textContent = T('roles.delete_confirm');
+    setTimeout(() => { delete b.dataset.armed; b.textContent = T('roles.delete'); }, 4000);
+  });
+  $('#new').hidden = $('#add').hidden = $('#object').hidden = !D.editable;
+  $('#save').disabled = $('#undo').disabled = !changes.size;
+}
+/** Do something on the server and read everything again. */
+async function act(f) {
+  $('#err').textContent = '';
+  try { await f(); await load(); $('#comment').value = ''; $('#msg').textContent = T('roles.saved'); }
+  catch (e) { $('#err').textContent = e.message; }
+}
+$('#add').onclick = () => {
+  const name = $('#object').value.trim();
+  if (!(name in D.objects)) { $('#err').textContent = T('roles.unknown_object', { name }); return; }
+  $('#err').textContent = ''; $('#object').value = ''; extra.push(name); render();
+};
+$('#undo').onclick = () => { changes.clear(); render(); };
+$('#save').onclick = () => act(async () => {
+  for (const r of D.roles.filter(r => [...changes.keys()].some(k => k.startsWith(r.name + '\n')))) {
+    const areas = { ...r.areas };
+    for (const [k, v] of changes) {
+      const place = k.slice(r.name.length + 1);
+      if (!k.startsWith(r.name + '\n') || place === REST) continue;
+      if (v) areas[place] = v; else delete areas[place];
+    }
+    await api('/api/roles/save', { name: r.name, base: r.base, elsewhere: now(r, REST), areas, comment: $('#comment').value });
+  }
+});
+const option = (value, text) => new Option(text, value);
+$('#f-base').onchange = () => { const l = levels({ base: $('#f-base').value }); $('#f-rest').replaceChildren(...l.map(x => option(x, label(x)))); $('#f-rest').value = 'view'; };
+$('#new').onclick = () => {
+  $('#f-name').value = ''; $('#dlg-err').textContent = '';
+  $('#f-base-label').textContent = T('roles.based_on', { role: '' }).trim();
+  $('#f-base').replaceChildren(...BASES.map(b => option(b, T('users.role.' + b)))); $('#f-base').value = 'operator'; $('#f-base').onchange();
+  $('#dlg').showModal();
+};
+$('#form').addEventListener('submit', async ev => {
+  if (ev.submitter?.value !== 'ok') return;
+  ev.preventDefault();
+  try {
+    await api('/api/roles/save', { name: $('#f-name').value.trim(), base: $('#f-base').value, elsewhere: $('#f-rest').value, new: true });
+    $('#dlg').close(); const waiting = new Map(changes); await load(); changes = waiting; render();
+  } catch (e) { $('#dlg-err').textContent = e.message; }
+});
+(async () => {
+  await I18n.init();
+  $('#lang').appendChild(I18n.picker());
+  try { $('#who').textContent = (await api('/api/info')).user; await load(); }
+  catch (e) { $('#err').textContent = T('common.error', { msg: e.message }); }
+})();
+</script>
+</body>
+</html>

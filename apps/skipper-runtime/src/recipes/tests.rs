@@ -35,6 +35,7 @@ async fn bench(name: &str, simulation: bool) -> Option<St> {
             password_hash: hash.clone(),
             role,
             language: None,
+            custom_role: None,
         })
         .into(),
     );

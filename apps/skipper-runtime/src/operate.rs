@@ -11,6 +11,7 @@
 
 use crate::api::{identify, plain, require, ApiState, WriteError};
 use crate::auth::Role;
+use crate::roles::{Access, Scope};
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -157,9 +158,17 @@ pub(crate) async fn authorize(
     user: &str,
     role: Role,
     function: &str,
+    object: Option<&str>,
     level: Confirm,
     sign: Sign,
 ) -> Result<Option<String>, NotAllowed> {
+    if let Some(o) = object.filter(|o| !Scope::of(st, user).operates(o)) {
+        return Err(NotAllowed {
+            status: StatusCode::FORBIDDEN,
+            error: Scope::refusal(o),
+            need: None,
+        });
+    }
     if !crate::rights::allowed(st, user, role, function) {
         return Err(NotAllowed {
             status: StatusCode::FORBIDDEN,
@@ -177,7 +186,7 @@ pub(crate) async fn authorize(
         second: sign.second,
     };
     let level = level.max(st.rights.confirm(function));
-    let checked = confirmed(st, user, function, level, &req).await;
+    let checked = confirmed(st, user, function, object, level, &req).await;
     checked.map_err(|Refused(status, error, need)| NotAllowed {
         status,
         error,
@@ -202,6 +211,7 @@ async fn confirmed(
     st: &ApiState,
     user: &str,
     function: &str,
+    object: Option<&str>,
     level: Confirm,
     req: &WriteReq,
 ) -> Result<Option<String>, Refused> {
@@ -230,6 +240,12 @@ async fn confirmed(
             format!("{name} has no right for `{function}`"),
         ));
     }
+    if let Some(o) = object.filter(|o| !Scope::of(st, &name).operates(o)) {
+        return Err(Refused::new(
+            StatusCode::FORBIDDEN,
+            format!("the role of {name} may not operate {o}"),
+        ));
+    }
     Ok(Some(name))
 }
 
@@ -248,6 +264,12 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
     let Some(info) = info else {
         return (StatusCode::NOT_FOUND, "unknown tag").into_response();
     };
+    let places = st.live.alarm_feed.places();
+    let object = places.object(&req.tag);
+    let access = Scope::of(&st, &user).object(object);
+    if access == Access::None {
+        return (StatusCode::NOT_FOUND, "unknown tag").into_response();
+    }
     let current = |tag: &str| -> Option<Value> {
         st.live
             .values
@@ -274,6 +296,9 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
     let mut level = Confirm::None;
     let mut checks = || -> Result<(), Refused> {
         st.live.may_write(&info)?;
+        if access < Access::Operate {
+            return Err(Refused::new(StatusCode::FORBIDDEN, Scope::refusal(object)));
+        }
         if !crate::rights::allowed(&st, &user, role, function) {
             return Err(Refused::new(
                 StatusCode::FORBIDDEN,
@@ -295,7 +320,7 @@ async fn write(State(st): State<St>, headers: HeaderMap, Json(req): Json<WriteRe
         Ok(())
     };
     let checked = match checks() {
-        Ok(()) => confirmed(&st, &user, function, level, &req).await,
+        Ok(()) => confirmed(&st, &user, function, Some(object), level, &req).await,
         Err(e) => Err(e),
     };
     if level > Confirm::None {
@@ -373,6 +398,7 @@ mod tests {
             password_hash: ok(crate::auth::hash_password(&format!("{name}-geheim"))),
             role,
             language: None,
+            custom_role: None,
         };
         let cfg: crate::config::Config = ok(toml::from_str(&format!(
             "[historian]\nconn = \"\"\n[environment]\nkind = \"{kind}\""

@@ -10,6 +10,7 @@ use super::store;
 use crate::api::{require, ApiState};
 use crate::auth::Role;
 use crate::eng::{audit_saved, engineer, fail};
+use crate::roles::Scope;
 use axum::extract::State;
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -104,6 +105,10 @@ async fn calculate(State(st): State<St>, headers: HeaderMap, Json(q): Json<Ask>)
         Ok(f) => f,
         Err(e) => return refuse(e.to_string()),
     };
+    let scope = Scope::asking(&st, &headers);
+    if let Some(t) = formula.tags().iter().find(|t| !scope.sees_tag(t)) {
+        return refuse(crate::trend::not_visible(t));
+    }
     match points(&st, formula, &q).await {
         Ok((step, list)) => {
             let ms = |t: i64| t.div_euclid(1000);

@@ -2938,6 +2938,7 @@
     "parameter_sets": "Wijzigingssets",
     "recipes": "Recepten",
     "rights": "Rechten",
+    "roles": "Rollen",
     "screenshots": "Screenshots",
     "stations": "Werkplekken",
     "system": "Systeem",
@@ -3077,7 +3078,8 @@
     "second": "Tweede persoon",
     "sim_only": "Bedienen werkt alleen in een simulatie-omgeving. Voor de echte PLC is het geblokkeerd.",
     "state_changed": "De toestand is intussen veranderd; het commando is niet verstuurd.",
-    "user": "Gebruikersnaam"
+    "user": "Gebruikersnaam",
+    "view_only": "Je rol mag hier alleen kijken."
   },
   "packages": {
     "add": "Visuals toevoegen",
@@ -3552,6 +3554,40 @@
     "title": "Rechten",
     "undo": "Ongedaan maken",
     "yes": "ja"
+  },
+  "roles": {
+    "add_object": "Plek toevoegen",
+    "area": "Area of object",
+    "as_above": "↑ {access}",
+    "based_on": "gebaseerd op {role}",
+    "based_on_help": "De nieuwe rol begint met de rechten van deze rol. Wat de rol mag doen, staat op de pagina Rechten.",
+    "comment": "Reden (audit trail)",
+    "delete": "Rol verwijderen",
+    "delete_confirm": "Klik nog eens om te verwijderen",
+    "engineer": "Een engineer ziet en bedient altijd alles.",
+    "gone": "niet meer in de installatie",
+    "help": "Kies per rol wat die in een area mag. De keuze geldt ook voor alles onder die area, tot een regel dieper iets anders zegt. ↑ betekent: hetzelfde als de area erboven, of als de rest van de installatie. Voor commando's en voor het accepteren en onderdrukken van alarmen is Bedienen nodig.",
+    "level": {
+      "none": "Niet zichtbaar",
+      "operate": "Bedienen",
+      "view": "Alleen kijken"
+    },
+    "matrix": "Wie mag wat waar",
+    "name": "Naam",
+    "name_help": "Bijvoorbeeld Operator ontvangst.",
+    "new": "+ Nieuwe rol",
+    "new_title": "Nieuwe rol",
+    "no_areas": "Er zijn nog geen area's gedeployd. Maak area's in de IDE, of kies hieronder een object.",
+    "object": "Object",
+    "rest": "Rest van de installatie",
+    "saved": "Opgeslagen. Elk scherm volgt binnen een paar seconden.",
+    "title": "Rollen",
+    "undo": "Ongedaan maken",
+    "unknown_object": "Er is geen object {name}.",
+    "users": {
+      "one": "{count} gebruiker",
+      "other": "{count} gebruikers"
+    }
   },
   "shot": {
     "back": "‹ Terug",

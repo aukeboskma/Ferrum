@@ -24,6 +24,7 @@ mod scope;
 
 use crate::api::{require, ApiState};
 use crate::auth::Role;
+use crate::roles::Scope;
 use crate::trend::{Span, StepSpan};
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -187,6 +188,8 @@ async fn list(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>) 
         Ok(mut runs) => {
             let more = runs.len() as i64 > LIST_LIMIT;
             runs.truncate(LIST_LIMIT as usize);
+            let scope = Scope::asking(&st, &headers);
+            runs.retain(|r| scope.sees(&r.unit));
             Json(json!({ "batches": runs, "more": more })).into_response()
         }
         Err(e) => internal(e),
@@ -214,7 +217,7 @@ async fn report_json(
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
-    match gather::report(&st, &q).await {
+    match gather::report(&st, &Scope::asking(&st, &headers), &q).await {
         Ok(r) => Json(r).into_response(),
         Err(r) => r,
     }
@@ -234,7 +237,7 @@ async fn report_pdf(
         Some(Err(_)) => return (StatusCode::BAD_REQUEST, "unknown time zone").into_response(),
         None => chrono_tz::UTC,
     };
-    let report = match gather::report(&st, &q).await {
+    let report = match gather::report(&st, &Scope::asking(&st, &headers), &q).await {
         Ok(r) => r,
         Err(r) => return r,
     };

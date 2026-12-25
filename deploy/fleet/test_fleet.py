@@ -172,7 +172,9 @@ class Demo(unittest.TestCase):
         own = self.old["templates"][0]
         self.assertEqual({**tank, "attributes": tank["attributes"][: len(own["attributes"])], "batch": None}, {**own, "batch": None})
         self.assertEqual(tank["batch"]["batch_id"], "BatchID")
-        self.assertNotIn("TA100100", [i["name"] for i in new["instances"]])
+        # An object from before the areas gets its place, and is the same for the rest.
+        own = next(i for i in self.old["instances"] if i["name"] == "TA100100")
+        self.assertIn({**own, "parent": "Intake"}, new["instances"])
         self.assertIn("PV100101", [i["name"] for i in new["instances"]])
         self.assertFalse(any(node.demo_changes(self.demo, self.demo).values()))
 
@@ -180,6 +182,11 @@ class Demo(unittest.TestCase):
         for t in self.demo["templates"]:
             t.get("batch", {}).pop("recipe", None)
         self.assertFalse(any(node.demo_changes(self.demo, json.loads(json.dumps(self.demo))).values()))
+
+    def test_an_object_stays_where_somebody_put_it(self):
+        old = json.loads(json.dumps(self.demo))
+        next(i for i in old["instances"] if i["name"] == "TA100100")["parent"] = "Storage"
+        self.assertFalse(any(node.demo_changes(old, self.demo).values()))
 
     def test_a_setpoint_becomes_a_parameter(self):
         old = json.loads(json.dumps(self.demo))

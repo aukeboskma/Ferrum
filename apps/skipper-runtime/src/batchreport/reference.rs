@@ -110,7 +110,11 @@ async fn list(State(st): State<St>, headers: HeaderMap) -> Response {
     };
     let sql = format!("SELECT {COLUMNS} FROM batch_reference ORDER BY unit, product, recipe");
     match c.query(&sql, &[]).await {
-        Ok(rows) => Json(rows.iter().map(row).collect::<Vec<_>>()).into_response(),
+        Ok(rows) => {
+            let mut rows = rows.iter().map(row).collect();
+            crate::roles::Scope::asking(&st, &headers).keep(&mut rows, "unit");
+            Json(rows).into_response()
+        }
         Err(e) => internal(e),
     }
 }

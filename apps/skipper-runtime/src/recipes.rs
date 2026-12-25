@@ -33,6 +33,7 @@ pub use store::migrate;
 
 use crate::api::{identify, require, ApiState};
 use crate::auth::Role;
+use crate::roles::{Access, Scope};
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
@@ -139,6 +140,32 @@ fn may(st: &ApiState, headers: &HeaderMap, function: &str) -> Result<String, Res
     }
 }
 
+/// The scope of who asks, when they may work on the recipes of this unit (`Operate`) or look
+/// at them (`View`).
+fn at_unit(st: &ApiState, headers: &HeaderMap, unit: &str, need: Access) -> Result<(), Response> {
+    let has = Scope::asking(st, headers).object(unit);
+    if has >= need {
+        return Ok(());
+    }
+    Err(match has {
+        Access::None => Fail(StatusCode::NOT_FOUND, "unknown recipe".into()),
+        _ => Fail(StatusCode::FORBIDDEN, Scope::refusal(unit)),
+    }
+    .into_response())
+}
+
+/// The same for a recipe that exists.
+async fn at_recipe(
+    st: &ApiState,
+    headers: &HeaderMap,
+    c: &Client,
+    id: i64,
+    need: Access,
+) -> Result<(), Response> {
+    let unit = store::unit(c, id).await.map_err(Fail::into_response)?;
+    at_unit(st, headers, &unit, need)
+}
+
 /// Approval by somebody who did not work on the version: the setting of this page, or a
 /// second person as the minimum confirmation on the rights page.
 fn other_person(st: &ApiState, setting: bool) -> bool {
@@ -162,8 +189,11 @@ async fn page(State(st): State<St>, headers: HeaderMap) -> Response {
 async fn list(State(st): State<St>, headers: HeaderMap) -> Answer {
     require(&st, &headers, Role::Viewer)?;
     let c = connect(&st).await?;
-    let slots = plc::slots(&st.live);
+    let mut slots = plc::slots(&st.live);
     let mut recipes = store::list(&c).await.map_err(Fail::into_response)?;
+    let scope = Scope::asking(&st, &headers);
+    slots.retain(|unit, _| scope.sees(unit));
+    recipes.retain(|r| scope.sees(&r.unit));
     for r in &mut recipes {
         let place = r
             .slot
@@ -205,6 +235,7 @@ async fn list(State(st): State<St>, headers: HeaderMap) -> Answer {
 async fn detail(State(st): State<St>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
     require(&st, &headers, Role::Viewer)?;
     let c = connect(&st).await?;
+    at_recipe(&st, &headers, &c, id, Access::View).await?;
     let r = store::detail(&c, id).await.map_err(Fail::into_response)?;
     Ok(Json(json!(r)))
 }
@@ -247,6 +278,7 @@ async fn create(
 ) -> Answer {
     let user = may(&st, &headers, EDIT)?;
     req.check().map_err(Fail::into_response)?;
+    at_unit(&st, &headers, &req.unit, Access::Operate)?;
     let mut c = connect(&st).await?;
     let id = store::create(&mut c, &user, &req)
         .await
@@ -280,6 +312,8 @@ async fn save(
     let user = may(&st, &headers, EDIT)?;
     req.recipe.check().map_err(Fail::into_response)?;
     let mut c = connect(&st).await?;
+    at_recipe(&st, &headers, &c, id, Access::Operate).await?;
+    at_unit(&st, &headers, &req.recipe.unit, Access::Operate)?;
     let (version, old) = store::save(&mut c, id, &user, req.rev, &req.recipe)
         .await
         .map_err(Fail::into_response)?;
@@ -355,6 +389,7 @@ async fn status(
         return Err(Fail::bad("a reason is required").into_response());
     }
     let mut c = connect(&st).await?;
+    at_recipe(&st, &headers, &c, id, Access::Operate).await?;
     let result = async {
         if req.action == Action::Approve {
             let pw = req.password.as_deref().unwrap_or_default();
@@ -426,6 +461,7 @@ async fn in_plc(
 ) -> Answer {
     require(&st, &headers, Role::Viewer)?;
     let c = connect(&st).await?;
+    at_recipe(&st, &headers, &c, id, Access::View).await?;
     let v = store::version(&c, id, q.version_id)
         .await
         .map_err(Fail::into_response)?;
@@ -475,6 +511,7 @@ async fn proposal(
         return Err(Fail::bad("a reason is required").into_response());
     }
     let c = connect(st).await?;
+    at_recipe(st, headers, &c, id, Access::Operate).await?;
     let v = store::version(&c, id, req.version_id)
         .await
         .map_err(Fail::into_response)?;
@@ -522,7 +559,7 @@ async fn from_plc(State(st): State<St>, headers: HeaderMap, Json(req): Json<From
             },
         });
     }
-    take_in(&st, &user, recipes, "plc").await
+    take_in(&st, &headers, &user, recipes, "plc").await
 }
 
 // ---------- file ----------
@@ -564,9 +601,12 @@ async fn export(
         .filter_map(|s| s.trim().parse().ok())
         .collect();
     let c = connect(&st).await?;
+    let scope = Scope::asking(&st, &headers);
+    let mut recipes = store::export(&c, &ids).await.map_err(Fail::into_response)?;
+    recipes.retain(|r| scope.sees(&r.unit));
     let file = File {
         format: FORMAT.into(),
-        recipes: store::export(&c, &ids).await.map_err(Fail::into_response)?,
+        recipes,
     };
     Ok((
         [(
@@ -593,16 +633,23 @@ async fn import(State(st): State<St>, headers: HeaderMap, Json(file): Json<File>
             definition: r.definition,
         })
         .collect();
-    take_in(&st, &user, recipes, "file").await
+    take_in(&st, &headers, &user, recipes, "file").await
 }
 
 /// Store recipes from elsewhere as drafts, all or none.
-async fn take_in(st: &ApiState, user: &str, mut recipes: Vec<NewRecipe>, via: &str) -> Answer {
+async fn take_in(
+    st: &ApiState,
+    headers: &HeaderMap,
+    user: &str,
+    mut recipes: Vec<NewRecipe>,
+    via: &str,
+) -> Answer {
     if recipes.is_empty() || recipes.len() > 2000 {
         return Err(Fail::bad("1-2000 recipes at a time").into_response());
     }
     for r in &mut recipes {
         r.check().map_err(Fail::into_response)?;
+        at_unit(st, headers, &r.unit, Access::Operate)?;
     }
     let mut c = connect(st).await?;
     let done = store::take_in(&mut c, user, &recipes, via)

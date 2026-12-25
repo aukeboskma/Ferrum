@@ -91,7 +91,7 @@ const set = (k, v, stored) => { if (v === stored) changes.delete(k); else change
 
 function render() {
   const users = [...shown].sort(I18n.compare), dis = D.editable ? '' : 'disabled';
-  const role = Object.fromEntries(D.users.map(u => [u.name, u.role]));
+  const role = Object.fromEntries(D.users.map(u => [u.name, u.custom_role || T('users.role_short.' + u.role)]));
   const rows = D.functions.map((f, i) => {
     const ks = ROLES.map(r => key('role', r, f.name));
     const cells = ROLES.map((r, n) => `<td><input type="checkbox" ${dis} data-i="${i}" data-role="${r}" aria-label="${esc(r + ' ' + f.name)}" ${cur(ks[n], f[r]) ? 'checked' : ''}></td>`).join('');
@@ -99,15 +99,22 @@ function render() {
       const k = key('user', u, f.name), v = cur(k, D.exceptions[u]?.[f.name] ?? null); ks.push(k);
       return `<td><select ${dis} data-i="${i}" data-user="${esc(u)}" aria-label="${esc(u + ' ' + f.name)}" class="${v === true ? 'yes' : v === false ? 'no' : ''}"><option value="" ${v === null ? 'selected' : ''}>${T('rights.as_role')}</option><option value="1" ${v === true ? 'selected' : ''}>${T('rights.yes')}</option><option value="0" ${v === false ? 'selected' : ''}>${T('rights.no')}</option></select></td>`;
     }).join('');
+    // Like a user: as the role it is based on, or something else.
+    const own = D.custom_roles.map(r => {
+      const k = key('role', r.name, f.name), v = cur(k, D.role_exceptions[r.name]?.[f.name] ?? null); ks.push(k);
+      return `<td><select ${dis} data-i="${i}" data-own="${esc(r.name)}" aria-label="${esc(r.name + ' ' + f.name)}" class="${v === true ? 'yes' : v === false ? 'no' : ''}"><option value="" ${v === null ? 'selected' : ''}>${T('rights.as_role')}</option><option value="1" ${v === true ? 'selected' : ''}>${T('rights.yes')}</option><option value="0" ${v === false ? 'selected' : ''}>${T('rights.no')}</option></select></td>`;
+    }).join('');
     const ck = key('confirm', '', f.name); ks.push(ck);
     const lv = cur(ck, f.confirm);
     return `<tr class="${ks.some(k => changes.has(k)) ? 'changed' : ''}"><td>${esc(I18n.has('rights.fn.' + f.name.replace('.', '_')) ? T('rights.fn.' + f.name.replace('.', '_')) : f.name)}<code>${esc(f.name)}</code></td><td class="muted">${f.tags || '–'}</td>
-      <td><select ${dis} data-i="${i}" data-confirm aria-label="${esc(f.name)}">${Object.entries(LEVELS).map(([v, l]) => `<option value="${v}" ${v === lv ? 'selected' : ''}>${esc(l())}</option>`).join('')}</select></td>${cells}${uc}</tr>`;
+      <td><select ${dis} data-i="${i}" data-confirm aria-label="${esc(f.name)}">${Object.entries(LEVELS).map(([v, l]) => `<option value="${v}" ${v === lv ? 'selected' : ''}>${esc(l())}</option>`).join('')}</select></td>${cells}${own}${uc}</tr>`;
   }).join('');
   $('#table').innerHTML = `<table><thead><tr><th>${T('rights.col.function')}</th><th>${T('rights.col.tags')}</th><th title="${esc(T('rights.col.confirm_tip'))}">${T('rights.col.confirm')}</th>
     ${ROLES.map(r => `<th class="role">${T('users.role_short.' + r)}</th>`).join('')}
-    ${users.map(u => `<th>${esc(u)}<br><span class="muted">${esc(role[u] ? T('users.role_short.' + role[u]) : T('rights.gone'))}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+    ${D.custom_roles.map(r => `<th class="role">${esc(r.name)}<br><span class="muted">${esc(T('roles.based_on', { role: T('users.role_short.' + r.base) }))}</span></th>`).join('')}
+    ${users.map(u => `<th>${esc(u)}<br><span class="muted">${esc(role[u] || T('rights.gone'))}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
   document.querySelectorAll('#table [data-role]').forEach(e => e.onchange = () => { const f = D.functions[+e.dataset.i]; set(key('role', e.dataset.role, f.name), e.checked, f[e.dataset.role]); });
+  document.querySelectorAll('#table [data-own]').forEach(e => e.onchange = () => { const f = D.functions[+e.dataset.i]; set(key('role', e.dataset.own, f.name), e.value === '' ? null : e.value === '1', D.role_exceptions[e.dataset.own]?.[f.name] ?? null); });
   document.querySelectorAll('#table [data-user]').forEach(e => e.onchange = () => { const f = D.functions[+e.dataset.i]; set(key('user', e.dataset.user, f.name), e.value === '' ? null : e.value === '1', D.exceptions[e.dataset.user]?.[f.name] ?? null); });
   document.querySelectorAll('#table [data-confirm]').forEach(e => e.onchange = () => { const f = D.functions[+e.dataset.i]; set(key('confirm', '', f.name), e.value, f.confirm); });
   const free = D.users.filter(u => !shown.has(u.name));

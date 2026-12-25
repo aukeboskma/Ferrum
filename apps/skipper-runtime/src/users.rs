@@ -64,6 +64,11 @@ const MIGRATIONS: &[(i32, &str)] = &[
         "ALTER TABLE app_user DROP CONSTRAINT app_user_role_check, ADD CONSTRAINT app_user_role_check
          CHECK (role IN ('viewer', 'operator', 'maintenance', 'supervisor', 'engineer'))",
     ),
+    (
+        3,
+        "ALTER TABLE app_user ADD COLUMN custom_role text;
+         COMMENT ON COLUMN app_user.custom_role IS 'Role from access_role; role is then its base'",
+    ),
 ];
 
 pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
@@ -104,6 +109,8 @@ pub struct UserInfo {
     pub name: String,
     pub full_name: String,
     pub role: Role,
+    /// Role from [`crate::roles`]; `role` is what it is based on.
+    pub custom_role: Option<String>,
     pub language: Option<String>,
     pub enabled: bool,
     /// `database`, `file` (emergency account from the runtime TOML, read-only) or `directory`
@@ -118,7 +125,7 @@ pub struct UserInfo {
 pub async fn load_enabled(client: &Client) -> Result<Vec<User>, tokio_postgres::Error> {
     let rows = client
         .query(
-            "SELECT name, password_hash, role, language FROM app_user WHERE enabled ORDER BY name",
+            "SELECT name, password_hash, role, language, custom_role FROM app_user WHERE enabled ORDER BY name",
             &[],
         )
         .await?;
@@ -130,6 +137,7 @@ pub async fn load_enabled(client: &Client) -> Result<Vec<User>, tokio_postgres::
                 password_hash: r.get(1),
                 role: Role::parse(r.get(2))?,
                 language: r.get(3),
+                custom_role: r.get(4),
             })
         })
         .collect())
@@ -138,7 +146,8 @@ pub async fn load_enabled(client: &Client) -> Result<Vec<User>, tokio_postgres::
 pub async fn list(client: &Client) -> Result<Vec<UserInfo>, tokio_postgres::Error> {
     let rows = client
         .query(
-            "SELECT name, full_name, role, language, enabled, changed_at, changed_by, password_changed_at
+            "SELECT name, full_name, role, language, enabled, changed_at, changed_by, password_changed_at,
+                    custom_role
                FROM app_user ORDER BY name",
             &[],
         )
@@ -150,6 +159,7 @@ pub async fn list(client: &Client) -> Result<Vec<UserInfo>, tokio_postgres::Erro
                 name: r.get(0),
                 full_name: r.get(1),
                 role: Role::parse(r.get(2))?,
+                custom_role: r.get(8),
                 language: r.get(3),
                 enabled: r.get(4),
                 source: "database",
@@ -219,7 +229,7 @@ async fn client(st: &ApiState) -> Result<Client, Response> {
         .map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e).into_response())
 }
 
-async fn reload(st: &ApiState, c: &Client) {
+pub async fn reload(st: &ApiState, c: &Client) {
     match load_enabled(c).await {
         Ok(u) => st.auth.set_db_users(u),
         Err(e) => warn!(error = %e, "could not reload users"),
@@ -255,6 +265,7 @@ async fn get_users(State(st): State<St>, headers: HeaderMap) -> Response {
             name,
             full_name: String::new(),
             role,
+            custom_role: None,
             language: None,
             enabled: true,
             source: "file",
@@ -284,6 +295,7 @@ async fn get_users(State(st): State<St>, headers: HeaderMap) -> Response {
         name,
         full_name: m.full_name,
         role: m.role,
+        custom_role: m.custom_role,
         language: None,
         enabled: true,
         source: "directory",
@@ -306,6 +318,9 @@ struct SaveReq {
     #[serde(default)]
     full_name: String,
     role: Role,
+    /// Instead of `role`: a role from [`crate::roles`].
+    #[serde(default)]
+    custom_role: Option<String>,
     #[serde(default)]
     language: Option<String>,
     #[serde(default = "yes")]
@@ -334,7 +349,7 @@ pub fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
 }
 
-async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>) -> Response {
+async fn save(State(st): State<St>, headers: HeaderMap, Json(mut req): Json<SaveReq>) -> Response {
     let me = match require(&st, &headers, Role::Engineer) {
         Ok(u) => u,
         Err(r) => return r,
@@ -365,6 +380,13 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
         Ok(v) => v.into_iter().find(|u| u.name == name),
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     };
+    if let Some(custom) = &req.custom_role {
+        match crate::roles::base_of(&c, custom).await {
+            Ok(Some(base)) => req.role = base,
+            Ok(None) => return bad(format!("no such role `{custom}`")),
+            Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+        }
+    }
     if name == me && (!req.enabled || req.role < Role::Engineer) {
         return bad("you cannot disable yourself or take away your own engineer role");
     }
@@ -379,9 +401,9 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
         (None, None) => return bad("a new user needs a password"),
         (None, Some(h)) => {
             c.execute(
-                "INSERT INTO app_user (name, full_name, password_hash, role, language, enabled, created_by, changed_by)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)",
-                &[&name, &req.full_name, h, &req.role.as_str(), &language, &req.enabled, &me],
+                "INSERT INTO app_user (name, full_name, password_hash, role, language, enabled, created_by, changed_by, custom_role)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8)",
+                &[&name, &req.full_name, h, &req.role.as_str(), &language, &req.enabled, &me, &req.custom_role],
             )
             .await
         }
@@ -390,9 +412,10 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
                 "UPDATE app_user SET full_name = $2, role = $3, language = $4, enabled = $5,
                         changed_at = now(), changed_by = $6,
                         password_hash = coalesce($7, password_hash),
-                        password_changed_at = CASE WHEN $7::text IS NULL THEN password_changed_at ELSE now() END
+                        password_changed_at = CASE WHEN $7::text IS NULL THEN password_changed_at ELSE now() END,
+                        custom_role = $8
                   WHERE name = $1",
-                &[&name, &req.full_name, &req.role.as_str(), &language, &req.enabled, &me, h],
+                &[&name, &req.full_name, &req.role.as_str(), &language, &req.enabled, &me, h, &req.custom_role],
             )
             .await
         }
@@ -401,11 +424,11 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
         return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
     }
     let new_info = json!({
-        "full_name": req.full_name, "role": req.role, "language": language,
+        "full_name": req.full_name, "role": req.role, "custom_role": req.custom_role, "language": language,
         "enabled": req.enabled, "password_changed": hash.is_some(),
     });
     let old_info = old.as_ref().map(|o| {
-        json!({ "full_name": o.full_name, "role": o.role, "language": o.language, "enabled": o.enabled })
+        json!({ "full_name": o.full_name, "role": o.role, "custom_role": o.custom_role, "language": o.language, "enabled": o.enabled })
     });
     let mut ev = AuditEvent::new(
         Category::Security,

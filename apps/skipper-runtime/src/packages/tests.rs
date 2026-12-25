@@ -217,7 +217,7 @@ fn testers_need_a_right() {
     let h = crate::test_support::headers;
     assert!(may(&st, &h("engineer"), ANY).is_ok());
     assert!(may(&st, &h("viewer"), ANY).is_err());
-    let role = |r, f| st.rights.allowed("op", r, f);
+    let role = |r, f| st.rights.allowed("op", r, None, f);
     for f in ANY {
         assert!(!role(Role::Operator, f) && role(Role::Engineer, f), "{f}");
     }

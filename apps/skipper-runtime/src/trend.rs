@@ -27,6 +27,7 @@
 
 use crate::api::{require, ApiState};
 use crate::auth::Role;
+use crate::roles::Scope;
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
@@ -257,7 +258,10 @@ async fn tags(State(st): State<St>, headers: HeaderMap) -> Response {
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
-    Json(catalog(&st).await.into_values().collect::<Vec<_>>()).into_response()
+    let scope = Scope::asking(&st, &headers);
+    let mut tags = catalog(&st).await;
+    tags.retain(|name, _| scope.sees_tag(name));
+    Json(tags.into_values().collect::<Vec<_>>()).into_response()
 }
 
 /// Every historised tag by name: from the history database and from the model.
@@ -361,7 +365,11 @@ async fn data(State(st): State<St>, headers: HeaderMap, Query(q): Query<DataQ>) 
     let span = (q.to - q.from).num_milliseconds().max(1);
     let bucket = Duration::from_millis((span / width).max(1) as u64);
     let mut series = Vec::new();
+    let scope = Scope::asking(&st, &headers);
     for name in names {
+        if !scope.sees_tag(name) {
+            return (StatusCode::FORBIDDEN, not_visible(name)).into_response();
+        }
         match pen(&client, name, q.from, q.to, width, bucket).await {
             Ok(v) => series.push(v),
             Err(e) => {
@@ -379,6 +387,11 @@ async fn data(State(st): State<St>, headers: HeaderMap, Query(q): Query<DataQ>) 
         "gaps": gaps.iter().map(|(a, b)| [ms(*a), ms(*b)]).collect::<Vec<_>>(),
     }))
     .into_response()
+}
+
+/// Why the history of a tag is not given.
+pub(crate) fn not_visible(tag: &str) -> String {
+    format!("{tag} is not visible for your role")
 }
 
 async fn pen(
@@ -607,8 +620,10 @@ async fn batches(State(st): State<St>, headers: HeaderMap, Query(q): Query<Batch
             return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
         }
     };
+    let scope = Scope::asking(&st, &headers);
     let events: Vec<Ev> = rows
         .iter()
+        .filter(|r| scope.sees(r.get(1)))
         .map(|r| Ev {
             ts: ms(r.get(0)),
             unit: r.get(1),
@@ -649,9 +664,11 @@ async fn alarms(State(st): State<St>, headers: HeaderMap, Query(q): Query<AlarmQ
             &[&q.from, &q.to],
         )
         .await;
+    let scope = Scope::asking(&st, &headers);
     match rows {
         Ok(rows) => Json(
             rows.iter()
+                .filter(|r| scope.sees_tag(r.get(1)))
                 .map(|r| {
                     json!({
                         "t": ms(r.get(0)), "tag": r.get::<_, String>(1), "alarm": r.get::<_, String>(2),
@@ -715,12 +732,14 @@ async fn context(State(st): State<St>, headers: HeaderMap, Query(q): Query<LangQ
         Err(r) => return r,
     };
     let can_edit = require(&st, &headers, Role::Engineer).is_ok();
+    let scope = Scope::asking(&st, &headers);
     let templates: BTreeMap<String, String> = st
         .live
         .objects
         .read()
         .map(|o| {
             o.iter()
+                .filter(|x| scope.sees(&x.name))
                 .map(|x| (x.name.clone(), x.template.clone()))
                 .collect()
         })
@@ -884,8 +903,10 @@ async fn missing(State(st): State<St>, headers: HeaderMap, Query(q): Query<Missi
                 .collect()
         })
         .unwrap_or_default();
+    let scope = Scope::asking(&st, &headers);
     let out: Vec<Value> = seen
         .iter()
+        .filter(|r| scope.sees(r.get(0)))
         .filter_map(|r| {
             let unit: String = r.get(0);
             let step: i32 = r.get(1);

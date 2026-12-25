@@ -119,7 +119,18 @@ pub(super) async fn start(
     };
     let mut second = None;
     let function = p.run.function.as_str();
-    let result = match authorize(&st, &user, role, function, p.run.confirm, req.sign).await {
+    let result = match authorize(
+        &st,
+        &user,
+        role,
+        function,
+        // Without an object it is about the plant as a whole.
+        Some(call.object.as_deref().unwrap_or_default()),
+        p.run.confirm,
+        req.sign,
+    )
+    .await
+    {
         Err(r) if r.need.is_some() => {
             // Not an attempt yet: the screen asks and comes back.
             let body = json!({ "need": r.need, "error": r.error });

@@ -124,7 +124,7 @@ async function load() {
   D = await api('/api/parameter-sets');
   D.tags.sort((a, b) => I18n.compare(a.name, b.name));
   $('#none-writable').hidden = D.tags.length > 0; $('#preview').disabled = $('#add').disabled = !D.tags.length;
-  $('#tags').innerHTML = D.tags.map(t => `<option value="${esc(t.name)}">${esc([I18n.text(t, 'description'), t.unit].filter(Boolean).join(' · '))}</option>`).join('');
+  $('#tags').innerHTML = D.tags.filter(t => !t.view_only).map(t => `<option value="${esc(t.name)}">${esc([I18n.text(t, 'description'), t.unit].filter(Boolean).join(' · '))}</option>`).join('');
   renderSets();
 }
 function renderSets() {

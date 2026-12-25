@@ -24,7 +24,7 @@
       groups: [
         ['workspace.monitoring', [['/dashboard', 'sysv.title', { all: true }], ['/system', 'nav.system', { all: true }], ['/logs', 'nav.logs'], ['/diagnostics', 'nav.diagnostics']]],
         ['nav.nodes', [['/nodes', 'nodes.title'], ['/environments', 'envs.title', { all: true }], ['/simulation', 'workspace.simulation', { sim: true }]]],
-        ['workspace.access', [['/users', 'nav.users'], ['/rights', 'nav.rights'], ['/directory', 'nav.directory']]],
+        ['workspace.access', [['/users', 'nav.users'], ['/roles', 'nav.roles'], ['/rights', 'nav.rights'], ['/directory', 'nav.directory']]],
         ['workspace.settings', [['/stations', 'nav.stations'], ['/mail', 'nav.mail']]],
       ] },
   ];

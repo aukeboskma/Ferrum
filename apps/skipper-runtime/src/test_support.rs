@@ -17,12 +17,14 @@ pub fn state(conn: String) -> Arc<ApiState> {
                 password_hash: hash.clone(),
                 role: Role::Engineer,
                 language: None,
+                custom_role: None,
             },
             User {
                 name: "viewer".into(),
                 password_hash: hash,
                 role: Role::Viewer,
                 language: None,
+                custom_role: None,
             },
         ]),
         sessions: Arc::new(crate::session::Sessions::new(

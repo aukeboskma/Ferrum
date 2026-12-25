@@ -146,7 +146,11 @@
     nav: () => window.SkipperNav,
     now: () => window.SkipperLayout?.now?.() || {},
     allowed: item => {
-      if (!item.for || typeof info === 'undefined') return true;
+      if (typeof info === 'undefined') return true;
+      // Displays with only objects that the role of the user does not show are not in `docs`.
+      if (info.limited && item.target && !isPage(item.target) && !docs.some(d => d.kind === 'display' && d.name === item.target)) return false;
+      if (info.limited && item.items?.length && !item.target && !item.items.some(g.allowed)) return false;
+      if (!item.for) return true;
       return item.for === 'engineer' ? !!info.can_engineer : !!info.can_write || info.role === 'standby';
     },
     open: target => {

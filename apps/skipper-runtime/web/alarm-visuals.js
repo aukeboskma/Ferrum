@@ -94,7 +94,7 @@
       const a = l[index], open = openObject();
       pos.textContent = l.length ? `${index + 1}/${l.length}` : '0';
       step.hidden = l.length < 2;
-      ackBtn.hidden = o.ack === false || !A.can.ack || !a || !A.unacked(a) || !A.connected; ackBtn.alarm = a;
+      ackBtn.hidden = o.ack === false || !A.can.ack || !a || !A.unacked(a) || !A.mine(a) || !A.connected; ackBtn.alarm = a;
       // Redraw the text only when it differs, so a click or a selection survives.
       const now = JSON.stringify([A.connected, A.ready, a, a && A.color(a.priority)]);
       if (now !== shown) {
@@ -136,7 +136,7 @@
     const update = t => {
       const rows = t.rows(), u = rows.filter(A.unacked).length;
       text.textContent = T('alarm.count_text', { count: rows.length, unacked: u });
-      all.hidden = o.ack === false || !A.can.ack || !A.connected; all.disabled = !u; all.textContent = T('alarm.ack_shown', { count: u });
+      all.hidden = o.ack === false || !A.can.ack || !A.connected; const may = rows.filter(a => A.unacked(a) && A.mine(a)).length; all.disabled = !may; all.textContent = T('alarm.ack_shown', { count: may });
     };
     table = A.list(box, { columns: COLUMNS[o.columns] || COLUMNS.normal, colored: o.colored !== false, actions: o.ack !== false, shelve: o.shelve, filter: a => base(a) && place(a), onObject: openObject(), onUpdate: update });
     update(table);

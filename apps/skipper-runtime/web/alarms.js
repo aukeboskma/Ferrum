@@ -94,6 +94,8 @@
   // can: the rights of the user. Taking an alarm off the shelf needs only the right, not the switch.
   let can = { ack: false, shelve: false, unshelve: false }, right = false, shelving = false, connected = false, ready = false, version = 0;
   const key = a => a.tag + '\n' + a.alarm;
+  // Not where the role of the user may only look (a.view_only).
+  const mine = a => !a.view_only;
   const unacked = a => a.phase === 'active_unacked' || a.phase === 'returned_unacked';
   const notify = objects => { version++; for (const f of [...listeners]) try { f({ objects }); } catch (e) { console.error(e); } };
 
@@ -155,7 +157,7 @@
   }
 
   async function ack(list) {
-    list = list.filter(unacked);
+    list = list.filter(a => unacked(a) && mine(a));
     if (!list.length) return;
     const go = async () => { const r = await post('/api/alarms/ack', { items: ids(list) }); if (list.length > 1) toast(T('alarm.acked', { count: r.count })); };
     if (list.length === 1) { try { await go(); } catch (e) { toast(e.message); } return; }
@@ -164,6 +166,7 @@
 
   const DURATIONS = [15, 60, 240, 480, 1440];
   function shelve(list) {
+    list = list.filter(mine);
     if (!list.length) return;
     const reason = mk('textarea', { rows: 2, required: true, maxlength: 500 });
     const local = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -182,6 +185,7 @@
   }
 
   async function unshelve(list) {
+    list = list.filter(mine);
     try { const r = await post('/api/alarms/unshelve', { items: ids(list) }); toast(T('alarm.unshelved_done', { count: r.count })); } catch (e) { toast(e.message); }
   }
 
@@ -269,10 +273,10 @@
     }
     function build(a, k) {
       const act = [];
-      if (o.shelved) { if (can.unshelve) act.push(mk('button', { class: 'fa-btn', onclick: () => unshelve([a]) }, T('alarm.unshelve'))); } else {
-        if (can.ack && unacked(a)) act.push(mk('button', { class: 'fa-btn', onclick: () => ack([a]) }, T('alarm.ack')));
+      if (o.shelved) { if (can.unshelve && mine(a)) act.push(mk('button', { class: 'fa-btn', onclick: () => unshelve([a]) }, T('alarm.unshelve'))); } else {
+        if (can.ack && unacked(a) && mine(a)) act.push(mk('button', { class: 'fa-btn', onclick: () => ack([a]) }, T('alarm.ack')));
         // System alarms (a.system) are not shelved: fix the cause or change the limit.
-        if (mayShelve() && !a.system) act.push(mk('button', { class: 'fa-btn', onclick: () => shelve([a]) }, T('alarm.shelve')));
+        if (mayShelve() && !a.system && mine(a)) act.push(mk('button', { class: 'fa-btn', onclick: () => shelve([a]) }, T('alarm.shelve')));
       }
       const n = mk('div', { class: 'fa-row' + (unacked(a) ? ' unacked' : '') },
         o.select ? mk('input', { type: 'checkbox', onchange: ev => { ev.target.checked ? selected.add(k) : selected.delete(k); draw(); o.onUpdate?.(api); } }) : null,
@@ -311,7 +315,7 @@
 
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
   window.SkipperAlarms = {
-    active, latest, shelved, onChange, ack, shelve, unshelve, list, unacked, below, when, phase, mk, badge, duration, classOf, className, range, color, ink,
+    active, latest, shelved, onChange, ack, shelve, unshelve, list, unacked, mine, below, when, phase, mk, badge, duration, classOf, className, range, color, ink,
     get classes() { return classes; },
     get can() { return can; }, get shelving() { return shelving; }, get connected() { return connected; }, get ready() { return ready; },
   };
