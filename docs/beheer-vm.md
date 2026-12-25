@@ -117,9 +117,10 @@ Staan alle VM's er, geef dan:
 sudo skipper-fleet apply
 ```
 
-Staat er een `plc-sim` in de lijst en is de configuratie nog leeg, dan komen er
+Staat er een `plc-sim` in de lijst en is de configuratie nog leeg, dan komt er een
 demofabriek in: zes tanks, een pasteur, kleppen en pompen, met een menu, een overzicht en drie
 P&ID-beelden. Laat `plc-sim` weg als je met een lege Skipper wilt beginnen.
+Wat je in de demo kunt doen, staat in [De demofabriek](help/nl/demo-plant.md).
 
 ### De demofabriek op een bestaande installatie
 
