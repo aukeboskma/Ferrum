@@ -17,7 +17,8 @@
 |---|---|
 | drag | zoom in |
 | Shift + drag | move in time |
-| scroll wheel | zoom |
+| arrow keys ← and → | back and forward in time |
+| arrow keys ↑ and ↓ | zoom out and zoom in, around the cursor |
 | click | put a reference cursor to measure from |
 | double-click | back to the previous zoom |
 | right mouse button | write a note at that moment |

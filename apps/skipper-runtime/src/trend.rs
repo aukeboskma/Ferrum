@@ -4,6 +4,7 @@
 //! |--------------------------|--------|-------------------------------------------------------|
 //! | `GET /trend`             | viewer | Trend screen                                          |
 //! | `GET /trend-embed.js`    | viewer | Compact trend for faceplates and process displays     |
+//! | `GET /trend-keys.js`     | viewer | Arrow keys of the trend tool                          |
 //! | `GET /trend-objects.js`  | viewer | Object picker of the trend tool                       |
 //! | `GET /trend-runs.js`     | viewer | Phase timeline of the trend tool                      |
 //! | `GET /trend-xy.js`       | viewer | Two pens against each other                           |
@@ -56,6 +57,7 @@ pub fn routes() -> Router<St> {
     Router::new()
         .route("/trend", get(page))
         .route("/trend-embed.js", get(embed_js))
+        .route("/trend-keys.js", get(keys_js))
         .route("/trend-objects.js", get(objects_js))
         .route("/trend-runs.js", get(runs_js))
         .route("/trend-xy.js", get(xy_js))
@@ -87,6 +89,18 @@ async fn embed_js(State(st): State<St>, headers: HeaderMap) -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../web/trend-embed.js"),
+    )
+        .into_response()
+}
+
+/// Arrow keys of the trend tool (`window.TrendKeys`).
+async fn keys_js(State(st): State<St>, headers: HeaderMap) -> Response {
+    if let Err(r) = require(&st, &headers, Role::Viewer) {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../web/trend-keys.js"),
     )
         .into_response()
 }

@@ -4413,7 +4413,7 @@
     },
     "empty": "Add a tag below, or pick a saved trend.",
     "gap": "no data",
-    "help": "Drag = zoom in · Shift+drag = pan · scroll wheel = zoom · click = reference cursor · double-click = back",
+    "help": "Drag = zoom in · Shift+drag = pan · ← → = move in time · ↑ ↓ = zoom out and in · click = reference cursor · double-click = back",
     "history_only": "history",
     "history_only_tip": "Not (or no longer) deployed on this node; history only",
     "idle0": "idle (0)",

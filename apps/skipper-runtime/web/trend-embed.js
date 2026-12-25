@@ -71,11 +71,12 @@
     root.style.cssText = 'font:12px system-ui,sans-serif;color:var(--text,#1d2329);position:relative';
     root.innerHTML = `<div class="ft-head" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px"></div>
       <canvas style="display:block;width:100%;cursor:crosshair"></canvas>
-      <div class="ft-tip" hidden style="position:absolute;pointer-events:none;background:var(--panel,#fff);border:1px solid var(--line,#d3d8de);border-radius:6px;padding:4px 6px;box-shadow:0 2px 8px rgb(var(--shade, 0 0 0) / .12);white-space:nowrap"></div>`;
+      <div class="ft-cursor" hidden style="position:absolute;width:0;border-left:1px solid var(--text,#1d2329);pointer-events:none"></div>
+      <div class="ft-tip" hidden style="position:absolute;width:max-content;font-variant-numeric:tabular-nums;pointer-events:none;background:var(--panel,#fff);border:1px solid var(--line,#d3d8de);border-radius:6px;padding:4px 6px;box-shadow:0 2px 8px rgb(var(--shade, 0 0 0) / .12);white-space:nowrap"></div>`;
     container.appendChild(root);
-    const head = root.querySelector('.ft-head'), cv = root.querySelector('canvas'), tip = root.querySelector('.ft-tip');
+    const head = root.querySelector('.ft-head'), cv = root.querySelector('canvas'), tip = root.querySelector('.ft-tip'), line = root.querySelector('.ft-cursor');
     const g = cv.getContext('2d');
-    let data = new Map(), refData = new Map(), from = 0, to = 0, hover = null, timer = null, seq = 0, cat = new Map(), ctx = { texts: new Map(), templates: {} };
+    let data = new Map(), refData = new Map(), from = 0, to = 0, hover = null, hoverX = null, tipW = 0, timer = null, seq = 0, cat = new Map(), ctx = { texts: new Map(), templates: {} };
 
     // Only historised tags (the catalog); an empty catalog means it could not be read.
     const logged = t => !cat.size || cat.has(t);
@@ -240,11 +241,7 @@
           g.fillStyle = info(t).kind === 'digital' ? c : hashColor(v); g.fillRect(x0, y + 2, x1 - x0, laneH - 5);
         }
       });
-      // cursor
-      if (hover !== null && hover >= from && hover <= to) {
-        const x = Math.round(X(hover)) + .5; g.strokeStyle = css('--text', '#1d2329'); g.beginPath(); g.moveTo(x, plotTop); g.lineTo(x, H - timeH); g.stroke();
-      }
-      draw.geom = { left, right, X };
+      draw.geom = { left, right, from, to, top: plotTop, bottom: H - timeH }; showTip();
     }
 
     function refAt(tag) {
@@ -253,21 +250,22 @@
       return p ? ` <span style="color:var(--muted,#66707a)">(${esc(o.ref.label)}: ${esc(fmt(p[1]))})</span>` : '';
     }
 
-    function showTip(e) {
+    // The cursor and its values, where the mouse is; the chart itself is not drawn again.
+    function showTip() {
       const gm = draw.geom; if (!gm) return;
-      const x = e.offsetX; if (x < gm.left || x > gm.right) { hover = null; tip.hidden = true; draw(); return; }
-      hover = from + (x - gm.left) / (gm.right - gm.left) * (to - from);
+      const x = hoverX; if (x === null || x < gm.left || x > gm.right) { hover = null; tipW = 0; line.hidden = tip.hidden = true; return; }
+      hover = gm.from + (x - gm.left) / (gm.right - gm.left) * (gm.to - gm.from);
+      line.hidden = false; line.style.left = x + 'px'; line.style.top = cv.offsetTop + gm.top + 'px'; line.style.height = gm.bottom - gm.top + 'px';
       const rows = tags().map((t, i) => { const p = at(points(data.get(t), from), hover); return `<div><span style="display:inline-block;width:8px;height:3px;background:${COLORS[i % COLORS.length]};vertical-align:middle"></span> ${esc(t)}: <b>${p ? esc(fmt(p[1])) : '–'}</b>${refAt(t)}</div>`; });
       const st = stepTag();
       if (st) { const p = at(points(data.get(st), from), hover); if (p && p[1]) { const si = stepInfo(ctx, st.split('.')[0], p[1]); rows.push(`<div>${esc(st)}: <b>${esc(si ? `${p[1]} ${si.text}` : p[1])}</b></div>`); } }
       tip.innerHTML = `<div style="font-weight:600">${esc(window.I18n?.dateTime ? window.I18n.dateTime(hover) : new Date(hover).toLocaleString())}</div>${rows.join('')}`;
-      tip.hidden = false; const tw = tip.offsetWidth;
+      tip.hidden = false; tip.style.minWidth = ''; const tw = tipW = Math.max(tipW, tip.offsetWidth); tip.style.minWidth = tw + 'px';
       tip.style.left = (x + 12 + tw > root.clientWidth ? x - tw - 12 : x + 12) + 'px'; tip.style.top = '28px';
-      draw();
     }
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    cv.addEventListener('pointermove', showTip);
-    cv.addEventListener('pointerleave', () => { hover = null; tip.hidden = true; draw(); });
+    cv.addEventListener('pointermove', e => { hoverX = e.offsetX; showTip(); });
+    cv.addEventListener('pointerleave', () => { hoverX = null; showTip(); });
 
     async function load() {
       const my = ++seq; to = o.to || Date.now(); from = o.to ? o.from : to - o.span_s * 1000;

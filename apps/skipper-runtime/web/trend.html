@@ -33,7 +33,9 @@
   .small { font-size:12px; }
   #plotbox { position:relative; }
   #plot { display:block; width:100%; cursor:crosshair; touch-action:none; }
-  #readout { position:absolute; pointer-events:none; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:12px; box-shadow:0 2px 8px rgb(var(--shade, 0 0 0) / .12); min-width:200px; }
+  /* A border instead of a width: always the same number of pixels, also at a scaling of 125%. */
+  #cursor { position:absolute; width:0; border-left:1px solid var(--text); pointer-events:none; }
+  #readout { position:absolute; width:max-content; font-variant-numeric:tabular-nums; pointer-events:none; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:12px; box-shadow:0 2px 8px rgb(var(--shade, 0 0 0) / .12); min-width:200px; }
   #readout table { border-collapse:collapse; }
   #readout td { padding:1px 6px 1px 0; white-space:nowrap; }
   #readout td.v { text-align:right; font-variant-numeric:tabular-nums; }
@@ -43,6 +45,7 @@
   table.pens th, table.pens td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
   table.pens th { color:var(--muted); font-weight:500; font-size:12px; }
   table.pens td.v { text-align:right; font-variant-numeric:tabular-nums; }
+  table.pens td[data-c=cur] { min-width:90px; }
   table.pens tr.sel { background:color-mix(in srgb, var(--accent) 10%, transparent); }
   table.pens tr { cursor:pointer; }
   table.pens input[type=color] { width:26px; height:20px; padding:0; border:0; background:none; }
@@ -101,7 +104,7 @@
       <span id="phase-save"><button class="btn small" id="phase-save-unit" data-i18n="trend.save_pens_unit">Keep pens for this unit</button> <button class="btn small" id="phase-save-all" data-i18n="trend.save_pens_all">… for all units of this type</button></span>
     </div>
     <div id="xy-panel" hidden></div>
-    <div id="plotbox"><canvas id="plot"></canvas><div id="readout" hidden></div>
+    <div id="plotbox"><canvas id="plot"></canvas><div id="cursor" hidden></div><div id="readout" hidden></div>
       <div class="empty" id="empty" data-i18n="trend.empty">Add a tag below, or pick a saved trend.</div></div>
     <div class="toolbar small muted" style="border-top:1px solid var(--line);border-bottom:0">
       <span id="msg"></span><span class="grow"></span>
@@ -171,6 +174,7 @@
 <script src="/trend-calc.js"></script>
 <script src="/batch-reference.js"></script>
 <script src="/trend-events.js"></script>
+<script src="/trend-keys.js"></script>
 <script src="/trend-objects.js"></script>
 <script src="/trend-runs.js"></script>
 <script src="/trend-xy.js"></script>
@@ -371,12 +375,12 @@ function draw() {
   const L = layout(); const dpr = window.devicePixelRatio || 1;
   const anyPen = st.mode === 'compare' ? st.compare.length > 0 && st.comparePen : st.pens.length > 0;
   $('#empty').hidden = anyPen; cv.style.visibility = anyPen ? 'visible' : 'hidden';
-  if (!anyPen) { cv.style.height = '0px'; $('#readout').hidden = true; return; }
+  if (!anyPen) { cv.style.height = '0px'; $('#cursor').hidden = $('#readout').hidden = true; return; }
   cv.style.height = L.h + 'px'; cv.width = Math.round(L.w * dpr); cv.height = Math.round(L.h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, L.w, L.h);
   const [from, to] = windowRange();
   const X = t => L.left + (t - from) / (to - from) * (L.right - L.left);
-  L.X = X; L.from = from; L.to = to; draw.L = L;
+  L.X = X; L.from = from; L.to = to; draw.L = L; placeHover(L); hoverShown = hoverKey(L);
   const font = '12px system-ui, sans-serif'; ctx.font = font; ctx.textBaseline = 'middle';
   const cText = css('--text'), cMuted = css('--muted'), cGrid = css('--grid'), cPlot = css('--plot'), cLine = css('--line');
 
@@ -468,16 +472,15 @@ function draw() {
   const now = Date.now();
   if (st.mode === 'time' && now > from && now < to) { const x = Math.round(X(now)) + .5; ctx.setLineDash([3, 3]); ctx.strokeStyle = cMuted; ctx.beginPath(); ctx.moveTo(x, L.mainTop); ctx.lineTo(x, L.timeTop); ctx.stroke(); ctx.setLineDash([]); }
 
-  // cursors
-  for (const [t, dash] of [[st.ref, [5, 3]], [st.hover, []]]) {
-    if (t === null || t < from || t > to) continue;
-    const x = Math.round(X(t)) + .5; ctx.strokeStyle = cText; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x, L.batchTop); ctx.lineTo(x, L.timeTop); ctx.stroke(); ctx.setLineDash([]);
+  // reference cursor; the one under the mouse is an element of its own, see drawHover()
+  if (st.ref !== null && st.ref >= from && st.ref <= to) {
+    const x = Math.round(X(st.ref)) + .5; ctx.strokeStyle = cText; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(x, L.batchTop); ctx.lineTo(x, L.timeTop); ctx.stroke(); ctx.setLineDash([]);
   }
   // zoom box
   if (drag && drag.mode === 'zoom' && Math.abs(drag.x1 - drag.x0) > 3) {
     ctx.fillStyle = 'rgba(36,87,197,.12)'; ctx.fillRect(Math.min(drag.x0, drag.x1), L.mainTop, Math.abs(drag.x1 - drag.x0), L.timeTop - L.mainTop);
   }
-  updateReadout(L); updatePenValues();
+  drawHover(L); updatePenValues();
 }
 
 // No server collected data: hatched band over the plot and the lanes, with a label.
@@ -734,7 +737,7 @@ function drawBackground(L, p) {
 function batchAt(unit, t) { return st.batches.find(b => b.unit === unit && t >= b.start && t <= (b.end ?? Date.now())); }
 function updateReadout(L) {
   const ro = $('#readout');
-  if (st.hover === null || st.hover < L.from || st.hover > L.to) { ro.hidden = true; return; }
+  if (st.hover === null) { ro.hidden = true; readoutW = 0; return; }
   const t = st.hover; let rows = '';
   if (st.mode === 'time') {
     for (const p of st.pens.filter(p => p.visible)) {
@@ -763,7 +766,8 @@ function updateReadout(L) {
   }
   const head = st.mode === 'compare' ? esc(T('trend.after_start', { dur: fmtDur(t) })) : fmtTime(t, true) + (st.ref !== null ? ` <span class="muted">(Δt ${fmtDur(t - st.ref)})</span>` : '');
   ro.innerHTML = `<div class="t">${head}</div><table>${rows}</table>`; ro.hidden = false;
-  const x = L.X(t); const w = ro.offsetWidth;
+  // Never narrower while the mouse is in the chart, so that the box does not change with every value.
+  ro.style.minWidth = ''; const x = L.X(t); const w = readoutW = Math.max(readoutW, Math.ceil(ro.getBoundingClientRect().width)); ro.style.minWidth = w + 'px';
   ro.style.left = (x + 14 + w > L.w ? x - w - 14 : x + 14) + 'px'; ro.style.top = (L.mainTop + 8) + 'px';
 }
 
@@ -807,12 +811,13 @@ function kindOptions(cur) {
   const o = k => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(kindName(k))}</option>`;
   return `<optgroup label="${esc(T('trend.kind_fact'))}">${['analog', 'flow', 'counter', 'digital'].map(o).join('')}</optgroup><optgroup label="${esc(T('trend.kind_dimension'))}">${['state', 'identity'].map(o).join('')}</optgroup>`;
 }
-function updatePenValues() {
+function updatePenValues(onlyCursor) {
   const L = st.xy ? { from: st.to - st.span, to: st.to } : draw.L; if (!L) return;
   for (const p of st.pens) {
     if (!p._tr) continue; const s = st.data.get(pk(p)); const c = k => p._tr.querySelector(`[data-c=${k}]`);
     const t = st.hover ?? Math.min(Date.now(), L.to); const pt = st.mode === 'time' ? valueAt(s, t) : null;
     c('cur').textContent = pt ? (LANE_KINDS.has(p.kind) ? stateText(p, pt[1]) : fmtNum(pt[1])) : '–';
+    if (onlyCursor) continue;
     const S = st.mode === 'time' ? stats(p, s, L.from, L.to) : null;
     if (!S) { c('min').textContent = c('avg').textContent = c('max').textContent = '–'; continue; }
     if (p.kind === 'digital') { c('min').textContent = T('trend.switched', { count: S.switches }); c('avg').textContent = T('trend.pct_on', { pct: fmtNum(S.onPct, 10) }); c('max').textContent = ''; }
@@ -823,11 +828,11 @@ function updatePenValues() {
 }
 
 // ---------- data loading ----------
-async function load() {
+async function load(quiet) {
   const seq = ++reqSeq; const [from, to] = windowRange();
   const width = Math.max(200, Math.round((draw.L?.right ?? 1000) - (draw.L?.left ?? 60)));
   try {
-    setMsg(T('trend.loading'));
+    if (!quiet) setMsg(T('trend.loading'));
     if (st.mode === 'time') {
       const tags = st.pens.map(p => p.tag).filter(t => !TrendCalc.is(t));
       const shifts = [...new Set(st.pens.map(p => p.shift || 0))];
@@ -951,7 +956,7 @@ function showXY(o) { st.xy = o ? { x: null, y: null, by: 'time', lag: 0, ...o } 
 function setMode(m) {
   showXY(m === 'xy' ? st.xy || {} : null); st.mode = m === 'xy' ? 'time' : m; document.querySelectorAll('#mode .btn').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   $('#compare-panel').hidden = m !== 'compare'; $('#spans').style.opacity = m === 'compare' ? .4 : 1;
-  st.hover = st.ref = null; updateComparePenList(); if (m === 'compare') loadBatchList(); saveUrl(); load();
+  hoverX = st.hover = st.ref = null; updateComparePenList(); if (m === 'compare') loadBatchList(); saveUrl(); load();
 }
 
 // ---------- url, saved sets, csv ----------
@@ -1134,21 +1139,32 @@ async function loadContext() {
 }
 
 // ---------- mouse ----------
-let drag = null, hoverRow = null;
+let drag = null, hoverRow = null, hoverShown = '', readoutW = 0;
+let hoverX = null;         // the mouse in the chart (px): the cursor stays there when the window moves
 function tAt(x) { const L = draw.L; return L.from + (x - L.left) / (L.right - L.left) * (L.to - L.from); }
+function placeHover(L) { st.hover = hoverX !== null && hoverX >= L.left && hoverX <= L.right ? tAt(hoverX) : null; }
+// What the chart itself shows of the mouse: the bars under it.
+function hoverKey(L) { return st.hover === null ? '' : (hoverRow ? `${hoverRow}@${st.hover}` : '') + '|' + L.units.map(u => st.batches.indexOf(batchAt(u, st.hover))).join(); }
+// The cursor and its values, without drawing the chart again.
+function drawHover(L) {
+  const c = $('#cursor'); c.hidden = st.hover === null;
+  if (!c.hidden) { c.style.left = hoverX + 'px'; c.style.top = L.batchTop + 'px'; c.style.height = L.timeTop - L.batchTop + 'px'; }
+  updateReadout(L);
+}
 cv.addEventListener('pointermove', e => {
   const L = draw.L; if (!L) return; const x = e.offsetX;
+  hoverX = x;
   if (drag) {
     drag.x1 = x;
     if (drag.mode === 'pan' && st.mode === 'time') { const dt = (drag.x0 - x) / (L.right - L.left) * st.span; st.to = drag.to0 + dt; st.live = false; updateRangeText(); }
     draw(); return;
   }
-  st.hover = x >= L.left && x <= L.right ? tAt(x) : null;
+  placeHover(L);
   const r = e.offsetY < L.mainTop ? L.rows[Math.floor((e.offsetY - L.batchTop) / M.batchH)] : null;
   hoverRow = r ? `${r.type}:${r.unit ?? ''}${r.phase ? ':' + r.phase : ''}` : null; cv.style.cursor = r && (r.type === 'phase' || r.type === 'batch' || r.type === 'run' || r.type === 'event') ? 'pointer' : 'crosshair';
-  draw();
+  if (hoverKey(L) !== hoverShown) draw(); else { drawHover(L); updatePenValues(true); }
 });
-cv.addEventListener('pointerleave', () => { if (!drag) { st.hover = null; draw(); } });
+cv.addEventListener('pointerleave', () => { if (!drag) { hoverX = hoverRow = null; draw(); } });
 cv.addEventListener('pointerdown', e => {
   if (e.button !== 0) return; cv.setPointerCapture(e.pointerId);
   drag = { x0: e.offsetX, x1: e.offsetX, mode: e.shiftKey ? 'pan' : 'zoom', to0: st.to, span0: st.span };
@@ -1170,12 +1186,15 @@ cv.addEventListener('pointerup', e => {
   const a = tAt(Math.min(d.x0, d.x1)), b = tAt(Math.max(d.x0, d.x1)); st.live = false; setWindow(b, b - a);
 });
 cv.addEventListener('dblclick', () => { const h = st.history.pop(); if (h) { [st.to, st.span, st.live] = h; saveUrl(); load(); } });
-cv.addEventListener('wheel', e => {
-  if (st.mode !== 'time') return; e.preventDefault(); const L = draw.L; const t = tAt(e.offsetX);
-  const f = e.deltaY > 0 ? 1.4 : 1 / 1.4; const span = st.span * f; const to = t + (st.to - t) * f;
-  clearTimeout(cv._wt); st.span = span; st.to = to; if (to < Date.now() - 1000) st.live = false; updateRangeText(); draw();
-  cv._wt = setTimeout(() => { saveUrl(); load(); }, 250);
-}, { passive: false });
+TrendKeys.init({
+  window: () => st.mode === 'time' && st.pens.length && !drag ? { to: st.to, span: st.span, live: st.live } : null,
+  anchor: () => st.xy ? null : st.hover,
+  set: (w, first) => {
+    if (first) { st.history.push([st.to, st.span, st.live]); if (st.history.length > 50) st.history.shift(); }
+    Object.assign(st, w); updateRangeText(); draw();
+  },
+  load: () => { saveUrl(); load(); },
+});
 
 // ---------- controls ----------
 document.querySelectorAll('#spans .btn').forEach(b => b.onclick = () => { if (st.mode !== 'time') return; const span = +b.dataset.s * 1000; setWindow(st.live ? Date.now() : st.to, span); });
@@ -1235,7 +1254,7 @@ $('#share').onclick = async () => { saveUrl(); try { await navigator.clipboard.w
 window.addEventListener('resize', () => { draw(); clearTimeout(window._rt); window._rt = setTimeout(load, 300); });
 
 // Live: refresh the window; short windows often, long ones rarely.
-setInterval(() => { if (st.live && st.mode === 'time' && !drag) { st.to = Date.now(); if (st.span <= 86400000 || Date.now() % 60000 < 5000) load(); } }, 5000);
+setInterval(() => { if (st.live && st.mode === 'time' && !drag) { st.to = Date.now(); if (st.span <= 86400000 || Date.now() % 60000 < 5000) load(true); } }, 5000);
 
 // ---------- start ----------
 (async function start() {
