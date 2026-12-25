@@ -10,7 +10,8 @@
   skipper-fleet update                        het nieuwste pakket op alle VM's, reserve eerst
   skipper-fleet os-update [naam ...]          Ubuntu bijwerken, zo nodig herstarten, reserve eerst
   skipper-fleet update-server <adres>         updates bij de updateserver halen, zonder internet;
-                                              terug naar internet met: update-server internet
+                                              terug naar internet met: update-server internet,
+                                              testen met: update-server check
   skipper-fleet demo                          de demofabriek met zijn beelden toevoegen (met plc-sim)
   skipper-fleet switch <paar>                 de reserve actief maken, bijvoorbeeld plc-1
   skipper-fleet backup                        back-up van configuratie en audit trail
@@ -767,7 +768,11 @@ def cmd_os_update(args):
 
 def cmd_update_server(args):
     """Where this VM gets its updates; `apply` passes it on to the others."""
-    load()
+    fleet, mirror = load(), part("skipper_mirror")
+    if args.address == "check":
+        return mirror.check(sys.modules[__name__], fleet)
+    if args.address == "setup":
+        return mirror.setup(sys.modules[__name__])
     updates, page = part("skipper_updates"), part("skipper_manage")
     was = updates.current() or {}
     source = page.read(page.SOURCE)
@@ -788,6 +793,8 @@ def cmd_update_server(args):
         code = updates.code(ca)
     except (OSError, ValueError) as e:
         raise Failed(f"kan updateserver {address} niet bereiken op poort 443 ({getattr(e, 'reason', e)})") from None
+    if not args.code and (own := mirror.made()) and own["address"] == address:
+        args.code = own.get("code")  # seen over SSH when it was made
     if args.code and args.code != code:
         raise Failed("de code klopt niet: dit is een andere updateserver, of de code is niet helemaal overgenomen")
     if not args.code:

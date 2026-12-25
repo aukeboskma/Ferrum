@@ -31,6 +31,7 @@ SIZES = {
     "ide": (2, 3072, 20),
     "script": (2, 1536, 20),
     "dwh": (2, 2048, 40),
+    "update": (2, 2048, 120),  # skipper_mirror.py
 }
 # Two servers of a pair never on the same Proxmox server.
 SETS = [
@@ -151,7 +152,10 @@ class Linked(Proxmox):
         pass
 
     def run(self, *args, data=""):
-        command = self.fl.part("skipper_hosts").command(self.address, *args)
+        hosts = self.fl.part("skipper_hosts")
+        if args[0] == "make" and (error := hosts.use_updates(self.address, self.fl.part("skipper_updates").for_node())):
+            raise self.fl.Failed(f"Proxmox-server {self.address} en de updateserver: {error}")
+        command = hosts.command(self.address, *args)
         r = subprocess.run(command, input=data, text=True, stdout=subprocess.PIPE)
         if r.returncode:
             raise self.fl.Failed(f"mislukt op Proxmox-server {self.address}; zie de melding hierboven")
@@ -194,8 +198,12 @@ def warnings(fleet, host, vms, facts, storage):
 def create(fl, fleet, args):
     host = fl.valid_address(args.host or ask("Adres van de Proxmox-server"))
     vms = pick(fl, fleet, args)
+    mirror = fl.part("skipper_mirror")
+    update = any(role == mirror.ROLE for role, *_ in vms.values())
+    if update:
+        mirror.check_new(fl, vms)
     first = fl.valid_address(args.first or ask(
-        f"Eerste vrije adres voor de VM's (er zijn er {len(vms)} op een rij nodig)", next_address(fleet, own_address(host))))  # fmt: skip
+        f"Eerste vrije adres voor de VM's (er zijn er {len(vms)} op een rij nodig)", next_address({"vms": mirror.with_it(fleet["vms"])}, own_address(host))))  # fmt: skip
     where = dict(zip(vms, addresses_from(first, len(vms))))
     for n, (role, *_) in vms.items():
         fl.check_new(fleet, n, role, where[n])
@@ -216,10 +224,17 @@ def create(fl, fleet, args):
             fl.say(n)
             pve.run("make", n, str(cores), str(memory), str(disk), f"{where[n]}/{plan['prefix']}", plan["gateway"],
                     plan["dns"], plan["storage"][0], plan["bridge"], fl.USER, data=key)  # fmt: skip
+            if update:
+                mirror.save({"name": n, "address": where[n], "host": host})
+                fl.forget_key(where[n])
+                break
             # In the list at once: when something goes wrong later, the VM is there.
             fleet["vms"][n] = {"role": role, "address": where[n], "host": host, "fresh": True}
             fl.save(fleet)
             fl.forget_key(where[n])
+    if update:
+        mirror.setup(fl)
+        return
     finish(fl, fleet)
     fl.say("Klaar")
     print("Nog VM's op een andere Proxmox-server? Geef dan opnieuw: sudo skipper-fleet create")
@@ -231,7 +246,8 @@ def for_page(fl, fleet, host, vms, facts, where, plan):
     after = {**fleet, "vms": {**fleet["vms"], **{n: {"role": v[0], "address": where[n]} for n, v in vms.items()}}}
     incomplete = None
     try:
-        fl.check_list(after)
+        if role_of(next(iter(vms))) != "update":  # that one is not in the list
+            fl.check_list(after)
     except fl.Failed as e:
         incomplete = str(e)
     return {"storage": plan["storage"][0], "bridge": plan["bridge"], "gateway": plan["gateway"], "dns": plan["dns"],
@@ -305,7 +321,7 @@ def prepare_script(fl):
     return (f"base64 -d <<< {settings} | python3 -I -c \"$(base64 -d <<< {script})\" apply || exit 1\n{text}")
 
 
-def prepare(fl, name, address, key):
+def prepare(fl, name, address, key, again="apply"):
     """Wait until Ubuntu is there, then close it for everything but this VM."""
     end = time.monotonic() + 900
     while fl.remote(address, "true", quiet=True, check=False).returncode:
@@ -317,4 +333,4 @@ def prepare(fl, name, address, key):
     r = fl.remote(address, command, data=prepare_script(fl).encode(), quiet=True, check=False)
     if r.returncode:
         print((r.stdout + r.stderr).decode(errors="replace")[-3000:])
-        raise fl.Failed(f"{name} is nog niet klaar; los de melding hierboven op en geef: sudo skipper-fleet apply")
+        raise fl.Failed(f"{name} is nog niet klaar; los de melding hierboven op en geef: sudo skipper-fleet {again}")

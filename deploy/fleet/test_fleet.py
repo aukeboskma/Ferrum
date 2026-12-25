@@ -576,7 +576,7 @@ class Create(unittest.TestCase):
             self.assertEqual(skipper_create.role_of(name), role)
         for _, names in skipper_create.SETS:
             self.assertTrue(all(skipper_create.role_of(n) in fleet.ROLES for n in names))
-        self.assertEqual(set(skipper_create.SIZES), set(fleet.ROLES))
+        self.assertEqual(set(skipper_create.SIZES), {*fleet.ROLES, "update"})  # that one runs no Skipper
 
     def settle(self, facts, **where):
         return skipper_create.settle(fleet, skipper_create.parse_facts(facts), where or {"conf-1": "192.0.2.61"})
