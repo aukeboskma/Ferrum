@@ -2,7 +2,7 @@
 //!
 //! The client stays with a server as long as it answers. It goes to another one when the
 //! server is gone for [`GONE`], or when it says that it is the standby node while another
-//! server answers. It does not go back by itself: a switch costs the operator a login.
+//! server answers. It does not go back by itself: that would load all screens again.
 
 use std::time::{Duration, Instant};
 
@@ -42,7 +42,7 @@ impl Servers {
         Some(Action::Go(i))
     }
 
-    /// `up[i]`: server i accepts a connection.
+    /// `up[i]`: server i accepts a connection and does not hang.
     pub fn probed(&mut self, up: &[bool], now: Instant) -> Option<Action> {
         let other = |not: Option<usize>| (0..up.len()).find(|&i| up[i] && Some(i) != not);
         let Some(c) = self.current else {
@@ -82,6 +82,43 @@ impl Servers {
     /// The screens tell which role their server has.
     pub fn role(&mut self, standby: bool, now: Instant) {
         self.standby_since = standby.then(|| self.standby_since.unwrap_or(now));
+    }
+}
+
+/// How often a server must answer a question; in between a connection is enough.
+const ASK: Duration = Duration::from_secs(10);
+/// Questions in a row without an answer before a server counts as hanging.
+const HANGS: u8 = 2;
+
+/// Whether a server that accepts connections also does something with them.
+#[derive(Debug, Default)]
+pub struct Health {
+    asked: Option<Instant>,
+    missed: u8,
+}
+
+impl Health {
+    /// Time to ask something? After a missed answer again at once.
+    pub fn due(&self, now: Instant) -> bool {
+        self.missed > 0 || self.asked.is_none_or(|t| now - t >= ASK)
+    }
+
+    pub fn asked(&mut self, answers: bool, now: Instant) {
+        self.asked = Some(now);
+        self.missed = if answers {
+            0
+        } else {
+            self.missed.saturating_add(1)
+        };
+    }
+
+    /// No connection at all: ask as soon as there is one again.
+    pub fn gone(&mut self) {
+        self.asked = None;
+    }
+
+    pub fn hangs(&self) -> bool {
+        self.missed >= HANGS
     }
 }
 
@@ -130,5 +167,26 @@ mod tests {
         x.role(true, s(25));
         x.role(false, s(30));
         assert_eq!(x.probed(&[true, true], s(60)), None);
+    }
+
+    #[test]
+    fn one_missed_answer_is_not_hanging() {
+        let t = Instant::now();
+        let s = |n| t + Duration::from_secs(n);
+        let mut h = Health::default();
+        assert!(h.due(t));
+        h.asked(true, t);
+        assert!(!h.due(s(9)) && h.due(s(10)));
+        h.asked(false, s(10));
+        assert!(!h.hangs() && h.due(s(12)));
+        h.asked(true, s(12));
+        assert!(!h.due(s(14)));
+        h.asked(false, s(22));
+        h.asked(false, s(24));
+        assert!(h.hangs());
+        h.gone();
+        assert!(h.hangs(), "a connection alone is not enough to come back");
+        h.asked(true, s(30));
+        assert!(!h.hangs());
     }
 }

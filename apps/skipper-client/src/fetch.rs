@@ -1,5 +1,6 @@
-//! Gets a file from the server without a page in between: a page may run scripts, and what
-//! comes in here is started as a program. Only HTTPS, and only with a certificate that the
+//! Asks a server something without a page in between: whether it still works, and the program
+//! of an update. A page may run scripts, and an update is started as a program: that comes
+//! only over HTTPS, and only with a certificate that the
 //! monitors accept too: trusted by Windows, or approved by the user.
 
 use crate::config::host_port;
@@ -11,7 +12,7 @@ use rustls::{ClientConfig, ClientConnection, DigitallySignedStruct, SignatureSch
 use sha2::{Digest, Sha256};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -32,7 +33,11 @@ struct Approved {
     fingerprint: Option<String>,
     windows: rustls_platform_verifier::Verifier,
     crypto: Arc<CryptoProvider>,
+    /// Fingerprint of a certificate that was not accepted.
+    refused: Refused,
 }
+
+type Refused = Arc<Mutex<Option<String>>>;
 
 impl ServerCertVerifier for Approved {
     fn verify_server_cert(
@@ -43,11 +48,19 @@ impl ServerCertVerifier for Approved {
         ocsp: &[u8],
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
-        if self.fingerprint.as_deref() == Some(&fingerprint(cert)) {
+        let print = fingerprint(cert);
+        if self.fingerprint.as_deref() == Some(&print) {
             return Ok(ServerCertVerified::assertion());
         }
-        self.windows
-            .verify_server_cert(cert, others, name, ocsp, now)
+        let ok = self
+            .windows
+            .verify_server_cert(cert, others, name, ocsp, now);
+        if ok.is_err() {
+            if let Ok(mut r) = self.refused.lock() {
+                *r = Some(print);
+            }
+        }
+        ok
     }
 
     // The signatures prove that the server has the key of the certificate: always checked.
@@ -83,36 +96,80 @@ pub fn get(server: &str, path: &str, approved: Option<&str>, max: usize) -> Resu
     if !server.starts_with("https://") {
         bail!("updates only come from a server with https");
     }
+    read(
+        &mut ask(server, path, approved, TIMEOUT, &Refused::default())?,
+        max,
+    )
+}
+
+/// What a server looks like from here.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Seen {
+    /// It answers a question, not only the connection: a server that hangs does not.
+    pub answers: bool,
+    /// Fingerprint of its certificate, when neither Windows nor the user approved it.
+    pub refused: Option<String>,
+}
+
+/// Ask something small. Any answer will do.
+pub fn look(server: &str, approved: Option<&str>, timeout: Duration) -> Seen {
+    let refused = Refused::default();
+    let answers = ask(server, "/api/environment", approved, timeout, &refused)
+        .and_then(|mut s| Ok(s.read_exact(&mut [0u8; 5])?))
+        .is_ok();
+    let refused = refused.lock().ok().and_then(|mut r| r.take());
+    Seen {
+        // The monitors tell about the certificate.
+        answers: answers || refused.is_some(),
+        refused,
+    }
+}
+
+trait Stream: Read + Write {}
+impl<T: Read + Write> Stream for T {}
+
+/// Connect and send the question.
+fn ask(
+    server: &str,
+    path: &str,
+    approved: Option<&str>,
+    timeout: Duration,
+    refused: &Refused,
+) -> Result<Box<dyn Stream>> {
     let (host, port) = host_port(server).context("not a server address")?;
-    let crypto = Arc::new(aws_lc_rs::default_provider());
-    let verifier = Approved {
-        fingerprint: approved.map(str::to_string),
-        windows: rustls_platform_verifier::Verifier::new(crypto.clone())?,
-        crypto: crypto.clone(),
-    };
-    let config = ClientConfig::builder_with_provider(crypto)
-        .with_safe_default_protocol_versions()?
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(verifier))
-        .with_no_client_auth();
-    let name = ServerName::try_from(host.clone())?;
-    let tls = ClientConnection::new(Arc::new(config), name)?;
     let tcp = (host.as_str(), port)
         .to_socket_addrs()?
         .take(4)
-        .find_map(|a| TcpStream::connect_timeout(&a, TIMEOUT).ok())
+        .find_map(|a| TcpStream::connect_timeout(&a, timeout).ok())
         .context("the server does not answer")?;
-    tcp.set_read_timeout(Some(TIMEOUT))?;
-    tcp.set_write_timeout(Some(TIMEOUT))?;
-    let mut s = StreamOwned::new(tls, tcp);
-    let host = server.trim_start_matches("https://");
+    tcp.set_read_timeout(Some(timeout))?;
+    tcp.set_write_timeout(Some(timeout))?;
+    let mut s: Box<dyn Stream> = if server.starts_with("https://") {
+        let crypto = Arc::new(aws_lc_rs::default_provider());
+        let verifier = Approved {
+            fingerprint: approved.map(str::to_string),
+            windows: rustls_platform_verifier::Verifier::new(crypto.clone())?,
+            crypto: crypto.clone(),
+            refused: refused.clone(),
+        };
+        let config = ClientConfig::builder_with_provider(crypto)
+            .with_safe_default_protocol_versions()?
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(verifier))
+            .with_no_client_auth();
+        let tls = ClientConnection::new(Arc::new(config), ServerName::try_from(host)?)?;
+        Box::new(StreamOwned::new(tls, tcp))
+    } else {
+        Box::new(tcp)
+    };
+    let host = server.split_once("://").map_or(server, |(_, h)| h);
     // HTTP/1.0: the answer comes in one piece and then the connection closes.
     write!(
         s,
         "GET {path} HTTP/1.0\r\nHost: {host}\r\nAccept: */*\r\n\r\n"
     )?;
     s.flush()?;
-    read(&mut s, max)
+    Ok(s)
 }
 
 /// The body of an answer with status 200.
@@ -191,6 +248,26 @@ mod tests {
         assert!(get("http://127.0.0.1:1", "/", None, 5).is_err());
     }
 
+    #[test]
+    fn a_server_that_hangs_does_not_answer() {
+        let answer = |reply: &'static str| {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+            let server = format!("http://{}", l.local_addr().expect("address"));
+            let t = std::thread::spawn(move || {
+                let (mut s, _) = l.accept().expect("accept");
+                let _ = s.read(&mut [0u8; 1000]);
+                let _ = s.write_all(reply.as_bytes());
+                std::thread::sleep(Duration::from_millis(300));
+            });
+            let seen = look(&server, None, Duration::from_millis(150));
+            t.join().expect("server");
+            seen.answers
+        };
+        assert!(answer("HTTP/1.0 401 Unauthorized\r\n\r\n"));
+        assert!(!answer(""));
+        assert!(!look("http://127.0.0.1:1", None, Duration::from_millis(150)).answers);
+    }
+
     /// With a runtime: `SKIPPER_TEST=https://127.0.0.1:8443 SKIPPER_PIN=AA:BB:…`.
     #[test]
     #[ignore = "needs a running server"]
@@ -201,6 +278,10 @@ mod tests {
         let ok = get(Some(&pin)).expect("approved");
         println!("{}", String::from_utf8_lossy(&ok));
         println!("{:#}", get(None).expect_err("not approved"));
+        let seen = |pin| look(&server, pin, TIMEOUT);
+        assert_eq!(seen(Some(&pin)).refused, None);
+        let new = seen(None);
+        assert_eq!((new.answers, new.refused.as_deref()), (true, Some(&*pin)));
         assert!(get(Some(&pin.replace('A', "B"))).is_err());
     }
 }

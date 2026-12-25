@@ -111,9 +111,16 @@ impl App {
     /// Somebody is logged in: tell the page on the first monitor what there is.
     pub(super) fn update_alive(&mut self) {
         self.updating.alive = Some(Instant::now());
+        let mut problems = self.refused_problems();
+        problems.extend(
+            self.updating
+                .problem
+                .iter()
+                .map(|p| format!("cannot update: {p}")),
+        );
         let state = json!({
             "ready": self.updating.ready.as_ref().map(|o| &o.version),
-            "problem": self.updating.problem,
+            "problem": (!problems.is_empty()).then(|| problems.join("; ")),
         });
         let first = self
             .views

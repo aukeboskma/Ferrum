@@ -97,8 +97,20 @@ A display pane with *Tabs to other displays* on shows the fixed header and foote
 
 The client tries every server every two seconds. When the current one does not answer for six
 seconds, or is the standby node for longer than twenty seconds, all monitors go to the other
-one. A login belongs to one server, so you log in again after that. The client does not go
-back by itself. If no server answers, every monitor says so instead of showing old values.
+one. The client does not go back by itself. If no server answers, every monitor says so instead
+of showing old values.
+
+- **A server that hangs** still accepts connections. So the client also asks a small question
+  every ten seconds. Two questions in a row without an answer within four seconds count as down;
+  the change then takes up to about half a minute.
+- **Login.** You stay logged in when both servers use the same configuration database, as screen
+  servers and a redundant pair do. The client only takes the login along to a server in its own
+  settings, and never from HTTPS to HTTP. With separate databases you log in again.
+- **Certificate.** Every server has its own. When you approve the one of the server in use, or save
+  the settings, the settings window also asks about the others. Was a certificate replaced later?
+  Then the monitors keep working, the list on *Workstations* says for that PC which certificate is
+  not approved, and opening the settings of the client shows it. The client never approves one by
+  itself. With certificates of your own CA that Windows trusts there is nothing to approve.
 
 ## Updating the client
 

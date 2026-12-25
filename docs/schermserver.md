@@ -35,7 +35,9 @@ screen = true
 
 Zet daarna de schermen op de PLC-servers uit, zie [hieronder](#alleen-status-op-de-plc-servers).
 
-Je kunt meer schermservers naast elkaar zetten. Valt er een uit, open dan de andere.
+Je kunt meer schermservers naast elkaar zetten. Valt er een uit of loopt er een vast, dan gaat de
+[Windows-client](workstations.md#two-servers) vanzelf naar de andere en blijf je ingelogd. In een
+gewone browser open je zelf de andere en log je daar in.
 
 De schermserver moet bij poort 8443 van de PLC-servers kunnen. Kloppen de adressen niet die de
 database ziet, bijvoorbeeld door NAT, zet dan op de PLC-server bij `[api]`:

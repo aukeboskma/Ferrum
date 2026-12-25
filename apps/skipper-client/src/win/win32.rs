@@ -7,13 +7,15 @@ use anyhow::{Context, Result};
 use std::path::Path;
 use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2_14, COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW,
+    ICoreWebView2CookieList, ICoreWebView2CookieManager, ICoreWebView2_14, ICoreWebView2_2,
+    COREWEBVIEW2_COOKIE_SAME_SITE_KIND_STRICT,
+    COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW,
     COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL, COREWEBVIEW2_WEB_ERROR_STATUS,
     COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED,
 };
 use webview2_com::{
-    take_pwstr, NavigationCompletedEventHandler, ProcessFailedEventHandler,
-    ServerCertificateErrorDetectedEventHandler,
+    take_pwstr, GetCookiesCompletedHandler, NavigationCompletedEventHandler,
+    ProcessFailedEventHandler, ServerCertificateErrorDetectedEventHandler,
 };
 use windows::core::{w, Interface, HSTRING, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
@@ -93,6 +95,90 @@ pub fn hook(view: &WebView, hooks: Hooks) -> Result<()> {
         )?;
     }
     Ok(())
+}
+
+/// The cookies with the login of a server (`apps/skipper-runtime/src/session.rs`).
+const SESSION: &str = "skipper_session";
+
+/// Take the login of server `from` along to server `to`; both are in the settings. The servers
+/// share their sessions, but a cookie belongs to one host. Without a login at `from`, an older
+/// one at `to` goes too. `done` is called when the cookies are there, also when it did not work.
+pub fn carry_login(view: &WebView, from: &str, to: &str, done: impl FnOnce() + 'static) {
+    let done = std::rc::Rc::new(std::cell::Cell::new(Some(done)));
+    let host = crate::config::host_port(to).map_or(String::new(), |(h, _)| h);
+    let (later, target) = (done.clone(), HSTRING::from(to));
+    // SAFETY: COM calls on the thread that made the webview; the texts live long enough and
+    // WebView2 keeps its own reference to the handler.
+    let asked = unsafe {
+        view.webview()
+            .cast::<ICoreWebView2_2>()
+            .and_then(|core| core.CookieManager())
+            .and_then(|cookies| {
+                let manager = cookies.clone();
+                cookies.GetCookies(
+                    &HSTRING::from(from),
+                    &GetCookiesCompletedHandler::create(Box::new(move |_, list| {
+                        let copied = copy_logins(&manager, list, &host).unwrap_or(0);
+                        if copied == 0 {
+                            let _ = manager.DeleteCookies(&HSTRING::from(SESSION), &target);
+                        }
+                        finish(&later);
+                        Ok(())
+                    })),
+                )
+            })
+    };
+    if asked.is_err() {
+        finish(&done);
+    }
+}
+
+fn finish(done: &std::cell::Cell<Option<impl FnOnce()>>) {
+    if let Some(d) = done.take() {
+        d();
+    }
+}
+
+/// How many logins went to `host`.
+///
+/// # Safety
+/// On the thread of the webview.
+unsafe fn copy_logins(
+    manager: &ICoreWebView2CookieManager,
+    list: Option<ICoreWebView2CookieList>,
+    host: &str,
+) -> windows::core::Result<u32> {
+    let Some(list) = list else { return Ok(0) };
+    let (mut count, mut copied) = (0, 0);
+    list.Count(&mut count)?;
+    for i in 0..count {
+        let old = list.GetValueAtIndex(i)?;
+        let (mut name, mut value) = (PWSTR::null(), PWSTR::null());
+        old.Name(&mut name)?;
+        let name = take_pwstr(name);
+        if !name.starts_with(SESSION) {
+            continue;
+        }
+        old.Value(&mut value)?;
+        let value = take_pwstr(value);
+        let new = manager.CreateCookie(
+            &HSTRING::from(name),
+            &HSTRING::from(value),
+            &HSTRING::from(host),
+            w!("/"),
+        )?;
+        let mut expires = 0f64;
+        old.Expires(&mut expires)?;
+        new.SetExpires(expires)?;
+        let mut secure = Default::default();
+        old.IsSecure(&mut secure)?;
+        new.SetIsSecure(secure.as_bool())?;
+        new.SetIsHttpOnly(true)?;
+        new.SetSameSite(COREWEBVIEW2_COOKIE_SAME_SITE_KIND_STRICT)?;
+        manager.AddOrUpdateCookie(&new)?;
+        copied += 1;
+    }
+    Ok(copied)
 }
 
 /// Held for as long as the client runs.

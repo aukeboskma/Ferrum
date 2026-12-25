@@ -137,7 +137,8 @@ function renderList() {
   $('#list').replaceChildren(...list.map(s => mk('button', { class: s === cur ? 'on' : '', onclick: () => { if (s !== cur && leave()) choose(s.name); } }, s.name,
     s.setup.title ? mk('small', {}, s.setup.title) : null,
     mk('small', {}, s.last_seen ? T('station.seen', { when: I18n.dateTime(s.last_seen) }) : T('station.never')),
-    program && s.client ? mk('small', { class: s.client_problem ? 'err' : '' }, s.client === program.version ? T('station.program_same') : s.client_problem ? T('station.program_problem', { why: s.client_problem }) : T('station.program_waits')) : null)));
+    s.client_problem ? mk('small', { class: 'err' }, T('station.program_problem', { why: s.client_problem })) : null,
+    program && s.client ? mk('small', {}, s.client === program.version ? T('station.program_same') : T('station.program_waits')) : null)));
 }
 
 // ---- the program of the client ----
