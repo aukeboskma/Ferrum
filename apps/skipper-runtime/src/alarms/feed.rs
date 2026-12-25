@@ -17,6 +17,7 @@
 
 use super::classes::{self, Class};
 use crate::api::{Live, ObjectInfo};
+use crate::roles::Scope;
 use chrono::Utc;
 use serde_json::{json, Value};
 use skipper_alarms::{AlarmEngine, Key};
@@ -116,6 +117,15 @@ impl Places {
         tag.rsplit_once('.').map_or(tag, |(o, _)| o)
     }
 
+    pub fn has(&self, object: &str) -> bool {
+        self.of.contains_key(object)
+    }
+
+    /// The objects above `object`, top first.
+    pub fn path(&self, object: &str) -> &[String] {
+        self.of.get(object).map_or(&[], |(_, path)| path)
+    }
+
     /// Is the tag of `object`, or of something below it?
     pub fn is_below(&self, tag: &str, object: &str) -> bool {
         let own = self.object(tag);
@@ -175,6 +185,32 @@ pub fn full(live: &Live) -> Arc<str> {
     json!({ "full": true, "set": rows(live) })
         .to_string()
         .into()
+}
+
+/// A message of the feed for somebody with a limited role: only the alarms they may see, with
+/// `view_only` where they cannot acknowledge.
+pub fn limited(scope: &Scope, text: &Arc<str>) -> Arc<str> {
+    if scope.everything() {
+        return text.clone();
+    }
+    let mut m: Value = serde_json::from_str(text).unwrap_or_default();
+    if let Some(set) = m["set"].as_array_mut() {
+        limit(scope, set);
+    }
+    if let Some(del) = m["del"].as_array_mut() {
+        del.retain(|d| d[0].as_str().is_some_and(|t| scope.sees_tag(t)));
+    }
+    m.to_string().into()
+}
+
+/// The same for rows of [`rows`].
+pub fn limit(scope: &Scope, rows: &mut Vec<Value>) {
+    scope.keep_tags(rows, "tag");
+    for r in rows {
+        if !scope.operates_tag(r["tag"].as_str().unwrap_or_default()) {
+            r["view_only"] = json!(true);
+        }
+    }
 }
 
 fn changes(live: &Live, keys: &HashSet<Key>) -> Arc<str> {

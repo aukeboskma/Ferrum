@@ -746,7 +746,7 @@ def cmd_demo(args):
     # One server is enough: the configuration is in the database that they share.
     remote(fleet["vms"][names[0]]["address"], "skipper-node demo")
     print("De demofabriek staat erin. Open Procesbeelden en ververs de pagina.\n"
-          "Zijn alle PLC's gesimuleerd, dan kun je inloggen als kijker, operator, onderhoud, teamleider of engineer. Het wachtwoord is de naam.\n"
+          "Zijn alle PLC's gesimuleerd, dan kun je inloggen als kijker, operator, ontvangst, onderhoud, teamleider of engineer. Het wachtwoord is de naam.\n"
           "Had je zelf al beelden, dan blijft je eigen scherm staan. Open de demo dan met /hmi?layout=Demo&d=Demo%20overview")
 
 

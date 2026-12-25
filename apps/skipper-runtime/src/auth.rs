@@ -49,6 +49,9 @@ pub struct User {
     /// pick another one in the browser.
     #[serde(default)]
     pub language: Option<String>,
+    /// Role made on `/roles` ([`crate::roles`]); `role` is then what it is based on.
+    #[serde(skip)]
+    pub custom_role: Option<String>,
 }
 
 impl Role {
@@ -110,6 +113,7 @@ impl Authenticator {
                             || a.password_hash != b.password_hash
                             || a.role != b.role
                             || a.language != b.language
+                            || a.custom_role != b.custom_role
                     })
             })
             .unwrap_or(true);
@@ -173,6 +177,14 @@ impl Authenticator {
         match self.find(name) {
             Some(u) => Some(u.role),
             None => self.directory.role_of(name),
+        }
+    }
+
+    /// The role from `/roles` that a user has, see [`crate::roles`].
+    pub fn custom_role(&self, name: &str) -> Option<String> {
+        match self.find(name) {
+            Some(u) => u.custom_role,
+            None => self.directory.custom_role(name),
         }
     }
 
@@ -248,6 +260,7 @@ mod tests {
             name: "auke".into(),
             password_hash: hash,
             role: Role::Operator,
+            custom_role: None,
             language: Some("NL".into()),
         }]);
         let ok = format!(

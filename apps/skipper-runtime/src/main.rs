@@ -72,6 +72,7 @@ mod parameters;
 mod procedures;
 mod recipes;
 mod rights;
+mod roles;
 mod screenshots;
 mod scripts;
 mod scriptserver;

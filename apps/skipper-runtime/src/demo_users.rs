@@ -21,6 +21,11 @@ const USERS: &[(&str, Role)] = &[
     ("engineer", Role::Engineer),
 ];
 
+/// Somebody of one department: operates the intake and looks at the rest of the plant.
+const DEPARTMENT: &str = "ontvangst";
+const DEPARTMENT_ROLE: &str = "Operator ontvangst";
+const DEPARTMENT_AREA: &str = "Intake";
+
 pub async fn run(cfg: &Config) -> Result<()> {
     let conn = &cfg
         .config_db
@@ -29,6 +34,7 @@ pub async fn run(cfg: &Config) -> Result<()> {
         .conn;
     let mut c = skipper_historian::connect(&expand_env(conn)?).await?;
     crate::users::migrate(&mut c).await?;
+    crate::rights::migrate(&mut c).await?;
     let file: Vec<&str> = cfg
         .api
         .iter()
@@ -46,7 +52,7 @@ pub async fn run(cfg: &Config) -> Result<()> {
             log.record(&e).await?;
         }
     }
-    println!("{} of {} demo users added", new.len(), USERS.len());
+    println!("{} of {} demo users added", new.len(), USERS.len() + 1);
     Ok(())
 }
 
@@ -66,7 +72,30 @@ async fn add(c: &Client, file: &[&str]) -> Result<Vec<(&'static str, Role)>> {
             new.push((*name, *role));
         }
     }
+    if !file.contains(&DEPARTMENT) && add_department(c).await? {
+        new.push((DEPARTMENT, Role::Operator));
+    }
     Ok(new)
+}
+
+async fn add_department(c: &Client) -> Result<bool> {
+    let base = Role::Operator.as_str();
+    let areas = json!({ DEPARTMENT_AREA: "operate" });
+    let hash = hash_password(DEPARTMENT).map_err(anyhow::Error::msg)?;
+    // Only together: a role that was deleted does not come back while the account is there.
+    let added = c
+        .execute(
+            "WITH u AS (
+                INSERT INTO app_user (name, full_name, password_hash, role, custom_role, created_by, changed_by)
+                VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT (name) DO NOTHING RETURNING name
+             ), r AS (
+                INSERT INTO access_role (name, base, elsewhere, areas, changed_by)
+                SELECT $5, $4, 'view', $7, $6 FROM u ON CONFLICT (name) DO NOTHING
+             ) SELECT name FROM u",
+            &[&DEPARTMENT, &FULL_NAME, &hash, &base, &DEPARTMENT_ROLE, &BY, &areas],
+        )
+        .await?;
+    Ok(added == 1)
 }
 
 #[cfg(test)]
@@ -89,6 +118,7 @@ mod tests {
         .await
         .unwrap();
         crate::users::migrate(&mut c).await.unwrap();
+        crate::rights::migrate(&mut c).await.unwrap();
         c.batch_execute(
             "INSERT INTO app_user (name, password_hash, role, created_by, changed_by)
              VALUES ('operator', 'own', 'viewer', 'x', 'x')",
@@ -101,7 +131,8 @@ mod tests {
             [
                 ("kijker", Role::Viewer),
                 ("onderhoud", Role::Maintenance),
-                ("teamleider", Role::Supervisor)
+                ("teamleider", Role::Supervisor),
+                ("ontvangst", Role::Operator)
             ]
         );
         assert!(add(&c, &["engineer"]).await.unwrap().is_empty());
@@ -111,6 +142,10 @@ mod tests {
             (own.role, own.password_hash.as_str()),
             (Role::Viewer, "own")
         );
+        let own = users.iter().find(|u| u.name == DEPARTMENT).unwrap();
+        assert_eq!(own.custom_role.as_deref(), Some(DEPARTMENT_ROLE));
+        let base = crate::roles::base_of(&c, DEPARTMENT_ROLE).await.unwrap();
+        assert_eq!(base, Some(Role::Operator));
         let auth = Authenticator::new(Vec::new());
         auth.set_db_users(users);
         assert_eq!(

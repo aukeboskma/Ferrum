@@ -106,7 +106,19 @@ TEMPLATES = [
         attr("Total", "REAL", "DBD10", unit="m³", historize=True, log_deadband=0.1, role="analog"), *batch(14)]},
 ]  # fmt: skip
 
-INSTANCES = []
+# The parts of the plant, so that a role can operate one and only look at another.
+TEMPLATES.append({"name": "Demo_Area", "level": "area", "parameters": [], "description": "Part of the demo plant", "attributes": []})
+AREAS = {"10": ("Intake", "Raw milk intake", "Ontvangst rauwe melk"), "15": ("Pasteurising", "Pasteuriser", "Pasteur"),
+         "20": ("Storage", "Pasteurised milk storage", "Opslag gepasteuriseerde melk")}  # fmt: skip
+
+INSTANCES = [{"name": n, "template": "Demo_Area", "description": d, "description_i18n": nl(t)} for n, d, t in AREAS.values()]
+
+
+def area(name):
+    """By the first digits of the number: `PU100010` is in section 10."""
+    return AREAS[name.lstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ")[:2]][0]
+
+
 _next = {}
 
 
@@ -117,8 +129,7 @@ def add(name, template, plc, description, dutch, parent=None, unit=None, alarms=
     _next[db] = base + size
     i = {"name": name, "template": template, "device": f"PLC{plc}", "description": description, "description_i18n": nl(dutch),
          "parameters": {"db": str(db), **({"base": str(base)} if size else {})}}  # fmt: skip
-    if parent:
-        i["parent"] = parent
+    i["parent"] = parent or area(name)
     if unit:
         i["overrides"] = {"PV": {"unit": unit, **({"alarms": alarms} if alarms else {})}}
     INSTANCES.append(i)
@@ -170,6 +181,8 @@ def model():
     tank["attributes"] += [*batch(28), attr("AnyPhaseHeld", "BOOL", "DBX82.0", historize=True)]
     tank["batch"] = BATCH
     m["templates"] += TEMPLATES
+    for i in m["instances"]:
+        i["parent"] = area(i["name"])
     m["instances"] += INSTANCES
     return m
 

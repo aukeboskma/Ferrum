@@ -165,6 +165,7 @@ async fn ask(ldap: &mut Ldap, s: &Settings, typed: &str, password: &str) -> Resu
     bind(ldap, &user.dn, password).await?;
 
     let (mut role, mut groups, mut unknown) = (None::<Role>, Vec::new(), Vec::new());
+    let mut custom_role = None;
     for g in &s.groups {
         let name = ldap_escape(&g.name);
         let filter = format!("(&(objectCategory=group)(|(sAMAccountName={name})(cn={name})))");
@@ -183,7 +184,10 @@ async fn ask(ldap: &mut Ldap, s: &Settings, typed: &str, password: &str) -> Resu
         }
         if member {
             groups.push(g.name.clone());
-            role = role.max(Some(g.role));
+            if role < Some(g.role) {
+                role = Some(g.role);
+                custom_role = g.custom_role.clone();
+            }
         }
     }
     let name = first(&user, "sAMAccountName").to_lowercase();
@@ -194,6 +198,7 @@ async fn ask(ldap: &mut Ldap, s: &Settings, typed: &str, password: &str) -> Resu
         name,
         full_name: first(&user, "displayName"),
         role,
+        custom_role,
         groups,
         unknown_groups: unknown,
     })

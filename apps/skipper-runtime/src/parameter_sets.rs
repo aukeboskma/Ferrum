@@ -4,6 +4,7 @@
 use crate::api::{plain, require, ApiState, TagInfo};
 use crate::auth::Role;
 use crate::drivers::Handle;
+use crate::roles::{Scope, Shown};
 use axum::{
     extract::{Query, State},
     http::{HeaderMap, StatusCode},
@@ -176,6 +177,11 @@ fn permitted(
         "{}: no right for `{function}`",
         t.name
     );
+    anyhow::ensure!(
+        Scope::of(st, user).operates_tag(&t.name),
+        "{}",
+        Scope::refusal(&t.name)
+    );
     let mut level = st.rights.confirm(function);
     if let Some(o) = &t.operate {
         let (l, _) = o
@@ -256,16 +262,26 @@ async fn save_rule(State(st): State<St>, h: HeaderMap, Json(req): Json<RuleReque
         Ok(json!({"ok":true}))
     }.await)
 }
+/// The rows of a set that somebody may see.
+fn visible(scope: &Scope, entries: serde_json::Value) -> Vec<serde_json::Value> {
+    let mut rows = match entries {
+        serde_json::Value::Array(rows) => rows,
+        _ => Vec::new(),
+    };
+    scope.keep_tags(&mut rows, "tag");
+    rows
+}
 async fn list(State(st): State<St>, h: HeaderMap) -> Response {
     if let Err(r) = require(&st, &h, Role::Viewer) {
         return r;
     }
     response(async {
         let c=connect(&st).await?;
-        let sets=c.query("SELECT id,created_at,created_by,reason,status FROM parameter_set WHERE node=$1 ORDER BY id DESC LIMIT 100",&[&st.node]).await?.iter().map(|r|json!({"id":r.get::<_,i64>(0),"at":r.get::<_,chrono::DateTime<chrono::Utc>>(1),"by":r.get::<_,String>(2),"reason":r.get::<_,String>(3),"status":r.get::<_,String>(4)})).collect::<Vec<_>>();
-        let tags=st.live.tags.read().map_err(|_|anyhow::anyhow!("metadata unavailable"))?.values().filter(|t|t.parameter && st.live.may_write(t).is_ok()).cloned().collect::<Vec<_>>();
+        let scope=Scope::asking(&st,&h);
+        let sets=c.query("SELECT id,created_at,created_by,reason,status,entries FROM parameter_set WHERE node=$1 ORDER BY id DESC LIMIT 100",&[&st.node]).await?.iter().filter(|r|scope.everything()||!visible(&scope,r.get(5)).is_empty()).map(|r|json!({"id":r.get::<_,i64>(0),"at":r.get::<_,chrono::DateTime<chrono::Utc>>(1),"by":r.get::<_,String>(2),"reason":r.get::<_,String>(3),"status":r.get::<_,String>(4)})).collect::<Vec<_>>();
+        let tags=st.live.tags.read().map_err(|_|anyhow::anyhow!("metadata unavailable"))?.values().filter(|t|t.parameter && st.live.may_write(t).is_ok() && scope.sees_tag(&t.name)).map(|t|Shown{view_only:!scope.operates_tag(&t.name),row:t.clone()}).collect::<Vec<_>>();
         let mut rules=serde_json::Map::new();
-        for row in c.query("SELECT tag,rule FROM parameter_set_rule",&[]).await? {rules.insert(row.get(0),row.get(1));}
+        for row in c.query("SELECT tag,rule FROM parameter_set_rule",&[]).await? {if scope.sees_tag(row.get(0)) {rules.insert(row.get(0),row.get(1));}}
         Ok(json!({"sets":sets,"tags":tags,"rules":rules}))
     }.await)
 }
@@ -317,7 +333,7 @@ async fn detail(State(st): State<St>, h: HeaderMap, Query(id): Query<Id>) -> Res
     response(async {
         let c=connect(&st).await?;
         let r=c.query_opt("SELECT status,reason,entries,created_by,executed_by,started_at,finished_at FROM parameter_set WHERE id=$1 AND node=$2",&[&id.id,&st.node]).await?.ok_or_else(||anyhow::anyhow!("unknown set"))?;
-        Ok(json!({"id":id.id,"status":r.get::<_,String>(0),"reason":r.get::<_,String>(1),"entries":r.get::<_,serde_json::Value>(2),"created_by":r.get::<_,String>(3),"executed_by":r.get::<_,Option<String>>(4),"started_at":r.get::<_,Option<chrono::DateTime<chrono::Utc>>>(5),"finished_at":r.get::<_,Option<chrono::DateTime<chrono::Utc>>>(6)}))
+        Ok(json!({"id":id.id,"status":r.get::<_,String>(0),"reason":r.get::<_,String>(1),"entries":visible(&Scope::asking(&st,&h),r.get(2)),"created_by":r.get::<_,String>(3),"executed_by":r.get::<_,Option<String>>(4),"started_at":r.get::<_,Option<chrono::DateTime<chrono::Utc>>>(5),"finished_at":r.get::<_,Option<chrono::DateTime<chrono::Utc>>>(6)}))
     }.await)
 }
 async fn execute(State(st): State<St>, h: HeaderMap, Json(id): Json<Id>) -> Response {

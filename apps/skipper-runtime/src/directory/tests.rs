@@ -9,6 +9,7 @@ fn settings() -> Settings {
         groups: vec![Group {
             name: " SCADA-Operators".into(),
             role: Role::Operator,
+            custom_role: None,
         }],
         ..Default::default()
     }
@@ -51,6 +52,7 @@ async fn a_login_counts_for_a_while_and_own_users_come_first() {
     let member = |hours| Member {
         full_name: String::new(),
         role: Role::Operator,
+        custom_role: None,
         checked_at: Utc::now(),
         until: Utc::now() + chrono::Duration::hours(hours),
     };
@@ -103,6 +105,7 @@ async fn domain_controller() {
         .map(|(n, role)| Group {
             name: n.into(),
             role,
+            custom_role: None,
         })
         .into(),
         ..Default::default()
@@ -178,6 +181,7 @@ async fn settings_are_stored_and_end_old_logins() {
     let member = Member {
         full_name: "Jan".into(),
         role: Role::Operator,
+        custom_role: None,
         checked_at: Utc::now(),
         until: Utc::now() + chrono::Duration::hours(1),
     };

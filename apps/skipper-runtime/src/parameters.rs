@@ -24,6 +24,7 @@
 
 use crate::api::{require, ApiState, Live};
 use crate::auth::Role;
+use crate::roles::Scope;
 use crate::Audit;
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -742,6 +743,11 @@ async fn changes(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ
         Ok(r) => r,
         Err(e) => return internal(e),
     };
+    let scope = Scope::asking(&st, &headers);
+    let rows: Vec<_> = rows
+        .into_iter()
+        .filter(|r| scope.sees_tag(r.get(3)))
+        .collect();
     let time = |r: &tokio_postgres::Row, i: usize| r.get::<_, Option<DateTime<Utc>>>(i);
     if q.format == "csv" {
         let iso = |t: Option<DateTime<Utc>>| t.map(|t| t.to_rfc3339()).unwrap_or_default();
@@ -815,6 +821,11 @@ async fn values(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>
         Ok(r) => r,
         Err(e) => return internal(e),
     };
+    let scope = Scope::asking(&st, &headers);
+    let rows: Vec<_> = rows
+        .into_iter()
+        .filter(|r| scope.sees_tag(r.get(0)))
+        .collect();
     let now = current_of(&st, &node);
     let meta = |tag: &str| {
         now.get(tag)

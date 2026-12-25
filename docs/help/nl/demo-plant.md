@@ -33,6 +33,7 @@ Voor elke rol is er een account. Het wachtwoord is hetzelfde als de naam.
 |---|---|---|
 | `kijker` | kijker | rondkijken; geen enkele knop werkt |
 | `operator` | operator | kleppen en fases bedienen; het setpunt van `TIC150160` is een parameter, dus dat zie je alleen |
+| `ontvangst` | Operator ontvangst (eigen rol) | de ontvangst bedienen en daar alarmen accepteren; de rest alleen bekijken |
 | `onderhoud` | onderhoud | een storing resetten, de alarmen van een klep onderdrukken |
 | `teamleider` | teamleider | dat setpunt wijzigen, of een wijzigingsset maken onder *Recepten* |
 | `engineer` | engineer | alles |

@@ -53,6 +53,9 @@ async fn show(State(st): State<St>, headers: HeaderMap, Query(q): Query<Which>) 
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
+    if !crate::roles::Scope::asking(&st, &headers).sees_tag(&q.script) {
+        return (StatusCode::FORBIDDEN, "not visible for your role").into_response();
+    }
     match super::memory::stored(&st.historian_conn, &q.script).await {
         Ok(found) => {
             let (state, changed_at) = found.map_or((None, None), |(s, t)| (s, Some(t)));

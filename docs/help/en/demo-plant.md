@@ -33,6 +33,7 @@ There is an account for every role. The password is the same as the name.
 |---|---|---|
 | `kijker` | viewer | look around; no button works |
 | `operator` | operator | operate valves and phases; the setpoint of `TIC150160` is a parameter, so you only see it |
+| `ontvangst` | Operator ontvangst (a role of its own) | operate the intake and acknowledge its alarms; only look at the rest |
 | `onderhoud` | maintenance | reset a fault, suppress the alarms of a valve |
 | `teamleider` | supervisor | change that setpoint, or make a change set under *Recipes* |
 | `engineer` | engineer | everything |

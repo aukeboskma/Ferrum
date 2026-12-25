@@ -1,6 +1,7 @@
 //! Optional scoped live protocol: `/api/ws?scoped=true` sends only the tags a client asks
 //! for. Without it `/api/ws` sends everything. Alarms have their own feed ([`crate::alarms`]).
 use crate::api::{sample_json, ApiState};
+use crate::roles::{Scope, Watch};
 use axum::extract::ws::{Message, WebSocket};
 use serde::Deserialize;
 use serde_json::json;
@@ -27,12 +28,13 @@ impl Selection {
         Ok((self.tags.into_iter().collect(), self.revision))
     }
 }
-fn snapshot(st: &ApiState, tags: &HashSet<String>) -> Vec<serde_json::Value> {
+fn snapshot(st: &ApiState, tags: &HashSet<String>, scope: &Scope) -> Vec<serde_json::Value> {
     st.live
         .values
         .read()
         .map(|v| {
             tags.iter()
+                .filter(|t| scope.sees_tag(t))
                 .filter_map(|t| v.get(t.as_str()).map(|s| sample_json(t, s)))
                 .collect()
         })
@@ -52,7 +54,7 @@ async fn send(st: &ApiState, ws: &mut WebSocket, msg: serde_json::Value, samples
         false
     }
 }
-pub async fn serve(st: Arc<ApiState>, mut ws: WebSocket) {
+pub async fn serve(st: Arc<ApiState>, mut ws: WebSocket, mut watch: Watch) {
     let mut connection = crate::diagnostics::Connection::new(st.live.clone());
     let mut rx = st.live.tx.subscribe();
     let mut selected = HashSet::new();
@@ -78,7 +80,7 @@ pub async fn serve(st: Arc<ApiState>, mut ws: WebSocket) {
                         Ok((tags, next)) if next > revision => {
                             selected = tags; revision = next; pending.clear();
                             connection.select(selected.len());
-                            let rows = snapshot(&st, &selected); let count = rows.len();
+                            let rows = snapshot(&st, &selected, watch.scope()); let count = rows.len();
                             if !send(&st, &mut ws, json!({"revision": revision, "snapshot": rows}), count).await { return; }
                         },
                         Ok(_) => {}, // obsolete selection
@@ -89,15 +91,20 @@ pub async fn serve(st: Arc<ApiState>, mut ws: WebSocket) {
                 _ => {},
             },
             msg = rx.recv() => match msg {
-                Ok(batch) => for u in batch.iter().filter(|u| selected.contains(u.tag.as_ref())) { pending.insert(u.tag.clone(), u.sample.clone()); },
+                Ok(batch) => for u in batch.iter().filter(|u| selected.contains(u.tag.as_ref()) && watch.sees_tag(&u.tag)) { pending.insert(u.tag.clone(), u.sample.clone()); },
                 Err(broadcast::error::RecvError::Lagged(_)) => {
                     st.live.diagnostics.lagged(); pending.clear();
-                    let rows = snapshot(&st, &selected); let count = rows.len();
+                    let rows = snapshot(&st, &selected, watch.scope()); let count = rows.len();
                     if !send(&st, &mut ws, json!({"revision": revision, "snapshot": rows}), count).await { return; }
                 },
                 Err(_) => return,
             },
             _ = tick.tick() => {
+                if watch.changed() {
+                    pending.clear();
+                    let rows = snapshot(&st, &selected, watch.scope()); let count = rows.len();
+                    if !send(&st, &mut ws, json!({"revision": revision, "snapshot": rows}), count).await { return; }
+                }
                 if !pending.is_empty() {
                     let rows: Vec<_> = pending.drain().map(|(t,s)| sample_json(&t,&s)).collect(); let count = rows.len();
                     if !send(&st, &mut ws, json!({"revision": revision, "updates": rows}), count).await { return; }

@@ -552,12 +552,20 @@ async fn labels(
     Ok((texts, saved))
 }
 
-pub async fn report(st: &ApiState, q: &ReportQ) -> Result<Report, Response> {
+/// `role`: what the reader may see.
+pub async fn report(
+    st: &ApiState,
+    role: &crate::roles::Scope,
+    q: &ReportQ,
+) -> Result<Report, Response> {
     let internal = |e: tokio_postgres::Error| super::internal(e);
     let client = skipper_historian::connect(&st.historian_conn)
         .await
         .map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response())?;
     let gone = || (StatusCode::NOT_FOUND, "no such batch").into_response();
+    if !role.sees(&q.unit) {
+        return Err(gone());
+    }
     let all = match events(&client, &q.unit, &q.batch).await {
         Err(e) if no_table(&e) => return Err(gone()),
         r => r.map_err(internal)?,
@@ -586,7 +594,8 @@ pub async fn report(st: &ApiState, q: &ReportQ) -> Result<Report, Response> {
     let langs = trend::lang_order(st, q.lang.as_deref());
     let lang = langs.first().cloned().unwrap_or_default();
     let scope = Scope::new(&objects, &run.unit);
-    let catalog = trend::catalog(st).await;
+    let mut catalog = trend::catalog(st).await;
+    catalog.retain(|tag, _| role.sees_tag(tag));
     let mut warnings = Vec::new();
 
     let mut scopes = vec![run.unit.clone()];
@@ -618,7 +627,8 @@ pub async fn report(st: &ApiState, q: &ReportQ) -> Result<Report, Response> {
     let mut holds = batch.holds;
     holds.iter_mut().for_each(|h| h.end = h.end.or(end));
 
-    let same_work = same_work(&client, &run).await.map_err(internal)?;
+    let mut same_work = same_work(&client, &run).await.map_err(internal)?;
+    same_work.retain(|r| role.sees(&r.unit));
 
     let mut alarms = match journal(&client, &scope, from_ts, to_ts).await {
         Ok((entries, cut)) => {
@@ -634,6 +644,7 @@ pub async fn report(st: &ApiState, q: &ReportQ) -> Result<Report, Response> {
             Vec::new()
         }
     };
+    alarms.retain(|a| role.sees_tag(&a.tag));
     if let Ok(tags) = st.live.tags.read() {
         // The journal has the base language only; the definition knows the translations.
         for a in &mut alarms {
@@ -662,6 +673,7 @@ pub async fn report(st: &ApiState, q: &ReportQ) -> Result<Report, Response> {
             }
         },
     }
+    acts.retain(|a| role.sees_tag(&a.tag));
     if alarms.len() > MAX_ROWS {
         alarms.truncate(MAX_ROWS);
         warnings.push("alarms_cut");
@@ -673,9 +685,10 @@ pub async fn report(st: &ApiState, q: &ReportQ) -> Result<Report, Response> {
     warnings.sort_unstable();
     warnings.dedup();
 
-    let notes = notes(&client, &scope, from_ts, to_ts)
+    let mut notes = notes(&client, &scope, from_ts, to_ts)
         .await
         .map_err(internal)?;
+    notes.retain(|n| n.tag.as_deref().is_none_or(|t| role.sees_tag(t)));
     let tags = pens(
         q.tags.as_deref(),
         saved.as_deref(),

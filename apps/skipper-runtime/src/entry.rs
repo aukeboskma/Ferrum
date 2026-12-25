@@ -13,6 +13,7 @@
 
 use crate::api::{require, ApiState};
 use crate::auth::Role;
+use crate::roles::Scope;
 use axum::extract::State;
 use axum::http::{header, HeaderMap};
 use axum::response::{Html, IntoResponse, Response};
@@ -54,6 +55,7 @@ async fn last(State(st): State<St>, headers: HeaderMap) -> Response {
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
+    let scope = Scope::asking(&st, &headers);
     let tags: Vec<String> = st
         .live
         .tags
@@ -61,6 +63,7 @@ async fn last(State(st): State<St>, headers: HeaderMap) -> Response {
         .map(|t| {
             t.values()
                 .filter(|i| i.operate.as_ref().is_some_and(|o| o.entry.is_some()))
+                .filter(|i| scope.sees_tag(&i.name))
                 .map(|i| i.name.clone())
                 .collect()
         })

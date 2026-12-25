@@ -18,6 +18,7 @@
 
 use crate::api::{identify, require, ApiState};
 use crate::auth::Role;
+use crate::roles::Scope;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -418,9 +419,14 @@ async fn list_notes(
             &[&q.from, &q.to],
         )
         .await;
+    let scope = Scope::asking(&st, &headers);
     match rows {
         Ok(rows) => Json(
             rows.iter()
+                .filter(|r| {
+                    r.get::<_, Option<&str>>(3)
+                        .is_none_or(|t| scope.sees_tag(t))
+                })
                 .map(|r| {
                     let author: String = r.get(5);
                     let ts: DateTime<Utc> = r.get(1);
@@ -468,6 +474,9 @@ async fn create_note(
         return bad("the end of a note lies before its start");
     }
     let tag = req.tag.as_deref().map(str::trim).filter(|t| !t.is_empty());
+    if let Some(t) = tag.filter(|t| !Scope::of(&st, &user).sees_tag(t)) {
+        return (StatusCode::FORBIDDEN, crate::trend::not_visible(t)).into_response();
+    }
     let c = match history_db(&st).await {
         Ok(c) => c,
         Err(r) => return r,
@@ -555,12 +564,13 @@ async fn actions(State(st): State<St>, headers: HeaderMap, Query(q): Query<Windo
     let Some(log) = &st.audit_log else {
         return Json(Vec::<Value>::new()).into_response();
     };
+    let scope = Scope::asking(&st, &headers);
     let mut out = Vec::new();
     for tag in q
         .tags
         .split(',')
         .map(str::trim)
-        .filter(|t| !t.is_empty())
+        .filter(|t| !t.is_empty() && scope.sees_tag(t))
         .take(16)
     {
         for cat in [Category::OperatorAction, Category::Alarm] {

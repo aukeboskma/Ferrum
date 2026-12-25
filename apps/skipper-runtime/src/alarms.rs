@@ -24,6 +24,7 @@ pub mod shelving;
 
 use crate::api::{identify, require, ApiState, Live};
 use crate::auth::Role;
+use crate::roles::{Scope, Watch};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -130,34 +131,48 @@ async fn list(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>) 
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
+    let scope = Scope::asking(&st, &headers);
     if q.shelved {
-        return Json(feed::rows(&st.live)).into_response();
+        let mut rows = feed::rows(&st.live);
+        feed::limit(&scope, &mut rows);
+        return Json(rows).into_response();
     }
-    Json(st.live.alarm_list()).into_response()
+    Json(visible(&st.live, &scope)).into_response()
+}
+
+/// The alarm list, as far as somebody may see it.
+pub fn visible(live: &Live, scope: &Scope) -> Vec<skipper_alarms::AlarmState> {
+    let mut list = live.alarm_list();
+    list.retain(|a| scope.sees_tag(&a.tag));
+    list
 }
 
 async fn ws(State(st): State<St>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
-    if let Err(r) = require(&st, &headers, Role::Viewer) {
-        return r;
-    }
+    let user = match require(&st, &headers, Role::Viewer) {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let watch = Watch::new(st.clone(), user);
     let standby = is_standby(&st.live);
     let known = identify(&st, &headers).is_some();
     let can = json!({ "can": {
         "ack": known && !standby && may_ack(&st, &headers).is_ok(),
         "shelve": known && !standby && may_shelve(&st, &headers).is_ok(),
     }, "classes": st.live.alarm_feed.classes().as_ref(), "shelving": st.live.alarm_feed.shelving() });
-    upgrade.on_upgrade(move |socket| stream(st, socket, can.to_string()))
+    upgrade.on_upgrade(move |socket| stream(st, socket, can.to_string(), watch))
 }
 
-async fn stream(st: St, mut socket: WebSocket, can: String) {
+async fn stream(st: St, mut socket: WebSocket, can: String, mut watch: Watch) {
     if socket.send(Message::Text(can.into())).await.is_err() {
         return;
     }
     // Subscribe first: a change between the two arrives twice instead of never.
     let mut rx = st.live.alarm_feed.tx.subscribe();
     let mut msg = Some(feed::full(&st.live));
+    let mut look = tokio::time::interval(std::time::Duration::from_secs(2));
     loop {
         if let Some(m) = msg.take() {
+            let m = feed::limited(watch.scope(), &m);
             if socket.send(Message::Text(m.as_ref().into())).await.is_err() {
                 return;
             }
@@ -170,6 +185,9 @@ async fn stream(st: St, mut socket: WebSocket, can: String) {
                     msg = Some(feed::full(&st.live));
                 }
                 Err(_) => return,
+            },
+            _ = look.tick() => if watch.changed() {
+                msg = Some(feed::full(&st.live));
             },
             m = socket.recv() => if matches!(m, Some(Ok(Message::Close(_))) | None | Some(Err(_))) {
                 return;
@@ -270,8 +288,14 @@ async fn carry_out(
         What::Shelve { .. } => ("shelve", c.by.clone()),
         What::Unshelve => ("unshelve", c.by.clone()),
     };
+    // Only where the role may operate. The others are done, like with a server that is away.
+    let scope = Scope::of(st, &user);
+    let (items, elsewhere): (Vec<_>, Vec<_>) = c
+        .items
+        .into_iter()
+        .partition(|(t, _)| scope.operates_tag(t));
     // System alarms are in the monitor database, the same for every server.
-    let (system, items) = crate::monitor::alarms::split(c.items);
+    let (system, items) = crate::monitor::alarms::split(items);
     let c = Change { items, ..c };
     let what = c.what.clone();
     let (mut done, mut refused) = match st.live.screen.get() {
@@ -294,6 +318,11 @@ async fn carry_out(
             let error = "system alarms cannot be shelved".to_string();
             refused = Some(crate::link::Refusal { status: 400, error });
         }
+    }
+    if let (Some((tag, _)), None) = (elsewhere.first(), &refused) {
+        let places = st.live.alarm_feed.places();
+        let error = Scope::refusal(places.object(tag));
+        refused = Some(crate::link::Refusal { status: 403, error });
     }
     // Acknowledging an alarm that is over also makes it normal: one event is enough.
     let events: Vec<AuditEvent> = done
@@ -481,7 +510,7 @@ fn split(s: Option<String>) -> Option<Vec<String>> {
 }
 
 /// The filter of the history, or why the request is refused.
-fn filter(st: &ApiState, q: HistoryQ) -> Result<Filter, &'static str> {
+fn filter(st: &ApiState, scope: &Scope, q: HistoryQ) -> Result<Filter, &'static str> {
     let tag_regex = match text(q.section).map(|s| section_regex(&s)) {
         Some(None) => return Err("section: four digits"),
         r => r.flatten(),
@@ -508,6 +537,13 @@ fn filter(st: &ApiState, q: HistoryQ) -> Result<Filter, &'static str> {
             let below = alarmed().filter(|t| places.is_below(&t.name, &object));
             f.tags = Some(below.map(|t| t.name.clone()).collect());
         }
+        if !scope.everything() {
+            let seen = |t: &String| scope.sees_tag(t);
+            f.tags = Some(match f.tags.take() {
+                Some(tags) => tags.into_iter().filter(seen).collect(),
+                None => alarmed().map(|t| t.name.clone()).filter(seen).collect(),
+            });
+        }
         // The journal has the base language only; find translations by the definition.
         if let Some(text) = f.text.as_ref().map(|t| t.to_lowercase()) {
             f.text_tags = alarmed()
@@ -528,11 +564,12 @@ fn filter(st: &ApiState, q: HistoryQ) -> Result<Filter, &'static str> {
 /// row per event instead of per alarm.
 pub async fn export(
     st: &ApiState,
+    scope: &Scope,
     q: HistoryQ,
     per_event: bool,
     limit: i64,
 ) -> Result<Vec<serde_json::Value>, Response> {
-    let mut f = filter(st, q).map_err(|e| (StatusCode::BAD_REQUEST, e).into_response())?;
+    let mut f = filter(st, scope, q).map_err(|e| (StatusCode::BAD_REQUEST, e).into_response())?;
     f.limit = limit;
     let c = journal(st).await?;
     if per_event {
@@ -598,7 +635,7 @@ async fn history(State(st): State<St>, headers: HeaderMap, Query(q): Query<Histo
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
-    let f = match filter(&st, q) {
+    let f = match filter(&st, &Scope::asking(&st, &headers), q) {
         Ok(f) => f,
         Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
     };
@@ -617,7 +654,7 @@ async fn occurrences(
     if let Err(r) = require(&st, &headers, Role::Viewer) {
         return r;
     }
-    let f = match filter(&st, q) {
+    let f = match filter(&st, &Scope::asking(&st, &headers), q) {
         Ok(f) => f,
         Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
     };
@@ -632,7 +669,13 @@ async fn occurrence(State(st): State<St>, headers: HeaderMap, Path(id): Path<i64
         return r;
     }
     match journal(&st).await {
-        Ok(c) => answer(&st, skipper_alarms::occurrence::events(&c, id).await),
+        Ok(c) => match described(&st, skipper_alarms::occurrence::events(&c, id).await) {
+            Ok(mut rows) => {
+                Scope::asking(&st, &headers).keep_tags(&mut rows, "tag");
+                Json(rows).into_response()
+            }
+            Err(r) => r,
+        },
         Err(r) => r,
     }
 }

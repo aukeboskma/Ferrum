@@ -51,6 +51,38 @@ An engineer has every function by default; engineering itself always needs the r
 A template can use other names; they then appear on the page, and maintenance does not have them. While the rights have not been read
 from the configuration database since the start, nobody can operate.
 
+## Roles per area
+
+Rights say what somebody may do; `/roles` (engineers) says where. For each role, an area has one of
+three levels, which counts for everything below it until something deeper has its own:
+
+| Level | Meaning |
+|---|---|
+| `operate` | commands, acknowledging and shelving alarms, recipes, filling in reasons of events |
+| `view` | everything is visible, nothing can be operated |
+| `none` | hidden: objects, values, alarms, trends, batches, recipes, parameters, exports |
+
+*Rest of the plant* is the level where no area says anything, and for tags without an object and
+alarms of Skipper itself. A command needs both the function and `operate`; a second person too.
+
+An engineer can make roles, such as an operator per department. Such a role is based on a fixed role
+and has its functions, until `/rights` says otherwise. The fixed roles can be limited too, except the
+engineer. Without settings they operate everywhere, as before. A user has one role. In several Windows
+groups the highest role counts, and of equal ones the first in the list on `/directory`.
+
+The server refuses what a role may not do and leaves hidden objects out of every answer. Open screens
+follow a change within seconds. Displays whose objects are all hidden are not listed; on a display
+with some hidden objects, those have no value. Limits to know:
+
+- The history of a tag whose object is gone, follows *Rest of the plant*. The alarm history of such
+  tags is for roles without limits only.
+- Screenshots, messages between operators, reports by mail, MQTT and the datawarehouse are not
+  limited: they show what they contain to everybody who can open them.
+- The definition of a display and the names on it are not hidden inside a display that is visible.
+
+The rules are in the table `access_role`. A server that does not know a role (deleted, or not read yet)
+shows somebody with that role nothing.
+
 ## Confirmation
 
 From light to heavy: none, a dialog, the own password again, or the own password and a second

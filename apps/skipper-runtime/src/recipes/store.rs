@@ -231,6 +231,13 @@ fn unknown() -> Fail {
     Fail(axum::http::StatusCode::NOT_FOUND, "unknown recipe".into())
 }
 
+pub async fn unit(c: &Client, id: i64) -> Result<String, Fail> {
+    let r = c
+        .query_opt("SELECT unit FROM recipe WHERE id = $1", &[&id])
+        .await?;
+    r.map(|r| r.get(0)).ok_or_else(unknown)
+}
+
 pub async fn detail(c: &Client, id: i64) -> Result<Detail, Fail> {
     let r = c
         .query_opt("SELECT name, unit, slot FROM recipe WHERE id = $1", &[&id])

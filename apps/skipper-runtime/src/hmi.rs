@@ -56,6 +56,7 @@
 
 use crate::api::{require, ApiState};
 use crate::auth::Role;
+use crate::roles::Scope;
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
@@ -870,19 +871,21 @@ async fn list(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>) 
         Ok(p) => p,
         Err(r) => return r,
     };
+    let scope = Scope::asking(&st, &headers);
     let rows = match c
         .query(
             "SELECT DISTINCT ON (d.kind, d.name) d.kind, d.name, d.major, d.minor, d.patch,
                     coalesce(rd.doc->>'title', d.doc->>'title', d.name), r.version, d.saved_by, d.saved_at,
                     CASE WHEN d.kind = 'faceplate' THEN d.doc->'appliesTo'
                          ELSE jsonb_build_array(d.doc->'template') END,
-                    coalesce(rd.doc->'home' = 'true', false)
+                    coalesce(rd.doc->'home' = 'true', false),
+                    CASE WHEN $2 AND d.kind = 'display' THEN rd.doc END
              FROM hmi_doc d
              LEFT JOIN hmi_released($1) r ON r.kind = d.kind AND r.name = d.name
              LEFT JOIN hmi_doc rd ON rd.kind = r.kind AND rd.name = r.name
               AND format('%s.%s.%s', rd.major, rd.minor, rd.patch) = r.version
              ORDER BY d.kind, d.name, d.major DESC, d.minor DESC, d.patch DESC",
-            &[&package],
+            &[&package, &!scope.everything()],
         )
         .await
     {
@@ -901,6 +904,11 @@ async fn list(State(st): State<St>, headers: HeaderMap, Query(q): Query<ListQ>) 
             let released: Option<String> = r.get(6);
             // Operators only learn about documents that have been released.
             if !engineer && released.is_none() {
+                return None;
+            }
+            // A display with only objects that somebody may not see is an empty one.
+            let shows: Option<Value> = r.get(11);
+            if shows.is_some_and(|d| !scope.sees_document(&d)) {
                 return None;
             }
             Some(ListEntry {
@@ -979,7 +987,13 @@ async fn doc(State(st): State<St>, headers: HeaderMap, Query(q): Query<DocQ>) ->
         Ok(r) => r.map(|(v, _)| v.to_string()),
         Err(e) => return db_err(e),
     };
+    let hidden =
+        |d: &Value| q.kind == DocKind::Display && !Scope::asking(&st, &headers).sees_document(d);
     match found {
+        Ok(Some((_, d))) if hidden(&d) => err(
+            StatusCode::FORBIDDEN,
+            format!("'{}': not visible for your role", q.name),
+        ),
         Ok(Some((v, d))) => Json(json!({
             "kind": q.kind, "name": q.name, "version": v.to_string(), "released": rel, "doc": d
         }))

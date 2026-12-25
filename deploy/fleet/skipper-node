@@ -345,7 +345,7 @@ def demo_changes(model, demo):
 
     A demo from before the batches gets them: the attributes that a unit needs for its batches
     are added to the template, the rest of it stays. In the same way a setpoint from before the
-    right `parameter.write` becomes a parameter."""
+    right `parameter.write` becomes a parameter, and an object that is nowhere gets its area."""
     have = {d["name"]: d for d in model["devices"]}
     for d in demo["devices"]:
         # A real PLC would get addresses that mean something else there.
@@ -365,6 +365,8 @@ def demo_changes(model, demo):
             more.append({**mine, "attributes": attributes})
     new = {k: [x for x in demo[k] if x["name"] not in {y["name"] for y in model[k]}] for k in ("devices", "templates", "instances")}
     new["templates"] += more
+    parents = {i["name"]: i.get("parent") for i in demo["instances"]}
+    new["instances"] += [{**i, "parent": parents[i["name"]]} for i in model["instances"] if not i.get("parent") and parents.get(i["name"])]
     return new
 
 

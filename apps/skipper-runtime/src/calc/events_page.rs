@@ -12,6 +12,7 @@ use super::api::{away, refuse};
 use super::events::VISIBLE;
 use crate::api::{identify, require, ApiState};
 use crate::auth::Role;
+use crate::roles::Scope;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
@@ -153,9 +154,12 @@ async fn list(State(st): State<St>, headers: HeaderMap, Query(q): Query<Period>)
         let c = skipper_historian::connect(&st.historian_conn).await?;
         let mut events = read(&st, &c, q.from, q.to, MAX_LIST).await?;
         let cut = events.len() as i64 == MAX_LIST;
+        let scope = Scope::asking(&st, &headers);
+        events.retain(|e| scope.sees_tag(&e.tag));
         let (mut uses, mut reasons, mut lists) = (BTreeMap::new(), Vec::new(), BTreeSet::new());
         if there(&c).await? {
             uses = conditions(&c).await?;
+            uses.retain(|tag, _| scope.sees_tag(tag));
             let rows = c
                 .query(
                     "SELECT id, list, grp, reason FROM event_reason WHERE active ORDER BY list, position",
@@ -254,6 +258,9 @@ async fn fill_in(
         let Some(old) = old else {
             return Ok(None);
         };
+        if !Scope::of(&st, &user).operates_tag(old.get(0)) {
+            return Ok(Some(Err(old.get::<_, String>(0))));
+        }
         let new = tx
             .query_opt(
                 "SELECT grp, reason FROM event_reason WHERE id = $1 AND list = $2",
@@ -280,21 +287,24 @@ async fn fill_in(
             })
         };
         let new = new.map_or((None, None), |r| (Some(r.get(0)), Some(r.get(1))));
-        Ok::<_, Error>(Some(
-            AuditEvent::new(Category::OperatorAction, "event_reason", &user)
-                .object(old.get::<_, String>(0))
-                .change(reason(old.get(2), old.get(3)), reason(new.0, new.1))
-                .details(json!({
-                    "event": id, "began": old.get::<_, DateTime<Utc>>(1),
-                    "comment": comment, "old_comment": old.get::<_, String>(4),
-                })),
-        ))
+        Ok::<_, Error>(Some(Ok(AuditEvent::new(
+            Category::OperatorAction,
+            "event_reason",
+            &user,
+        )
+        .object(old.get::<_, String>(0))
+        .change(reason(old.get(2), old.get(3)), reason(new.0, new.1))
+        .details(json!({
+            "event": id, "began": old.get::<_, DateTime<Utc>>(1),
+            "comment": comment, "old_comment": old.get::<_, String>(4),
+        })))))
     };
     match done.await {
-        Ok(Some(e)) => {
+        Ok(Some(Ok(e))) => {
             st.audit.record(e).await;
             Json(json!({})).into_response()
         }
+        Ok(Some(Err(tag))) => (StatusCode::FORBIDDEN, Scope::refusal(&tag)).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(e) => away(e),
     }
