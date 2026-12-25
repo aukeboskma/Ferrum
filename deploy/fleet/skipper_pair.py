@@ -271,7 +271,7 @@ def tuning(memory_mb, disk_mb):
     }
 
 
-def patroni_config(s, version, preload, memory_mb, disk_mb):
+def patroni_config(s, version, preload, memory_mb, disk_mb, readers=()):
     c = s["cluster"]
     own, pair = s["address"], sorted(c["members"].values())
     parameters = {"unix_socket_directories": "/var/run/postgresql", **tuning(memory_mb, disk_mb)}
@@ -349,6 +349,7 @@ def patroni_config(s, version, preload, memory_mb, disk_mb):
                 *[f"{host} postgres rewind {a}/32 scram-sha-256" for a in pair],
                 "host all skipper 127.0.0.1/32 scram-sha-256",
                 *[f"{host} all skipper {a}/32 scram-sha-256" for a in s["allow"]],
+                *readers,
             ],
         },
     }
@@ -420,7 +421,8 @@ def setup_database(node, s, databases):
     compressed = history and node.timescale(str(version), tune=False)
     memory = int(next(x for x in Path("/proc/meminfo").read_text().splitlines() if x.startswith("MemTotal")).split()[1])
     disk = os.statvfs("/var/lib/postgresql")
-    config = patroni_config(s, version, compressed, memory // 1024, disk.f_frsize * disk.f_blocks // 1048576)
+    config = patroni_config(s, version, compressed, memory // 1024, disk.f_frsize * disk.f_blocks // 1048576,
+                            node.readers().hba(s, databases, "hostssl" if tls.only(s) else "host"))  # fmt: skip
     certificate = tls.install(s, "postgres")
     restart = needs_restart(s)
     changed = write(PATRONI, json.dumps(config, indent=2) + "\n", 0o600, "postgres")

@@ -249,6 +249,21 @@ sudo skipper-fleet apply
 Bij `conf-1` zet je daarna ook de back-up terug, zie hieronder. Bij `hist-1` begin je met een
 lege historian, tenzij je de VM uit een Proxmox-back-up terugzet.
 
+### Een andere pc of server laten meelezen
+
+Een SQL Server, DBeaver of Power BI kan metingen, alarmen, gebeurtenissen en batches ophalen met een
+eigen leesaccount. Geef een naam en het IP-adres van de pc of server die mag lezen:
+
+```bash
+sudo skipper-fleet reader add sqlserver 192.168.1.80
+sudo skipper-fleet reader show sqlserver --sqlserver
+```
+
+De eerste opdracht toont de server, de gebruiker en het wachtwoord. De tweede geeft de tekst die je op
+een Microsoft SQL Server plakt. Er herstart niets. Met `reader list` zie je wie toegang heeft, en
+`reader remove sqlserver` neemt die weer weg. Wat er te lezen is en hoe je het gebruikt, staat in
+[Data for other software](data-for-others.md) (Engels).
+
 ### Extra instellingen
 
 De schermserver is standaard Nederlands. Elke gebruiker kan een andere taal kiezen.

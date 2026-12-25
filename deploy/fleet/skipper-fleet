@@ -16,6 +16,8 @@
   skipper-fleet backup                        back-up van configuratie en audit trail
   skipper-fleet restore <bestand>             configuratie terugzetten; met --audit ook de audit trail,
                                               met --environment <omgeving> die van een extra omgeving
+  skipper-fleet reader add <naam> <adres>     leesaccount voor een andere pc of server, zoals een
+                                              SQL Server; ook: reader list, show, password, remove
   skipper-fleet password                      ander wachtwoord voor de eerste gebruiker
 
 Rollen: conf (configuratie en audit trail), hist (historian), db (die twee samen, voor een
@@ -177,6 +179,7 @@ def node_settings(fleet, name):
         },
         "allow": allow.get(vm["role"], []),
         "updates": part("skipper_updates").for_node(),
+        **part("skipper_readers").for_node(fleet, vm["role"]),
     }
     if votes := voters(fleet):
         members = {n: address_of(fleet, n) for n in votes}
@@ -750,6 +753,10 @@ def cmd_demo(args):
           "Had je zelf al beelden, dan blijft je eigen scherm staan. Open de demo dan met /hmi?layout=Demo&d=Demo%20overview")
 
 
+def cmd_reader(args):
+    part("skipper_readers").command(sys.modules[__name__], args)
+
+
 def cmd_switch(args):
     switch(load(), args.pair)
 
@@ -835,7 +842,7 @@ def main():
     commands = {}
     for name, f in [("init", cmd_init), ("list", cmd_list), ("create", cmd_create), ("template", cmd_template), ("add", cmd_add),
                     ("remove", cmd_remove), ("apply", cmd_apply), ("update", cmd_update), ("os-update", cmd_os_update),
-                    ("update-server", cmd_update_server), ("switch", cmd_switch), ("demo", cmd_demo), ("backup", cmd_backup), ("restore", cmd_restore), ("password", cmd_password)]:  # fmt: skip
+                    ("update-server", cmd_update_server), ("switch", cmd_switch), ("demo", cmd_demo), ("backup", cmd_backup), ("restore", cmd_restore), ("password", cmd_password), ("reader", cmd_reader)]:  # fmt: skip
         commands[name] = add(name, f)
     commands["list"][0].add_argument("--json", action="store_true")
     commands["create"][0].add_argument("host", nargs="?")
@@ -853,6 +860,10 @@ def main():
     commands["update-server"][0].add_argument("address")
     commands["update-server"][0].add_argument("--code")
     commands["switch"][0].add_argument("pair")
+    commands["reader"][0].add_argument("action", choices=["list", "add", "show", "password", "remove"])
+    commands["reader"][0].add_argument("name", nargs="?")
+    commands["reader"][0].add_argument("address", nargs="?")
+    commands["reader"][0].add_argument("--sqlserver", action="store_true")
     for c in ("apply", "os-update"):
         commands[c][0].add_argument("names", nargs="*")
     args = p.parse_args()
@@ -868,9 +879,9 @@ def main():
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
                     raise Failed("skipper-fleet is al ergens anders bezig") from None
-            if args.command in ("list", "init"):
+            if args.command in ("list", "init") or getattr(args, "action", None) in ("list", "show"):
                 sys.exit(commands[args.command][1](args))
-            detail = [getattr(args, x, None) or [] for x in ("host", "name", "pair", "file", "address", "names")]
+            detail = [getattr(args, x, None) or [] for x in ("action", "host", "name", "pair", "file", "address", "names")]
             with part("skipper_manage").recorded(args.command, " ".join(y for x in detail for y in ([x] if isinstance(x, str) else x))):
                 sys.exit(commands[args.command][1](args))
     except Failed as e:
