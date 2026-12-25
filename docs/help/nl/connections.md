@@ -22,6 +22,7 @@ heeft, en jij vinkt aan wat je nodig hebt.
 |---|---|
 | Waarden en alarmen naar andere systemen | [Publiceren via MQTT](../../mqtt.md) |
 | Iets starten in een database | [Stored procedures](../../stored-procedures.md) (Engels) |
+| Gegevens naar jullie eigen SQL Server, of zelf query's draaien | [Gegevens voor andere software](../../data-for-others.md) (Engels) |
 | Rapporten in Excel of Power BI | [Excel](excel-and-audit.md), [Datawarehouse](../../datawarehouse.md) (Engels) |
 
 ## Geen verbinding?

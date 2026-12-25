@@ -139,6 +139,11 @@ def tls():
     return part("skipper_tls")
 
 
+def readers():
+    """skipper_readers.py: read-only accounts for other software."""
+    return part("skipper_readers")
+
+
 # --- databases ---------------------------------------------------------------
 
 
@@ -190,6 +195,7 @@ def make_databases(s, databases, compressed):
             psql(f"CREATE DATABASE {db} OWNER skipper")
         if compressed and db in ("skipper_history", "skipper_dwh"):
             psql("CREATE EXTENSION IF NOT EXISTS timescaledb", db)
+    readers().apply(sys.modules[__name__], s, databases)
 
 
 def apply_database(s):
@@ -207,6 +213,7 @@ def apply_database(s):
     lines = [x for x in hba.read_text().splitlines() if not x.endswith("# skipper-fleet")]
     host = "hostssl" if tls().only(s) else "host"
     lines += [f"{host} all skipper {ip}/32 scram-sha-256 # skipper-fleet" for ip in s["allow"]]
+    lines += [f"{x} # skipper-fleet" for x in readers().hba(s, DATABASES[s["role"]], host)]
     if hba.read_text().splitlines() != lines:
         hba.write_text("\n".join(lines) + "\n")
         run("systemctl", "reload", "postgresql")

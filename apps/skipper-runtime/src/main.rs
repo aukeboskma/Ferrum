@@ -41,6 +41,7 @@ mod eng_partial;
 mod entry;
 mod environments;
 mod export;
+mod export_views;
 mod fetch;
 mod help;
 mod hmi;
@@ -549,6 +550,7 @@ async fn main() -> Result<()> {
     spawn_script_events(&live, &audit, script_rx);
     let mut host = start_workers(&plan, &cfg, active, &live, &script_tx);
     let mut publisher = if active { mqtt.start(&plan.mqtt) } else { None };
+    export_views::spawn(historian_conn.clone());
     parameters::spawn(
         live.clone(),
         historian_conn.clone(),
