@@ -133,5 +133,5 @@ slot = 2                    # S7-300: CPU in slot 2
 # [[api.user]]
 # name = "auke"
 # password_hash = "<uitvoer van: skipper-runtime --hash-password 'wachtwoord'>"
-# role = "engineer"   # viewer | operator | engineer
+# role = "engineer"   # viewer | operator | maintenance | supervisor | engineer
 # language = "nl"     # optional UI language for this user (see docs/i18n.md)

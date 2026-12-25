@@ -30,6 +30,7 @@ mod closed;
 mod collecting;
 mod config;
 mod dali;
+mod demo_users;
 mod devices;
 mod diagnostics;
 mod directory;
@@ -129,6 +130,10 @@ struct Cli {
     /// exit. What already exists stays as it is.
     #[arg(long, value_name = "FILE")]
     load_displays: Option<PathBuf>,
+    /// Add the accounts of the demo plant, one per role with its name as the password, and exit.
+    /// Only for simulated PLCs. What already exists stays as it is.
+    #[arg(long)]
+    add_demo_users: bool,
     /// Seconds between status lines in the log.
     #[arg(long, default_value_t = 60)]
     status_every: u64,
@@ -314,6 +319,9 @@ async fn main() -> Result<()> {
     let cfg = config::Config::load(&cli.config)?;
     if let Some(file) = &cli.load_displays {
         return hmi_load::run(&cfg, file).await;
+    }
+    if cli.add_demo_users {
+        return demo_users::run(&cfg).await;
     }
     calc::set_zone(&cfg.calc);
     if !cli.check {

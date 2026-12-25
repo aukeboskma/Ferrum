@@ -25,9 +25,24 @@ Do you see your own displays instead? Then open `/hmi?layout=Demo&d=Demo%20overv
 
 ![P&ID of the pasteuriser](../../images/demo-pasteuriser.png)
 
+## Logging in
+
+There is an account for every role. The password is the same as the name.
+
+| Name | Role | Try this |
+|---|---|---|
+| `kijker` | viewer | look around; no button works |
+| `operator` | operator | operate valves and phases; the setpoint of `TIC150160` is a parameter, so you only see it |
+| `onderhoud` | maintenance | reset a fault, suppress the alarms of a valve |
+| `teamleider` | supervisor | change that setpoint, or make a change set under *Recipes* |
+| `engineer` | engineer | everything |
+
+> Everybody can guess these passwords. Delete the accounts on *Users* (`/users`) before you connect a
+> real PLC. They are not added when there is already one.
+
 ## Try this
 
-You need the role *operator* or *engineer*.
+Log in as `teamleider` or `engineer`; as `operator` you can do everything except step 2.
 
 1. **Operate a valve.** Open the P&ID of the intake and click a valve, such as `PV100101`. On
    the tab *Control*, switch it to **Manual** first, then open or close it. Put it back in **Automatic**

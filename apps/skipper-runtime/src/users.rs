@@ -39,7 +39,8 @@ pub const REFRESH: Duration = Duration::from_secs(10);
 /// Minimum password length.
 pub const MIN_PASSWORD: usize = 8;
 
-const MIGRATIONS: &[(i32, &str)] = &[(
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
     1,
     r#"
     CREATE TABLE app_user (
@@ -57,7 +58,13 @@ const MIGRATIONS: &[(i32, &str)] = &[(
     );
     COMMENT ON TABLE app_user IS 'Skipper user accounts (managed on /users); passwords as Argon2 hashes';
     "#,
-)];
+    ),
+    (
+        2,
+        "ALTER TABLE app_user DROP CONSTRAINT app_user_role_check, ADD CONSTRAINT app_user_role_check
+         CHECK (role IN ('viewer', 'operator', 'maintenance', 'supervisor', 'engineer'))",
+    ),
+];
 
 pub async fn migrate(client: &mut Client) -> Result<(), tokio_postgres::Error> {
     let tx = client.transaction().await?;

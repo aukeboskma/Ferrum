@@ -25,23 +25,30 @@ Check the command against the PLC program first.
 
 ## Rights
 
-`/rights` (engineers) shows every function against the roles operator and engineer. A user can
+`/rights` (engineers) shows every function against the roles. A user can
 get an exception, which wins from the role. A viewer never operates. Changes are in the audit
 trail and count on every node within ten seconds.
 
-| Function | For | Operator by default |
-|---|---|---|
-| `valve.operate`, `motor.operate` | open, close, start, stop in manual | yes |
-| `light.operate` | [lighting](dali.md): switch, dim, recall scenes | yes |
-| `mode.manual` | automatic / manual | yes |
-| `mode.service` | suppress alarms, simulate feedback | no |
-| `fault.reset` | reset a fault | yes |
-| `procedure.run` | [stored procedures](stored-procedures.md) in a database, unless the procedure has its own function | yes |
-| `phase.command`, `xfer.command` | phases and transfers | yes |
-| `recipe.edit`, `recipe.approve`, `recipe.download` | [recipes](recipes.md): change, approve, put in the PLC | no |
-| `value.write` | every writable attribute without its own function | yes |
+By default:
 
-A template can use other names; they then appear on the page. While the rights have not been read
+| Function | For | Operator | Maintenance | Supervisor |
+|---|---|---|---|---|
+| `valve.operate`, `motor.operate` | open, close, start, stop in manual | yes | yes | yes |
+| `light.operate` | [lighting](dali.md): switch, dim, recall scenes | yes | yes | yes |
+| `mode.manual` | automatic / manual | yes | yes | yes |
+| `mode.service` | suppress alarms, simulate feedback | no | yes | no |
+| `fault.reset` | reset a fault | yes | yes | yes |
+| `alarm.ack`, `alarm.shelve` | acknowledge and shelve alarms | yes | yes | yes |
+| `procedure.run` | [stored procedures](stored-procedures.md) in a database, unless the procedure has its own function | yes | no | yes |
+| `phase.command`, `xfer.command` | phases and transfers | yes | no | yes |
+| `parameter.write` | every writable [parameter](parameters.md) without its own function | no | no | yes |
+| `recipe.edit`, `recipe.approve`, `recipe.download` | [recipes](recipes.md): change, approve, put in the PLC | no | no | yes |
+| `notice.write` | write messages for the operators | no | no | yes |
+| `package.edit`, `package.approve`, `package.test` | [packages](packages.md) of visual changes | no | no | no |
+| `value.write` | every other writable attribute without its own function | yes | no | yes |
+
+An engineer has every function by default; engineering itself always needs the role engineer.
+A template can use other names; they then appear on the page, and maintenance does not have them. While the rights have not been read
 from the configuration database since the start, nobody can operate.
 
 ## Confirmation

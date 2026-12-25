@@ -83,9 +83,9 @@ impl TagInfo {
     pub fn function(&self) -> Option<&str> {
         match &self.operate {
             Some(o) => Some(&o.function),
-            None => self
-                .writable
-                .then_some(skipper_model::operate::DEFAULT_FUNCTION),
+            None if !self.writable => None,
+            None if self.parameter => Some(skipper_model::operate::PARAMETER_FUNCTION),
+            None => Some(skipper_model::operate::DEFAULT_FUNCTION),
         }
     }
 }

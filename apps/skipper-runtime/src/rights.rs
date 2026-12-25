@@ -9,7 +9,8 @@
 //!
 //! A function is a name such as `valve.operate`. The template gives an attribute its
 //! function ([`skipper_model::Operate`]); here it is decided who has it: a setting per role,
-//! and exceptions per user that win from the role. A viewer never has a function. Next to
+//! and exceptions per user that win from the role. A viewer never has a function; the other roles
+//! start with the functions below. Next to
 //! that, a function can have a minimum confirmation for every command that uses it.
 //!
 //! The tables live in the configuration database (`rights` in `skipper_schema`). Every node
@@ -26,7 +27,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
 use skipper_audit::{AuditEvent, Category};
-use skipper_model::operate::{valid_function, DEFAULT_FUNCTION};
+use skipper_model::operate::{valid_function, DEFAULT_FUNCTION, PARAMETER_FUNCTION};
 use skipper_model::Confirm;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, RwLock};
@@ -47,6 +48,7 @@ const BUILT_IN: &[&str] = &[
     skipper_model::procedure::FUNCTION,
     "xfer.command",
     DEFAULT_FUNCTION,
+    PARAMETER_FUNCTION,
     "alarm.ack",
     "alarm.shelve",
     "notice.write",
@@ -59,8 +61,9 @@ const BUILT_IN: &[&str] = &[
 ];
 
 /// Functions that an operator does not have until an engineer gives them.
-const ENGINEER_ONLY: &[&str] = &[
+const NOT_OPERATOR: &[&str] = &[
     "mode.service",
+    PARAMETER_FUNCTION,
     "notice.write",
     "package.edit",
     "package.approve",
@@ -69,6 +72,40 @@ const ENGINEER_ONLY: &[&str] = &[
     "recipe.approve",
     "recipe.download",
 ];
+
+/// What a supervisor has on top of the functions of an operator.
+const SUPERVISOR: &[&str] = &[
+    PARAMETER_FUNCTION,
+    "notice.write",
+    "recipe.edit",
+    "recipe.approve",
+    "recipe.download",
+];
+
+/// All that maintenance has: devices, not the process. So a function that a template adds is not
+/// among them.
+const MAINTENANCE: &[&str] = &[
+    "valve.operate",
+    "motor.operate",
+    "light.operate",
+    "mode.manual",
+    "mode.service",
+    "fault.reset",
+    "alarm.ack",
+    "alarm.shelve",
+];
+
+/// Whether a role has a function as long as nobody changed it.
+fn by_default(role: Role, function: &str) -> bool {
+    let operator = !NOT_OPERATOR.contains(&function);
+    match role {
+        Role::Viewer => false,
+        Role::Operator => operator,
+        Role::Maintenance => MAINTENANCE.contains(&function),
+        Role::Supervisor => operator || SUPERVISOR.contains(&function),
+        Role::Engineer => true,
+    }
+}
 
 const SCHEMA: &str = r#"
     CREATE TABLE operate_right (
@@ -136,7 +173,7 @@ impl Table {
                 .roles
                 .get(&(role, function.to_string()))
                 .copied()
-                .unwrap_or(role == Role::Engineer || !ENGINEER_ONLY.contains(&function)),
+                .unwrap_or_else(|| by_default(role, function)),
         }
     }
 
@@ -351,6 +388,8 @@ async fn overview(State(st): State<St>, headers: HeaderMap) -> Response {
                 "tags": tags,
                 "confirm": t.confirm.get(&name).copied().unwrap_or_default(),
                 "operator": t.role(Role::Operator, &name),
+                "maintenance": t.role(Role::Maintenance, &name),
+                "supervisor": t.role(Role::Supervisor, &name),
                 "engineer": t.role(Role::Engineer, &name),
             })
         })
@@ -400,7 +439,7 @@ struct SaveReq {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RightChange {
-    /// `operator` or `engineer`; or `user`.
+    /// Any role but `viewer`; or `user`.
     #[serde(default)]
     role: Option<Role>,
     #[serde(default)]
@@ -442,7 +481,7 @@ async fn save(State(st): State<St>, headers: HeaderMap, Json(req): Json<SaveReq>
         if !ok {
             return (
                 StatusCode::BAD_REQUEST,
-                "choose operator, engineer or a user",
+                "choose a role that can operate, or a user",
             )
                 .into_response();
         }
@@ -567,6 +606,37 @@ mod tests {
         assert!(!r.allowed("kijker", Role::Viewer, "valve.operate"));
         assert_eq!(r.confirm("valve.operate"), Confirm::Password);
         assert_eq!(r.confirm("motor.operate"), Confirm::None);
+    }
+
+    #[test]
+    fn every_role_has_its_own_work() {
+        let r = Rights::new(false);
+        let has = |role, f| r.allowed("x", role, f);
+        for (function, roles) in [
+            // operator, maintenance, supervisor, engineer
+            ("valve.operate", [true, true, true, true]),
+            ("fault.reset", [true, true, true, true]),
+            ("phase.command", [true, false, true, true]),
+            ("value.write", [true, false, true, true]),
+            ("own.function", [true, false, true, true]),
+            ("mode.service", [false, true, false, true]),
+            ("parameter.write", [false, false, true, true]),
+            ("recipe.edit", [false, false, true, true]),
+            ("package.edit", [false, false, false, true]),
+        ] {
+            let all = [
+                Role::Operator,
+                Role::Maintenance,
+                Role::Supervisor,
+                Role::Engineer,
+            ];
+            assert_eq!(all.map(|x| has(x, function)), roles, "{function}");
+            assert!(!has(Role::Viewer, function));
+        }
+        let known = |f: &&str| BUILT_IN.contains(f);
+        assert!([NOT_OPERATOR, SUPERVISOR, MAINTENANCE]
+            .iter()
+            .all(|l| l.iter().all(known)));
     }
 
     #[test]

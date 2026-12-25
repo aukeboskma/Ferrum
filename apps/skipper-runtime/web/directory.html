@@ -102,7 +102,7 @@ async function api(method, path, body) {
 }
 const lines = s => s.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean);
 function say(el, text, good) { el.textContent = text; el.className = 'grow ' + (good ? 'good' : 'err'); }
-const ROLES = ['viewer', 'operator', 'engineer'];
+const ROLES = ['viewer', 'operator', 'maintenance', 'supervisor', 'engineer'];
 
 function groupRow(g) {
   const tr = document.createElement('tr');

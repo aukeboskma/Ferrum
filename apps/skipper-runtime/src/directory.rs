@@ -40,7 +40,8 @@ use tracing::warn;
 
 type St = Arc<ApiState>;
 
-const MIGRATIONS: &[(i32, &str)] = &[(
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
     1,
     r#"
     CREATE TABLE directory_setting (
@@ -60,7 +61,13 @@ const MIGRATIONS: &[(i32, &str)] = &[(
     );
     COMMENT ON TABLE directory_user IS 'Windows accounts that logged in, until when their role counts';
     "#,
-)];
+    ),
+    (
+        2,
+        "ALTER TABLE directory_user DROP CONSTRAINT directory_user_role_check, ADD CONSTRAINT directory_user_role_check
+         CHECK (role IN ('viewer', 'operator', 'maintenance', 'supervisor', 'engineer'))",
+    ),
+];
 
 pub async fn migrate(c: &mut Client) -> Result<(), tokio_postgres::Error> {
     crate::trendlib::migrate(c, "directory", 7_202_650, MIGRATIONS).await

@@ -22,7 +22,7 @@ single write ([operating.md](operating.md)):
   it by itself.
 
 On top of that an engineer can set a minimum, a maximum and a role per parameter. Without
-such a rule a set needs the engineer role. These rules hold for change sets only, not for
+such a rule a set needs the role supervisor or engineer. These rules hold for change sets only, not for
 single writes, scripts or the PLC's own panels.
 
 A row is refused when, after the preview, the PLC value, address, deployment or rule has

@@ -11,6 +11,9 @@ use skipper_core::{DataType, Value};
 /// Function of a writable attribute without its own [`Operate`].
 pub const DEFAULT_FUNCTION: &str = "value.write";
 
+/// The same for an attribute that is marked as a parameter.
+pub const PARAMETER_FUNCTION: &str = "parameter.write";
+
 /// What the operator must do before a command goes out, from light to heavy.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,

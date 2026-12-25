@@ -89,8 +89,9 @@ TEMPLATES = [
         real("PV", 0, historize=True, log_deadband=0.05), bit("Storing", 4, 0)]},
     {"name": "Demo_Controller", "level": "control_module", "parameters": ["db", "base"],
      "description": "PID controller of the demo plant", "attributes": [
-        real("SP", 0, historize=True, unit="°C", access="read_write",
-             operate={"function": "value.write", "confirm": "confirm"}),
+        # A parameter, so that an operator sees it and a supervisor changes it.
+        real("SP", 0, historize=True, unit="°C", access="read_write", parameter=True,
+             operate={"function": "parameter.write", "confirm": "confirm"}),
         real("PV", 4, historize=True, unit="°C", log_deadband=0.05),
         real("CV", 8, historize=True, unit="%", log_deadband=0.2), bit("Actief", 12, 0, historize=True)]},
     {"name": "Demo_Line", "level": "unit", "parameters": ["db"],

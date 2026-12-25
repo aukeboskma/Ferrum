@@ -21,6 +21,8 @@ use std::collections::HashMap;
 use std::sync::{Mutex, RwLock};
 use std::time::{Duration, Instant};
 
+/// From few to many rights. The three in the middle can all operate; what each of them may do
+/// is decided per function in [`crate::rights`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
@@ -28,6 +30,10 @@ pub enum Role {
     Viewer,
     /// Operate the plant: write writable attributes.
     Operator,
+    /// Technicians: devices by hand, faults and the service mode; not the process itself.
+    Maintenance,
+    /// Shift leader: what an operator may, plus recipes and parameters.
+    Supervisor,
     /// Everything, including the audit trail.
     Engineer,
 }
@@ -50,6 +56,8 @@ impl Role {
         match self {
             Role::Viewer => "viewer",
             Role::Operator => "operator",
+            Role::Maintenance => "maintenance",
+            Role::Supervisor => "supervisor",
             Role::Engineer => "engineer",
         }
     }
@@ -58,6 +66,8 @@ impl Role {
         match s {
             "viewer" => Some(Role::Viewer),
             "operator" => Some(Role::Operator),
+            "maintenance" => Some(Role::Maintenance),
+            "supervisor" => Some(Role::Supervisor),
             "engineer" => Some(Role::Engineer),
             _ => None,
         }
@@ -256,7 +266,8 @@ mod tests {
         );
         assert_eq!(a.check(Some(&bad)), None);
         assert_eq!(a.check(None), None);
-        assert!(Role::Engineer > Role::Operator);
+        assert!(Role::Engineer > Role::Supervisor);
+        assert!(Role::Maintenance > Role::Operator);
         assert_eq!(a.language("auke").as_deref(), Some("nl"));
         assert_eq!(a.language("nobody"), None);
     }
