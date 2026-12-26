@@ -46,6 +46,7 @@ SESSIONS = RUN / "sessions.json"
 HERE = Path(__file__).resolve().parent
 PAGE = HERE / "manage"
 UNIT = "skipper-job"
+REBOOT = Path("/run/reboot-required")  # Ubuntu says so
 FLEET = "/usr/bin/skipper-fleet"
 
 KEEP_JOBS = 50
@@ -437,6 +438,8 @@ def steps(action, names, commit, vm=None, setup=False, vms=(), server=()):
         "update": lambda: [*new, ("rollout", fleet("update"))],
         "rollout": lambda: [("rollout", fleet("update"))],
         "os-update": lambda: [("os-update", fleet("os-update", *names))],
+        "restart": lambda: [("restart", fleet("restart", *names))],
+        "restart-self": lambda: [("restart", fleet("restart", "--self"))],
         "switch": lambda: [("switch", fleet("switch", *names))],
         "apply": lambda: [("apply", fleet("apply"))],
         "backup": lambda: [("backup", fleet("backup"))],
@@ -444,7 +447,7 @@ def steps(action, names, commit, vm=None, setup=False, vms=(), server=()):
     }[action]()
 
 
-ACTIONS = ("prepare", "update", "rollout", "os-update", "switch", "apply", "backup", "demo", "create",
+ACTIONS = ("prepare", "update", "rollout", "os-update", "restart", "restart-self", "switch", "apply", "backup", "demo", "create",
            "connect", "internet", "mirror-check", "mirror-setup")  # fmt: skip
 
 
@@ -615,6 +618,7 @@ class Worker:
         backups = sorted(p.stem for p in BACKUPS.glob("*.tar"))
         return {
             "user": session["user"], "fresh": time.time() - session["typed"] < FRESH, "page": page_version(),
+            "own": {"name": socket.gethostname(), "reboot": REBOOT.exists()},
             "vms": self.vms, "source": self.source, "job": job, "history": done,
             "backup": backups[-1] if backups else None, "hosts": self.hosts, "unlinked": self.unlinked(), "mirror": self.mirror,
         }  # fmt: skip
@@ -735,7 +739,7 @@ class Worker:
     def start(self, q, session):
         b = q["body"]
         action, names = b.get("action"), b.get("names") or []
-        if action not in ACTIONS or not isinstance(names, list) or (names and action not in ("os-update", "switch")):
+        if action not in ACTIONS or not isinstance(names, list) or (names and action not in ("os-update", "restart", "switch")):
             raise Refused(400, "unknown")
         # A name never looks like an option.
         vms = self.vm_list()

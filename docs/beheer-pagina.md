@@ -30,6 +30,8 @@ Log in met de naam en het wachtwoord waarmee je ook op de beheer-VM zelf inlogt.
 | **Bijwerken** | `git pull`, `setup-manage.sh` en `skipper-fleet update` | Elk paar schakelt een keer om |
 | **Alleen klaarzetten** | `git pull` en `setup-manage.sh` | Nee. Daarna verschijnt **Op alle VM's zetten** |
 | **Ubuntu bijwerken** | `skipper-fleet os-update` | Elk paar schakelt een keer om. Bij een losse database staat er een waarschuwing |
+| **Herstarten** | `skipper-fleet restart` | Alleen te zien als Ubuntu erom vraagt. Per VM, of alle tegelijk gevraagd en één voor één gedaan. Elk paar schakelt een keer om. Bij een losse database staat er een waarschuwing |
+| **Herstarten** van de beheer-VM zelf | `skipper-fleet restart --self` | Nee. De pagina is even weg |
 | **Omschakelen** | `skipper-fleet switch` | Ja, even |
 | **Back-up**, **Toepassen**, **Demofabriek** | `skipper-fleet backup`, `apply`, `demo` | Zie [beheer-vm.md](beheer-vm.md) |
 

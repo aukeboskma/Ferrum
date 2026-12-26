@@ -1,6 +1,8 @@
 ### Toegevoegd
 - Per databaseserver zie je hoeveel verbindingen in gebruik en nog vrij zijn: op *Systeem* (met een
   grafiek), op het dashboard, op de beheerpagina en in `skipper-fleet list`.
+- Knop **Herstarten** op de beheerpagina voor VM's die na een Ubuntu-update opnieuw moeten starten: per VM, allemaal
+  (één voor één, reserve eerst) of de beheer-VM zelf. In de terminal: `skipper-fleet restart`.
 
 ### Gewijzigd
 - De telling bevat alleen verbindingen die een plaats innemen, en niet meer de processen van PostgreSQL

@@ -458,6 +458,26 @@ class Rolling(unittest.TestCase):
         self.roll(interrupts=lambda name: False)
         self.assertNotIn("switch", self.log)
 
+    def test_restarts_what_needs_it(self):
+        need = {"conf-1", "plc-1a", "dwh-1"}
+        own, said = fleet.status, io.StringIO()
+        fleet.status = lambda vm: {**own(vm), "reboot": vm["address"] in need}
+
+        def restart(names):
+            self.log.clear()
+            with mock.patch.multiple(fleet, load=lambda: self.list, restart=lambda f, n: self.log.append(n), wait_for=lambda vm: None):
+                with contextlib.redirect_stdout(said):
+                    fleet.cmd_restart(argparse.Namespace(names=names, own=False))
+            return self.log
+
+        self.assertEqual(restart([]), ["switch", "plc-1a", "dwh-1"])  # not conf-1, a single database
+        self.assertIn("skipper-fleet restart conf-1", said.getvalue())
+        self.active = "plc-1a"
+        self.assertEqual(restart(["plc-1a", "plc-1b"]), ["plc-1b", "switch", "plc-1a"])
+        self.assertEqual(restart(["conf-1"]), ["conf-1"])
+        need.clear()
+        self.assertEqual(restart([]), [])
+
     def test_pairs_one_after_the_other(self):
         self.list["vms"] |= {n: {"role": "plc", "address": n} for n in ("plc-2a", "plc-2b")}
         self.actives = {"plc-1": "plc-1a", "plc-2": "plc-2b"}

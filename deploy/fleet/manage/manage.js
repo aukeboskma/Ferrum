@@ -191,6 +191,7 @@ function renderVms() {
   if (!v) return fill(box, el('p', { class: 'muted' }, t('vms.loading')));
   if (v.error !== undefined) return fill(box, el('p', { class: 'bad' }, t('vms.failed') + ' ' + v.error));
   if (!v.vms.length) return fill(box, el('p', {}, t('vms.none')));
+  const waiting = v.vms.filter(x => x.reboot && !x.single_database).map(x => x.name);
   const row = x => el('tr', {},
     el('td', { class: 'nw' }, ['plc', 'hmi', 'ide'].includes(x.role) && x.state !== 'problem'
       ? el('a', { href: `https://${x.address}:8443/`, target: '_blank', rel: 'noopener' }, x.name) : el('b', {}, x.name)),
@@ -201,10 +202,13 @@ function renderVms() {
         t('vms.connections', { used: x.connections[0], max: x.connections[1], free: Math.max(0, x.connections[1] - x.connections[0]) }))),
     el('td', { class: 'nw' }, x.version || '', x.version && v.newest && x.version !== v.newest && el('span', { class: 'warn' }, ` (${t('vms.old')})`)),
     el('td', { class: 'act' },
+      x.reboot && go(t('vms.restart'), 'restart', { names: [x.name], database: x.single_database, cls: 'sec small' }),
       x.state === 'active' && go(t('vms.switch'), 'switch', { names: [x.pair], cls: 'sec small' }),
       go(t('vms.ubuntu'), 'os-update', { names: [x.name], database: x.single_database, cls: 'sec small' })));
   fill(box, el('table', {}, el('thead', {}, el('tr', {}, ...['name', 'role', 'address', 'state', 'version'].map(k => el('th', {}, t('vms.' + k))), el('th', {}))),
     el('tbody', {}, ...v.vms.map(row))),
+  waiting.length > 1 && el('div', { class: 'row' }, go(t('vms.restart_all', { names: waiting.join(', ') }), 'restart', { cls: 'sec' })),
+  state.own?.reboot && el('div', { class: 'row' }, el('span', { class: 'warn' }, t('vms.own', { name: state.own.name })), go(t('vms.restart'), 'restart-self', { cls: 'sec small' })),
   !v.encrypted && v.vms.some(x => x.version) && el('p', { class: 'warn small' }, t('vms.plain')));
 }
 
@@ -238,12 +242,12 @@ function renderHistory() {
 
 let asked = null;
 function ask(action, o = {}) {
-  const name = o.names?.[0], one = action === 'os-update' && name;
+  const name = o.names?.[0], one = ['os-update', 'restart'].includes(action) && name;
   asked = { action, names: o.names || [], commit: o.commit };
-  const key = one ? 'ask.os-update_one' : 'ask.' + action;
+  const key = one ? `ask.${action}_one` : 'ask.' + action;
   $('#ask-title').textContent = t(key, { name });
-  $('#ask-text').replaceChildren(el('p', {}, t(o.database ? 'ask.os-update_database_text' : key + '_text', { name })));
-  $('#ask-go').textContent = t(one ? 'vms.ubuntu' : 'action.' + action);
+  $('#ask-text').replaceChildren(el('p', {}, t(o.database ? `ask.${action}_database_text` : key + '_text', { name })));
+  $('#ask-go').textContent = t(one && action === 'os-update' ? 'vms.ubuntu' : 'action.' + action);
   $('#ask-error').textContent = ''; $('#ask-password').value = '';
   $('#ask-password-label').hidden = state.fresh;
   $('#ask').showModal();

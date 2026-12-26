@@ -149,6 +149,15 @@ class Starting(Lab):
         for bad in ("../etc/source", "", job["id"] + "/"):
             self.assertEqual(self.ask("GET", "log", {"job": bad}, token)[0], 404)
 
+    def test_restarting(self):
+        self.assertEqual(manage.steps("restart", ["plc-1a"], None)[0][1][1:], ["restart", "plc-1a"])
+        self.assertEqual(manage.steps("restart-self", [], None)[0][1][1:], ["restart", "--self"])
+        token = self.login()
+        self.assertEqual(self.start(token, action="restart", names=["--self"])[0], 400)
+        self.assertEqual(self.start(token, action="restart-self", names=["conf-1"])[0], 400)
+        self.assertEqual(self.start(token, action="restart", names=["conf-1"])[0], 200)
+        self.assertIn("reboot", self.ask("GET", "state", token=token)[1]["own"])
+
     def test_a_failure_that_was_put_right_later(self):
         job = {"id": "20261226-094500-abcd", "action": "create", "names": ["ide-1"], "step": 1, "exit": 1, "at": "2026-12-26T09:45:00+01:00",
                "end": "2026-12-26T09:50:00+01:00", "steps": [["create", []], ["apply", []]]}  # fmt: skip

@@ -239,6 +239,14 @@ een herstart daarvan onderbreekt het lezen. Doe die op een rustig moment:
 sudo skipper-fleet os-update conf-1 hist-1
 ```
 
+Staat er bij een VM `herstart nodig`, dan start dit alleen die VM's opnieuw, ook met de reserve eerst.
+De databases doe je weer apart, met hun naam erachter. `--self` herstart de beheer-VM zelf:
+
+```bash
+sudo skipper-fleet restart
+sudo skipper-fleet restart --self
+```
+
 Beveiligingsupdates installeert Ubuntu ook vanzelf, om 5 uur 's nachts (niet met een [updateserver](updateserver.md)): op dinsdag, en op de
 VM's met een `b` op donderdag. Zo krijgen twee servers van een paar ze nooit tegelijk.
 
