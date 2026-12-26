@@ -78,7 +78,7 @@ def source(fl):
     page = fl.part("skipper_manage")
     s = page.read(page.SOURCE)
     if not s:
-        raise fl.Failed("geef op deze VM eerst: sudo deploy/setup-beheer.sh")
+        raise fl.Failed("geef op deze VM eerst: sudo deploy/setup-manage.sh")
     origin = (fl.part("skipper_updates").current() or {}).get("origin")
     if not origin:
         origin = page.as_owner(s["user"], "git", "-C", s["repo"], "remote", "get-url", "origin").stdout.strip()

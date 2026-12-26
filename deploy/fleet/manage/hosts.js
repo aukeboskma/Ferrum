@@ -118,7 +118,7 @@ const HOSTS = (() => {
 
   // --- a new VM -------------------------------------------------------------------------
 
-  async function askVm(host, role = 'scherm') {
+  async function askVm(host, role = 'hmi') {
     show(t('vm.new'), [el('p', { class: 'muted' }, t('vm.asking'))], t('vm.look'), null);
     at('host-go').disabled = true;
     let f;

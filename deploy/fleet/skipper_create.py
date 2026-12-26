@@ -21,7 +21,6 @@ SCRIPT = Path("/usr/share/skipper/skipper-vm.sh")
 PREPARE = Path("/usr/share/skipper/prepare-template.sh")
 # Cores, memory (MB) and disk (GB): enough for a test. More memory or disk goes in Proxmox.
 SIZES = {
-    "hmi": (2, 1536, 20),  # first: what the page proposes
     "witness": (1, 1024, 15),
     "db": (2, 3072, 100),
     "conf": (2, 2048, 20),
@@ -29,6 +28,7 @@ SIZES = {
     "mqtt": (1, 1024, 15),
     "plc-sim": (1, 1024, 15),
     "plc": (2, 1536, 20),
+    "hmi": (2, 1536, 20),
     "ide": (2, 3072, 20),
     "script": (2, 1536, 20),
     "dwh": (2, 2048, 40),
