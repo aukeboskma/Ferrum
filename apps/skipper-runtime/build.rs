@@ -13,7 +13,8 @@ fn main() -> io::Result<()> {
     for dir in ["", "help/en", "help/nl"] {
         pages.extend(files(&docs, dir, "md")?);
     }
-    let images = files(&docs, "images", "png")?;
+    let mut images = files(&docs, "images", "png")?;
+    images.extend(files(&docs, "images", "svg")?);
 
     let mut out =
         String::from("/// Path below `docs/` and text.\nstatic PAGES: &[(&str, &str)] = &[\n");

@@ -39,6 +39,9 @@ alleen nog hun [status](schermserver.md#alleen-status-op-de-plc-servers).
 **Let op:** valt `conf-1` uit, dan stoppen alle PLC-servers met lezen. Voor productie geef je de
 databases een kopie: zie [databases-dubbel.md](databases-dubbel.md).
 
+Hoe de gegevens tussen deze machines lopen, staat in twee tekeningen op
+[De machines](help/nl/machines.md).
+
 ## 1. De beheer-VM maken
 
 Je hebt nodig: een Proxmox-server (versie 8 of nieuwer) met internet, en een rij vrije adressen in
