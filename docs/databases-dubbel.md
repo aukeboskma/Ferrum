@@ -107,6 +107,7 @@ Zet nooit twee stemmen tegelijk uit. `os-update` let daar zelf op.
 |---|---|
 | `de kopie van de database loopt niet mee` | Even wachten. Blijft het zo: `sudo skipper-fleet apply`, dat maakt de kopie zo nodig opnieuw |
 | `geen van beide databases is actief` | Draaien er twee stemmen? Zo ja, op die VM: `sudo journalctl -u patroni -n 50 --no-pager` |
+| `geen vrije verbindingen` | Een paar van vóór deze versie staat er 200 toe. Verhogen: zie [performance.md](performance.md#connections) |
 | `de stemmen vinden elkaar niet` | Staan de andere twee aan? Op die VM: `sudo journalctl -u skipper-votes -n 50 --no-pager` |
 
 ## Voor wie het wil weten
