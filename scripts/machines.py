@@ -26,6 +26,8 @@ text { font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-
 .head { font-size:13px; font-weight:600; fill:var(--muted); }
 .box { fill:var(--box); stroke:var(--line); }
 .outside { fill:var(--out); stroke:none; }
+.optional { fill:var(--box); stroke:var(--work); stroke-width:1.5; stroke-dasharray:6 4; }
+.opt { font-size:13px; fill:var(--work); }
 .frame { fill:none; stroke:var(--line); stroke-dasharray:3 4; }
 .halo { fill:none; stroke:var(--bg); stroke-width:8; }
 .label { font-size:13px; paint-order:stroke; stroke:var(--bg); stroke-width:5px; stroke-linejoin:round; }
@@ -48,15 +50,21 @@ class Drawing:
     def text(self, x, y, text, cls="", anchor="start"):
         self.boxes.append(f'<text x="{x}" y="{y}" class="{cls}" text-anchor="{anchor}">{self.t(text)}</text>')
 
-    def box(self, x, y, w, h, name, *lines, outside=False, stack=False):
-        """A machine of Skipper, or with `outside` something that Skipper only talks to."""
-        cls = "outside" if outside else "box"
+    def box(self, x, y, w, h, name, *lines, outside=False, stack=False, optional=None, note=None):
+        """A machine of Skipper, or with `outside` something that Skipper only talks to.
+
+        `optional` says when it is needed; `note` stands next to the name."""
+        cls = "outside" if outside else "optional" if optional else "box"
         if stack:
             self.boxes.append(f'<rect x="{x + 6}" y="{y - 6}" width="{w}" height="{h}" rx="8" class="{cls}"/>')
         self.boxes.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" class="{cls}"/>')
         self.text(x + 14, y + 26, name, "name")
         for i, line in enumerate(lines):
             self.text(x + 14, y + 47 + i * 18, line, "small")
+        if optional:
+            self.text(x + 14, y + 47 + len(lines) * 18, optional, "opt")
+        if note:
+            self.text(x + w - 12, y + 26, note, "opt", "end")
 
     def frame(self, x, y, w, h, text, text_y=22):
         self.boxes.insert(0, f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" class="frame"/>')
@@ -121,12 +129,12 @@ def data(lang):
           ("• e-mail about alarms", "• mail bij alarmen"),
           ("• scripts, without script-1", "• scripts, zonder script-1"), "",
           ("More PLCs? Add pairs:", "Meer PLC's? Extra paren:"),
-          "plc-2a / plc-2b, …", stack=True)  # fmt: skip
-    d.box(b, 454, 180, 84, "mqtt-1", ("MQTT broker", "MQTT-broker"), ("optional", "niet verplicht"))
+          "plc-2a / plc-2b, …", stack=True, note=("1b optional", "1b optioneel"))  # fmt: skip
+    d.box(b, 454, 180, 84, "mqtt-1", ("MQTT broker", "MQTT-broker"), optional=("optional", "optioneel"))
 
-    d.box(c, 60, wc, 84, "script-1a / script-1b", ("scripts on their own", "scripts apart"), ("optional", "niet verplicht"), stack=True)
-    d.box(c, 176, wc, 84, "scherm-1, scherm-2, …", ("all screens of all pairs", "alle schermen, alle paren"), stack=True)
-    d.box(c, 292, wc, 84, "ide-1", ("engineering", "ontwikkelen"), ("optional", "niet verplicht"))
+    d.box(c, 60, wc, 84, "script-1a / script-1b", ("scripts on their own", "scripts apart"), optional=("optional, else on plc-1", "optioneel, anders op plc-1"), stack=True)
+    d.box(c, 176, wc, 84, "scherm-1, scherm-2, …", ("all screens of all pairs", "alle schermen, alle paren"), optional=("optional with one plc pair", "optioneel bij één paar plc"), stack=True)
+    d.box(c, 292, wc, 84, "ide-1", ("engineering", "ontwikkelen"), optional=("optional, else on scherm-1", "optioneel, anders op scherm-1"))
 
     d.box(e, 176, we, 84, "Operators", ("Windows client or browser,", "Windows-client of browser,"),
           ("1 to 4 monitors", "1 tot 4 monitoren"), outside=True)  # fmt: skip
@@ -135,10 +143,10 @@ def data(lang):
 
     d.frame(b - 16, 600, c + wc - b + 32, 250, "DATABASES", 214)
     d.text(b - 2, 834, ("plc, script, scherm and ide read conf-1", "plc, script, scherm en ide lezen conf-1"), "small")
-    d.box(b, 640, wb, 84, "conf-1a / conf-1b", ("configuration, users,", "configuratie, gebruikers,"), ("audit trail, monitoring", "audit trail, bewaking"))
-    d.box(c, 640, wc, 84, "hist-1a / hist-1b", ("values, alarms, batches", "waarden, alarmen, batches"))
-    d.box(c, 752, wc, 84, "dwh-1", ("hours, KPIs, shifts", "uren, KPI's, ploegen"), ("optional", "niet verplicht"))
-    d.box(a, 640, wa, 84, "stem-1", ("third vote: who is active?", "derde stem: wie is actief?"), ("only with a / b databases", "alleen bij databases a / b"))
+    d.box(b, 640, wb, 84, "conf-1a / conf-1b", ("configuration, users,", "configuratie, gebruikers,"), ("audit trail, monitoring", "audit trail, bewaking"), note=("1b optional", "1b optioneel"))
+    d.box(c, 640, wc, 84, "hist-1a / hist-1b", ("values, alarms, batches", "waarden, alarmen, batches"), note=("1b optional", "1b optioneel"))
+    d.box(c, 752, wc, 84, "dwh-1", ("hours, KPIs, shifts", "uren, KPI's, ploegen"), optional=("optional", "optioneel"))
+    d.box(a, 640, wa, 84, "stem-1", ("third vote: who is active?", "derde stem: wie is actief?"), optional=("only with conf-1b", "alleen met conf-1b"))
     d.box(e, 640, we, 196, ("Reports", "Rapportage"), "Power BI, Excel,", "SQL Server, DBeaver", "", ("with an account that", "met een account dat"),
           ("can only read", "alleen kan lezen"), outside=True)  # fmt: skip
 
@@ -182,16 +190,19 @@ def data(lang):
         ("conf", ("configuration", "configuratie"), (150, 150)),
     ])  # fmt: skip
     d.boxes.append('<rect x="30" y="760" width="16" height="16" rx="4" class="box"/>'
-                   '<rect x="30" y="786" width="16" height="16" rx="4" class="outside"/>')  # fmt: skip
-    d.text(54, 773, ("a machine of Skipper", "een machine van Skipper"), "small")
-    d.text(54, 799, ("something else", "iets anders"), "small")
+                   '<rect x="30" y="786" width="16" height="16" rx="4" class="optional"/>'
+                   '<rect x="30" y="812" width="16" height="16" rx="4" class="outside"/>')  # fmt: skip
+    d.text(54, 773, ("needed", "nodig"), "small")
+    d.text(54, 799, ("optional", "optioneel"), "small")
+    d.text(54, 825, ("not part of Skipper", "hoort niet bij Skipper"), "small")
     return d.svg()
 
 
 def manage(lang):
     d = Drawing(lang, 1240, 760, ("How the machines are managed", "Hoe de machines beheerd worden"))
     d.box(30, 40, 200, 84, "Internet", ("Ubuntu, GitHub", "Ubuntu, GitHub"), outside=True)
-    d.box(300, 40, 210, 84, "update-1", ("updates for every VM, when", "updates voor alle VM's, als"), ("they have no internet", "die geen internet hebben"))
+    d.box(300, 40, 210, 104, "update-1", ("updates for every VM, when", "updates voor alle VM's, als"),
+          ("they have no internet", "die geen internet hebben"), optional=("optional", "optioneel"))  # fmt: skip
     d.box(610, 40, 270, 104, "beheer-1", ("installs, updates, switches over,", "installeren, bijwerken,"),
           ("makes backups of the", "omschakelen, back-up van de"), ("configuration", "configuratie"))  # fmt: skip
     d.box(1010, 40, 200, 104, ("Administrator", "Beheerder"), ("management page in", "beheerpagina in de"), ("the browser, or", "browser, of"),
@@ -208,13 +219,14 @@ def manage(lang):
     groups = (
         (("Databases", "Databases"), (
             ("conf-1", ("configuration", "configuratie")), ("hist-1", ("history", "historie")),
-            ("dwh-1", ("data warehouse", "datawarehouse")), ("stem-1", ("third vote", "derde stem")))),
+            ("dwh-1", ("data warehouse", "datawarehouse"), True), ("stem-1", ("only with conf-1b", "alleen met conf-1b"), True))),
         (("Pairs: active and standby", "Paren: actief en reserve"), (
-            ("plc-1a / plc-1b", ("read PLCs", "PLC's lezen")), ("script-1a / 1b", "scripts"))),
+            ("plc-1a", ("reads PLCs", "leest PLC's")), ("plc-1b", ("standby", "reserve"), True),
+            ("script-1a / 1b", "scripts", True))),
         (("Screens", "Schermen"), (
-            ("scherm-1, …", ("operating", "bedienen")), ("ide-1", ("engineering", "ontwikkelen")))),
+            ("scherm-1, …", ("operating", "bedienen"), True), ("ide-1", ("engineering", "ontwikkelen"), True))),
         (("Others", "Overig"), (
-            ("mqtt-1", ("MQTT broker", "MQTT-broker")), ("plc-sim", ("simulated PLCs", "nagebootste PLC's")))),
+            ("mqtt-1", ("MQTT broker", "MQTT-broker"), True), ("plc-sim", ("simulated PLCs", "nagebootste PLC's"), True))),
     )  # fmt: skip
     w, xs = 268, (50, 342, 634, 926)
     d.line("work", [(xs[0] + w / 2, bus), (xs[-1] + w / 2, bus)], end=False, halo=False)
@@ -223,12 +235,16 @@ def manage(lang):
         h = 48 + 48 * len(vms)
         d.boxes.append(f'<rect x="{x}" y="292" width="{w}" height="{h}" rx="8" class="box"/>')
         d.text(x + 14, 318, name, "name")
-        for i, (vm, does) in enumerate(vms):
+        for i, (vm, does, *optional) in enumerate(vms):
             y = 332 + 48 * i
-            d.boxes.append(f'<rect x="{x + 10}" y="{y}" width="{w - 20}" height="38" rx="6" class="outside"/>')
+            d.boxes.append(f'<rect x="{x + 10}" y="{y}" width="{w - 20}" height="38" rx="6" class="{'optional' if optional else 'outside'}"/>')
             d.text(x + 22, y + 24, vm)
             d.text(x + w - 22, y + 24, does, "small", "end")
 
+    d.boxes.append('<rect x="342" y="505" width="16" height="16" rx="4" class="outside"/>'
+                   '<rect x="342" y="531" width="16" height="16" rx="4" class="optional"/>')  # fmt: skip
+    d.text(366, 518, ("needed: the smallest real setup", "nodig: de kleinste echte opstelling"), "small")
+    d.text(366, 544, ("optional: add it when you want that function", "optioneel: voeg toe als je die functie wilt"), "small")
     d.box(342, 620, 268, 104, ("System and Logs", "Systeem en Logs"), ("load, faults and logs of every VM,", "belasting, fouten en logs van"),
           ("on the screens of scherm-1;", "elke VM, op scherm-1;"), ("also by e-mail", "ook per mail"), outside=True)  # fmt: skip
     d.line("live", [(184, 532), (184, 672), (342, 672)])

@@ -13,6 +13,8 @@ text { font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-
 .head { font-size:13px; font-weight:600; fill:var(--muted); }
 .box { fill:var(--box); stroke:var(--line); }
 .outside { fill:var(--out); stroke:none; }
+.optional { fill:var(--box); stroke:var(--work); stroke-width:1.5; stroke-dasharray:6 4; }
+.opt { font-size:13px; fill:var(--work); }
 .frame { fill:none; stroke:var(--line); stroke-dasharray:3 4; }
 .halo { fill:none; stroke:var(--bg); stroke-width:8; }
 .label { font-size:13px; paint-order:stroke; stroke:var(--bg); stroke-width:5px; stroke-linejoin:round; }
@@ -95,23 +97,25 @@ text { font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-
 <text x="364" y="233" class="small" text-anchor="start"></text>
 <text x="364" y="251" class="small" text-anchor="start">Meer PLC&#x27;s? Extra paren:</text>
 <text x="364" y="269" class="small" text-anchor="start">plc-2a / plc-2b, …</text>
-<rect x="350" y="454" width="180" height="84" rx="8" class="box"/>
+<text x="588" y="86" class="opt" text-anchor="end">1b optioneel</text>
+<rect x="350" y="454" width="180" height="84" rx="8" class="optional"/>
 <text x="364" y="480" class="name" text-anchor="start">mqtt-1</text>
 <text x="364" y="501" class="small" text-anchor="start">MQTT-broker</text>
-<text x="364" y="519" class="small" text-anchor="start">niet verplicht</text>
-<rect x="716" y="54" width="220" height="84" rx="8" class="box"/>
-<rect x="710" y="60" width="220" height="84" rx="8" class="box"/>
+<text x="364" y="519" class="opt" text-anchor="start">optioneel</text>
+<rect x="716" y="54" width="220" height="84" rx="8" class="optional"/>
+<rect x="710" y="60" width="220" height="84" rx="8" class="optional"/>
 <text x="724" y="86" class="name" text-anchor="start">script-1a / script-1b</text>
 <text x="724" y="107" class="small" text-anchor="start">scripts apart</text>
-<text x="724" y="125" class="small" text-anchor="start">niet verplicht</text>
-<rect x="716" y="170" width="220" height="84" rx="8" class="box"/>
-<rect x="710" y="176" width="220" height="84" rx="8" class="box"/>
+<text x="724" y="125" class="opt" text-anchor="start">optioneel, anders op plc-1</text>
+<rect x="716" y="170" width="220" height="84" rx="8" class="optional"/>
+<rect x="710" y="176" width="220" height="84" rx="8" class="optional"/>
 <text x="724" y="202" class="name" text-anchor="start">scherm-1, scherm-2, …</text>
 <text x="724" y="223" class="small" text-anchor="start">alle schermen, alle paren</text>
-<rect x="710" y="292" width="220" height="84" rx="8" class="box"/>
+<text x="724" y="241" class="opt" text-anchor="start">optioneel bij één paar plc</text>
+<rect x="710" y="292" width="220" height="84" rx="8" class="optional"/>
 <text x="724" y="318" class="name" text-anchor="start">ide-1</text>
 <text x="724" y="339" class="small" text-anchor="start">ontwikkelen</text>
-<text x="724" y="357" class="small" text-anchor="start">niet verplicht</text>
+<text x="724" y="357" class="opt" text-anchor="start">optioneel, anders op scherm-1</text>
 <rect x="1010" y="176" width="200" height="84" rx="8" class="outside"/>
 <text x="1024" y="202" class="name" text-anchor="start">Operators</text>
 <text x="1024" y="223" class="small" text-anchor="start">Windows-client of browser,</text>
@@ -128,17 +132,19 @@ text { font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-
 <text x="364" y="666" class="name" text-anchor="start">conf-1a / conf-1b</text>
 <text x="364" y="687" class="small" text-anchor="start">configuratie, gebruikers,</text>
 <text x="364" y="705" class="small" text-anchor="start">audit trail, bewaking</text>
+<text x="588" y="666" class="opt" text-anchor="end">1b optioneel</text>
 <rect x="710" y="640" width="220" height="84" rx="8" class="box"/>
 <text x="724" y="666" class="name" text-anchor="start">hist-1a / hist-1b</text>
 <text x="724" y="687" class="small" text-anchor="start">waarden, alarmen, batches</text>
-<rect x="710" y="752" width="220" height="84" rx="8" class="box"/>
+<text x="918" y="666" class="opt" text-anchor="end">1b optioneel</text>
+<rect x="710" y="752" width="220" height="84" rx="8" class="optional"/>
 <text x="724" y="778" class="name" text-anchor="start">dwh-1</text>
 <text x="724" y="799" class="small" text-anchor="start">uren, KPI&#x27;s, ploegen</text>
-<text x="724" y="817" class="small" text-anchor="start">niet verplicht</text>
-<rect x="30" y="640" width="210" height="84" rx="8" class="box"/>
+<text x="724" y="817" class="opt" text-anchor="start">optioneel</text>
+<rect x="30" y="640" width="210" height="84" rx="8" class="optional"/>
 <text x="44" y="666" class="name" text-anchor="start">stem-1</text>
 <text x="44" y="687" class="small" text-anchor="start">derde stem: wie is actief?</text>
-<text x="44" y="705" class="small" text-anchor="start">alleen bij databases a / b</text>
+<text x="44" y="705" class="opt" text-anchor="start">alleen met conf-1b</text>
 <rect x="1010" y="640" width="200" height="196" rx="8" class="outside"/>
 <text x="1024" y="666" class="name" text-anchor="start">Rapportage</text>
 <text x="1024" y="687" class="small" text-anchor="start">Power BI, Excel,</text>
@@ -161,7 +167,8 @@ text { font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-
 <text x="646" y="868" class="small" text-anchor="start">bewaarde waarden</text>
 <path d="M785 864 h28" class="conf"/>
 <text x="821" y="868" class="small" text-anchor="start">configuratie</text>
-<rect x="30" y="760" width="16" height="16" rx="4" class="box"/><rect x="30" y="786" width="16" height="16" rx="4" class="outside"/>
-<text x="54" y="773" class="small" text-anchor="start">een machine van Skipper</text>
-<text x="54" y="799" class="small" text-anchor="start">iets anders</text>
+<rect x="30" y="760" width="16" height="16" rx="4" class="box"/><rect x="30" y="786" width="16" height="16" rx="4" class="optional"/><rect x="30" y="812" width="16" height="16" rx="4" class="outside"/>
+<text x="54" y="773" class="small" text-anchor="start">nodig</text>
+<text x="54" y="799" class="small" text-anchor="start">optioneel</text>
+<text x="54" y="825" class="small" text-anchor="start">hoort niet bij Skipper</text>
 </svg>

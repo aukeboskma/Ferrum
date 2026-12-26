@@ -22,21 +22,21 @@ protocol niet: houd dat in een eigen netwerk.
 
 ## Alle soorten machines
 
-| Naam | Taak | Hoeveel | Als hij uitvalt |
-|---|---|---|---|
-| `plc-1a`, `plc-1b` | PLC's lezen en schrijven, alarmen, batches, e-mail | Eén of meer paren | De reserve neemt het binnen seconden over |
-| `conf-1` | Configuratie, gebruikers, audit trail, bewaking | 1, of 2 met een kopie | Zonder kopie stoppen alle PLC-servers met lezen |
-| `hist-1` | Waarden, alarmen en batches | 1, of 2 met een kopie | Lezen gaat door; even geen trends |
-| `stem-1` | Derde stem: welke server is actief | 1, alleen als databases een kopie hebben | Niets, zolang de andere twee stemmen draaien |
-| `scherm-1` | Alle schermen voor operators | 1 of meer | De Windows-client gaat naar de andere |
-| `ide-1` | Ontwikkelen | 0 of 1 | Operators merken niets; even niet ontwikkelen |
-| `script-1a`, `script-1b` | Scripts, los van het lezen van PLC's | 0 of 1 paar | De reserve neemt het over, met het geheugen van de scripts |
-| `mqtt-1` | Broker voor sensoren, camera's en andere systemen | 0 of 1 | Alleen waarden via MQTT worden slecht |
-| `dwh-1` | Datawarehouse voor rapporten over lange perioden | 0 of 1 | Rapporten wachten |
-| `beheer-1` | Richt alle andere in, werkt ze bij en maakt back-ups | 1 | Alles draait door; even niet bijwerken |
-| `update-1` | Geeft updates door als de VM's geen internet hebben | 0 of 1 | Alles draait door; even niet bijwerken |
-| `plc-sim` | Nagebootste PLC's voor de [demofabriek](demo-plant.md) | 0 of 1, nooit in een echte fabriek | De demo staat stil |
-| `db-1` | `conf` en `hist` samen, voor een kleine test | In plaats van die twee | Zoals bij `conf-1` |
+| Naam | Taak | Nodig? | Hoeveel | Als hij uitvalt |
+|---|---|---|---|---|
+| `plc-1a`, `plc-1b` | PLC's lezen en schrijven, alarmen, batches, e-mail | Ja; de reserve `b` is optioneel | Eén of meer servers of paren | De reserve neemt het binnen seconden over |
+| `conf-1` | Configuratie, gebruikers, audit trail, bewaking | Ja | 1, of 2 met een kopie | Zonder kopie stoppen alle PLC-servers met lezen |
+| `hist-1` | Waarden, alarmen en batches | Ja | 1, of 2 met een kopie | Lezen gaat door; even geen trends |
+| `stem-1` | Derde stem: welke server is actief | Alleen als databases een kopie hebben | 1 | Niets, zolang de andere twee stemmen draaien |
+| `scherm-1` | Alle schermen voor operators | Optioneel bij één paar PLC-servers, dat dan zelf de schermen toont; nodig bij meer | 1 of meer | De Windows-client gaat naar de andere |
+| `ide-1` | Ontwikkelen | Optioneel; zonder ontwikkel je op `scherm-1` | 1 | Operators merken niets; even niet ontwikkelen |
+| `script-1a`, `script-1b` | Scripts, los van het lezen van PLC's | Optioneel; zonder draaien scripts op de PLC-servers | 1 server of paar | De reserve neemt het over, met het geheugen van de scripts |
+| `mqtt-1` | Broker voor sensoren, camera's en andere systemen | Optioneel | 1 | Alleen waarden via MQTT worden slecht |
+| `dwh-1` | Datawarehouse voor rapporten over lange perioden | Optioneel | 1 | Rapporten wachten |
+| `beheer-1` | Richt alle andere in, werkt ze bij en maakt back-ups | Ja, om te installeren en bij te werken | 1 | Alles draait door; even niet bijwerken |
+| `update-1` | Geeft updates door als de VM's geen internet hebben | Alleen als de VM's geen internet hebben | 1 | Alles draait door; even niet bijwerken |
+| `plc-sim` | Nagebootste PLC's voor de [demofabriek](demo-plant.md) | Alleen voor de demo, nooit in een echte fabriek | 1 | De demo staat stil |
+| `db-1` | `conf` en `hist` samen, voor een kleine test | Alleen voor een kleine test, in plaats van `conf` en `hist` | 1, of 2 met een kopie | Zoals bij `conf-1` |
 
 ## Hoe je ze beheert
 

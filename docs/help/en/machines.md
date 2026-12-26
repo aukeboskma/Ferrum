@@ -22,21 +22,21 @@ cannot do that: keep it in a network of its own.
 
 ## Every kind of machine
 
-| Name | Task | How many | When it fails |
-|---|---|---|---|
-| `plc-1a`, `plc-1b` | Read and write PLCs, alarms, batches, e-mail | One or more pairs | The standby takes over within seconds |
-| `conf-1` | Configuration, users, audit trail, monitoring | 1, or 2 with a copy | Without a copy all PLC servers stop reading |
-| `hist-1` | Values, alarms and batches | 1, or 2 with a copy | Reading goes on; no trends for a while |
-| `stem-1` | Third vote on which server is active | 1, only when databases have a copy | Nothing, as long as the other two votes run |
-| `scherm-1` | All screens for operators | 1 or more | The Windows client goes to the other one |
-| `ide-1` | Engineering | 0 or 1 | Operators do not notice; no engineering for a while |
-| `script-1a`, `script-1b` | Scripts, apart from reading PLCs | 0 or 1 pair | The standby takes over and keeps the script memory |
-| `mqtt-1` | Broker for sensors, cameras and other systems | 0 or 1 | Only values over MQTT turn bad |
-| `dwh-1` | Data warehouse for reports over long periods | 0 or 1 | Reports wait |
-| `beheer-1` | Installs, updates and backs up all others | 1 | Everything keeps running; no updates for a while |
-| `update-1` | Passes on updates when the VMs have no internet | 0 or 1 | Everything keeps running; no updates for a while |
-| `plc-sim` | Simulated PLCs for the [demo plant](demo-plant.md) | 0 or 1, never in a real plant | The demo stands still |
-| `db-1` | `conf` and `hist` together, for a small test | Instead of those two | As with `conf-1` |
+| Name | Task | Needed? | How many | When it fails |
+|---|---|---|---|---|
+| `plc-1a`, `plc-1b` | Read and write PLCs, alarms, batches, e-mail | Yes; the standby `b` is optional | One or more servers or pairs | The standby takes over within seconds |
+| `conf-1` | Configuration, users, audit trail, monitoring | Yes | 1, or 2 with a copy | Without a copy all PLC servers stop reading |
+| `hist-1` | Values, alarms and batches | Yes | 1, or 2 with a copy | Reading goes on; no trends for a while |
+| `stem-1` | Third vote on which server is active | Only when databases have a copy | 1 | Nothing, as long as the other two votes run |
+| `scherm-1` | All screens for operators | Optional with one PLC pair, which then shows the screens itself; needed with more | 1 or more | The Windows client goes to the other one |
+| `ide-1` | Engineering | Optional; without it you engineer on `scherm-1` | 1 | Operators do not notice; no engineering for a while |
+| `script-1a`, `script-1b` | Scripts, apart from reading PLCs | Optional; without it scripts run on the PLC servers | 1 server or pair | The standby takes over and keeps the script memory |
+| `mqtt-1` | Broker for sensors, cameras and other systems | Optional | 1 | Only values over MQTT turn bad |
+| `dwh-1` | Data warehouse for reports over long periods | Optional | 1 | Reports wait |
+| `beheer-1` | Installs, updates and backs up all others | Yes, for installing and updating | 1 | Everything keeps running; no updates for a while |
+| `update-1` | Passes on updates when the VMs have no internet | Only when the VMs have no internet | 1 | Everything keeps running; no updates for a while |
+| `plc-sim` | Simulated PLCs for the [demo plant](demo-plant.md) | Only for the demo, never in a real plant | 1 | The demo stands still |
+| `db-1` | `conf` and `hist` together, for a small test | Only for a small test, instead of `conf` and `hist` | 1, or 2 with a copy | As with `conf-1` |
 
 ## How you manage them
 
