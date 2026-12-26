@@ -73,7 +73,7 @@ Antwoordt de broker niet, dan komt er een [systeemalarm](systeembewaking.md).
 
 - `sudo skipper-fleet update` neemt deze VM mee. De broker blijft daarbij draaien. Beveiligingsupdates van
   Ubuntu installeren zichzelf, net als op de andere VM's; dan start Mosquitto kort opnieuw.
-- De accounts staan in de lijst op `beheer-1` en gaan mee in de back-up daarvan. De broker zelf heeft
+- De accounts staan in de lijst op `manage-1` en gaan mee in de back-up daarvan. De broker zelf heeft
   geen back-up nodig: haal een kapotte VM uit de lijst, voeg een nieuwe met dezelfde naam toe en geef
   `apply`. Skipper stuurt daarna alles opnieuw.
 

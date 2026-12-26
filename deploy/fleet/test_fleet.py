@@ -1,6 +1,7 @@
 """The order in which `skipper-fleet` touches the servers of a pair, without real VMs.
 Run with: python3 deploy/fleet/test_fleet.py"""
 
+import argparse
 import contextlib
 import importlib.machinery
 import importlib.util
@@ -36,13 +37,13 @@ VMS = {"conf-1": "conf", "hist-1": "hist", "plc-1a": "plc", "plc-1b": "plc", "dw
 
 class Monitoring(unittest.TestCase):
     def settings(self, name):
-        vms = {**VMS, "scherm-1": "scherm"}
+        vms = {**VMS, "hmi-1": "hmi"}
         f = {"vms": {n: {"role": r, "address": n} for n, r in vms.items()}, "db_password": "pw", "user": {}}
         return fleet.node_settings(f, name)
 
     def test_every_vm_reaches_the_monitoring_database(self):
         conf = self.settings("conf-1")
-        self.assertEqual(sorted(conf["allow"]), ["conf-1", "dwh-1", "hist-1", "plc-1a", "plc-1b", "scherm-1"])
+        self.assertEqual(sorted(conf["allow"]), ["conf-1", "dwh-1", "hist-1", "hmi-1", "plc-1a", "plc-1b"])
         self.assertEqual(self.settings("hist-1")["hosts"]["monitor"], "conf-1")
 
     def test_agent_settings_per_role(self):
@@ -65,34 +66,34 @@ class Monitoring(unittest.TestCase):
 
 class ScreenServer(unittest.TestCase):
     def toml(self, name, extra=""):
-        vms = {**VMS, "scherm-1": "scherm"}
+        vms = {**VMS, "hmi-1": "hmi"}
         f = {"vms": {n: {"role": r, "address": f"addr-{n}"} for n, r in vms.items()}, "db_password": "pw",
              "user": {"name": "u", "hash": "h"}}  # fmt: skip
         with mock.patch.object(fleet, "EXTRA", mock.Mock(exists=lambda: True, read_text=lambda: extra)):
             return tomllib.loads(node.runtime_toml(fleet.node_settings(f, name)))
 
     def test_dutch_and_names_of_the_database_servers(self):
-        t = self.toml("scherm-1")
+        t = self.toml("hmi-1")
         self.assertEqual(t["i18n"], {"default_language": "nl"})
         self.assertEqual(t["environments"]["servers"], {"addr-conf-1": "conf-1", "addr-hist-1": "hist-1"})
         # A change there means a switch-over.
         self.assertNotIn("i18n", self.toml("plc-1a"))
 
     def test_plc_servers_know_the_screen_servers(self):
-        self.assertEqual(self.toml("plc-1a")["api"]["screens"], ["https://addr-scherm-1:8443"])
-        self.assertNotIn("screens", self.toml("scherm-1")["api"])
+        self.assertEqual(self.toml("plc-1a")["api"]["screens"], ["https://addr-hmi-1:8443"])
+        self.assertNotIn("screens", self.toml("hmi-1")["api"])
         # Without a screen server they keep their own screens.
         f = {"vms": {n: {"role": r, "address": n} for n, r in VMS.items()}, "db_password": "pw", "user": {"name": "u", "hash": "h"}}
         self.assertNotIn("screens", tomllib.loads(node.runtime_toml(fleet.node_settings(f, "plc-1a")))["api"])
 
     def test_own_settings_win(self):
-        t = self.toml("scherm-1", '[i18n]\ndefault_language = "de"\n[environments]\nenabled = false\n')
+        t = self.toml("hmi-1", '[i18n]\ndefault_language = "de"\n[environments]\nenabled = false\n')
         self.assertEqual((t["i18n"]["default_language"], t["environments"]), ("de", {"enabled": False}))
 
 
 class EngineeringServer(unittest.TestCase):
     def setUp(self):
-        vms = {**VMS, "scherm-1": "scherm", "scherm-2": "scherm", "ide-1": "ide"}
+        vms = {**VMS, "hmi-1": "hmi", "hmi-2": "hmi", "ide-1": "ide"}
         self.list = {"vms": {n: {"role": r, "address": f"addr-{n}"} for n, r in vms.items()}, "db_password": "pw",
                      "user": {"name": "u", "hash": "h"}}  # fmt: skip
 
@@ -101,15 +102,15 @@ class EngineeringServer(unittest.TestCase):
 
     def test_engineering_leaves_the_screen_servers_once_the_other_one_works(self):
         fleet.check_list(self.list)
-        self.assertNotIn("engineering", self.toml("scherm-1")["api"])
+        self.assertNotIn("engineering", self.toml("hmi-1")["api"])
         self.list["vms"]["ide-1"]["ready"] = True
-        for n in ("scherm-1", "scherm-2"):
+        for n in ("hmi-1", "hmi-2"):
             self.assertEqual(self.toml(n)["api"]["engineering"], "https://addr-ide-1:8443")
         for n in ("ide-1", "plc-1a"):
             self.assertNotIn("engineering", self.toml(n)["api"])
         # Without it they do engineering again.
         del self.list["vms"]["ide-1"]
-        self.assertNotIn("engineering", self.toml("scherm-1")["api"])
+        self.assertNotIn("engineering", self.toml("hmi-1")["api"])
 
     def test_what_it_is_itself(self):
         t = self.toml("ide-1")
@@ -119,13 +120,13 @@ class EngineeringServer(unittest.TestCase):
         for db in ("conf-1", "hist-1"):
             self.assertIn("addr-ide-1", fleet.node_settings(self.list, db)["allow"])
         # Operators do not go there.
-        self.assertEqual(self.toml("plc-1a")["api"]["screens"], ["https://addr-scherm-1:8443", "https://addr-scherm-2:8443"])
+        self.assertEqual(self.toml("plc-1a")["api"]["screens"], ["https://addr-hmi-1:8443", "https://addr-hmi-2:8443"])
 
     def test_one_and_only_with_a_screen_server(self):
         self.list["vms"]["ide-2"] = {"role": "ide", "address": "x"}
         with self.assertRaises(fleet.Failed):
             fleet.check_list(self.list)
-        del self.list["vms"]["ide-2"], self.list["vms"]["scherm-1"], self.list["vms"]["scherm-2"]
+        del self.list["vms"]["ide-2"], self.list["vms"]["hmi-1"], self.list["vms"]["hmi-2"]
         with self.assertRaises(fleet.Failed):
             fleet.check_list(self.list)
 
@@ -147,17 +148,17 @@ class EngineeringServer(unittest.TestCase):
         self.assertEqual(self.move({}), [])  # not set up yet
         self.list["vms"]["ide-1"]["ready"] = True
         start = "systemctl start skipper-runtime"
-        self.assertEqual(self.move({("addr-scherm-1", "environments-out"): b"tar"}), [
-            ("addr-scherm-1", "environments-out", None), ("addr-ide-1", "environments-in", b"tar"),
-            ("addr-scherm-1", "environments-gone", None), ("addr-scherm-1", start, None),
-            ("addr-ide-1", "check", None), ("addr-scherm-1", "check", None),
-            ("addr-scherm-2", "environments-out", None), ("addr-scherm-2", start, None),
+        self.assertEqual(self.move({("addr-hmi-1", "environments-out"): b"tar"}), [
+            ("addr-hmi-1", "environments-out", None), ("addr-ide-1", "environments-in", b"tar"),
+            ("addr-hmi-1", "environments-gone", None), ("addr-hmi-1", start, None),
+            ("addr-ide-1", "check", None), ("addr-hmi-1", "check", None),
+            ("addr-hmi-2", "environments-out", None), ("addr-hmi-2", start, None),
         ])  # fmt: skip
 
     def test_they_stay_when_the_other_server_refuses(self):
         self.list["vms"]["ide-1"]["ready"] = True
         with mock.patch.object(fleet, "say"), self.assertRaises(fleet.Failed):
-            self.move({("addr-scherm-1", "environments-out"): b"tar", ("addr-ide-1", "environments-in"): None})
+            self.move({("addr-hmi-1", "environments-out"): b"tar", ("addr-ide-1", "environments-in"): None})
 
     def test_files_on_both_sides(self):
         def make(d, name, port):
@@ -232,7 +233,7 @@ class Backup(unittest.TestCase):
     def restore(self, environment, *databases, audit=False):
         """What `skipper-fleet restore` asks of which VM."""
         asked = []
-        f = {"vms": {n: {"role": r, "address": n} for n, r in {**VMS, "scherm-1": "scherm"}.items()}}
+        f = {"vms": {n: {"role": r, "address": n} for n, r in {**VMS, "hmi-1": "hmi"}.items()}}
         with tempfile.TemporaryDirectory() as d, mock.patch.multiple(
             fleet, BACKUPS=Path(d), load=lambda: f, remote=lambda a, c, **_: asked.append((a, c)), check_list=lambda _: None
         ), mock.patch("builtins.input", return_value="ja"), contextlib.redirect_stdout(io.StringIO()):
@@ -251,7 +252,7 @@ class Backup(unittest.TestCase):
         dumps = [f"skipper_{x}" for x in ("config", "audit", "config_sim", "audit_sim")]
         asked = self.restore("sim", *dumps, audit=True)
         self.assertIn(("conf-1", "skipper-node restore skipper_config_sim skipper_audit_sim"), asked)
-        self.assertEqual({a for a, _ in asked}, {"conf-1", "scherm-1"})
+        self.assertEqual({a for a, _ in asked}, {"conf-1", "hmi-1"})
         for wrong in ("other", "sim; reboot"):
             with self.assertRaises(fleet.Failed):
                 self.restore(wrong, *dumps)
@@ -455,14 +456,14 @@ class Rolling(unittest.TestCase):
 
     def test_screen_server(self):
         self.list |= {"db_password": "x", "user": {"name": "auke", "hash": "y"}}
-        self.list["vms"]["scherm-1"] = {"role": "scherm", "address": "192.0.2.9"}
-        self.assertEqual(fleet.order(self.list)[-2:], ["scherm-1", "dwh-1"])
+        self.list["vms"]["hmi-1"] = {"role": "hmi", "address": "192.0.2.9"}
+        self.assertEqual(fleet.order(self.list)[-2:], ["hmi-1", "dwh-1"])
         for db in ("conf-1", "hist-1"):
             self.assertIn("192.0.2.9", fleet.node_settings(self.list, db)["allow"])
         fleet.check_list(self.list)
 
-        config = tomllib.loads(node.runtime_toml(fleet.node_settings(self.list, "scherm-1")))
-        self.assertEqual((config["config_db"]["node"], config["config_db"]["screen"]), ("scherm-1", True))
+        config = tomllib.loads(node.runtime_toml(fleet.node_settings(self.list, "hmi-1")))
+        self.assertEqual((config["config_db"]["node"], config["config_db"]["screen"]), ("hmi-1", True))
         self.assertNotIn("redundancy", config)
         config = tomllib.loads(node.runtime_toml(fleet.node_settings(self.list, "plc-1b")))
         self.assertEqual((config["config_db"]["node"], config["redundancy"]["node_id"]), ("plc-1", "plc-1b"))
@@ -506,13 +507,13 @@ class Update(unittest.TestCase):
     """New settings go along with an update: `apply` is not needed for them."""
 
     def setUp(self):
-        vms = {**VMS, "scherm-1": "scherm"}
+        vms = {**VMS, "hmi-1": "hmi"}
         self.list = {"vms": {n: {"role": r, "address": n} for n, r in vms.items()}, "tls": "only"}
         self.version = dict.fromkeys(vms, "1")
         self.behind, self.active, self.log = {"plc-1a", "plc-1b"}, "plc-1a", []
         self.fresh = set()
         for name, new in {"load": lambda: self.list, "check_list": lambda f: None, "package_version": lambda: "2", "send_package": lambda a: None,
-                          "node_settings": lambda f, n: {}, "status": self.status, "remote": self.remote}.items():  # fmt: skip
+                          "node_settings": lambda f, n: {"role": f["vms"][n]["role"]}, "status": self.status, "remote": self.remote}.items():  # fmt: skip
             self.addCleanup(setattr, fleet, name, getattr(fleet, name))
             setattr(fleet, name, new)
 
@@ -543,7 +544,7 @@ class Update(unittest.TestCase):
         self.update()
         self.assertEqual(self.log, [
             "install conf-1", "install hist-1", "install plc-1b", "apply plc-1b", "release plc-1a",
-            "install plc-1a", "apply plc-1a", "install scherm-1", "install dwh-1",
+            "install plc-1a", "apply plc-1a", "install hmi-1", "install dwh-1",
         ])  # fmt: skip
         self.log.clear()
         self.update()
@@ -555,9 +556,9 @@ class Update(unittest.TestCase):
         self.assertEqual(self.log, ["apply plc-1b", "release plc-1a", "apply plc-1a"])
 
     def test_a_vm_that_is_not_set_up_waits_for_apply(self):
-        self.fresh, self.behind = {"scherm-1"}, {"scherm-1"}
+        self.fresh, self.behind = {"hmi-1"}, {"hmi-1"}
         self.update()
-        self.assertNotIn("apply scherm-1", self.log)
+        self.assertNotIn("apply hmi-1", self.log)
 
 
 FACTS = """memory=15000
@@ -572,11 +573,36 @@ name=other
 
 class Create(unittest.TestCase):
     def test_names(self):
-        for name, role in {"conf-1": "conf", "plc-3b": "plc", "plc-sim": "plc-sim", "scherm-2": "scherm", "web-1": None}.items():
+        for name, role in {"conf-1": "conf", "plc-3b": "plc", "plc-sim": "plc-sim", "hmi-2": "hmi", "web-1": None}.items():
             self.assertEqual(skipper_create.role_of(name), role)
         for _, names in skipper_create.SETS:
             self.assertTrue(all(skipper_create.role_of(n) in fleet.ROLES for n in names))
         self.assertEqual(set(skipper_create.SIZES), {*fleet.ROLES, "update"})  # that one runs no Skipper
+
+    def test_old_names(self):
+        """VMs made before the roles had English names."""
+        self.assertEqual([skipper_create.role_of(n) for n in ("scherm-1", "stem-1", "schermen-1")], ["hmi", "witness", None])
+        args = argparse.Namespace(names=[], cores=None, memory=None, disk=None)
+        there = {"vms": {"scherm-1": {"role": "hmi"}, "conf-1": {"role": "conf"}}}
+        with mock.patch.object(skipper_create, "choose", lambda *_: 0):
+            self.assertEqual(list(skipper_create.pick(fleet, there, args)), ["hist-1", "plc-1a", "plc-2a"])
+
+    def test_old_roles(self):
+        vms = {"plc-1a": "plc", "conf-1": "conf", "hist-1": "hist", "scherm-1": "scherm"}
+        with tempfile.TemporaryDirectory() as d:
+            state = Path(d, "fleet.json")
+            state.write_text(json.dumps({"vms": {n: {"role": r, "address": n} for n, r in vms.items()}, "db_password": "pw", "user": {}}))
+            with mock.patch.object(fleet, "STATE", state):
+                known = fleet.load()
+            self.assertEqual(known["vms"]["scherm-1"], {"role": "hmi", "address": "scherm-1"})
+            fleet.check_list(known)
+            # Not updated yet, updated, and not set up.
+            for answer, sent in (({"role": "scherm"}, "scherm"), ({"role": "hmi"}, "hmi"), ({"error": "x"}, "hmi")):
+                with mock.patch.object(fleet, "status", lambda vm: answer):
+                    self.assertEqual(fleet.settings_for(known, "scherm-1")["role"], sent)
+            with mock.patch.object(node, "SETTINGS", Path(d, "node.json")):
+                node.SETTINGS.write_text('{"name": "scherm-1", "role": "scherm"}')
+                self.assertEqual((node.settings()["role"], node.services(node.settings())), ("hmi", ["skipper-runtime"]))
 
     def settle(self, facts, **where):
         return skipper_create.settle(fleet, skipper_create.parse_facts(facts), where or {"conf-1": "192.0.2.61"})
@@ -607,8 +633,8 @@ class Create(unittest.TestCase):
         self.assertEqual(warn("other", ("x", 900)), [])
         self.assertIn("plc-1a en plc-1b", warn("pve", ("x", 900))[0])
         self.assertIn("120 GB", warn("other", ("x", 100))[0])
-        vms = {n: [r, *skipper_create.SIZES[r]] for n, r in (("conf-1a", "conf"), ("stem-1", "stem"))}
-        self.assertIn("stem-1 en conf-1a", warn("other", ("x", 900))[0])
+        vms = {n: [r, *skipper_create.SIZES[r]] for n, r in (("conf-1a", "conf"), ("witness-1", "witness"))}
+        self.assertIn("witness-1 en conf-1a", warn("other", ("x", 900))[0])
 
 
 if __name__ == "__main__":

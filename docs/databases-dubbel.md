@@ -10,7 +10,7 @@ kopie, zoals hier beschreven, lezen ze gewoon door en neemt de andere database h
    │ hist-1a  actief│◄──────►│ hist-1b  kopie │        │              │
    │ plc-1a   actief│        │ plc-1b  reserve│        │              │
    │                │        │                │        │              │
-   │ stem (conf-1a) │        │ stem (conf-1b) │        │ stem-1       │
+   │ stem (conf-1a) │        │ stem (conf-1b) │        │ witness-1    │
    └────────────────┘        └────────────────┘        └──────────────┘
 ```
 
@@ -18,7 +18,7 @@ kopie, zoals hier beschreven, lezen ze gewoon door en neemt de andere database h
   verloren dat was opgeslagen.
 - **Drie stemmen** kiezen wie actief is, voor de databases én voor de PLC-servers. Wie er twee
   van de drie bereikt, mag actief zijn. Er is dus nooit twijfel of de ander nog draait.
-- `conf-1a` en `conf-1b` stemmen zelf mee. De derde stem is een kleine VM met de rol `stem`.
+- `conf-1a` en `conf-1b` stemmen zelf mee. De derde stem is een kleine VM met de rol `witness`.
 
 ## Waar komt de derde stem?
 
@@ -26,7 +26,7 @@ kopie, zoals hier beschreven, lezen ze gewoon door en neemt de andere database h
 
 Heb je er maar twee, dan staan er altijd twee stemmen op dezelfde server. Valt juist die uit, dan
 stoppen alle PLC-servers met lezen en schakelt de database niet om. Voor een test kan dat: zet
-`stem-1` op de server die je níet uitzet. Een kleine pc met Ubuntu mag ook.
+`witness-1` op de server die je níet uitzet. Een kleine pc met Ubuntu mag ook.
 
 ## Inrichten
 
@@ -38,14 +38,14 @@ maak ze zelf en voeg ze toe. De namen eindigen op `a` en `b`:
 |---|---|---|---|
 | `conf-1a`, `conf-1b` | 1 en 2 | 2048 MB | 40 GB |
 | `hist-1a`, `hist-1b` | 1 en 2 | 4096 MB of meer | allebei even groot, 200 GB of meer |
-| `stem-1` | 3 | 1024 MB | 15 GB |
+| `witness-1` | 3 | 1024 MB | 15 GB |
 
 Voor een test zijn de kleinere schijven die `create` maakt genoeg. Zelf toevoegen, met je eigen adressen:
 
 ```bash
 sudo skipper-fleet add conf-1a conf 192.168.1.61
 sudo skipper-fleet add conf-1b conf 192.168.1.62
-sudo skipper-fleet add stem-1  stem 192.168.1.63
+sudo skipper-fleet add witness-1 witness 192.168.1.63
 sudo skipper-fleet add hist-1a hist 192.168.1.64
 sudo skipper-fleet add hist-1b hist 192.168.1.65
 sudo skipper-fleet add plc-1a  plc  192.168.1.66
@@ -54,17 +54,17 @@ sudo skipper-fleet apply
 ```
 
 - Alleen de configuratie dubbel mag ook: gebruik dan één `hist-1`.
-- Voor een kleine test kan alles op één paar: `db-1a` en `db-1b` met de rol `db`, plus `stem-1`.
+- Voor een kleine test kan alles op één paar: `db-1a` en `db-1b` met de rol `db`, plus `witness-1`.
 - Een database die al draait zonder kopie, kan niet worden omgebouwd. Maak nieuwe VM's en zet de
   back-up van de configuratie terug. Meetwaarden gaan daarbij niet mee.
 
 `sudo skipper-fleet list` laat zien wie wat doet:
 
 ```text
-NAAM     ROL   ADRES         STAAT     VERSIE
-stem-1   stem  192.168.1.63  ok        0.1.0+r412.g1a2b3c4
-conf-1a  conf  192.168.1.61  actief    0.1.0+r412.g1a2b3c4
-conf-1b  conf  192.168.1.62  kopie     0.1.0+r412.g1a2b3c4
+NAAM       ROL      ADRES         STAAT     VERSIE
+witness-1  witness  192.168.1.63  ok        0.1.0+r412.g1a2b3c4
+conf-1a    conf     192.168.1.61  actief    0.1.0+r412.g1a2b3c4
+conf-1b    conf     192.168.1.62  kopie     0.1.0+r412.g1a2b3c4
 ```
 
 ## Wat gebeurt er als iets uitvalt?

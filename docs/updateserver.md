@@ -4,7 +4,7 @@ Hebben de VM's van Skipper geen internet, dan halen ze hun updates bij één VM 
 **updateserver**, `update-1`. Die staat tussen de fabriek en internet in, bijvoorbeeld in een DMZ.
 
 ```text
-  internet  ◄───  update-1  ◄───  beheer-1, conf-1, plc-1a, ...  en de Proxmox-servers
+  internet  ◄───  update-1  ◄───  manage-1, conf-1, plc-1a, ...  en de Proxmox-servers
                   (DMZ)           (fabriek, geen internet)
 ```
 
@@ -12,8 +12,8 @@ Hebben de VM's van Skipper geen internet, dan halen ze hun updates bij één VM 
 |---|---|---|
 | Ubuntu-updates, PostgreSQL en de MQTT-broker | `archive.ubuntu.com`, `security.ubuntu.com` | Alle VM's |
 | TimescaleDB | `packagecloud.io` | `hist`, `dwh` |
-| Skipper | GitHub, alleen `main` | `beheer-1` |
-| Rust en de bibliotheken om Skipper te bouwen | `static.rust-lang.org`, `crates.io` | `beheer-1` |
+| Skipper | GitHub, alleen `main` | `manage-1` |
+| Rust en de bibliotheken om Skipper te bouwen | `static.rust-lang.org`, `crates.io` | `manage-1` |
 | Ubuntu voor een nieuwe VM | `cloud-images.ubuntu.com` | Proxmox-servers |
 
 De updateserver haalt iets op als een VM erom vraagt en bewaart het. Wat hij al heeft, geeft hij ook
@@ -155,7 +155,7 @@ de fabriek. Zet op elke VM in `/etc/systemd/timesyncd.conf` onder `[Time]` de re
 - Al het verkeer ernaartoe is versleuteld. Met de code controleer je één keer dat je de goede
   server hebt; daarna vertrouwen de VM's alleen die. Het certificaat geldt alleen voor dat ene adres.
 - Ubuntu en TimescaleDB zijn ondertekend door de makers, en de bibliotheken worden vergeleken met
-  `Cargo.lock`. Skipper zelf en Rust neemt `beheer-1` van de updateserver aan zonder zo'n tweede controle.
+  `Cargo.lock`. Skipper zelf en Rust neemt `manage-1` van de updateserver aan zonder zo'n tweede controle.
   Geef daarom weinig mensen toegang tot deze VM.
 - Wie poort 443 van de updateserver kan bereiken, kan de broncode van Skipper lezen, ook als de
   repository op GitHub privé is. Laat in de firewall dus alleen de VM's en de Proxmox-servers toe.

@@ -7,6 +7,7 @@ script already, and needs no password (skipper_hosts.py).
 """
 
 import base64
+import importlib.util
 import ipaddress
 import json
 import shlex
@@ -20,14 +21,14 @@ SCRIPT = Path("/usr/share/skipper/skipper-vm.sh")
 PREPARE = Path("/usr/share/skipper/prepare-template.sh")
 # Cores, memory (MB) and disk (GB): enough for a test. More memory or disk goes in Proxmox.
 SIZES = {
-    "stem": (1, 1024, 15),
+    "hmi": (2, 1536, 20),  # first: what the page proposes
+    "witness": (1, 1024, 15),
     "db": (2, 3072, 100),
     "conf": (2, 2048, 20),
     "hist": (2, 3072, 100),
     "mqtt": (1, 1024, 15),
     "plc-sim": (1, 1024, 15),
     "plc": (2, 1536, 20),
-    "scherm": (2, 1536, 20),
     "ide": (2, 3072, 20),
     "script": (2, 1536, 20),
     "dwh": (2, 2048, 40),
@@ -35,13 +36,22 @@ SIZES = {
 }
 # Two servers of a pair never on the same Proxmox server.
 SETS = [
-    ("Testopstelling, eerste Proxmox-server", ["conf-1", "hist-1", "plc-1a", "plc-2a", "scherm-1"]),
+    ("Testopstelling, eerste Proxmox-server", ["conf-1", "hist-1", "plc-1a", "plc-2a", "hmi-1"]),
     ("Testopstelling, tweede Proxmox-server", ["plc-sim", "plc-1b", "plc-2b", "ide-1"]),
 ]
 
 
+def roles():
+    """skipper_roles.py, next to this file."""
+    spec = importlib.util.spec_from_file_location("skipper_roles", Path(__file__).with_name("skipper_roles.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def role_of(name):
     """conf-1 is conf, plc-1a is plc, plc-sim is plc-sim."""
+    name = roles().current(name)
     for role in sorted(SIZES, key=len, reverse=True):
         if name == role or name.startswith(role + "-"):
             return role
@@ -96,12 +106,13 @@ def pick(fl, fleet, args):
     else:
         i = choose("Wat wil je maken?", [f"{t}: {', '.join(n)}" for t, n in SETS] + ["Zelf kiezen"])
         if i < len(SETS):
-            names = [n for n in SETS[i][1] if n not in fleet["vms"]]
+            there = {roles().current(n) for n in fleet["vms"]}
+            names = [n for n in SETS[i][1] if n not in there]
             if not names:
                 raise fl.Failed("die VM's staan allemaal al in de lijst")
         else:
             print("Het begin van een naam bepaalt de functie: " + ", ".join(SIZES))
-            names = ask("Namen, met spaties ertussen, bijvoorbeeld plc-3a scherm-2").split()
+            names = ask("Namen, met spaties ertussen, bijvoorbeeld plc-3a hmi-2").split()
     vms = {}
     for n in names:
         role = role_of(n)
@@ -190,7 +201,7 @@ def warnings(fleet, host, vms, facts, storage):
     for n in sorted(here):
         if role_of(n) in ("plc", "script", "conf", "hist", "db") and n.endswith("a") and n[:-1] + "b" in here:
             out.append(f"{n} en {n[:-1]}b staan dan op dezelfde Proxmox-server en vallen samen uit")
-        if role_of(n) == "stem" and (votes := [x for x in sorted(here) if role_of(x) in ("conf", "db")]):
+        if role_of(n) == "witness" and (votes := [x for x in sorted(here) if role_of(x) in ("conf", "db")]):
             out.append(f"{n} en {votes[0]} staan dan op dezelfde Proxmox-server; valt die uit, dan stopt het lezen van de PLC's")
     return out
 

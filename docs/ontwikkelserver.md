@@ -5,9 +5,9 @@ berekende waarden, pakketten en deployen. Zodra hij draait, kan dat op de scherm
 zware import of een paar mensen die tegelijk ontwikkelen, vertragen de operators dan niet.
 
 ```text
-   operators ── scherm-1, scherm-2 ──┐
-                                     ├── conf-1 (hier staat alles in)
-   engineers ── ide-1 ───────────────┘
+   operators ── hmi-1, hmi-2 ──┐
+                               ├── conf-1 (hier staat alles in)
+   engineers ── ide-1 ─────────┘
 ```
 
 `conf-1` bewaart alleen wat je maakt. Het rekenwerk van het ontwikkelen doet `ide-1`.

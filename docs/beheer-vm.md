@@ -5,7 +5,7 @@ doet. Je logt alleen in op de **beheer-VM**. Vandaar richt je de andere VM's in,
 draait en werk je alles bij, met steeds de reserve eerst.
 
 ```text
-                       beheer-1   (inrichten, bijwerken, back-up)
+                       manage-1   (inrichten, bijwerken, back-up)
                           │
       ┌─────────┬─────────┼─────────┬─────────┐
    conf-1    hist-1    plc-1a    plc-1b     dwh-1
@@ -24,12 +24,16 @@ Valt de beheer-VM uit, dan draait de rest gewoon door. Je kunt dan alleen even n
 | `mqtt` | Broker voor MQTT: sensoren, camera's en andere systemen, zie [mqtt-broker.md](mqtt-broker.md); niet verplicht | `mqtt-1` |
 | `plc` | PLC's lezen, alarmen, scripts en het bedienscherm | `plc-1a` en `plc-1b` |
 | `script` | De scripts, los van het lezen van PLC's ([uitleg](scriptserver.md)); niet verplicht | `script-1a` en `script-1b` |
-| `scherm` | Waarden en alarmen van alle PLC-servers samen op één scherm | `scherm-1` |
+| `hmi` | Schermserver: waarden en alarmen van alle PLC-servers samen op één scherm | `hmi-1` |
 | `ide` | Ontwikkelen, los van de operators ([uitleg](ontwikkelserver.md)); niet verplicht | `ide-1` |
 | `dwh` | Datawarehouse, met een eigen database | `dwh-1` |
 | `plc-sim` | Gesimuleerde PLC's, alleen om te testen | `plc-sim` |
-| `stem` | Derde stem bij databases met een kopie, zie [databases-dubbel.md](databases-dubbel.md) | `stem-1` |
+| `witness` | De derde stem bij databases met een kopie, zie [databases-dubbel.md](databases-dubbel.md) | `witness-1` |
 | `db` | `conf` en `hist` op één VM, voor een kleine test | `db-1` |
+
+**Oude namen:** `beheer-1`, `scherm-1` en `stem-1` heten nu `manage-1`, `hmi-1` en `witness-1`. VM's die je
+al hebt, houden hun naam en blijven gewoon werken. Een volgende schermserver naast `scherm-1` heet `hmi-2`.
+Ook `sudo deploy/setup-beheer.sh` werkt nog; dat heet nu `setup-manage.sh`.
 
 Er kunnen meer paren PLC-servers zijn, zoals `plc-2a` met `plc-2b`. Welk paar welke PLC leest,
 kies je in Skipper: zie [plc-verdeling.md](plc-verdeling.md). Met meer dan één paar wil je ook een
@@ -54,16 +58,16 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/aukeboskma/Skipper/main/
 ```
 
 Het script vraagt een adres, een gebruikersnaam en een wachtwoord. Daarna laat het zien wat het
-gaat maken, en pas als je `ja` typt begint het. Het maakt één nieuwe VM, `beheer-1`, met Ubuntu en
+gaat maken, en pas als je `ja` typt begint het. Het maakt één nieuwe VM, `manage-1`, met Ubuntu en
 Skipper. Je andere VM's, je opslag en je netwerkinstellingen blijven zoals ze zijn.
 
 Ubuntu hoef je dus niet zelf te installeren. Skipper bouwen duurt de eerste keer wel een tijd; alleen
 deze VM hoeft dat te doen. Aan het eind kies je een wachtwoord voor het Skipper-scherm.
 
-Valt de verbinding halverwege weg, log dan in op `beheer-1` en ga verder met:
+Valt de verbinding halverwege weg, log dan in op `manage-1` en ga verder met:
 
 ```bash
-cd ~/Skipper && sudo deploy/setup-beheer.sh
+cd ~/Skipper && sudo deploy/setup-manage.sh
 ```
 
 ## 2. De andere VM's maken
@@ -88,7 +92,7 @@ Deze twee groepen staan als keuze 1 en 2 in het menu:
 
 | Proxmox-server | VM's | Samen |
 |---|---|---|
-| Eerste, met 16 GB geheugen vrij | `beheer-1`, `conf-1`, `hist-1`, `plc-1a`, `plc-2a`, `scherm-1` | 14 GB geheugen, 240 GB schijf |
+| Eerste, met 16 GB geheugen vrij | `manage-1`, `conf-1`, `hist-1`, `plc-1a`, `plc-2a`, `hmi-1` | 14 GB geheugen, 240 GB schijf |
 | Tweede, met 8 GB geheugen vrij | `plc-sim`, `plc-1b`, `plc-2b`, `ide-1` | 7 GB geheugen, 75 GB schijf |
 
 Zo heb je twee paren PLC-servers, elk met de reserve op de andere server. Zet de `a` en de `b` van
@@ -109,10 +113,10 @@ sudo skipper-fleet create 192.168.1.10 plc-3a dwh-1 --first 192.168.1.70
 |---|---|---|---|
 | `conf` | 2 | 2048 MB | 20 GB |
 | `hist`, `db` | 2 | 3072 MB | 100 GB |
-| `plc`, `script`, `scherm` | 2 | 1536 MB | 20 GB |
+| `plc`, `script`, `hmi` | 2 | 1536 MB | 20 GB |
 | `ide` | 2 | 3072 MB | 20 GB |
 | `dwh` | 2 | 2048 MB | 40 GB |
-| `mqtt`, `plc-sim`, `stem` | 1 | 1024 MB | 15 GB |
+| `mqtt`, `plc-sim`, `witness` | 1 | 1024 MB | 15 GB |
 
 Dit is genoeg voor een test. Voor echt gebruik geef je `hist` en `plc` meer: zet de VM uit, pas in
 Proxmox bij **Hardware** het geheugen, de cores of de schijf aan en start hem weer. Ubuntu gebruikt een
@@ -171,7 +175,7 @@ De regel met `curl` werkt dan niet meer. Dat hoeft geen probleem te zijn:
 - Een nieuwe beheer-VM merkt zelf dat de repository privé is. Hij laat dan een sleutel zien en de
   pagina op GitHub waar je die toevoegt.
 
-Draait `beheer-1` al en maak je de repository daarna privé? Geef hem dan één keer leesrechten. Maak een
+Draait `manage-1` al en maak je de repository daarna privé? Geef hem dan één keer leesrechten. Maak een
 sleutel en laat hem zien:
 
 ```bash
@@ -211,7 +215,7 @@ Met de knop **Bijwerken** op de [beheerpagina](beheer-pagina.md), of met de opdr
 
 ```bash
 cd ~/Skipper && git pull
-sudo deploy/setup-beheer.sh
+sudo deploy/setup-manage.sh
 sudo skipper-fleet update
 ```
 
@@ -287,8 +291,8 @@ Eigen instellingen voor de PLC-servers zet je op de beheer-VM in
 | Wat | Hoe |
 |---|---|
 | Configuratie en audit trail, ook van [extra omgevingen](omgevingen.md) | Elke nacht om 02:30 vanzelf, de laatste 30 blijven bewaard op de beheer-VM |
-| `beheer-1` (sleutels, wachtwoorden en de back-ups) | Proxmox: **Datacenter > Backup**, op een andere schijf of server |
-| `mqtt-1` | Niet nodig: de accounts staan op `beheer-1` |
+| `manage-1` (sleutels, wachtwoorden en de back-ups) | Proxmox: **Datacenter > Backup**, op een andere schijf of server |
+| `mqtt-1` | Niet nodig: de accounts staan op `manage-1` |
 | `hist-1` (meetwaarden) | Proxmox: **Datacenter > Backup**, op een andere schijf of server |
 
 Nu meteen een back-up maken, en de lijst bekijken:
@@ -323,7 +327,7 @@ met **Install OpenSSH server** aan. Voor de beheer-VM:
 ```bash
 sudo apt update && sudo apt install -y git
 git clone https://github.com/aukeboskma/Skipper.git && cd Skipper
-sudo deploy/setup-beheer.sh
+sudo deploy/setup-manage.sh
 ```
 
 Voor de andere VM's maak je één sjabloon. Geef op de beheer-VM het adres van een kale VM en je
@@ -383,4 +387,4 @@ Wachtwoorden die Skipper zelf nodig heeft, zoals dat van de mailserver, staan ve
 configuratiedatabase. De sleutel staat op de servers en op de beheer-VM, niet in de database.
 
 De certificaten en de sleutel staan op de beheer-VM in `/etc/skipper-fleet`. Ze zitten dus in de
-Proxmox-back-up van `beheer-1`, en niet in de back-up van de configuratie.
+Proxmox-back-up van `manage-1`, en niet in de back-up van de configuratie.

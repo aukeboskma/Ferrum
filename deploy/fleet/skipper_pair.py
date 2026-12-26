@@ -2,7 +2,7 @@
 Part of `skipper-node`; runs on the VM itself, as root.
 
 * The votes are etcd, on both VMs of the configuration database and on a VM with the role
-  `stem`. The PLC servers use the same votes to decide who of a pair reads.
+  `witness`. The PLC servers use the same votes to decide who of a pair reads.
 * Between the votes, and to them, everything is encrypted with the certificates of
   skipper_tls.py; the stages of a change-over are explained there.
 * Patroni runs PostgreSQL: one VM is active, the other one follows. A change counts only when

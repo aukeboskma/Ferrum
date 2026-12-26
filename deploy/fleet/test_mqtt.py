@@ -26,7 +26,7 @@ sys.modules.setdefault("fleet", fleet)  # as when it runs by itself
 sys.modules.setdefault("node", node)
 
 mqtt, tls = fleet.part("skipper_mqtt"), fleet.part("skipper_tls")
-VMS = {"conf-1": "conf", "hist-1": "hist", "mqtt-1": "mqtt", "plc-1a": "plc", "plc-1b": "plc", "scherm-1": "scherm", "dwh-1": "dwh"}
+VMS = {"conf-1": "conf", "hist-1": "hist", "mqtt-1": "mqtt", "plc-1a": "plc", "plc-1b": "plc", "hmi-1": "hmi", "dwh-1": "dwh"}
 MOSQUITTO = shutil.which("mosquitto") or shutil.which("mosquitto", path="/usr/sbin")
 
 
@@ -67,7 +67,7 @@ class Broker(unittest.TestCase):
         self.assertFalse(mqtt.ensure(self.fleet), "the accounts are there already")
 
     def test_skipper_connects_by_itself(self):
-        for name in ("plc-1a", "scherm-1"):
+        for name in ("plc-1a", "hmi-1"):
             s = self.settings(name)
             t = tomllib.loads(node.runtime_toml(s))["mqtt"]
             self.assertEqual((t["host"], t["port"], t["username"]), ("192.0.2.3", 8883, "skipper"))
