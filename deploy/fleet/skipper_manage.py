@@ -36,7 +36,7 @@ from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 
 ETC = Path("/etc/skipper-fleet")
-SOURCE = ETC / "source.json"  # written by setup-beheer.sh: the clone, and whose it is
+SOURCE = ETC / "source.json"  # written by setup-manage.sh: the clone, and whose it is
 DATA = Path("/var/lib/skipper-fleet")
 JOBS = DATA / "jobs"
 HISTORY = DATA / "history.jsonl"
@@ -377,7 +377,7 @@ def steps(action, names, commit, vm=None, setup=False):
         s = read(SOURCE)
         # Exactly what the page showed, also when something newer came in since.
         new = [("fetch", ["sudo", "-n", "-u", s["user"], "-H", "git", "-C", s["repo"], "merge", "--ff-only", commit]),
-               ("build", [f"{s['repo']}/deploy/setup-beheer.sh"])]  # fmt: skip
+               ("build", [f"{s['repo']}/deploy/setup-manage.sh"])]  # fmt: skip
     return {
         "prepare": lambda: new,
         "create": lambda: [("create", fleet("create", *vm)), *([("apply", fleet("apply"))] if setup else [])],
@@ -712,7 +712,8 @@ class Worker:
 
 
 def free_name(role, taken):
-    """The next name for a role: plc-2b when plc-2a is there, scherm-2 after scherm-1."""
+    """The next name for a role: plc-2b when plc-2a is there, hmi-2 after hmi-1 or scherm-1."""
+    taken = {module("skipper_roles").current(n) for n in taken}
     if role in ("plc-sim",):
         return role
     ends = ("a", "b") if role in ("plc", "script") else ("",)

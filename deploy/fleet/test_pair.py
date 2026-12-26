@@ -29,8 +29,8 @@ class Pairs(unittest.TestCase):
     """Databases on two VMs, with three votes."""
 
     def setUp(self):
-        roles = {"stem-1": "stem", "conf-1a": "conf", "conf-1b": "conf", "hist-1a": "hist", "hist-1b": "hist"}
-        roles |= {"plc-1a": "plc", "plc-1b": "plc", "scherm-1": "scherm"}
+        roles = {"witness-1": "witness", "conf-1a": "conf", "conf-1b": "conf", "hist-1a": "hist", "hist-1b": "hist"}
+        roles |= {"plc-1a": "plc", "plc-1b": "plc", "hmi-1": "hmi"}
         vms = {n: {"role": r, "address": f"192.0.2.{i}"} for i, (n, r) in enumerate(roles.items(), 1)}
         user = {"name": "auke", "hash": "y"}
         self.list = {"db_password": "x", "cluster_password": "z", "user": user, "vms": vms}
@@ -46,13 +46,13 @@ class Pairs(unittest.TestCase):
 
     def test_list(self):
         fleet.check_list(self.list)
-        self.refused("stem-1")
+        self.refused("witness-1")
         self.refused("conf-1a")
         self.refused("conf-1b", "hist-1b")  # a vote without a pair
-        self.refused(stem_2="stem")
+        self.refused(witness_2="witness")
         self.refused(conf_1c="conf")
         self.refused("conf-1b", conf_2b="conf")
-        self.assertEqual(fleet.order(self.list)[:3], ["stem-1", "conf-1a", "conf-1b"])
+        self.assertEqual(fleet.order(self.list)[:3], ["witness-1", "conf-1a", "conf-1b"])
 
     def test_plc_server(self):
         config = tomllib.loads(node.runtime_toml(self.settings("plc-1a")))
@@ -67,11 +67,11 @@ class Pairs(unittest.TestCase):
         fleet.check_list(self.list)
         config = tomllib.loads(node.runtime_toml(self.settings("script-1a")))
         self.assertEqual(len(config["redundancy"]["votes"]), 3)
-        self.assertIn("script-1b", self.settings("stem-1")["votes"]["clients"])
+        self.assertIn("script-1b", self.settings("witness-1")["votes"]["clients"])
 
     def test_votes(self):
         for name, services in [
-            ("stem-1", ["skipper-votes"]),
+            ("witness-1", ["skipper-votes"]),
             ("conf-1b", ["patroni", "skipper-votes"]),
             ("hist-1a", ["patroni"]),
         ]:
@@ -85,7 +85,7 @@ class Pairs(unittest.TestCase):
         self.assertEqual(rules["2380"].count("192.0.2."), 3)
         self.assertEqual(rules["2379"].count("192.0.2."), 7)  # not the screen server
         self.assertEqual(rules["8008"].count("192.0.2."), 2)
-        self.assertIn("tcp dport 8008 drop", pair.firewall_text(self.settings("stem-1")))
+        self.assertIn("tcp dport 8008 drop", pair.firewall_text(self.settings("witness-1")))
 
     def test_encrypted_votes_and_databases(self):
         found = {}
@@ -135,9 +135,9 @@ class Pairs(unittest.TestCase):
 
         fleet.status, fleet.remote = status, release
         with contextlib.redirect_stdout(io.StringIO()):
-            fleet.rolling(self.list, fleet.order(self.list, ["stem-1", "conf-1a", "conf-1b", "hist-1a", "hist-1b"]), self.log.append)
+            fleet.rolling(self.list, fleet.order(self.list, ["witness-1", "conf-1a", "conf-1b", "hist-1a", "hist-1b"]), self.log.append)
         self.assertEqual(
-            self.log, ["stem-1", "conf-1b", "switch", "conf-1a", "hist-1a", "switch", "hist-1b"]
+            self.log, ["witness-1", "conf-1b", "switch", "conf-1a", "hist-1a", "switch", "hist-1b"]
         )
 
 

@@ -6,7 +6,7 @@ alleen nog de schermserver.
 
 ```text
    PLC's ── plc-1a / plc-1b ──┐
-   PLC's ── plc-2a / plc-2b ──┼── scherm-1 ── browsers
+   PLC's ── plc-2a / plc-2b ──┼── hmi-1 ── browsers
    PLC's ── plc-3a / plc-3b ──┘
 ```
 
@@ -19,7 +19,7 @@ configuratiedatabase kan lezen, kan dus ook bedienen. Houd die afgeschermd.
 Met [skipper-fleet](beheer-vm.md):
 
 ```bash
-sudo skipper-fleet add scherm-1 scherm 192.168.1.67
+sudo skipper-fleet add hmi-1 hmi 192.168.1.67
 sudo skipper-fleet apply
 ```
 
@@ -29,7 +29,7 @@ van `[config_db]`:
 ```toml
 [config_db]
 conn = "..."
-node = "scherm-1"
+node = "hmi-1"
 screen = true
 ```
 

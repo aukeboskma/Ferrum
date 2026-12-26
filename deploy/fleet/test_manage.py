@@ -162,7 +162,7 @@ class Starting(Lab):
 
 
 class NewVm(Lab):
-    VM = {"host": "192.0.2.10", "name": "scherm-2", "address": "192.0.2.80", "storage": "local-lvm", "bridge": "vmbr0", "cores": 2, "memory": 2048, "disk": 20}
+    VM = {"host": "192.0.2.10", "name": "hmi-2", "address": "192.0.2.80", "storage": "local-lvm", "bridge": "vmbr0", "cores": 2, "memory": 2048, "disk": 20}
 
     def setUp(self):
         super().setUp()
@@ -183,8 +183,8 @@ class NewVm(Lab):
         self.assertEqual(self.start(token)[0], 200)
         steps = manage.read(manage.JOBS / f"{self.started[0]}.json")["steps"]
         self.assertEqual([s[0] for s in steps], ["create", "apply"])
-        self.assertEqual(steps[0][1][1:6], ["create", "192.0.2.10", "scherm-2", "--first", "192.0.2.80"])
-        self.assertIn("scherm-2", manage.HISTORY.read_text())
+        self.assertEqual(steps[0][1][1:6], ["create", "192.0.2.10", "hmi-2", "--first", "192.0.2.80"])
+        self.assertIn("hmi-2", manage.HISTORY.read_text())
 
     def test_the_password_of_proxmox_is_not_kept(self):
         token = self.login()
@@ -201,8 +201,9 @@ class NewVm(Lab):
 
     def test_names(self):
         free = lambda role, *taken: manage.free_name(role, set(taken))  # noqa: E731
-        self.assertEqual([free("scherm"), free("scherm", "scherm-1"), free("plc", "plc-1a"), free("plc", "plc-1a", "plc-1b")], ["scherm-1", "scherm-2", "plc-1b", "plc-2a"])
+        self.assertEqual([free("hmi"), free("hmi", "hmi-1"), free("plc", "plc-1a"), free("plc", "plc-1a", "plc-1b")], ["hmi-1", "hmi-2", "plc-1b", "plc-2a"])
         self.assertEqual([free("conf"), free("conf", "conf-1a"), free("plc-sim")], ["conf-1", "conf-1b", "plc-sim"])
+        self.assertEqual([free("hmi", "scherm-1"), free("witness", "stem-1")], ["hmi-2", "witness-2"])
 
 
 class Hosts(unittest.TestCase):

@@ -26,10 +26,10 @@ if [[ -n $UPDATES ]]; then
     REPO="https://$UPDATES/skipper"
     IMAGES="https://$UPDATES/images/noble"
 fi
-NAME="beheer-1"
+NAME="manage-1"
 MEMORY=4096
 DISK=60
-SETUP="deploy/setup-beheer.sh"
+SETUP="deploy/setup-manage.sh"
 
 say() { printf '\n\033[1m== %s\033[0m\n' "$*" >&2; }
 die() { echo "FOUT: $*" >&2; exit 1; }
@@ -197,8 +197,10 @@ management() {
         printf '%s\n' "$BASH_EXECUTION_STRING" > /root/skipper-vm.sh
         chmod 700 /root/skipper-vm.sh
     fi
+    # What manage-1 was called before.
+    if [[ $NAME == manage-1 ]] && vm_names | grep -qxF beheer-1; then NAME="beheer-1"; fi
     if vm_names | grep -qxF "$NAME"; then
-        [[ $NAME == beheer-1 ]] || die "er is al een VM $NAME. Log daarop in en geef: cd ~/Skipper && sudo $SETUP"
+        [[ $NAME != update-1 ]] || die "er is al een VM $NAME. Log daarop in en geef: cd ~/Skipper && sudo $SETUP"
         die "er is al een VM $NAME. Log daarop in en ga verder met: sudo skipper-fleet create"
     fi
 

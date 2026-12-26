@@ -24,13 +24,13 @@
   skipper-fleet password                      ander wachtwoord voor de eerste gebruiker
 
 Rollen: conf (configuratie en audit trail), hist (historian), db (die twee samen, voor een
-kleine test), plc (PLC's lezen; naam eindigt op a of b), scherm (alle PLC-servers samen op
+kleine test), plc (PLC's lezen; naam eindigt op a of b), hmi (schermserver: alle PLC-servers samen op
 één scherm), ide (ontwikkelen, los van de schermservers), script (de scripts, los van het lezen;
 naam eindigt op a of b), dwh (datawarehouse), mqtt (MQTT-broker voor sensoren, camera's en andere
 systemen) en plc-sim (gesimuleerde PLC's voor een test).
 
 Een database met een kopie: twee VM's waarvan de naam eindigt op a en b, zoals conf-1a en
-conf-1b, en een VM met de rol stem. Zie docs/databases-dubbel.md.
+conf-1b, en een VM met de rol witness (de derde stem). Zie docs/databases-dubbel.md.
 """
 
 import argparse
@@ -63,11 +63,11 @@ BACKUPS = DATA / "backups"
 KEEP_BACKUPS = 30
 USER = "skipper-fleet"
 # Databases first: the others need them.
-ROLES = ["stem", "db", "conf", "hist", "mqtt", "plc-sim", "plc", "script", "ide", "scherm", "dwh"]
+ROLES = ["witness", "db", "conf", "hist", "mqtt", "plc-sim", "plc", "script", "ide", "hmi", "dwh"]
 # Two servers, of which one is active.
 PAIRS = ("plc", "script")
 # They show what all PLC servers read; `ide` is the one for engineering.
-SCREEN_ROLES = ("ide", "scherm")
+SCREEN_ROLES = ("ide", "hmi")
 RUNTIME_ROLES = (*PAIRS, *SCREEN_ROLES)
 DATABASE_ROLES = ("db", "conf", "hist")
 
@@ -85,8 +85,11 @@ def say(text):
 
 def load():
     if not STATE.exists():
-        raise Failed("deze VM is nog geen beheer-VM; draai eerst: sudo deploy/setup-beheer.sh")
-    return json.loads(STATE.read_text())
+        raise Failed("deze VM is nog geen beheer-VM; draai eerst: sudo deploy/setup-manage.sh")
+    fleet = json.loads(STATE.read_text())
+    for vm in fleet["vms"].values():
+        vm["role"] = part("skipper_roles").current(vm["role"])
+    return fleet
 
 
 def save(fleet):
@@ -123,15 +126,15 @@ def check_list(fleet):
     doubled = [n for n in by_role(fleet, *DATABASE_ROLES) if database_pair(fleet, n)]
     if doubled and len(first) < 2:
         raise Failed("maak eerst de configuratie dubbel: conf-1a en conf-1b")
-    if len(by_role(fleet, "stem")) != (1 if doubled else 0):
-        raise Failed("bij een database met een kopie hoort één VM met de rol stem, bijvoorbeeld stem-1" if doubled
-                     else "een stem is alleen nodig bij een database met een kopie, zoals conf-1a en conf-1b")
-    if by_role(fleet, "scherm") and not by_role(fleet, "plc"):
+    if len(by_role(fleet, "witness")) != (1 if doubled else 0):
+        raise Failed("bij een database met een kopie hoort één VM met de rol witness, bijvoorbeeld witness-1" if doubled
+                     else "een witness is alleen nodig bij een database met een kopie, zoals conf-1a en conf-1b")
+    if by_role(fleet, "hmi") and not by_role(fleet, "plc"):
         raise Failed("een schermserver toont wat de PLC-servers lezen; voeg eerst een VM toe met de rol plc")
     if len(by_role(fleet, "ide")) > 1:
         raise Failed("er kan maar één ontwikkelserver (ide) zijn; er kunnen wel meer mensen tegelijk op werken")
-    if by_role(fleet, "ide") and not by_role(fleet, "scherm"):
-        raise Failed("een ontwikkelserver hoort bij een schermserver; voeg ook een VM toe met de rol scherm")
+    if by_role(fleet, "ide") and not by_role(fleet, "hmi"):
+        raise Failed("een ontwikkelserver hoort bij een schermserver; voeg ook een VM toe met de rol hmi")
     if by_role(fleet, "script") and not by_role(fleet, "plc"):
         raise Failed("een scriptserver gebruikt wat de PLC-servers lezen; voeg eerst een VM toe met de rol plc")
     if len({pair_of(n) for n in by_role(fleet, "script")}) > 1:
@@ -159,7 +162,7 @@ def database_pair(fleet, name):
 
 def voters(fleet):
     """The three VMs that decide who is active: both of the configuration, and the vote."""
-    return sorted(by_role(fleet, "db", "conf")) + by_role(fleet, "stem") if by_role(fleet, "stem") else []
+    return sorted(by_role(fleet, "db", "conf")) + by_role(fleet, "witness") if by_role(fleet, "witness") else []
 
 
 def switches(fleet, name):
@@ -209,10 +212,10 @@ def node_settings(fleet, name):
     if vm["role"] == "plc":
         s.update(pair=pair_of(name), demo_plc=host_of(fleet, "plc-sim"))
         # With these a PLC server has only a status page.
-        s["screens"] = [f"https://{address_of(fleet, n)}:8443" for n in sorted(by_role(fleet, "scherm"))]
+        s["screens"] = [f"https://{address_of(fleet, n)}:8443" for n in sorted(by_role(fleet, "hmi"))]
     if vm["role"] == "script":
         s["pair"] = pair_of(name)
-    if vm["role"] == "scherm":
+    if vm["role"] == "hmi":
         # Only when that one works: until then engineering stays here.
         s["engineering"] = next((f"https://{address_of(fleet, n)}:8443" for n in by_role(fleet, "ide") if fleet["vms"][n].get("ready")), None)
     if vm["role"] in SCREEN_ROLES:
@@ -222,6 +225,14 @@ def node_settings(fleet, name):
         s["extra"] = EXTRA.read_text() if EXTRA.exists() else ""
         if "secret_key" in fleet:
             s["secret_key"] = fleet["secret_key"]
+    return s
+
+
+def settings_for(fleet, name):
+    """What is sent to a VM. One that is not up to date yet only knows the old name of its role."""
+    s, roles = node_settings(fleet, name), part("skipper_roles")
+    if s["role"] in roles.RENAMED.values():
+        s["role"] = roles.as_known(s["role"], status(fleet["vms"][name]).get("role"))
     return s
 
 
@@ -293,7 +304,7 @@ def send_package(address):
 
 def package_version():
     if not PACKAGE.exists():
-        raise Failed("er is nog geen pakket; draai: sudo deploy/setup-beheer.sh")
+        raise Failed("er is nog geen pakket; draai: sudo deploy/setup-manage.sh")
     return subprocess.run(
         ["dpkg-deb", "-f", str(PACKAGE), "Version"], text=True, check=True, stdout=subprocess.PIPE
     ).stdout.strip()
@@ -357,7 +368,7 @@ def rolling(fleet, names, work, interrupts=lambda name: True):
 
 
 def cmd_init(args):
-    """Called by setup-beheer.sh."""
+    """Called by setup-manage.sh."""
     ETC.mkdir(mode=0o700, exist_ok=True)
     BACKUPS.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not KEY.exists():
@@ -498,7 +509,7 @@ def votes(fleet, install):
     say(f"Stemmen: {', '.join(names)}")
     for n in names:
         install(n)
-        remote(address_of(fleet, n), "skipper-node votes", data=json.dumps(node_settings(fleet, n)).encode())
+        remote(address_of(fleet, n), "skipper-node votes", data=json.dumps(settings_for(fleet, n)).encode())
     for n in names:
         remote(address_of(fleet, n), "skipper-node votes-check")
     if not fleet.get("votes_formed"):
@@ -548,10 +559,10 @@ def cmd_apply(args):
             fleet["tls"] = stage
             save(fleet)
         # In between only the databases change.
-        names = args.names if not change else None if stage == "use" else by_role(fleet, *DATABASE_ROLES, "stem")
+        names = args.names if not change else None if stage == "use" else by_role(fleet, *DATABASE_ROLES, "witness")
         apply_all(fleet, names, stage if change else None)
     say("Klaar")
-    for n in by_role(fleet, "scherm") or by_role(fleet, "plc"):
+    for n in by_role(fleet, "hmi") or by_role(fleet, "plc"):
         print(f"Scherm van {n}: https://{fleet['vms'][n]['address']}:8443/")
     for n in by_role(fleet, "ide"):
         print(f"Ontwikkelen op {n}: https://{fleet['vms'][n]['address']}:8443/ide")
@@ -559,7 +570,7 @@ def cmd_apply(args):
 
 def behind(fleet, name):
     """Whether applying the settings changes something that needs a restart there."""
-    data = json.dumps(node_settings(fleet, name)).encode()
+    data = json.dumps(settings_for(fleet, name)).encode()
     return remote(address_of(fleet, name), "skipper-node changes", data=data).stdout.strip() != b"no"
 
 
@@ -567,7 +578,7 @@ def apply_all(fleet, names, stage=None):
     """`stage`: of a change-over to encrypted traffic."""
     names = order(fleet, names)
     # The databases admit VMs by address, so a new VM also changes them.
-    names = order(fleet, set(names) | set(by_role(fleet, *DATABASE_ROLES, "stem")))
+    names = order(fleet, set(names) | set(by_role(fleet, *DATABASE_ROLES, "witness")))
 
     def install(name):
         address = fleet["vms"][name]["address"]
@@ -581,7 +592,7 @@ def apply_all(fleet, names, stage=None):
     def work(name):
         say(f"{name} ({fleet['vms'][name]['role']})")
         install(name)
-        remote(address_of(fleet, name), "skipper-node apply", data=json.dumps(node_settings(fleet, name)).encode())
+        remote(address_of(fleet, name), "skipper-node apply", data=json.dumps(settings_for(fleet, name)).encode())
         if fleet["vms"][name]["role"] == "ide" and not fleet["vms"][name].get("ready"):
             fleet["vms"][name]["ready"] = True
             save(fleet)
@@ -589,7 +600,7 @@ def apply_all(fleet, names, stage=None):
 
     package_version()  # there must be one
     votes(fleet, install)
-    databases = by_role(fleet, *DATABASE_ROLES, "stem")
+    databases = by_role(fleet, *DATABASE_ROLES, "witness")
 
     def interrupts(name):
         return behind(fleet, name)
@@ -617,7 +628,7 @@ def move_environments(fleet):
     to = next((n for n in by_role(fleet, "ide") if fleet["vms"][n].get("ready")), None)
     if not to:
         return
-    for name in by_role(fleet, "scherm"):
+    for name in by_role(fleet, "hmi"):
         out, there = address_of(fleet, name), address_of(fleet, to)
         try:
             # Stops Skipper there when there is something to move.
@@ -695,7 +706,7 @@ def cmd_update(args):
         if not behind(fleet, name):
             return False
         say(f"{name}: instellingen bijwerken")
-        remote(address_of(fleet, name), "skipper-node apply", data=json.dumps(node_settings(fleet, name)).encode())
+        remote(address_of(fleet, name), "skipper-node apply", data=json.dumps(settings_for(fleet, name)).encode())
         return True
 
     def work(name):
@@ -929,7 +940,7 @@ def main():
     commands["template"][0].add_argument("address")
     commands["template"][0].add_argument("--user", required=True)
     commands["add"][0].add_argument("name")
-    commands["add"][0].add_argument("role", choices=ROLES)
+    commands["add"][0].add_argument("role", type=part("skipper_roles").current, choices=ROLES)
     commands["add"][0].add_argument("address")
     commands["remove"][0].add_argument("name")
     commands["restore"][0].add_argument("file")

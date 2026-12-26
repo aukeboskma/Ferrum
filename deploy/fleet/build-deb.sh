@@ -7,7 +7,7 @@ OUT="$(realpath -m "$1")"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO"
 CARGO="${CARGO:-cargo}"
-# Set by setup-beheer.sh when the libraries come from an update server.
+# Set by setup-manage.sh when the libraries come from an update server.
 FROM=()
 [[ -z "${CARGO_SOURCES:-}" ]] || FROM=(--config "$CARGO_SOURCES")
 if [[ -z "${SKIP_BUILD:-}" ]]; then
@@ -29,6 +29,7 @@ install -m 644 deploy/fleet/skipper_updates.py "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_manage.py "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_mqtt.py "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/skipper_readers.py "$ROOT/usr/share/skipper/"
+install -m 644 deploy/fleet/skipper_roles.py "$ROOT/usr/share/skipper/"
 install -d "$ROOT/usr/share/skipper/manage"
 install -m 644 deploy/fleet/manage/* assets/logo.svg "$ROOT/usr/share/skipper/manage/"
 install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/skipper/"

@@ -194,7 +194,7 @@ def for_node(fleet, role):
         return {}
     if role == "mqtt":
         return {"mqtt": fleet["mqtt"]}
-    if role in ("plc", "scherm", "ide"):
+    if role in ("plc", "hmi", "ide"):
         password = next(a["password"] for a in fleet["mqtt"]["accounts"] if a["name"] == PUBLISH)
         return {"mqtt": {"host": broker, "password": password}}
     return {}

@@ -12,7 +12,7 @@ opdrachten:
 
 ```bash
 cd ~/Skipper && git pull
-sudo deploy/setup-beheer.sh
+sudo deploy/setup-manage.sh
 sudo skipper-fleet update
 ```
 
@@ -27,8 +27,8 @@ Log in met de naam en het wachtwoord waarmee je ook op de beheer-VM zelf inlogt.
 | Knop | Zelfde als | Merkt de fabriek er iets van? |
 |---|---|---|
 | **Nu kijken** | `git fetch` | Nee |
-| **Bijwerken** | `git pull`, `setup-beheer.sh` en `skipper-fleet update` | Elk paar schakelt een keer om |
-| **Alleen klaarzetten** | `git pull` en `setup-beheer.sh` | Nee. Daarna verschijnt **Op alle VM's zetten** |
+| **Bijwerken** | `git pull`, `setup-manage.sh` en `skipper-fleet update` | Elk paar schakelt een keer om |
+| **Alleen klaarzetten** | `git pull` en `setup-manage.sh` | Nee. Daarna verschijnt **Op alle VM's zetten** |
 | **Ubuntu bijwerken** | `skipper-fleet os-update` | Elk paar schakelt een keer om. Bij een losse database staat er een waarschuwing |
 | **Omschakelen** | `skipper-fleet switch` | Ja, even |
 | **Back-up**, **Toepassen**, **Demofabriek** | `skipper-fleet backup`, `apply`, `demo` | Zie [beheer-vm.md](beheer-vm.md) |
@@ -72,7 +72,7 @@ alleen op als ze open is. Ze stuurt geen bericht als er iets misgaat.
 
 ### Een VM maken
 
-1. Kies bij een server **Nieuwe VM** en daarna de functie, bijvoorbeeld `scherm`. Naam, adres en grootte zijn
+1. Kies bij een server **Nieuwe VM** en daarna de functie, bijvoorbeeld `hmi`. Naam, adres en grootte zijn
    dan al ingevuld.
 2. **Controleren** kijkt of de naam en het adres vrij zijn en of het past. Het waarschuwt ook als de `a` en de
    `b` van een paar op dezelfde server komen.

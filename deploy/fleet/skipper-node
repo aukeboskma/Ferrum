@@ -58,7 +58,7 @@ DATABASES = {
 SERVICES = {
     "plc": ["skipper-runtime"],
     "script": ["skipper-runtime"],
-    "scherm": ["skipper-runtime"],
+    "hmi": ["skipper-runtime"],
     "ide": ["skipper-runtime"],
     "dwh": ["postgresql", "skipper-dwh"],
     "mqtt": ["mosquitto"],
@@ -114,12 +114,13 @@ def write(path, text, mode=0o640):
 def settings():
     if not SETTINGS.exists():
         raise Failed("this VM has not been set up yet")
-    return json.loads(SETTINGS.read_text())
+    s = json.loads(SETTINGS.read_text())
+    return {**s, "role": part("skipper_roles").current(s["role"])}
 
 
 def services(s):
     own = SERVICES.get(s["role"], ["patroni" if s.get("cluster") else "postgresql"])
-    return ([] if s["role"] == "stem" else own) + (["skipper-votes"] if votes_here(s) else [])
+    return ([] if s["role"] == "witness" else own) + (["skipper-votes"] if votes_here(s) else [])
 
 
 def votes_here(s):
@@ -290,7 +291,7 @@ def screen_extras(s):
 def runtime_toml(s):
     q = json.dumps  # a JSON string is a valid TOML basic string
     db = lambda n: q(f"host={s['hosts'][n] if n != 'monitor' else monitor_host(s)} user=skipper password=${{SKIPPER_DB_PASSWORD}} dbname=skipper_{n}{tls().conn_words(s)}")  # noqa: E731
-    if s["role"] in ("scherm", "ide"):
+    if s["role"] in ("hmi", "ide"):
         does = f"node = {q(s['name'])}\nscreen = true{screen_extras(s)}"
     else:
         only = "scripts = true\n" if s["role"] == "script" else ""
@@ -511,12 +512,12 @@ def apply():
         # In place: /etc/hosts can be a mount.
         hosts.write_text("\n".join(lines + [f"127.0.1.1 {s['name']}"]) + "\n")
     # Ubuntu installs security updates by itself. Not on both servers of a pair at once.
-    day, hour = ("Wed" if s["role"] == "stem" else "Thu" if s["name"].endswith("b") else "Tue"), "05:00"
+    day, hour = ("Wed" if s["role"] == "witness" else "Thu" if s["name"].endswith("b") else "Tue"), "05:00"
     timer = Path("/etc/systemd/system/apt-daily-upgrade.timer.d/skipper.conf")
     if write(timer, f"# {MARK}\n[Timer]\nOnCalendar=\nOnCalendar={day} {hour}\nRandomizedDelaySec=30m\n", 0o644):
         run("systemctl", "daemon-reload")
         run("systemctl", "try-restart", "apt-daily-upgrade.timer")
-    {"plc": apply_runtime, "script": apply_runtime, "scherm": apply_runtime, "ide": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim, "stem": check, "mqtt": apply_mqtt}.get(s["role"], apply_database)(s)
+    {"plc": apply_runtime, "script": apply_runtime, "hmi": apply_runtime, "ide": apply_runtime, "dwh": apply_dwh, "plc-sim": apply_sim, "witness": check, "mqtt": apply_mqtt}.get(s["role"], apply_database)(s)
     apply_agent(s)
     write(SETTINGS, json.dumps(s, indent=2) + "\n", 0o600)
 
@@ -557,7 +558,7 @@ def check(s, wait=40, steady=5):
     while True:
         now = [pid(x) for x in services(s) if x != "postgresql"]
         ok = all(output("systemctl", "is-active", x) == "active" for x in services(s))
-        ok = ok and (s["role"] not in ("plc", "script", "scherm", "ide") or screen_answers())
+        ok = ok and (s["role"] not in ("plc", "script", "hmi", "ide") or screen_answers())
         if not ok:
             since = None
         elif since is None or now != pids:
