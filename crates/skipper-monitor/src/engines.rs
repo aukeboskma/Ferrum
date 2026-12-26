@@ -27,7 +27,8 @@ pub async fn overview(c: &Client) -> Result<Json, tokio_postgres::Error> {
         "SELECT node, role, version, interval_s, extract(epoch FROM now() - reported_at)::float8 AS age_s,
                 data->'health' AS health, data->'machine'->'cpu' AS cpu, data->'machine'->'mem_pct' AS mem,
                 data->'machine'->'disk_max_pct' AS disk, data->'services_up' AS services_up,
-                data->'services_expected' AS services_expected, data->'problems' AS problems
+                data->'services_expected' AS services_expected, data->'problems' AS problems,
+                data->'postgres'->'connections' AS db_used, data->'postgres'->'max_connections' AS db_max
            FROM mon_node ORDER BY node",
     )
     .await?;

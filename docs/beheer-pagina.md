@@ -35,8 +35,12 @@ Log in met de naam en het wachtwoord waarmee je ook op de beheer-VM zelf inlogt.
 
 - Je ziet eerst wat er in de nieuwe versie verandert. Geïnstalleerd wordt precies die versie, ook als
   er intussen weer iets nieuws bij is gekomen.
+- Bij een VM met een database staat hoeveel verbindingen in gebruik en nog vrij zijn. `skipper-fleet list`
+  toont ze ook.
 - Er loopt één opdracht tegelijk. Je kunt de pagina sluiten; het werk gaat door.
-- Gaat er iets mis, dan staat de reden onderaan in het verslag.
+- Gaat er iets mis, dan staat de reden onderaan in het verslag. Lukt het daarna alsnog, ook in de
+  terminal, dan staat dat erbij. **Verslag sluiten** haalt het van de pagina; onder *Wat er gedaan is*
+  blijft de regel staan.
 - Een VM verwijderen en een back-up terugzetten kan alleen op de beheer-VM zelf.
 
 De pagina kijkt elke zes uur, en bij het starten, of er iets nieuws is. Ze installeert nooit iets

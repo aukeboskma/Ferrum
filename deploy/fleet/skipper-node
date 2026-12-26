@@ -209,6 +209,18 @@ def allow_connections(conf, s):
         run("systemctl", "restart", "postgresql")
 
 
+def connections():
+    """`[in use, available]`, counted like skipper-agent does; None without an answer."""
+    sql = """SELECT count(*), current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int
+             - coalesce(current_setting('reserved_connections', true), '0')::int
+             FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()"""
+    try:
+        r = subprocess.run(["sudo", "-u", "postgres", "psql", "-qAt", "-F", " ", "-c", sql], text=True, capture_output=True, cwd="/", timeout=10)
+        return [int(x) for x in r.stdout.split()] or None
+    except subprocess.TimeoutExpired:
+        return None
+
+
 def make_databases(s, databases, compressed):
     password = s["db_password"]
     if not re.fullmatch(r"[A-Za-z0-9]+", password):
@@ -616,6 +628,8 @@ def status():
         if s["role"] in ("plc", "script"):
             holder = lease_holder(s)
             out.update(holder="?" if holder == "!" else holder, full=holder == "!")
+        if s["role"] in DATABASES:
+            out["connections"] = connections()
         if s.get("cluster"):
             out.update(pair().status(s))
         if votes_here(s):

@@ -46,6 +46,19 @@ class Monitoring(unittest.TestCase):
         self.assertEqual(sorted(conf["allow"]), ["conf-1", "dwh-1", "hist-1", "hmi-1", "plc-1a", "plc-1b"])
         self.assertEqual(self.settings("hist-1")["hosts"]["monitor"], "conf-1")
 
+    def test_connections_of_a_database(self):
+        for said, found in (("96 297\n", [96, 297]), ("", None)):
+            with mock.patch.object(node.subprocess, "run", return_value=argparse.Namespace(stdout=said)):
+                self.assertEqual(node.connections(), found)
+        f = {"vms": {"conf-1": {"role": "conf", "address": "x"}}}
+        st = {"role": "conf", "down": [], "connections": [96, 297]}
+        with mock.patch.object(fleet, "status", return_value=st):
+            self.assertEqual(fleet.overview(f, None)["vms"][0]["connections"], [96, 297])
+            out = io.StringIO()
+            with mock.patch.object(fleet, "load", return_value=f), contextlib.redirect_stdout(out):
+                fleet.cmd_list(argparse.Namespace(json=False))
+        self.assertIn("conf-1 96 van 297 in gebruik, 201 vrij", out.getvalue())
+
     def test_the_databases_have_room_for_every_vm(self):
         self.assertEqual(self.settings("conf-1")["connections"], 300)
         many = {"vms": {f"plc-{i}{x}": {"role": "plc", "address": "x"} for i in range(30) for x in "ab"}}

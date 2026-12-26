@@ -135,6 +135,30 @@ def history(limit=60):
     return out[::-1][:limit]
 
 
+# A later one of these, on all VMs, does the failed step as well. Not an update for `apply`:
+# that passes over a VM that was not set up yet.
+REDOES = {"apply": ("apply",), "rollout": ("update", "rollout")}
+
+
+def solved(job, entries):
+    """What later put right what this job failed to do: `{at, by, action}`, or None. The work
+    often goes on in a terminal, which only leaves a line in the history."""
+    if not job.get("exit"):
+        return None
+    when, step = datetime.datetime.fromisoformat, job["steps"][job["step"]][0]
+    for e in reversed(entries):
+        if not e.get("ok") or when(e["at"]) < when(job["end"]):
+            continue
+        if step in REDOES:
+            # `apply plc-1a` is not all of it. The page puts the version behind an update.
+            done = e["action"] in REDOES[step] and (not e.get("detail") or e["where"] == "page")
+        else:
+            done = e["action"] == job["action"] and e.get("detail", "").split() == job.get("names", [])
+        if done:
+            return {"at": e["at"], "by": e["by"], "action": e["action"]}
+    return None
+
+
 # --- accounts of this VM -------------------------------------------------------------
 
 
@@ -561,7 +585,7 @@ class Worker:
         """(status, answer, new cookie or None)"""
         try:
             route = {("POST", "login"): self.login, ("POST", "logout"): self.logout, ("GET", "state"): self.state,
-                     ("GET", "log"): self.log, ("POST", "check"): self.check_now, ("POST", "start"): self.start,
+                     ("GET", "log"): self.log, ("POST", "check"): self.check_now, ("POST", "start"): self.start, ("POST", "close"): self.close,
                      ("POST", "facts"): self.facts, ("POST", "plan"): self.plan, ("POST", "link"): self.link, ("POST", "unlink"): self.unlink}  # fmt: skip
             f = route.get((q["method"], q["path"]))
             if not f:
@@ -585,13 +609,13 @@ class Worker:
     def state(self, q, session):
         self.refresh()
         self.refresh_hosts()
-        job = self.last_job()
+        job, done = self.last_job(), history()
         if job:
-            job = {**job, "steps": [s[0] for s in job["steps"]]}
+            job = None if job.get("closed") else {**job, "solved": solved(job, done), "steps": [s[0] for s in job["steps"]]}
         backups = sorted(p.stem for p in BACKUPS.glob("*.tar"))
         return {
             "user": session["user"], "fresh": time.time() - session["typed"] < FRESH, "page": page_version(),
-            "vms": self.vms, "source": self.source, "job": job, "history": history(),
+            "vms": self.vms, "source": self.source, "job": job, "history": done,
             "backup": backups[-1] if backups else None, "hosts": self.hosts, "unlinked": self.unlinked(), "mirror": self.mirror,
         }  # fmt: skip
 
@@ -618,6 +642,14 @@ class Worker:
                 text, used = data[:-cut].decode(), len(data) - cut
                 break
         return {"text": text, "next": start + used}
+
+    def close(self, q, _):
+        """The report of the last job leaves the page, for everybody; the history keeps its line."""
+        with self.jobs:
+            job = self._last_job()
+            if job and job["id"] == q["body"].get("job") and "exit" in job:
+                write(JOBS / f"{job['id']}.json", {**job, "closed": True})
+        return {}
 
     def check_now(self, q, _):
         self.check()

@@ -149,6 +149,21 @@ class Starting(Lab):
         for bad in ("../etc/source", "", job["id"] + "/"):
             self.assertEqual(self.ask("GET", "log", {"job": bad}, token)[0], 404)
 
+    def test_a_failure_that_was_put_right_later(self):
+        job = {"id": "20261226-094500-abcd", "action": "create", "names": ["ide-1"], "step": 1, "exit": 1, "at": "2026-12-26T09:45:00+01:00",
+               "end": "2026-12-26T09:50:00+01:00", "steps": [["create", []], ["apply", []]]}  # fmt: skip
+        e = {"action": "apply", "detail": "", "by": "auke", "where": "terminal", "ok": True, "at": "2026-12-26T09:20:00+00:00"}
+        self.assertEqual(manage.solved(job, [e])["by"], "auke")
+        for other in ({"ok": False}, {"detail": "plc-1a"}, {"at": "2026-12-26T09:40:00+01:00"}, {"action": "backup"}):
+            self.assertIsNone(manage.solved(job, [{**e, **other}]))
+        self.assertIsNone(manage.solved({**job, "step": 0}, [e]))
+        self.assertIsNone(manage.solved({**job, "exit": 0}, [e]))
+        manage.write(manage.JOBS / f"{job['id']}.json", job)
+        token = self.login()
+        self.assertEqual(self.ask("GET", "state", token=token)[1]["job"]["id"], job["id"])
+        self.ask("POST", "close", {"job": job["id"]}, token)
+        self.assertIsNone(self.ask("GET", "state", token=token)[1]["job"])
+
     def test_typed_commands_are_in_the_history(self):
         with mock.patch.dict(os.environ, {"SUDO_USER": "eva"}):
             os.environ.pop("SKIPPER_JOB", None)

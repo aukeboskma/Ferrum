@@ -10,7 +10,8 @@ database `skipper_monitor`. Zonder `[monitor]` in `runtime.toml` blijft de pagin
 ## Servers
 
 Een tegel per VM met CPU, geheugen, de volste schijf, hoeveel services draaien en of er een
-engine op staat. De kleur is de slechtste toestand van de VM en zijn engine. Grijs: de agent
+engine op staat. Bij een database staat er ook hoeveel verbindingen in gebruik en nog vrij zijn;
+de balk wordt oranje vanaf 80 % en rood vanaf 95 %. De kleur is de slechtste toestand van de VM en zijn engine. Grijs: de agent
 meldt al drie rondes niets. Klik op een tegel voor de details op *Systeem*.
 
 ## Engines

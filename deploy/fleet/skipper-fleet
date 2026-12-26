@@ -669,7 +669,7 @@ def overview(fleet, newest):
         single = vm["role"] in DATABASE_ROLES and not database_pair(fleet, name)
         return {"name": name, "role": vm["role"], "address": vm["address"], "state": state, "text": text,
                 "reboot": bool(st.get("reboot")), "version": st.get("version"), "pair": pair_of(name) if pair else None,
-                "single_database": single}  # fmt: skip
+                "single_database": single, "connections": st.get("connections")}  # fmt: skip
 
     with concurrent.futures.ThreadPoolExecutor(16) as pool:
         return {"newest": newest, "encrypted": fleet.get("tls") == "only", "vms": list(pool.map(row, order(fleet)))}
@@ -683,12 +683,16 @@ def cmd_list(args):
         print(json.dumps(overview(fleet, newest)))
         return 0
     bad = runs = False
+    used = []
     for n in order(fleet):
         vm = fleet["vms"][n]
         st = status(vm)
         text = problem(st)
         runs |= bool(st.get("role"))
         bad |= text is not None
+        if st.get("connections"):
+            now, most = st["connections"]
+            used.append(f"{n} {now} van {most} in gebruik, {max(0, most - now)} vrij")
         if text is None:
             text = "ok" if not switches(fleet, n) else ("actief" if st["holder"] == n else "kopie" if "copy" in st else "stand-by")
         if st.get("reboot"):
@@ -698,6 +702,8 @@ def cmd_list(args):
     widths = [max(len(r[i]) for r in rows) for i in range(5)]
     for r in rows:
         print("  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
+    if used:
+        print("\nDatabaseverbindingen: " + "; ".join(used))
     if newest:
         print(f"\nNieuwste pakket: {newest}")
     if runs and fleet.get("tls") != "only":

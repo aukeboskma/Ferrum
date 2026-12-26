@@ -24,7 +24,8 @@ server in te loggen. De volledige technische logs van alle VM's staan op de pagi
 - **Details van een server** (klik op de tegel): trends van het laatste uur, 24 uur of 7
   dagen, de services met hun laatste resultaat en het aantal herstarts, de schijven, en per
   runtime de PLC-verbindingen en scripts. Op een databaseserver ook verbindingen, grootte
-  per database en replicatie.
+  per database en replicatie. Op de tegel staat hoeveel verbindingen in gebruik en nog vrij
+  zijn. Dat is iets minder dan `max_connections`: PostgreSQL houdt er drie apart voor de beheerder.
 - **MQTT-broker:** clients, berichten per seconde, weggegooide berichten, en CPU en geheugen
   van Mosquitto. Alleen met een VM met de rol `mqtt`, zie [mqtt-broker.md](mqtt-broker.md).
 - **Netwerk en stroom:** een tegel per switch en UPS die via SNMP gelezen wordt, met de
