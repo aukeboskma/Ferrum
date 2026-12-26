@@ -339,9 +339,17 @@ def module(name):
 hosts = module("skipper_hosts")
 
 
-def updates():
-    """The update server, when there is one: the Proxmox servers then use that too."""
-    return module("skipper_updates").for_node()
+def update_server():
+    """The one in use, and the one that this VM made; mostly the same."""
+    updates, made = module("skipper_updates"), module("skipper_mirror").made()
+    s = updates.current()
+    return {"address": s and s["address"], "status": updates.mirror(), "made": made and {**made, "ready": "code" in made}}
+
+
+def connecting(vms, address, code=None):
+    """This VM first; the others only when there are any."""
+    return [("connect", [FLEET, "update-server", address, *(["--code", code] if code else [])]),
+            *([("apply", [FLEET, "apply"])] if vms else []), ("mirror-check", [FLEET, "update-server", "check"])]  # fmt: skip
 
 
 def new_vm(b, vms):
@@ -368,7 +376,24 @@ def new_vm(b, vms):
     return [text["host"], text["name"], "--first", text["address"], "--storage", text["storage"], "--bridge", text["bridge"], *sizes, "--yes"]
 
 
-def steps(action, names, commit, vm=None, setup=False):
+def is_update(name):
+    return module("skipper_create").role_of(name) == "update"
+
+
+def server_of(b):
+    """(address, code) of an update server: what was filled in, or the one that was made here."""
+    made = module("skipper_mirror").made() or {}
+    address, code = str(b.get("address") or made.get("address", "")), re.sub(r"\s", "", str(b.get("code") or ""))
+    try:
+        ipaddress.IPv4Address(address)
+    except ValueError:
+        raise Refused(400, "vm-address") from None
+    if not re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{8}){7}", code) and (code or address != made.get("address")):
+        raise Refused(400, "mirror-code")
+    return address, code
+
+
+def steps(action, names, commit, vm=None, setup=False, vms=(), server=()):
     """The commands of a job. Nothing from the browser gets in here unchecked, and there is
     no shell."""
     fleet = lambda *a: [FLEET, *a]  # noqa: E731
@@ -380,7 +405,11 @@ def steps(action, names, commit, vm=None, setup=False):
                ("build", [f"{s['repo']}/deploy/setup-beheer.sh"])]  # fmt: skip
     return {
         "prepare": lambda: new,
-        "create": lambda: [("create", fleet("create", *vm)), *([("apply", fleet("apply"))] if setup else [])],
+        "create": lambda: [("create", fleet("create", *vm)), *([] if not setup else connecting(vms, vm[3]) if is_update(vm[1]) else [("apply", fleet("apply"))])],
+        "connect": lambda: connecting(vms, *server),
+        "internet": lambda: [("internet", fleet("update-server", "internet")), *([("apply", fleet("apply"))] if vms else [])],
+        "mirror-check": lambda: [("mirror-check", fleet("update-server", "check"))],
+        "mirror-setup": lambda: [("mirror-setup", fleet("update-server", "setup"))],
         "update": lambda: [*new, ("rollout", fleet("update"))],
         "rollout": lambda: [("rollout", fleet("update"))],
         "os-update": lambda: [("os-update", fleet("os-update", *names))],
@@ -391,7 +420,8 @@ def steps(action, names, commit, vm=None, setup=False):
     }[action]()
 
 
-ACTIONS = ("prepare", "update", "rollout", "os-update", "switch", "apply", "backup", "demo", "create")
+ACTIONS = ("prepare", "update", "rollout", "os-update", "switch", "apply", "backup", "demo", "create",
+           "connect", "internet", "mirror-check", "mirror-setup")  # fmt: skip
 
 
 def unit_active():
@@ -449,6 +479,7 @@ class Worker:
         self.vms, self.vms_at = None, 0
         self.watch, self.watching = hosts.Watch(), threading.Lock()
         self.hosts, self.hosts_at = None, 0
+        self.mirror = None
         JOBS.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     # What does not come from the disk is fetched in the background: a VM that is off takes a while.
@@ -480,8 +511,14 @@ class Worker:
             finally:
                 self.vms_at = time.monotonic()
                 self.listing.release()
+            self.look_at_mirror()
 
         threading.Thread(target=work, daemon=True).start()
+
+    def look_at_mirror(self):
+        was, self.mirror = self.mirror, update_server()
+        if was and was["address"] != self.mirror["address"]:
+            self.check()  # Skipper itself now comes from somewhere else
 
     def refresh_hosts(self, wait=False):
         if wait:
@@ -491,7 +528,7 @@ class Worker:
 
         def work():
             try:
-                self.hosts = self.watch.all(updates())
+                self.hosts = self.watch.all()
             except Exception as e:  # noqa: BLE001  an odd answer of one server does not stop the page
                 print(f"hosts: {type(e).__name__}: {e}", flush=True)
             finally:
@@ -555,7 +592,7 @@ class Worker:
         return {
             "user": session["user"], "fresh": time.time() - session["typed"] < FRESH, "page": page_version(),
             "vms": self.vms, "source": self.source, "job": job, "history": history(),
-            "backup": backups[-1] if backups else None, "hosts": self.hosts, "unlinked": self.unlinked(),
+            "backup": backups[-1] if backups else None, "hosts": self.hosts, "unlinked": self.unlinked(), "mirror": self.mirror,
         }  # fmt: skip
 
     def log(self, q, _):
@@ -615,7 +652,7 @@ class Worker:
         self.confirmed(q, session)
         ok = False
         try:
-            done = hosts.link(address, secret, updates())
+            done = hosts.link(address, secret)
             ok = True
         except hosts.Failed as e:
             raise Refused(400, f"host-{e.code}", detail=e.detail) from None
@@ -647,6 +684,7 @@ class Worker:
         if r.returncode:
             raise Refused(400, "host-unreachable", detail=r.stderr.strip()[-300:])
         f, vms = make.parse_facts(r.stdout), self.vm_list()
+        vms = module("skipper_mirror").with_it(vms)
         taken = f["name"] | set(vms)
         return {"storage": f["storage"], "bridge": [b for b, _ in f["bridge"]], "memory": f.get("memory"), "cores": f.get("cores"),
                 "sizes": make.SIZES, "names": {role: free_name(role, taken) for role in make.SIZES},
@@ -680,6 +718,9 @@ class Worker:
         vm = new_vm(b, vms) if action == "create" else None
         if vm:
             names = [vm[1]]
+        server = server_of(b) if action == "connect" else ()
+        if server:
+            names = [server[0]]
         self.confirmed(q, session)
         with self.jobs:
             last = self._last_job()
@@ -687,7 +728,7 @@ class Worker:
                 raise Refused(409, "busy")
             job_id = f"{datetime.datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(2)}"
             job = {"id": job_id, "action": action, "names": names, "by": session["user"], "at": now(),
-                   "steps": steps(action, names, commit, vm, b.get("setup") is True), "step": 0}  # fmt: skip
+                   "steps": steps(action, names, commit, vm, b.get("setup") is True, vms, server), "step": 0}  # fmt: skip
             write(JOBS / f"{job_id}.json", job)
             note(id=job_id, action=action, detail=" ".join(names) or (commit or "")[:7], by=session["user"], where="page", address=q["address"])
             try:
@@ -772,7 +813,7 @@ def serve_worker():
 
 
 FILES = {"/": ("manage.html", "text/html"), "/manage.js": ("manage.js", "text/javascript"), "/texts.js": ("texts.js", "text/javascript"),
-         "/hosts.js": ("hosts.js", "text/javascript"),
+         "/hosts.js": ("hosts.js", "text/javascript"), "/mirror.js": ("mirror.js", "text/javascript"),
          "/manage.css": ("manage.css", "text/css"), "/logo.svg": ("logo.svg", "image/svg+xml")}  # fmt: skip
 COOKIE = "__Host-skipper-manage"
 

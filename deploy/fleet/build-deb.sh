@@ -33,7 +33,7 @@ install -d "$ROOT/usr/share/skipper/manage"
 install -m 644 deploy/fleet/manage/* assets/logo.svg "$ROOT/usr/share/skipper/manage/"
 install -m 755 deploy/tune-postgres.sh "$ROOT/usr/share/skipper/"
 install -m 644 deploy/fleet/prepare-template.sh "$ROOT/usr/share/skipper/"
-install -m 644 deploy/fleet/skipper_{create,hosts}.py deploy/proxmox/skipper-{vm,host}.sh "$ROOT/usr/share/skipper/"
+install -m 644 deploy/fleet/skipper_{create,hosts,mirror}.py deploy/proxmox/skipper-{vm,host}.sh "$ROOT/usr/share/skipper/"
 install -m 755 deploy/fleet/askpass "$ROOT/usr/share/skipper/"
 install -m 644 deploy/examples/demo-plant/demo-{plant,displays}.json "$ROOT/usr/share/skipper/"
 for u in skipper-agent.service skipper-runtime.service skipper-dwh.service skipper-test-plc@.service; do

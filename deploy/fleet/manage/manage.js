@@ -106,7 +106,7 @@ async function readLog() {
 function render() {
   $('#login').hidden = true; $('#main').hidden = false; $('#logout').hidden = false;
   $('#who').textContent = state.user;
-  renderUpdate(); renderJob(); renderVms(); HOSTS.render(); renderCare(); renderHistory();
+  renderUpdate(); renderJob(); renderVms(); HOSTS.render(); MIRROR.render(); renderCare(); renderHistory();
 }
 const go = (label, action, o = {}) => el('button', { class: o.cls, disabled: running(), 'data-commit': o.commit, on: () => ask(action, o) }, label);
 
@@ -149,8 +149,8 @@ async function look() {
   poll();
 }
 
-/** Without the colours of a terminal, and of a line that rewrites itself only the last version. */
-const readable = x => x.replace(/\x1b\[[0-9;]*m/g, '').split('\n').map(l => l.replace(/\r+$/, '').split('\r').pop()).join('\n');
+/** Without the colours and links of a terminal, and of a line that rewrites itself only the last version. */
+const readable = x => x.replace(/\x1b\[[0-9;]*m|\x1b\]8;.*?(\x1b\\|\x07)/g, '').split('\n').map(l => l.replace(/\r+$/, '').split('\r').pop()).join('\n');
 function renderJob() {
   const job = state.job, box = $('#job');
   box.hidden = !job;

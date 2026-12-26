@@ -118,14 +118,14 @@ const HOSTS = (() => {
 
   // --- a new VM -------------------------------------------------------------------------
 
-  async function askVm(host) {
+  async function askVm(host, role = 'scherm') {
     show(t('vm.new'), [el('p', { class: 'muted' }, t('vm.asking'))], t('vm.look'), null);
     at('host-go').disabled = true;
     let f;
     try { f = await api('facts', { host }); } catch (e) { return failed(e); } finally { at('host-go').disabled = false; }
     const others = state.hosts.filter(h => !h.error), node = a => state.hosts.find(h => h.address === a)?.node;
     const pick = (id, list, value) => { const s = el('select', { id }, ...list.map(([v, label]) => el('option', { value: v, selected: v === value }, label))); return s; };
-    const roles = pick('v-role', Object.keys(f.sizes).map(r => [r, has('role.' + r) ? `${r}: ${t('role.' + r)}` : r]), 'scherm');
+    const roles = pick('v-role', Object.keys(f.sizes).map(r => [r, has('role.' + r) ? `${r}: ${t('role.' + r)}` : r]), role);
     const number = (id, min) => input(id, { type: 'number', min });
     const fields = [
       field(t('vm.host'), pick('v-host', others.map(h => [h.address, `${h.node} (${t('host.cpu')} ${percent(h.cpu)}, ${size(h.memory_free)} ${t('vm.free')})`]), host)),
@@ -143,22 +143,22 @@ const HOSTS = (() => {
       cores: +at('v-cores').value, memory: +at('v-memory').value, disk: +at('v-disk').value });
     show(t('vm.new'), fields, t('vm.look'), async () => {
       const v = vm(), plan = await api('plan', { vm: v });
-      confirmVm(v, plan, node(v.host));
+      confirmVm(v, plan, node(v.host), roles.value === 'update');
       return false;
     });
     at('host-own-label').hidden = true;   // looking changes nothing
     suggest();
     roles.addEventListener('change', suggest);
-    at('v-host').addEventListener('change', () => askVm(at('v-host').value));
+    at('v-host').addEventListener('change', () => askVm(at('v-host').value, roles.value));
   }
-  function confirmVm(v, plan, node) {
+  function confirmVm(v, plan, node, update) {
     const setup = el('input', { type: 'checkbox', id: 'v-setup' });
     setup.checked = !plan.incomplete;
     show(t('ask.create', { name: v.name }), [
       el('p', {}, t('vm.summary', { ...v, node, storage: plan.storage, bridge: plan.bridge, gateway: plan.gateway, dns: plan.dns })),
       plan.warnings.length > 0 && el('ul', { class: 'problems' }, ...plan.warnings.map(w => el('li', { class: 'warn' }, '! ' + w))),
-      el('label', { class: 'check' }, setup, ' ', t('vm.setup')),
-      el('p', { class: 'muted small' }, plan.incomplete ? t('vm.incomplete', { why: plan.incomplete }) : t('ask.create_text')),
+      el('label', { class: 'check' }, setup, ' ', t(update ? 'mirror.setup' : 'vm.setup')),
+      el('p', { class: 'muted small' }, plan.incomplete ? t('vm.incomplete', { why: plan.incomplete }) : t(update ? 'mirror.make_text' : 'ask.create_text')),
     ].filter(Boolean), t('vm.make'), async password => {
       await api('start', { action: 'create', vm: v, setup: setup.checked, password });
       setTimeout(() => at('job').scrollIntoView({ block: 'center' }), 600);
@@ -181,5 +181,5 @@ const HOSTS = (() => {
     } catch (e) { failed(e); } finally { at('host-go').disabled = false; at('host-own').value = ''; }
   });
   at('host-cancel').addEventListener('click', () => { dialog.close(); at('host-body').replaceChildren(); });
-  return { render, close: () => dialog.close() };
+  return { render, close: () => dialog.close(), show, field, input, askVm };
 })();

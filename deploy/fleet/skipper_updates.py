@@ -7,6 +7,7 @@ before anything can be installed there:
   skipper_updates.py use <address> <ca.pem>   as root
   skipper_updates.py apply < settings.json    the same, or back to the internet for `null`
   skipper_updates.py address                  the address in use, or nothing
+  skipper_updates.py check                    whether this VM can reach it, as json
 """
 
 import hashlib
@@ -52,12 +53,16 @@ def for_node():
     return {"address": s["address"], "ca": s["ca"]} if s else None
 
 
-def get(address, path, ca=None, timeout=15):
-    """Without `ca` nothing is checked: only for the certificate itself."""
+def fetch(address, path, ca=None, timeout=15):
+    """(what it is, headers). Without `ca` nothing is checked: only for the certificate itself."""
     context = ssl.create_default_context(cadata=ca) if ca else ssl._create_unverified_context()
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=context))
     with opener.open(f"https://{address}/{path}", timeout=timeout) as r:
-        return r.read(1_000_000)
+        return r.read(1_000_000), r.headers
+
+
+def get(address, path, ca=None, timeout=15):
+    return fetch(address, path, ca, timeout)[0]
 
 
 def code(ca):
@@ -168,10 +173,23 @@ def mirror():
         return None
 
 
+def check():
+    s, error = current(), None
+    if s:
+        try:
+            get(s["address"], "ok", s["ca"])
+        except (OSError, ValueError) as e:
+            error = str(getattr(e, "reason", e))
+    return {"address": s and s["address"], "error": error, "strangers": strangers(s["address"]) if s else []}
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
     if what == "address":
         print((current() or {}).get("address", ""))
+        sys.exit()
+    if what == "check":
+        print(json.dumps(check()))
         sys.exit()
     if os.geteuid():
         sys.exit("draai dit met sudo")

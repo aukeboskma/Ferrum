@@ -56,16 +56,26 @@ def command(address, *args):
     return ["ssh", "-i", str(KEY), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", *options(), f"root@{address}", " ".join(args)]
 
 
-def script(updates=None):
-    """skipper-vm.sh as it goes to a server, with the update server when there is one."""
-    text = (SHARE / "skipper-vm.sh").read_text()
-    if updates:
-        text = f"SKIPPER_UPDATES={shlex.quote(updates['address'])}\nSKIPPER_UPDATES_CA={shlex.quote(updates['ca'])}\n{text}"
-    return text
+def use_updates(address, server):
+    """Where this Proxmox server gets the Ubuntu for a new VM: the update server, or the internet
+    without one. What went wrong, or None."""
+    args = ("updates", server["address"] if server else "internet")
+    try:
+        r = subprocess.run(command(address, *args), input=server["ca"] if server else "", text=True, capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return "niet bereikbaar"
+    if r.returncode and "dit mag de beheer-VM hier niet" in r.stderr:
+        # Linked before this existed; without an update server nothing is different then.
+        return "heeft nog het vorige script; kies op de beheerpagina Opnieuw koppelen" if server else None
+    return r.stderr.strip().removeprefix("FOUT: ")[-300:] or "mislukt" if r.returncode else None
 
 
-def version(updates=None):
-    return hashlib.sha256((script(updates) + (SHARE / "skipper-host.sh").read_text()).encode()).hexdigest()[:12]
+def scripts():
+    return {"vm": (SHARE / "skipper-vm.sh").read_text(), "host": (SHARE / "skipper-host.sh").read_text()}
+
+
+def version():
+    return hashlib.sha256("".join(scripts().values()).encode()).hexdigest()[:12]
 
 
 INSTALL = r"""
@@ -89,22 +99,22 @@ cat /etc/pve/.members 2>/dev/null || true
 """
 
 
-def install_script(updates):
+def install_script():
     if not KEY.exists():
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "skipper-beheer", "-f", str(KEY)], check=True)
     pack = lambda t: base64.b64encode(t.encode()).decode()  # noqa: E731
-    values = {"vm": pack(script(updates)), "host": pack((SHARE / "skipper-host.sh").read_text()), "version": version(updates),
+    values = {**{k: pack(v) for k, v in scripts().items()}, "version": version(),
               "key": " ".join(Path(f"{KEY}.pub").read_text().split()[:2])}  # fmt: skip
     return "".join(f"{k}={shlex.quote(v)}\n" for k, v in values.items()) + INSTALL
 
 
-def link_one(address, password, updates):
+def link_one(address, password):
     """(name of the server, {other name: address} of its cluster, name of the cluster)"""
     try:
         r = subprocess.run(
             ["ssh", "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password,keyboard-interactive",
              "-o", "NumberOfPasswordPrompts=1", *options(), f"root@{address}", "bash -s"],
-            input=install_script(updates), text=True, capture_output=True, timeout=60,
+            input=install_script(), text=True, capture_output=True, timeout=60,
             env={**os.environ, "SSH_ASKPASS": str(SHARE / "askpass"), "SSH_ASKPASS_REQUIRE": "force", "SKIPPER_PASSWORD": password},
         )  # fmt: skip
     except subprocess.TimeoutExpired:
@@ -131,9 +141,9 @@ def members(text):
         return {}, None
 
 
-def link(address, password, updates=None):
+def link(address, password):
     """Links this server and the others of its cluster. {address: None or what went wrong}"""
-    name, others, cluster = link_one(address, password, updates)
+    name, others, cluster = link_one(address, password)
     hosts = linked()
     done = {address: None}
     hosts[address] = {"node": name, "cluster": cluster}
@@ -141,7 +151,7 @@ def link(address, password, updates=None):
         if other == name or ip in done:
             continue
         try:
-            node, _, _ = link_one(ip, password, updates)
+            node, _, _ = link_one(ip, password)
             hosts[ip] = {"node": node, "cluster": cluster}
             done[ip] = None
         except Failed as e:
@@ -309,7 +319,7 @@ class Watch:
     def __init__(self):
         self.disks = {}  # address: (time, disks)
 
-    def one(self, address, updates):
+    def one(self, address):
         at, disks = self.disks.get(address, (0, None))
         fresh = time.monotonic() - at < DISKS_EVERY and disks is not None
         try:
@@ -323,13 +333,13 @@ class Watch:
         h = read(r.stdout, disks)
         if not fresh:
             self.disks[address] = (time.monotonic(), h["disks"])
-        h["old"] = h["version"] != version(updates)
+        h["old"] = h["version"] != version()
         return h
 
-    def all(self, updates=None):
+    def all(self):
         hosts = linked()
         if not hosts:
             return []
         with ThreadPoolExecutor(16) as pool:
-            found = pool.map(lambda a: self.one(a, updates), hosts)
+            found = pool.map(self.one, hosts)
             return sorted(({"address": a, **h, **f} for (a, h), f in zip(hosts.items(), found)), key=lambda h: h["node"])
