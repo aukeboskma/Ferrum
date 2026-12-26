@@ -31,7 +31,7 @@ Alleen de updateserver zelf werkt zijn eigen Ubuntu elke nacht bij en herstart z
 | Alle VM's en de Proxmox-servers | `update-1` | TCP 443 |
 | `update-1` | internet | TCP 443 en 80, en DNS |
 
-Maakt de beheerpagina de updateserver, dan moet ook `beheer-1` erbij kunnen op TCP 22, om hem in te richten
+Maakt de beheerpagina de updateserver, dan moet ook `manage-1` erbij kunnen op TCP 22, om hem in te richten
 en later te vernieuwen. Vanaf de updateserver hoeft er niets naar de fabriek open. Poort 80 is voor Ubuntu: die pakketten zijn
 ondertekend, en elke VM controleert dat. De TimescaleDB-pakketten zelf staan op een ander adres dan
 `packagecloud.io` (nu `*.cloudfront.net`); laat de firewall dat ook toe als hij op naam filtert.
@@ -42,11 +42,11 @@ De updateserver moet rechtstreeks naar internet kunnen. Via een proxy van het be
 
 ### Vanaf de beheerpagina
 
-Zolang `beheer-1` zelf nog internet heeft, is dit het makkelijkst. Koppel op de [beheerpagina](beheer-pagina.md)
+Zolang `manage-1` zelf nog internet heeft, is dit het makkelijkst. Koppel op de [beheerpagina](beheer-pagina.md)
 een Proxmox-server en kies bij **Updateserver** voor **Updateserver maken**. Kies het netwerk van de DMZ.
 Staat **Daarna alle VM's eraan koppelen en testen** aan, dan is stap 3 meteen gedaan.
 
-Is de repository privé, dan krijgt de updateserver de leessleutel van `beheer-1`.
+Is de repository privé, dan krijgt de updateserver de leessleutel van `manage-1`.
 
 Gaat er halverwege iets mis, dan blijft de VM staan en kun je verder met **Inrichten afmaken**. Heeft het
 netwerk van de DMZ op die Proxmox-server geen eigen adres, dan weet de pagina de router niet. Geef dan in de
