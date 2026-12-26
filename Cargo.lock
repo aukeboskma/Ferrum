@@ -4381,7 +4381,7 @@ checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "skipper-agent"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4401,7 +4401,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-alarms"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "serde",
@@ -4413,7 +4413,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-analytics"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -4423,7 +4423,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-audit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "serde",
@@ -4437,7 +4437,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-aveva"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "roxmltree",
  "serde",
@@ -4450,7 +4450,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4468,7 +4468,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4490,7 +4490,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-config"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "semver",
@@ -4507,7 +4507,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "semver",
@@ -4518,7 +4518,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-dali"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "chrono",
@@ -4532,7 +4532,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-dexpi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "regex",
  "roxmltree",
@@ -4544,7 +4544,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-driver"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "serde",
@@ -4555,7 +4555,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-dwh"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -4574,7 +4574,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-dwh-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4591,7 +4591,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-events"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "serde",
@@ -4602,7 +4602,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-fetch"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "axum-server",
@@ -4628,7 +4628,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-historian"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "futures-util",
@@ -4645,7 +4645,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-modbus"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "chrono",
@@ -4659,7 +4659,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-model"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "semver",
  "serde",
@@ -4676,7 +4676,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-monitor"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "serde",
@@ -4690,7 +4690,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-mqtt"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4711,7 +4711,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-opcua"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-opcua",
  "base64 0.22.1",
@@ -4728,7 +4728,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-pg"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "futures-util",
  "rustls",
@@ -4739,7 +4739,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-runtime"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -4802,7 +4802,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-s7"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "chrono",
@@ -4818,7 +4818,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-s7-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4832,7 +4832,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-sim"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "skipper-core",
@@ -4841,7 +4841,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-sim-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4856,7 +4856,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-snmp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "serde",
@@ -4871,7 +4871,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-spool"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4880,7 +4880,7 @@ dependencies = [
 
 [[package]]
 name = "skipper-step7"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
