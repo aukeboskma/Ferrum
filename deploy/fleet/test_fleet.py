@@ -46,6 +46,19 @@ class Monitoring(unittest.TestCase):
         self.assertEqual(sorted(conf["allow"]), ["conf-1", "dwh-1", "hist-1", "hmi-1", "plc-1a", "plc-1b"])
         self.assertEqual(self.settings("hist-1")["hosts"]["monitor"], "conf-1")
 
+    def test_connections_of_a_database(self):
+        for said, found in (("96 297\n", [96, 297]), ("", None)):
+            with mock.patch.object(node.subprocess, "run", return_value=argparse.Namespace(stdout=said)):
+                self.assertEqual(node.connections(), found)
+        f = {"vms": {"conf-1": {"role": "conf", "address": "x"}}}
+        st = {"role": "conf", "down": [], "connections": [96, 297]}
+        with mock.patch.object(fleet, "status", return_value=st):
+            self.assertEqual(fleet.overview(f, None)["vms"][0]["connections"], [96, 297])
+            out = io.StringIO()
+            with mock.patch.object(fleet, "load", return_value=f), contextlib.redirect_stdout(out):
+                fleet.cmd_list(argparse.Namespace(json=False))
+        self.assertIn("conf-1 96 van 297 in gebruik, 201 vrij", out.getvalue())
+
     def test_the_databases_have_room_for_every_vm(self):
         self.assertEqual(self.settings("conf-1")["connections"], 300)
         many = {"vms": {f"plc-{i}{x}": {"role": "plc", "address": "x"} for i in range(30) for x in "ab"}}
@@ -444,6 +457,26 @@ class Rolling(unittest.TestCase):
     def test_no_switch_without_reason(self):
         self.roll(interrupts=lambda name: False)
         self.assertNotIn("switch", self.log)
+
+    def test_restarts_what_needs_it(self):
+        need = {"conf-1", "plc-1a", "dwh-1"}
+        own, said = fleet.status, io.StringIO()
+        fleet.status = lambda vm: {**own(vm), "reboot": vm["address"] in need}
+
+        def restart(names):
+            self.log.clear()
+            with mock.patch.multiple(fleet, load=lambda: self.list, restart=lambda f, n: self.log.append(n), wait_for=lambda vm: None):
+                with contextlib.redirect_stdout(said):
+                    fleet.cmd_restart(argparse.Namespace(names=names, own=False))
+            return self.log
+
+        self.assertEqual(restart([]), ["switch", "plc-1a", "dwh-1"])  # not conf-1, a single database
+        self.assertIn("skipper-fleet restart conf-1", said.getvalue())
+        self.active = "plc-1a"
+        self.assertEqual(restart(["plc-1a", "plc-1b"]), ["plc-1b", "switch", "plc-1a"])
+        self.assertEqual(restart(["conf-1"]), ["conf-1"])
+        need.clear()
+        self.assertEqual(restart([]), [])
 
     def test_pairs_one_after_the_other(self):
         self.list["vms"] |= {n: {"role": "plc", "address": n} for n in ("plc-2a", "plc-2b")}

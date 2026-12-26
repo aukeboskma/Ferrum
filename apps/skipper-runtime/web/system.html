@@ -23,7 +23,7 @@
   .tile.ok { border-left-color:var(--good); } .tile.degraded { border-left-color:var(--warn); } .tile.fault { border-left-color:var(--bad); } .tile.unknown { border-left-color:var(--muted); opacity:.75; }
   .tile b { font-size:14px; } .tile .role { color:var(--muted); font-size:12px; margin-left:6px; }
   .tile .st { float:right; font-size:12px; font-weight:600; }
-  .tile .line { font-size:12px; color:var(--muted); margin-top:3px; }
+  .tile .line { font-size:12px; margin-top:3px; } .tile .line:not(.warn, .err) { color:var(--muted); }
   .tile .prob { font-size:12px; margin-top:4px; }
   .bar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:12px; }
   .bar label { display:flex; gap:6px; align-items:center; }
@@ -135,6 +135,13 @@ function nodeState(n) {
   return [n.data.health, ...comps.map(c => c.health)].reduce((a, b) => order.indexOf(b) > order.indexOf(a) ? b : a, 'ok');
 }
 
+/** Connections in use and still free, on a VM with a database. */
+function connections(p) {
+  if (!p?.max_connections) return '';
+  const free = Math.max(0, p.max_connections - p.connections), share = p.connections / p.max_connections;
+  return `<div class="line ${share >= .95 ? 'err' : share >= .8 ? 'warn' : ''}">${esc(T('system.tile_connections', { used: p.connections, max: p.max_connections, free }))}</div>`;
+}
+
 function renderTiles() {
   const o = overview;
   $('#no-servers').hidden = o.nodes.length > 0;
@@ -149,6 +156,7 @@ function renderTiles() {
       <div class="line">${esc(T('system.tile_cpu', { cpu: pct(m.cpu), core: pct(m.cpu_max_core) }))}</div>
       <div class="line">${esc(T('system.tile_mem_disk', { mem: pct(m.mem_pct), disk: pct(m.disk_max_pct) }))}</div>
       <div class="line">${esc(T('system.tile_services', { up: n.data.services_up ?? 0, expected: n.data.services_expected ?? 0 }))}</div>
+      ${connections(n.data.postgres)}
       ${runtime ? `<div class="line">${esc(runtime.summary)}</div>` : ''}
       ${st === 'unknown' ? `<div class="prob err">${esc(T('system.stale', { age: span(n.age_s) }))}</div>` : ''}
       ${down.length ? `<div class="prob err">${esc(T('system.down', { units: down.join(', ') }))}</div>` : ''}
@@ -164,7 +172,8 @@ function renderTiles() {
 const TRENDS = [['cpu', 'system.trend.cpu'], ['cpu_max_core', 'system.trend.core'], ['mem_pct', 'system.trend.mem'], ['disk_max_pct', 'system.trend.disk'], ['load1', 'system.trend.load'], ['net_rx_kbs', 'system.trend.net']];
 
 async function drawTrends() {
-  const node = selected, html = await trendBoxes(node, TRENDS, $('#range').value);
+  const node = selected, db = overview?.nodes.find(n => n.node === node)?.data.postgres?.max_connections;
+  const html = await trendBoxes(node, db ? [...TRENDS, ['pg_connections', 'system.trend.connections']] : TRENDS, $('#range').value);
   if (node === selected) $('#trends').innerHTML = html;
 }
 
@@ -254,10 +263,11 @@ async function loadEvents() {
 
 async function refresh() {
   try {
+    const first = !overview;
     overview = await api('/api/system/overview');
     $('#err').hidden = true;
     $('#meta').textContent = T('system.updated', { time: I18n.time(overview.now) });
-    renderTiles(); renderDetail(false);
+    renderTiles(); renderDetail(first);
     window.SystemBroker?.show(overview);
     window.SystemNetwork?.show(overview);
     await loadEvents();

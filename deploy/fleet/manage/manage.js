@@ -155,9 +155,10 @@ function renderJob() {
   const job = state.job, box = $('#job');
   box.hidden = !job;
   if (!job) return;
-  const kind = running() ? 'running' : job.exit === 0 ? 'ok' : job.exit === -1 ? 'stopped' : 'failed';
-  if (box.dataset.job !== job.id + lang) {
-    box.dataset.job = job.id + lang;
+  const kind = running() ? 'running' : job.exit === 0 ? 'ok' : job.solved ? 'solved' : job.exit === -1 ? 'stopped' : 'failed';
+  const shown = job.id + lang + (kind === 'solved');
+  if (box.dataset.job !== shown) {
+    box.dataset.job = shown;
     const pre = el('pre', { tabindex: '0', 'aria-label': t('job.log') });
     box.replaceChildren(el('div', { id: 'job-head' }), el('details', { open: running() || kind === 'failed' }, el('summary', {}, t('job.log')), pre));
   }
@@ -166,6 +167,8 @@ function renderJob() {
     el('p', { class: 'lead ' + ({ ok: 'good', failed: 'bad', stopped: 'bad' }[kind] || ''), role: 'status' }, t('job.' + kind, { action: t('action.' + job.action) + names })),
     el('p', { class: 'muted small' }, t('job.by', { by: job.by, at: when(job.at) }), kind === 'running' ? ' ' + t('job.stay') : ''),
     kind === 'failed' && el('p', {}, t('job.see_log')),
+    kind === 'solved' && el('p', {}, t('job.solved_by', { action: t('action.' + job.solved.action), by: job.solved.by, at: when(job.solved.at) })),
+    kind !== 'running' && el('div', { class: 'row' }, el('button', { class: 'sec small', on: closeJob }, t('job.close'))),
     job.steps.length > 1 && el('ol', { class: 'steps' }, ...job.steps.map((s, i) => {
       const done = i < job.step || (i === job.step && kind === 'ok'), here = i === job.step && !done;
       return el('li', { class: done ? 'good' : here ? (kind === 'running' ? '' : 'bad') : 'muted' }, `${done ? '✓' : here ? (kind === 'running' ? '●' : '✕') : '○'} ${t('step.' + s)}`);
@@ -178,23 +181,34 @@ function renderJob() {
   }
 }
 
+async function closeJob() {
+  try { await api('close', { job: state.job.id }); } catch (e) { if (e.status === 401) return showLogin(); }
+  poll();
+}
+
 function renderVms() {
   const v = state.vms, box = $('#vms');
   if (!v) return fill(box, el('p', { class: 'muted' }, t('vms.loading')));
   if (v.error !== undefined) return fill(box, el('p', { class: 'bad' }, t('vms.failed') + ' ' + v.error));
   if (!v.vms.length) return fill(box, el('p', {}, t('vms.none')));
+  const waiting = v.vms.filter(x => x.reboot && !x.single_database).map(x => x.name);
   const row = x => el('tr', {},
     el('td', { class: 'nw' }, ['plc', 'hmi', 'ide'].includes(x.role) && x.state !== 'problem'
       ? el('a', { href: `https://${x.address}:8443/`, target: '_blank', rel: 'noopener' }, x.name) : el('b', {}, x.name)),
     el('td', {}, x.role), el('td', { class: 'nw' }, x.address),
     el('td', {}, el('span', { class: x.state === 'problem' ? 'bad' : x.state === 'ok' || x.state === 'active' ? 'good' : '' }, x.state === 'problem' ? x.text : t('state.' + x.state)),
-      x.reboot && el('span', { class: 'warn' }, ', ' + t('vms.reboot'))),
+      x.reboot && el('span', { class: 'warn' }, ', ' + t('vms.reboot')),
+      x.connections && el('div', { class: 'small ' + (x.connections[0] >= x.connections[1] * .8 ? 'warn' : 'muted') },
+        t('vms.connections', { used: x.connections[0], max: x.connections[1], free: Math.max(0, x.connections[1] - x.connections[0]) }))),
     el('td', { class: 'nw' }, x.version || '', x.version && v.newest && x.version !== v.newest && el('span', { class: 'warn' }, ` (${t('vms.old')})`)),
     el('td', { class: 'act' },
+      x.reboot && go(t('vms.restart'), 'restart', { names: [x.name], database: x.single_database, cls: 'sec small' }),
       x.state === 'active' && go(t('vms.switch'), 'switch', { names: [x.pair], cls: 'sec small' }),
       go(t('vms.ubuntu'), 'os-update', { names: [x.name], database: x.single_database, cls: 'sec small' })));
   fill(box, el('table', {}, el('thead', {}, el('tr', {}, ...['name', 'role', 'address', 'state', 'version'].map(k => el('th', {}, t('vms.' + k))), el('th', {}))),
     el('tbody', {}, ...v.vms.map(row))),
+  waiting.length > 1 && el('div', { class: 'row' }, go(t('vms.restart_all', { names: waiting.join(', ') }), 'restart', { cls: 'sec' })),
+  state.own?.reboot && el('div', { class: 'row' }, el('span', { class: 'warn' }, t('vms.own', { name: state.own.name })), go(t('vms.restart'), 'restart-self', { cls: 'sec small' })),
   !v.encrypted && v.vms.some(x => x.version) && el('p', { class: 'warn small' }, t('vms.plain')));
 }
 
@@ -228,12 +242,12 @@ function renderHistory() {
 
 let asked = null;
 function ask(action, o = {}) {
-  const name = o.names?.[0], one = action === 'os-update' && name;
+  const name = o.names?.[0], one = ['os-update', 'restart'].includes(action) && name;
   asked = { action, names: o.names || [], commit: o.commit };
-  const key = one ? 'ask.os-update_one' : 'ask.' + action;
+  const key = one ? `ask.${action}_one` : 'ask.' + action;
   $('#ask-title').textContent = t(key, { name });
-  $('#ask-text').replaceChildren(el('p', {}, t(o.database ? 'ask.os-update_database_text' : key + '_text', { name })));
-  $('#ask-go').textContent = t(one ? 'vms.ubuntu' : 'action.' + action);
+  $('#ask-text').replaceChildren(el('p', {}, t(o.database ? `ask.${action}_database_text` : key + '_text', { name })));
+  $('#ask-go').textContent = t(one && action === 'os-update' ? 'vms.ubuntu' : 'action.' + action);
   $('#ask-error').textContent = ''; $('#ask-password').value = '';
   $('#ask-password-label').hidden = state.fresh;
   $('#ask').showModal();

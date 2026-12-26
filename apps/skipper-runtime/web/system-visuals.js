@@ -1,7 +1,7 @@
 // VMs and engines at a glance: window.SkipperSystemVisuals. Used by the page /dashboard and,
 // as the elements `system_nodes` and `system_engines`, on any process display.
 //
-//   nodes(el, { node })      a tile per VM: state, CPU, memory, disk, services
+//   nodes(el, { node })      a tile per VM: state, CPU, memory, disk, database connections, services
 //   engines(el, { group })   a card per engine (pair): which server is active, its PLCs, their
 //                            scan groups and the objects in them, and a forced switch-over
 //   svgElement(e, g, ctx)    the same on a display (foreignObject)
@@ -98,7 +98,8 @@
           const down = (n.services_expected ?? 0) - (n.services_up ?? 0);
           return `<a class="sv-tile sv-${st}" href="/system?node=${encodeURIComponent(n.node)}">
             <span class="sv-st ${st}">${esc(T('system.state.' + st))}</span><b>${esc(n.node)}</b> <span class="sv-muted">${esc(n.role)}</span>
-            <div class="sv-bars">${bar(T('sysv.cpu'), n.cpu, 80, 95)}${bar(T('sysv.mem'), n.mem, 85, 95)}${bar(T('sysv.disk'), n.disk, 85, 95)}</div>
+            <div class="sv-bars">${bar(T('sysv.cpu'), n.cpu, 80, 95)}${bar(T('sysv.mem'), n.mem, 85, 95)}${bar(T('sysv.disk'), n.disk, 85, 95)}${n.db_max ? bar(T('sysv.db'), n.db_used / n.db_max * 100, 80, 95) : ''}</div>
+            ${n.db_max ? `<div class="sv-muted">${esc(T('sysv.connections', { used: num(n.db_used), max: num(n.db_max), free: num(Math.max(0, n.db_max - n.db_used)) }))}</div>` : ''}
             <div class="sv-muted">${esc(T('sysv.services', { up: n.services_up ?? 0, expected: n.services_expected ?? 0 }))}${engines.length ? ' · ' + esc(T('sysv.engine', { role: engines.join(', ') })) : ''}</div>
             ${st === 'unknown' ? `<div class="sv-prob">${esc(T('sysv.silent', { age: ago(n.age_s) }))}</div>` : ''}
             ${down > 0 ? `<div class="sv-prob">${esc(T('sysv.down', { n: down }))}</div>` : ''}

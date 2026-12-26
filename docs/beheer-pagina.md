@@ -30,13 +30,19 @@ Log in met de naam en het wachtwoord waarmee je ook op de beheer-VM zelf inlogt.
 | **Bijwerken** | `git pull`, `setup-manage.sh` en `skipper-fleet update` | Elk paar schakelt een keer om |
 | **Alleen klaarzetten** | `git pull` en `setup-manage.sh` | Nee. Daarna verschijnt **Op alle VM's zetten** |
 | **Ubuntu bijwerken** | `skipper-fleet os-update` | Elk paar schakelt een keer om. Bij een losse database staat er een waarschuwing |
+| **Herstarten** | `skipper-fleet restart` | Alleen te zien als Ubuntu erom vraagt. Per VM, of alle tegelijk gevraagd en één voor één gedaan. Elk paar schakelt een keer om. Bij een losse database staat er een waarschuwing |
+| **Herstarten** van de beheer-VM zelf | `skipper-fleet restart --self` | Nee. De pagina is even weg |
 | **Omschakelen** | `skipper-fleet switch` | Ja, even |
 | **Back-up**, **Toepassen**, **Demofabriek** | `skipper-fleet backup`, `apply`, `demo` | Zie [beheer-vm.md](beheer-vm.md) |
 
 - Je ziet eerst wat er in de nieuwe versie verandert. Geïnstalleerd wordt precies die versie, ook als
   er intussen weer iets nieuws bij is gekomen.
+- Bij een VM met een database staat hoeveel verbindingen in gebruik en nog vrij zijn. `skipper-fleet list`
+  toont ze ook.
 - Er loopt één opdracht tegelijk. Je kunt de pagina sluiten; het werk gaat door.
-- Gaat er iets mis, dan staat de reden onderaan in het verslag.
+- Gaat er iets mis, dan staat de reden onderaan in het verslag. Lukt het daarna alsnog, ook in de
+  terminal, dan staat dat erbij. **Verslag sluiten** haalt het van de pagina; onder *Wat er gedaan is*
+  blijft de regel staan.
 - Een VM verwijderen en een back-up terugzetten kan alleen op de beheer-VM zelf.
 
 De pagina kijkt elke zes uur, en bij het starten, of er iets nieuws is. Ze installeert nooit iets

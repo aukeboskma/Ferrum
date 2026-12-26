@@ -9,6 +9,7 @@
   skipper-fleet apply [naam ...]              VM's inrichten volgens de lijst
   skipper-fleet update                        het nieuwste pakket op alle VM's, reserve eerst
   skipper-fleet os-update [naam ...]          Ubuntu bijwerken, zo nodig herstarten, reserve eerst
+  skipper-fleet restart [naam ...]            opnieuw starten, reserve eerst; zonder naam wat dat nodig heeft
   skipper-fleet update-server <adres>         updates bij de updateserver halen, zonder internet;
                                               terug naar internet met: update-server internet,
                                               testen met: update-server check
@@ -669,7 +670,7 @@ def overview(fleet, newest):
         single = vm["role"] in DATABASE_ROLES and not database_pair(fleet, name)
         return {"name": name, "role": vm["role"], "address": vm["address"], "state": state, "text": text,
                 "reboot": bool(st.get("reboot")), "version": st.get("version"), "pair": pair_of(name) if pair else None,
-                "single_database": single}  # fmt: skip
+                "single_database": single, "connections": st.get("connections")}  # fmt: skip
 
     with concurrent.futures.ThreadPoolExecutor(16) as pool:
         return {"newest": newest, "encrypted": fleet.get("tls") == "only", "vms": list(pool.map(row, order(fleet)))}
@@ -683,12 +684,16 @@ def cmd_list(args):
         print(json.dumps(overview(fleet, newest)))
         return 0
     bad = runs = False
+    used = []
     for n in order(fleet):
         vm = fleet["vms"][n]
         st = status(vm)
         text = problem(st)
         runs |= bool(st.get("role"))
         bad |= text is not None
+        if st.get("connections"):
+            now, most = st["connections"]
+            used.append(f"{n} {now} van {most} in gebruik, {max(0, most - now)} vrij")
         if text is None:
             text = "ok" if not switches(fleet, n) else ("actief" if st["holder"] == n else "kopie" if "copy" in st else "stand-by")
         if st.get("reboot"):
@@ -698,6 +703,8 @@ def cmd_list(args):
     widths = [max(len(r[i]) for r in rows) for i in range(5)]
     for r in rows:
         print("  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
+    if used:
+        print("\nDatabaseverbindingen: " + "; ".join(used))
     if newest:
         print(f"\nNieuwste pakket: {newest}")
     if runs and fleet.get("tls") != "only":
@@ -756,15 +763,57 @@ def cmd_update(args):
     say("Alle VM's zijn bij")
 
 
+def without_single_databases(fleet, names, command):
+    """Those only when they are named."""
+    skipped = [n for n in names if fleet["vms"][n]["role"] in DATABASE_ROLES and not database_pair(fleet, n)]
+    if skipped:
+        print(f"Overgeslagen: {', '.join(skipped)}. Een herstart van de database onderbreekt alles;")
+        print(f"doe die op een rustig moment met: sudo skipper-fleet {command} " + " ".join(skipped))
+    return [n for n in names if n not in skipped]
+
+
+def restart(fleet, name):
+    """Comes back when the VM has started again."""
+    address = fleet["vms"][name]["address"]
+    print("herstarten ...", flush=True)
+    boot = remote(address, "systemctl show --value -p UserspaceTimestamp").stdout
+    remote(address, "systemctl reboot", quiet=True, check=False)
+    end = time.monotonic() + 300
+    while remote(address, "systemctl show --value -p UserspaceTimestamp", quiet=True, check=False).stdout in (b"", boot):
+        if time.monotonic() > end:
+            raise Failed(f"{name} komt niet terug na de herstart; kijk in Proxmox")
+        time.sleep(3)
+
+
+def cmd_restart(args):
+    if args.own:
+        # After a moment, so that this command and its report still end well.
+        subprocess.run(["systemd-run", "--quiet", "--on-active=5", "--timer-property=AccuracySec=1", "systemctl", "reboot"], check=True)
+        print("Deze machine start over een paar tellen opnieuw. De andere VM's merken daar niets van.")
+        return
+    fleet = load()
+    names = order(fleet, args.names)
+    if not args.names:
+        names = without_single_databases(fleet, [n for n in names if status(fleet["vms"][n]).get("reboot")], "restart")
+        if not names:
+            print("Er is verder geen VM die opnieuw moet starten.")
+            return
+
+    def work(name):
+        say(f"{name}: opnieuw starten")
+        restart(fleet, name)
+        wait_for(fleet["vms"][name])
+        print("gezond")
+
+    rolling(fleet, names, work)
+    say("Klaar")
+
+
 def cmd_os_update(args):
     fleet = load()
     names = order(fleet, args.names)
     if not args.names:
-        skipped = [n for n in names if fleet["vms"][n]["role"] in DATABASE_ROLES and not database_pair(fleet, n)]
-        names = [n for n in names if n not in skipped]
-        if skipped:
-            print(f"Overgeslagen: {', '.join(skipped)}. Een herstart van de database onderbreekt alles;")
-            print("doe die op een rustig moment met: sudo skipper-fleet os-update " + " ".join(skipped))
+        names = without_single_databases(fleet, names, "os-update")
 
     def work(name):
         vm = fleet["vms"][name]
@@ -773,14 +822,7 @@ def cmd_os_update(args):
                               " apt-get -q -y -o DPkg::Lock::Timeout=300 update && apt-get -q -y"
                               " -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confold dist-upgrade'")  # fmt: skip
         if status(vm).get("reboot"):
-            print("herstarten ...", flush=True)
-            boot = remote(vm["address"], "systemctl show --value -p UserspaceTimestamp").stdout
-            remote(vm["address"], "systemctl reboot", quiet=True, check=False)
-            end = time.monotonic() + 300
-            while remote(vm["address"], "systemctl show --value -p UserspaceTimestamp", quiet=True, check=False).stdout in (b"", boot):
-                if time.monotonic() > end:
-                    raise Failed(f"{name} komt niet terug na de herstart; kijk in Proxmox")
-                time.sleep(3)
+            restart(fleet, name)
         wait_for(vm)
         print("gezond")
 
@@ -941,7 +983,7 @@ def main():
     add = lambda name, f: (sub.add_parser(name), f)  # noqa: E731
     commands = {}
     for name, f in [("init", cmd_init), ("list", cmd_list), ("create", cmd_create), ("template", cmd_template), ("add", cmd_add),
-                    ("remove", cmd_remove), ("apply", cmd_apply), ("update", cmd_update), ("os-update", cmd_os_update),
+                    ("remove", cmd_remove), ("apply", cmd_apply), ("update", cmd_update), ("os-update", cmd_os_update), ("restart", cmd_restart),
                     ("update-server", cmd_update_server), ("switch", cmd_switch), ("demo", cmd_demo), ("backup", cmd_backup), ("restore", cmd_restore), ("password", cmd_password), ("reader", cmd_reader)]:  # fmt: skip
         commands[name] = add(name, f)
     commands["list"][0].add_argument("--json", action="store_true")
@@ -973,8 +1015,9 @@ def main():
     commands["reader"][0].add_argument("name", nargs="?")
     commands["reader"][0].add_argument("address", nargs="?")
     commands["reader"][0].add_argument("--sqlserver", action="store_true")
-    for c in ("apply", "os-update"):
+    for c in ("apply", "os-update", "restart"):
         commands[c][0].add_argument("names", nargs="*")
+    commands["restart"][0].add_argument("--self", dest="own", action="store_true")
     args = p.parse_args()
     if not args.command:
         sys.exit(__doc__)

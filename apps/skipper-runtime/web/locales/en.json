@@ -4359,6 +4359,7 @@
       "ok": "OK",
       "unknown": "unknown"
     },
+    "tile_connections": "Database connections: {used} of {max} in use, {free} free",
     "tile_cpu": "CPU {cpu} · busiest core {core}",
     "tile_mem_disk": "Memory {mem} · fullest disk {disk}",
     "tile_services": "Services running: {up} of {expected}",
@@ -4366,6 +4367,7 @@
     "to_logs": "Logs of all machines around this moment",
     "trend": {
       "core": "Busiest core (%)",
+      "connections": "Database connections",
       "cpu": "CPU (%)",
       "disk": "Fullest disk (%)",
       "load": "Load",
@@ -4387,6 +4389,8 @@
     "no_engines": "No engine has reported yet.",
     "cpu": "CPU",
     "mem": "Memory",
+    "db": "Database",
+    "connections": "{used} of {max} connections, {free} free",
     "disk": "Disk",
     "services": "{up} of {expected} services running",
     "engine": "engine: {role}",

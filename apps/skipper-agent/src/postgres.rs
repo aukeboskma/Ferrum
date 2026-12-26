@@ -46,8 +46,15 @@ impl Postgres {
 async fn query(c: &Client) -> Result<Json, tokio_postgres::Error> {
     let row = c
         .query_one(
-            "SELECT (SELECT count(*) FROM pg_stat_activity)::bigint,
-                    current_setting('max_connections')::bigint,
+            // Only what takes one of `max_connections`, and without those kept for the
+            // administrator (the second setting came with PostgreSQL 16).
+            // The type of somebody else's connection is hidden from this user.
+            "SELECT (SELECT count(*) FROM pg_stat_activity
+                       WHERE datid IS NOT NULL AND usesysid IS NOT NULL
+                         AND coalesce(backend_type, 'client backend') = 'client backend')::bigint,
+                    current_setting('max_connections')::bigint
+                      - current_setting('superuser_reserved_connections')::bigint
+                      - coalesce(current_setting('reserved_connections', true), '0')::bigint,
                     pg_is_in_recovery(),
                     (SELECT coalesce(max(extract(epoch FROM now() - query_start)), 0)::float8
                        FROM pg_stat_activity WHERE state = 'active' AND query_start IS NOT NULL
