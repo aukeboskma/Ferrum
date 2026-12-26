@@ -214,6 +214,16 @@ async fn main() -> Result<()> {
                 }) {
                     sink.emit(e);
                 }
+                if let Ok(v) = &r {
+                    let now = v["connections"].as_f64().unwrap_or(0.0);
+                    let max = v["max_connections"].as_f64().unwrap_or(0.0);
+                    let level = checks::connections_level(now, max);
+                    if let Some(e) =
+                        levels.set("connections", level, |lv| checks::connections(lv, now, max))
+                    {
+                        sink.emit(e);
+                    }
+                }
                 pg_state = match r {
                     Ok(v) => v,
                     Err(e) => json!({ "error": e }),

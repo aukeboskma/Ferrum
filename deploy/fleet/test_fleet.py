@@ -46,6 +46,16 @@ class Monitoring(unittest.TestCase):
         self.assertEqual(sorted(conf["allow"]), ["conf-1", "dwh-1", "hist-1", "hmi-1", "plc-1a", "plc-1b"])
         self.assertEqual(self.settings("hist-1")["hosts"]["monitor"], "conf-1")
 
+    def test_the_databases_have_room_for_every_vm(self):
+        self.assertEqual(self.settings("conf-1")["connections"], 300)
+        many = {"vms": {f"plc-{i}{x}": {"role": "plc", "address": "x"} for i in range(30) for x in "ab"}}
+        self.assertEqual(fleet.connections(many), 1900)
+        for error, holder in (("FATAL:  sorry, too many clients already", "!"), ("FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute", "!"), ("timeout", "?")):
+            r = argparse.Namespace(returncode=2, stderr=error, stdout="")
+            with mock.patch.object(node.subprocess, "run", return_value=r), mock.patch.object(node, "conn", lambda *_: ""):
+                self.assertEqual(node.lease_holder({"pair": "plc-1"}), holder)
+        self.assertIn("vrije verbindingen", fleet.problem({"role": "plc", "down": [], "holder": "?", "full": True}))
+
     def test_agent_settings_per_role(self):
         a = tomllib.loads(node.agent_toml(self.settings("plc-1a")))
         self.assertEqual((a["node"], a["role"], a["services"]), ("plc-1a", "plc", ["skipper-runtime"]))
@@ -624,6 +634,15 @@ class Create(unittest.TestCase):
         self.assertEqual(skipper_create.next_address({"vms": {}}, "192.0.2.60"), "192.0.2.61")
         there = {"vms": {"a": {"address": "192.0.2.9"}, "b": {"address": "192.0.2.70"}}}
         self.assertEqual(skipper_create.next_address(there, "192.0.2.60"), "192.0.2.71")
+
+    def test_less_of_what_proxmox_says(self):
+        copy = "".join(f"transferred {i} MiB of 100 MiB ({i}.00%)\n" for i in range(101)) + "transferred 100 MiB of 100 MiB (100.00%)\n"
+        out = io.BytesIO()
+        skipper_create.shorten(io.BytesIO(f"making\n{copy}##  5%\r### 9%\ntrans\nlast".encode()), out)
+        kept = [f"transferred {i} MiB of 100 MiB ({i}.00%)" for i in (25, 50, 75, 100)]
+        self.assertEqual(out.getvalue().decode(), "\n".join(["making", *kept, "##  5%\r### 9%", "trans", "last"]))
+        r = skipper_create.run_short(["sh", "-c", "cat; exit 3"], "héé")
+        self.assertEqual((r.returncode, r.stdout), (3, "héé"))
 
     def test_warnings(self):
         facts = skipper_create.parse_facts(FACTS)

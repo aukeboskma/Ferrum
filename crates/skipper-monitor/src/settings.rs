@@ -71,6 +71,8 @@ pub const KINDS: &[(&str, bool, u16)] = &[
     ("cpu", true, 700),
     ("clock", true, 700),
     ("postgres", true, 300),
+    // Without free connections nothing can log in to the database any more.
+    ("connections", true, 300),
     // The MQTT broker does not answer.
     ("broker", true, 400),
     // Another server took over because the active one stopped renewing its lease.

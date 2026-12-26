@@ -182,5 +182,7 @@ def check_database(node, s, wait=15):
         if r.returncode == 0:
             return
         if time.monotonic() > end:
+            if node.no_room(r.stderr):
+                raise node.Failed("the database has no free connections; see who holds them in pg_stat_activity")
             raise node.Failed(f"the database does not take encrypted connections: {r.stderr.strip()}")
         time.sleep(1)

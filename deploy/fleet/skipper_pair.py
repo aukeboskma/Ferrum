@@ -311,7 +311,7 @@ def patroni_config(s, version, preload, memory_mb, disk_mb, readers=()):
                     "use_pg_rewind": True,
                     "use_slots": True,
                     "parameters": {
-                        "max_connections": 200,
+                        "max_connections": s.get("connections", 200),
                         "max_worker_processes": 32,
                         "max_locks_per_transaction": 512,
                         "max_wal_senders": 10,

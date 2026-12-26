@@ -171,6 +171,14 @@ def switches(fleet, name):
     return fleet["vms"][name]["role"] in PAIRS or bool(database_pair(fleet, name))
 
 
+def connections(fleet):
+    """How many connections a database allows. A server that runs Skipper holds 12 to 14 of them,
+    any other VM one or two, and an extra environment as many as a server; a page takes some more
+    for a moment. In steps, because PostgreSQL restarts for another number."""
+    need = 100 + 25 * len(by_role(fleet, *RUNTIME_ROLES)) + 5 * len(fleet["vms"])
+    return max(300, -(-need // 100) * 100)
+
+
 def address_of(fleet, name):
     return fleet["vms"][name]["address"]
 
@@ -195,6 +203,7 @@ def node_settings(fleet, name):
             "monitor": host_of(fleet, "db", "conf"),
         },
         "allow": allow.get(vm["role"], []),
+        "connections": connections(fleet),
         "updates": part("skipper_updates").for_node(),
         **part("skipper_readers").for_node(fleet, vm["role"]),
         **part("skipper_mqtt").for_node(fleet, vm["role"]),
@@ -276,6 +285,8 @@ def problem(st):
         return "nog niet ingericht"
     if st["down"]:
         return "gestopt: " + ", ".join(st["down"])
+    if st.get("full"):
+        return "configuratiedatabase heeft geen vrije verbindingen meer; geef: sudo skipper-fleet apply"
     if st.get("holder") == "?":
         return "configuratiedatabase antwoordt niet"
     if "copy" in st and not st["holder"]:

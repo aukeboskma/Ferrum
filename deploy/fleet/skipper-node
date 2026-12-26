@@ -194,6 +194,21 @@ def timescale(version, tune=True):
         return False
 
 
+# A VM that lost its power never says that it is gone; its connections would stay for two hours.
+POSTGRES_ALIVE = "tcp_keepalives_idle = 30\ntcp_keepalives_interval = 10\ntcp_keepalives_count = 3\n"
+
+
+def allow_connections(conf, s):
+    """Room for every VM. Never lower than somebody chose; another number needs a restart."""
+    if write(conf.parent / "conf.d" / "skipper-alive.conf", f"# {MARK}\n{POSTGRES_ALIVE}", 0o644):
+        run("systemctl", "reload", "postgresql")
+    now, want = int(psql("SHOW max_connections")), s.get("connections", 0)
+    if now < want:
+        print(f"max_connections: {now} -> {want}, PostgreSQL restarts", file=sys.stderr)
+        psql(f"ALTER SYSTEM SET max_connections = {int(want)}")
+        run("systemctl", "restart", "postgresql")
+
+
 def make_databases(s, databases, compressed):
     password = s["db_password"]
     if not re.fullmatch(r"[A-Za-z0-9]+", password):
@@ -216,8 +231,9 @@ def apply_database(s):
     version = Path(psql("SHOW config_file")).parent.parent.name
     history = "skipper_history" in DATABASES[s["role"]] or s["role"] == "dwh"
     compressed = history and timescale(version)
-    make_databases(s, DATABASES[s["role"]], compressed)
     conf = Path(psql("SHOW config_file"))
+    allow_connections(conf, s)  # first: without a free one the rest fails
+    make_databases(s, DATABASES[s["role"]], compressed)
     hba = Path(psql("SHOW hba_file"))
     # Only the VMs that need the databases get in.
     lines = [x for x in hba.read_text().splitlines() if not x.endswith("# skipper-fleet")]
@@ -570,14 +586,21 @@ def check(s, wait=40, steady=5):
         time.sleep(0.5)
 
 
+def no_room(error):
+    return "too many clients" in error or "remaining connection slots" in error
+
+
 def lease_holder(s):
-    """Active server of the pair; None = nobody, '?' = the database does not answer."""
+    """Active server of the pair; None = nobody, '?' = the database does not answer, and '!' =
+    it has no free connection."""
     r = subprocess.run(
         ["psql", conn(s, "config"), "-qAt", "-v", "ON_ERROR_STOP=1", "-v", f"g={s['pair']}"],
         input="SELECT holder FROM runtime_lease WHERE grp = :'g' AND expires_at >= now();",
         text=True, capture_output=True, env={**os.environ, "PGCONNECT_TIMEOUT": "4"},
     )
-    return "?" if r.returncode else r.stdout.strip() or None
+    if r.returncode:
+        return "!" if no_room(r.stderr) else "?"
+    return r.stdout.strip() or None
 
 
 def version():
@@ -591,7 +614,8 @@ def status():
         out.update(name=s["name"], role=s["role"], tls=tls().stage(s))
         out["down"] = [x for x in services(s) if output("systemctl", "is-active", x) != "active"]
         if s["role"] in ("plc", "script"):
-            out["holder"] = lease_holder(s)
+            holder = lease_holder(s)
+            out.update(holder="?" if holder == "!" else holder, full=holder == "!")
         if s.get("cluster"):
             out.update(pair().status(s))
         if votes_here(s):
@@ -637,7 +661,7 @@ def release():
     run("systemctl", "stop", "skipper-runtime")
     try:
         end = time.monotonic() + 15
-        while lease_holder(s) in (None, "?", s["name"]):
+        while lease_holder(s) in (None, "?", "!", s["name"]):
             if time.monotonic() > end:
                 raise Failed("the other server did not take over")
             time.sleep(0.2)

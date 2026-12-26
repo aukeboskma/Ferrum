@@ -78,6 +78,7 @@ grenzen. Wijzigingen staan in de audit trail (`system_settings`).
 | Geheugen, CPU boven de grens | 600, 700 | CPU pas als het langer duurt dan ingesteld |
 | Klok niet gesynchroniseerd | 700 | NTP |
 | PostgreSQL antwoordt niet | 300 | Op VM's met een database |
+| Verbindingen van de database raken op | 300 | Vanaf 80 % van wat PostgreSQL toestaat, zie [beheer-vm.md](beheer-vm.md#als-het-niet-werkt) |
 | MQTT-broker antwoordt niet | 400 | Op de VM met de rol `mqtt` |
 | Omschakeling naar de reserve | 400 | Alleen als de actieve server zijn lease niet meer verlengde; niet bij netjes stoppen of de eerste start |
 | Server zelf gestopt (fencing) | 200 | Lezen van PLC's of uitvoeren van scripts, met de oorzaak |

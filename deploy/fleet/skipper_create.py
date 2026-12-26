@@ -7,13 +7,17 @@ script already, and needs no password (skipper_hosts.py).
 """
 
 import base64
+import contextlib
 import importlib.util
 import ipaddress
 import json
+import re
 import shlex
 import socket
 import subprocess
+import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -124,6 +128,46 @@ def pick(fl, fleet, args):
     return vms
 
 
+def shorten(stream, out):
+    """Passes on what Proxmox says, but of its hundred lines `transferred ...` only each quarter."""
+
+    def give(text):
+        out.write(text)
+        out.flush()
+
+    line, quarter = b"", 1
+    while c := stream.read(1):
+        line += c
+        # Anything else goes on at once: it may be a bar that rewrites its own line.
+        if b"transferred "[: len(line)] != line[:12]:
+            give(line)
+            line = b""
+            while c not in (b"", b"\n", b"\r"):
+                c = stream.read(1)
+                give(c)
+        elif c == b"\n":
+            done = re.search(rb"\((\d+)", line)
+            if not done or int(done[1]) >= 25 * quarter:
+                give(line)
+                quarter = int(done[1]) // 25 + 1 if done else quarter
+            line = b""
+    give(line)
+
+
+def run_short(command, data):
+    p = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    talk = threading.Thread(target=shorten, args=(p.stderr, sys.stderr.buffer))
+    talk.start()
+    # Both are small; what is long goes to stderr.
+    with contextlib.suppress(BrokenPipeError), p.stdin:
+        p.stdin.write(data.encode())
+    with p.stdout, p.stderr:
+        out = p.stdout.read().decode()
+        code = p.wait()
+        talk.join()
+    return subprocess.CompletedProcess(command, code, out)
+
+
 class Proxmox:
     """One SSH connection to root on a Proxmox server; the password is asked once."""
 
@@ -145,7 +189,7 @@ class Proxmox:
 
     def run(self, *args, data=""):
         command = " ".join(shlex.quote(a) for a in ("bash", "-c", self.script, "skipper-vm", *args))
-        r = subprocess.run(["ssh", *self.options, command], input=data, text=True, stdout=subprocess.PIPE)
+        r = run_short(["ssh", *self.options, command], data)
         if r.returncode == 255:
             raise self.fl.Failed(f"kan niet inloggen op {self.address} als root; klopt het adres van Proxmox?")
         if r.returncode:
@@ -167,7 +211,7 @@ class Linked(Proxmox):
         if args[0] == "make" and (error := hosts.use_updates(self.address, self.fl.part("skipper_updates").for_node())):
             raise self.fl.Failed(f"Proxmox-server {self.address} en de updateserver: {error}")
         command = hosts.command(self.address, *args)
-        r = subprocess.run(command, input=data, text=True, stdout=subprocess.PIPE)
+        r = run_short(command, data)
         if r.returncode:
             raise self.fl.Failed(f"mislukt op Proxmox-server {self.address}; zie de melding hierboven")
         return r.stdout

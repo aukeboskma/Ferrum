@@ -30,6 +30,7 @@ const FROM_REPORT: &[&str] = &[
     "cpu",
     "clock",
     "postgres",
+    "connections",
     "broker",
 ];
 /// Kinds that start and end with an event.
@@ -171,6 +172,11 @@ fn from_report(s: &Settings, n: &NodeRow, out: &mut Vec<Want>) {
             "cpu" => {
                 let params = json!({ "value": round(m["cpu"].as_f64()), "limit": l.cpu_warn_pct, "after": l.cpu_warn_after_s });
                 want(s, &n.node, key.clone(), "cpu", params)
+            }
+            "connections" => {
+                let p = &n.data["postgres"];
+                let params = json!({ "value": p["connections"], "limit": p["max_connections"] });
+                want(s, &n.node, key.clone(), check, params)
             }
             "clock" | "postgres" | "broker" => want(s, &n.node, key.clone(), check, json!({})),
             _ => None,
@@ -803,6 +809,20 @@ mod tests {
             _ => None,
         });
         assert_eq!(disk.expect("disk").params["value"], 96.4);
+    }
+
+    #[test]
+    fn a_database_that_fills_up() {
+        let data = json!({
+            "levels": { "connections": 1 },
+            "postgres": { "connections": 84, "max_connections": 100 }
+        });
+        let steps = plan(&Settings::default(), &[node("conf-1", 3.0, data)], &[], &[]);
+        let found = steps.iter().find_map(|s| match s {
+            Step::Raise(w) if w.kind == "connections" => Some(w.params.clone()),
+            _ => None,
+        });
+        assert_eq!(found, Some(json!({ "value": 84, "limit": 100 })));
     }
 
     #[test]
