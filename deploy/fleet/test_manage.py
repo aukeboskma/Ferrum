@@ -186,14 +186,42 @@ class NewVm(Lab):
         self.assertEqual(steps[0][1][1:6], ["create", "192.0.2.10", "hmi-2", "--first", "192.0.2.80"])
         self.assertIn("hmi-2", manage.HISTORY.read_text())
 
+    def test_an_update_server(self):
+        token = self.login()
+        made = {"name": "update-1", "address": "192.0.2.90", "host": "192.0.2.10", "code": "x"}
+        mirror = manage.module("skipper_mirror")
+        code = "-".join(["0123abcd"] * 8)
+        go = lambda action="connect", **b: self.ask("POST", "start", {"action": action, **b}, token)[:2]  # noqa: E731
+        steps = lambda: manage.read(manage.JOBS / f"{self.started[-1]}.json")["steps"]  # noqa: E731
+
+        def with_made(server):
+            mirror.made = lambda: server
+            real = module
+            return mock.patch.object(manage, "module", lambda name: mirror if name == "skipper_mirror" else real(name))
+
+        module = manage.module
+        with with_made(None):
+            for wrong in ({}, {"address": "192.0.2.5"}, {"address": "192.0.2.5", "code": code[:-1]}, {"address": "--code", "code": code}, {"address": "192.0.2.5", "code": code + "\n--x"}):
+                self.assertEqual(go(**wrong)[0], 400, wrong)
+            self.assertEqual(go(address="192.0.2.5", code=f" {code}\n")[0], 200)
+        self.assertEqual(steps(), [["connect", [manage.FLEET, "update-server", "192.0.2.5", "--code", code]], ["apply", [manage.FLEET, "apply"]], ["mirror-check", [manage.FLEET, "update-server", "check"]]])
+        with with_made(made):
+            self.assertEqual(go("connect")[0], 200)
+            self.assertEqual(steps()[0][1], [manage.FLEET, "update-server", "192.0.2.90"])
+            self.assertEqual(go(address="192.0.2.5")[0], 400)
+        # Made like another VM, and then connected.
+        self.assertEqual(self.start(token, name="update-1", address="192.0.2.90")[0], 200)
+        self.assertEqual([s[0] for s in steps()], ["create", "connect", "apply", "mirror-check"])
+        self.assertEqual(steps()[1][1], [manage.FLEET, "update-server", "192.0.2.90"])
+
     def test_the_password_of_proxmox_is_not_kept(self):
         token = self.login()
 
-        def link(address, password, updates):
+        def link(address, password):
             self.assertEqual(password, "TopSecret")
             raise manage.hosts.Failed("password")
 
-        with mock.patch.object(manage.hosts, "link", link), mock.patch.object(manage, "updates", lambda: None):
+        with mock.patch.object(manage.hosts, "link", link):
             self.assertEqual(self.ask("POST", "link", {"address": "192.0.2.10", "root": "TopSecret"}, token)[:2], (400, {"error": "host-password", "detail": ""}))
         for f in self.d.rglob("*"):
             self.assertFalse(f.is_file() and "TopSecret" in f.read_text(), f)
@@ -248,7 +276,7 @@ class Hosts(unittest.TestCase):
     def test_the_key_can_do_nothing_else(self):
         script = Path(__file__).parent.parent / "proxmox/skipper-host.sh"
         good = "make plc-3a 2 1536 20 192.0.2.80/24 192.0.2.1 192.0.2.1 local-lvm vmbr0 skipper-fleet"
-        for asked in ("", "bash", "sh -c id", "status;id", "facts $(id)", good.replace("local-lvm", "x:0,import-from=/etc/shadow"), good.replace("vmbr0", "vmbr0,x=1"),
+        for asked in ("", "bash", "updates", "updates $(id)", "updates 192.0.2.1/../x", "sh -c id", "status;id", "facts $(id)", good.replace("local-lvm", "x:0,import-from=/etc/shadow"), good.replace("vmbr0", "vmbr0,x=1"),
                       good.replace("skipper-fleet", "root"), good + " x"):  # fmt: skip
             r = subprocess.run(["bash", str(script)], env={"SSH_ORIGINAL_COMMAND": asked, "PATH": os.environ["PATH"]}, capture_output=True, text=True)
             self.assertIn("FOUT: ", r.stderr, asked)
@@ -350,7 +378,7 @@ class Texts(unittest.TestCase):
         text = (Path(__file__).parent / "manage/texts.js").read_text()
         nl, en = (set(re.findall(r"'([a-z_.A-Z-]+)': '", part)) for part in text.split("\n  en: {"))
         self.assertEqual(nl, en)
-        page = (Path(__file__).parent / "manage/manage.js").read_text() + (Path(__file__).parent / "manage/hosts.js").read_text() + (Path(__file__).parent / "manage/manage.html").read_text()
+        page = (Path(__file__).parent / "manage/manage.js").read_text() + (Path(__file__).parent / "manage/hosts.js").read_text() + (Path(__file__).parent / "manage/mirror.js").read_text() + (Path(__file__).parent / "manage/manage.html").read_text()
         used = set(re.findall(r"(?<![\w.])t\('([\w.-]+)'[,)]", page)) | set(re.findall(r'data-t="([^"]+)"', page))
         self.assertEqual(used - nl, set())
         for a in manage.ACTIONS:

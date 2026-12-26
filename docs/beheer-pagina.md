@@ -53,7 +53,8 @@ cluster, dan komen de andere servers mee als ze hetzelfde wachtwoord hebben. Luk
 dan apart.
 
 Het wachtwoord wordt niet bewaard. Op de Proxmox-server komt een sleutel die alleen vanaf de beheer-VM
-werkt en daar maar twee dingen kan: kijken hoe het gaat, en een nieuwe VM maken. Een VM wijzigen, stoppen
+werkt en daar maar twee dingen kan: kijken hoe het gaat, en een nieuwe VM maken (met Ubuntu van internet
+of van de updateserver). Een VM wijzigen, stoppen
 of verwijderen kan er niet mee. Met **Ontkoppelen** gaat de sleutel weer weg.
 
 ### Belasting en fouten
@@ -82,7 +83,11 @@ alleen op als ze open is. Ze stuurt geen bericht als er iets misgaat.
 Krijgt een database een kopie, dan horen daar meer VM's bij. Maak die eerst allemaal zonder ze in te richten,
 en kies daarna **Toepassen**.
 
-## Zonder internet
+## Updateserver en zonder internet
+
+Bij **Updateserver** maak je de VM die als enige nog internet nodig heeft, laat je alle VM's hun updates daar
+halen en test je of dat werkt. Je ziet er ook wanneer hij voor het laatst iets van GitHub kreeg. Hoe het
+zit met de firewall en de DMZ staat in [updateserver.md](updateserver.md).
 
 De pagina kijkt op het adres waar de map `~/Skipper` vandaan komt: GitHub, of je eigen
 [updateserver](updateserver.md). Daar komen dan ook de Ubuntu-updates vandaan en alles om een nieuwe

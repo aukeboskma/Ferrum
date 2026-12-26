@@ -5,6 +5,8 @@
 #   status [disks]       load, storage and errors; `disks` also asks the disks how they are
 #   facts [address...]   what is needed to make a VM (skipper-vm.sh)
 #   make ...             makes one VM (skipper-vm.sh); it can not change or remove one
+#   updates <address>    gets Ubuntu for a new VM from the update server, whose certificate is on
+#                        standard input; `updates internet` goes back
 #   forget [key]         takes this script away again, and with `key` also the key
 #
 # Put here by the page of the management VM, see docs/beheer-pagina.md.
@@ -55,6 +57,18 @@ forget() {
     rm -f /usr/local/sbin/skipper-host
 }
 
+use_updates() { # changes nothing when it does not work
+    if [[ $1 == internet ]]; then
+        rm -f "$DIR"/updates{,.pem}
+        return
+    fi
+    [[ $1 =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "geen adres"
+    head -c 20000 > "$DIR/new.pem"
+    curl -fsS --max-time 20 --noproxy '*' --cacert "$DIR/new.pem" "https://$1/ok" >/dev/null || die "updateserver $1 niet bereikbaar op poort 443"
+    mv "$DIR/new.pem" "$DIR/updates.pem"
+    echo "$1" > "$DIR/updates"
+}
+
 check_make() {
     # These end up in options of qm, where a comma starts another option.
     local ip='[0-9]{1,3}(\.[0-9]{1,3}){3}'
@@ -66,6 +80,10 @@ check_make() {
 read -ra words <<< "${SSH_ORIGINAL_COMMAND:-}"
 set -- "${words[@]}"
 what="${1:-}"
+if [[ -s $DIR/updates ]]; then
+    SKIPPER_UPDATES="$(cat "$DIR/updates")" SKIPPER_UPDATES_CA="$(cat "$DIR/updates.pem")"
+    export SKIPPER_UPDATES SKIPPER_UPDATES_CA
+fi
 shift
 case "$what" in
     status) status "${1:-}" ;;
@@ -75,6 +93,7 @@ case "$what" in
     make)
         check_make "$@" || die "deze gegevens kloppen niet"
         exec bash "$DIR/skipper-vm.sh" make "$@" ;;
+    updates) use_updates "${1:-}" ;;
     forget) forget "${1:-}" ;;
     *) die "dit mag de beheer-VM hier niet" ;;
 esac

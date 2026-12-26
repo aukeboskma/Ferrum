@@ -31,13 +31,28 @@ Alleen de updateserver zelf werkt zijn eigen Ubuntu elke nacht bij en herstart z
 | Alle VM's en de Proxmox-servers | `update-1` | TCP 443 |
 | `update-1` | internet | TCP 443 en 80, en DNS |
 
-Vanaf de updateserver hoeft er niets naar de fabriek open. Poort 80 is voor Ubuntu: die pakketten zijn
+Maakt de beheerpagina de updateserver, dan moet ook `beheer-1` erbij kunnen op TCP 22, om hem in te richten
+en later te vernieuwen. Vanaf de updateserver hoeft er niets naar de fabriek open. Poort 80 is voor Ubuntu: die pakketten zijn
 ondertekend, en elke VM controleert dat. De TimescaleDB-pakketten zelf staan op een ander adres dan
 `packagecloud.io` (nu `*.cloudfront.net`); laat de firewall dat ook toe als hij op naam filtert.
 
 De updateserver moet rechtstreeks naar internet kunnen. Via een proxy van het bedrijf werkt niet.
 
 ## 2. De updateserver maken
+
+### Vanaf de beheerpagina
+
+Zolang `beheer-1` zelf nog internet heeft, is dit het makkelijkst. Koppel op de [beheerpagina](beheer-pagina.md)
+een Proxmox-server en kies bij **Updateserver** voor **Updateserver maken**. Kies het netwerk van de DMZ.
+Staat **Daarna alle VM's eraan koppelen en testen** aan, dan is stap 3 meteen gedaan.
+
+Is de repository privé, dan krijgt de updateserver de leessleutel van `beheer-1`.
+
+Gaat er halverwege iets mis, dan blijft de VM staan en kun je verder met **Inrichten afmaken**. Heeft het
+netwerk van de DMZ op die Proxmox-server geen eigen adres, dan weet de pagina de router niet. Geef dan in de
+terminal `sudo skipper-fleet create <Proxmox-adres> update-1`; die vraagt ernaar.
+
+### Zonder beheerpagina
 
 Op een Proxmox-server die internet heeft, in de **Shell**. Kies het netwerk van de DMZ:
 
@@ -65,8 +80,9 @@ Je ziet ze opnieuw door `sudo deploy/setup-update-server.sh` nog eens te geven.
 
 ### Een beheer-VM die er al is
 
-Werk eerst Skipper op alle VM's bij, zolang ze nog internet hebben. Neem daarna de regels van de
-updateserver over:
+Werk eerst Skipper op alle VM's bij, zolang ze nog internet hebben. Kies daarna op de beheerpagina bij
+**Updateserver** voor **gaan gebruiken**, of voor **Bestaande updateserver koppelen** met het adres en de code die
+de updateserver liet zien. In de terminal kan het ook:
 
 ```bash
 sudo skipper-fleet update-server 192.168.10.5 --code <code>
@@ -74,7 +90,18 @@ sudo skipper-fleet apply
 ```
 
 De tweede opdracht zet het op alle VM's. De PLC-servers lezen gewoon door en schakelen er niet voor om.
-Daarna kan het internet van de VM's dicht.
+Test daarna of alles werkt, en zet dan pas het internet van de VM's dicht.
+
+### Testen
+
+Met **Testen** op de beheerpagina, of met `sudo skipper-fleet update-server check`. Er wordt niets
+geïnstalleerd. De test:
+
+- haalt van alles uit de tabel bovenaan iets op, en zegt het als de updateserver dat alleen nog uit zijn
+  voorraad kan geven;
+- laat elke VM en elke gekoppelde Proxmox-server zelf de updateserver bereiken.
+
+Doe de test nog een keer als het internet van de VM's dicht is.
 
 ### Een nieuwe installatie zonder internet
 
@@ -84,6 +111,8 @@ die je later maakt met `sudo skipper-fleet create` weten hem vanzelf te vinden.
 
 ### Terug naar internet
 
+Kies op de beheerpagina **Terug naar internet**, of geef:
+
 ```bash
 sudo skipper-fleet update-server internet
 sudo skipper-fleet apply
@@ -91,7 +120,8 @@ sudo skipper-fleet apply
 
 ## 4. Onderhoud
 
-Bijwerken van de updateserver zelf is zelden nodig:
+Bijwerken van de updateserver zelf is zelden nodig. Heeft de beheerpagina hem gemaakt, kies dan
+**Updateserver vernieuwen**. Anders geef je op de updateserver:
 
 ```bash
 cd ~/Skipper && git pull && sudo deploy/setup-update-server.sh
@@ -101,6 +131,8 @@ Een back-up is niet nodig: een nieuwe updateserver maak je opnieuw. Hij heeft da
 dus geef de twee regels bij [Koppelen](#3-koppelen) opnieuw. Dat geldt ook als hij een ander adres krijgt.
 
 ## Als het niet werkt
+
+Begin met **Testen** op de beheerpagina; daar staat per onderdeel wat er mis is.
 
 | Wat je ziet | Kijk hier |
 |---|---|

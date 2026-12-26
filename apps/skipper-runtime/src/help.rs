@@ -72,13 +72,21 @@ async fn image(State(st): State<St>, headers: HeaderMap, Path(name): Path<String
     match IMAGES.iter().find(|(n, _)| *n == name) {
         Some((_, bytes)) => (
             [
-                (header::CONTENT_TYPE, "image/png"),
+                (header::CONTENT_TYPE, picture_type(&name)),
                 (header::CACHE_CONTROL, "private, max-age=3600"),
             ],
             *bytes,
         )
             .into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+fn picture_type(name: &str) -> &'static str {
+    if name.ends_with(".svg") {
+        "image/svg+xml"
+    } else {
+        "image/png"
     }
 }
 

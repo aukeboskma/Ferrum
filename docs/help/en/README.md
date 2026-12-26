@@ -44,4 +44,5 @@ See the [glossary](glossary.md).
 
 - [Users and rights](users-and-rights.md): accounts, roles, who may do what
 - [Workstations and e-mail](workstations-and-mail.md): operator PCs and mails about alarms
+- [The machines](machines.md): which kinds there are, how data flows, how you manage them
 - [Servers and environments](servers-and-environments.md): is everything running, and why not
