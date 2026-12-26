@@ -101,6 +101,23 @@ pub fn broker_back() -> Event {
     Event::new("service:mosquitto", "broker", Severity::Info, text).cause("cleared")
 }
 
+/// How full the connections of a database are. The last few are kept for its administrator.
+pub fn connections_level(now: f64, max: f64) -> u8 {
+    let pct = if max > 0.0 { now / max * 100.0 } else { 0.0 };
+    u8::from(pct >= 80.0) + u8::from(pct >= 95.0)
+}
+
+pub fn connections(level: u8, now: f64, max: f64) -> Event {
+    let text = format!("PostgreSQL on this VM: {now} of {max} connections in use");
+    Event::new("service:postgresql", "connections", severity(level), text)
+        .cause(if level == 0 {
+            "cleared"
+        } else {
+            "connections_high"
+        })
+        .params(json!({ "now": now, "max": max }))
+}
+
 /// Level of one check: 0 fine, 1 warning, 2 fault.
 #[derive(Default)]
 pub struct Levels {
@@ -185,6 +202,14 @@ mod tests {
         assert!(units(Some(&before), &[unit("active", "success", 10, 0)]).is_empty());
         let e = units(None, &[unit("missing", "", 0, 0)]);
         assert_eq!(e[0].cause.as_deref(), Some("missing"));
+    }
+
+    #[test]
+    fn connections_run_out() {
+        let level = |now| connections_level(now, 100.0);
+        assert_eq!((level(79.0), level(80.0), level(95.0)), (0, 1, 2));
+        assert_eq!(connections_level(5.0, 0.0), 0);
+        assert_eq!(connections(2, 97.0, 100.0).severity, Severity::Error);
     }
 
     #[test]

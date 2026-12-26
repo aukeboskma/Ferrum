@@ -356,6 +356,7 @@ sudo skipper-fleet apply
 | `niet bereikbaar` in de lijst | Staat de VM aan in Proxmox? |
 | `gestopt: skipper-runtime` | Op die VM, via de **Console** in Proxmox: `sudo journalctl -u skipper-runtime -n 50 --no-pager` |
 | `configuratiedatabase antwoordt niet` | Draait `conf-1`? |
+| `geen vrije verbindingen`, `remaining connection slots` | Geef `sudo skipper-fleet apply`: die staat meer verbindingen toe naarmate er meer VM's zijn. De database herstart dan een keer. Blijft het gebeuren, kijk dan op `conf-1` wie ze vasthoudt: `sudo -u postgres psql -c "SELECT client_addr, datname, count(*) FROM pg_stat_activity GROUP BY 1, 2 ORDER BY 3 DESC"` |
 | `certificate`, `UnknownIssuer` of `no encryption` in een logboek | Geef `sudo skipper-fleet apply`. Helpt dat niet: klopt de klok van die VM? |
 | `TimescaleDB is not available here` | Geen fout: de historian werkt, maar comprimeert oude waarden niet |
 

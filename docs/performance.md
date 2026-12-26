@@ -89,3 +89,16 @@ sudo deploy/tune-postgres.sh             # changes it; restarts PostgreSQL if ne
 It sets `max_wal_size` (a tenth of the disk, 16 GB at most), `checkpoint_timeout`,
 `wal_compression`, `wal_buffers` and, only when nobody set it yet, `shared_buffers`. Values that
 are already higher stay. After a crash PostgreSQL may need a few minutes longer to start.
+
+### Connections
+
+A PLC server keeps 12 to 14 connections to the databases open, an operator or engineering server
+11 to 14, and every simulation environment on a server as many again. PostgreSQL allows 100 by
+default, which about nine VMs use up. `skipper-fleet apply` therefore allows 100, plus 25 for every
+server that runs Skipper and 5 for every VM, rounded up to a hundred and at least 300. PostgreSQL
+restarts when the limit goes up, so not for every new VM. A higher value that is already there stays.
+
+A new database pair starts with the same number. A pair that already exists keeps its limit of 200:
+change `max_connections` with `patronictl -c /etc/patroni/config.yml edit-config` and restart both.
+
+A system alarm warns from 80 % and becomes a fault at 95 %.
