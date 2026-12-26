@@ -12,6 +12,8 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "images"
 LANGS = ("en", "nl")
+# The names of these roles, to change them in one place. The help pages have them too.
+MANAGE, HMI, WITNESS = "manage", "hmi", "witness"
 
 STYLE = """
 svg { --bg:#f6f7f8; --box:#ffffff; --out:#e6e9ec; --line:#aab1b7; --text:#1d2329; --muted:#4d5761;
@@ -133,8 +135,8 @@ def data(lang):
     d.box(b, 454, 180, 84, "mqtt-1", ("MQTT broker", "MQTT-broker"), optional=("optional", "optioneel"))
 
     d.box(c, 60, wc, 84, "script-1a / script-1b", ("scripts on their own", "scripts apart"), optional=("optional, else on plc-1", "optioneel, anders op plc-1"), stack=True)
-    d.box(c, 176, wc, 84, "scherm-1, scherm-2, …", ("all screens of all pairs", "alle schermen, alle paren"), optional=("optional with one plc pair", "optioneel bij één paar plc"), stack=True)
-    d.box(c, 292, wc, 84, "ide-1", ("engineering", "ontwikkelen"), optional=("optional, else on scherm-1", "optioneel, anders op scherm-1"))
+    d.box(c, 176, wc, 84, f"{HMI}-1, {HMI}-2, …", ("all screens of all pairs", "alle schermen, alle paren"), optional=("optional with one plc pair", "optioneel bij één paar plc"), stack=True)
+    d.box(c, 292, wc, 84, "ide-1", ("engineering", "ontwikkelen"), optional=(f"optional, else on {HMI}-1", f"optioneel, anders op {HMI}-1"))
 
     d.box(e, 176, we, 84, "Operators", ("Windows client or browser,", "Windows-client of browser,"),
           ("1 to 4 monitors", "1 tot 4 monitoren"), outside=True)  # fmt: skip
@@ -142,11 +144,11 @@ def data(lang):
     d.box(e, 454, we, 84, ("Dashboards, MES", "Dashboards, MES"), ("listen over MQTT", "luisteren via MQTT"), outside=True)
 
     d.frame(b - 16, 600, c + wc - b + 32, 250, "DATABASES", 214)
-    d.text(b - 2, 834, ("plc, script, scherm and ide read conf-1", "plc, script, scherm en ide lezen conf-1"), "small")
+    d.text(b - 2, 834, (f"plc, script, {HMI} and ide read conf-1", f"plc, script, {HMI} en ide lezen conf-1"), "small")
     d.box(b, 640, wb, 84, "conf-1a / conf-1b", ("configuration, users,", "configuratie, gebruikers,"), ("audit trail, monitoring", "audit trail, bewaking"), note=("1b optional", "1b optioneel"))
     d.box(c, 640, wc, 84, "hist-1a / hist-1b", ("values, alarms, batches", "waarden, alarmen, batches"), note=("1b optional", "1b optioneel"))
     d.box(c, 752, wc, 84, "dwh-1", ("hours, KPIs, shifts", "uren, KPI's, ploegen"), optional=("optional", "optioneel"))
-    d.box(a, 640, wa, 84, "stem-1", ("third vote: who is active?", "derde stem: wie is actief?"), optional=("only with conf-1b", "alleen met conf-1b"))
+    d.box(a, 640, wa, 84, f"{WITNESS}-1", ("third vote: who is active?", "derde stem: wie is actief?"), optional=("only with conf-1b", "alleen met conf-1b"))
     d.box(e, 640, we, 196, ("Reports", "Rapportage"), "Power BI, Excel,", "SQL Server, DBeaver", "", ("with an account that", "met een account dat"),
           ("can only read", "alleen kan lezen"), outside=True)  # fmt: skip
 
@@ -203,7 +205,7 @@ def manage(lang):
     d.box(30, 40, 200, 84, "Internet", ("Ubuntu, GitHub", "Ubuntu, GitHub"), outside=True)
     d.box(300, 40, 210, 104, "update-1", ("updates for every VM, when", "updates voor alle VM's, als"),
           ("they have no internet", "die geen internet hebben"), optional=("optional", "optioneel"))  # fmt: skip
-    d.box(610, 40, 270, 104, "beheer-1", ("installs, updates, switches over,", "installeren, bijwerken,"),
+    d.box(610, 40, 270, 104, f"{MANAGE}-1", ("installs, updates, switches over,", "installeren, bijwerken,"),
           ("makes backups of the", "omschakelen, back-up van de"), ("configuration", "configuratie"))  # fmt: skip
     d.box(1010, 40, 200, 104, ("Administrator", "Beheerder"), ("management page in", "beheerpagina in de"), ("the browser, or", "browser, of"),
           "skipper-fleet", outside=True)  # fmt: skip
@@ -219,12 +221,12 @@ def manage(lang):
     groups = (
         (("Databases", "Databases"), (
             ("conf-1", ("configuration", "configuratie")), ("hist-1", ("history", "historie")),
-            ("dwh-1", ("data warehouse", "datawarehouse"), True), ("stem-1", ("only with conf-1b", "alleen met conf-1b"), True))),
+            ("dwh-1", ("data warehouse", "datawarehouse"), True), (f"{WITNESS}-1", ("only with conf-1b", "alleen met conf-1b"), True))),
         (("Pairs: active and standby", "Paren: actief en reserve"), (
             ("plc-1a", ("reads PLCs", "leest PLC's")), ("plc-1b", ("standby", "reserve"), True),
             ("script-1a / 1b", "scripts", True))),
         (("Screens", "Schermen"), (
-            ("scherm-1, …", ("operating", "bedienen"), True), ("ide-1", ("engineering", "ontwikkelen"), True))),
+            (f"{HMI}-1, …", ("operating", "bedienen"), True), ("ide-1", ("engineering", "ontwikkelen"), True))),
         (("Others", "Overig"), (
             ("mqtt-1", ("MQTT broker", "MQTT-broker"), True), ("plc-sim", ("simulated PLCs", "nagebootste PLC's"), True))),
     )  # fmt: skip
@@ -246,11 +248,11 @@ def manage(lang):
     d.text(366, 518, ("needed: the smallest real setup", "nodig: de kleinste echte opstelling"), "small")
     d.text(366, 544, ("optional: add it when you want that function", "optioneel: voeg toe als je die functie wilt"), "small")
     d.box(342, 620, 268, 104, ("System and Logs", "Systeem en Logs"), ("load, faults and logs of every VM,", "belasting, fouten en logs van"),
-          ("on the screens of scherm-1;", "elke VM, op scherm-1;"), ("also by e-mail", "ook per mail"), outside=True)  # fmt: skip
+          (f"on the screens of {HMI}-1;", f"elke VM, op {HMI}-1;"), ("also by e-mail", "ook per mail"), outside=True)  # fmt: skip
     d.line("live", [(184, 532), (184, 672), (342, 672)])
     d.label(196, 607, ("every VM reports to conf-1", "elke VM meldt zich bij conf-1"), "live", "start")
     d.box(634, 620, 268, 104, ("Operator PCs", "Bedien-pc's"), ("the Windows client gets its", "de Windows-client haalt zijn"),
-          ("layout and updates from", "indeling en updates bij"), "scherm-1", outside=True)  # fmt: skip
+          ("layout and updates from", "indeling en updates bij"), f"{HMI}-1", outside=True)  # fmt: skip
     d.line("work", [(768, 436), (768, 620)])
     d.box(926, 620, 268, 104, ("PLC programs", "PLC-programma's"), ("stay in STEP 7 or TIA Portal;", "blijven in STEP 7 of TIA Portal;"),
           ("Skipper does not change them", "Skipper verandert ze niet"), outside=True)  # fmt: skip

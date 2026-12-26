@@ -109,13 +109,13 @@ text { font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-
 <text x="724" y="125" class="opt" text-anchor="start">optioneel, anders op plc-1</text>
 <rect x="716" y="170" width="220" height="84" rx="8" class="optional"/>
 <rect x="710" y="176" width="220" height="84" rx="8" class="optional"/>
-<text x="724" y="202" class="name" text-anchor="start">scherm-1, scherm-2, …</text>
+<text x="724" y="202" class="name" text-anchor="start">hmi-1, hmi-2, …</text>
 <text x="724" y="223" class="small" text-anchor="start">alle schermen, alle paren</text>
 <text x="724" y="241" class="opt" text-anchor="start">optioneel bij één paar plc</text>
 <rect x="710" y="292" width="220" height="84" rx="8" class="optional"/>
 <text x="724" y="318" class="name" text-anchor="start">ide-1</text>
 <text x="724" y="339" class="small" text-anchor="start">ontwikkelen</text>
-<text x="724" y="357" class="opt" text-anchor="start">optioneel, anders op scherm-1</text>
+<text x="724" y="357" class="opt" text-anchor="start">optioneel, anders op hmi-1</text>
 <rect x="1010" y="176" width="200" height="84" rx="8" class="outside"/>
 <text x="1024" y="202" class="name" text-anchor="start">Operators</text>
 <text x="1024" y="223" class="small" text-anchor="start">Windows-client of browser,</text>
@@ -127,7 +127,7 @@ text { font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-
 <text x="1024" y="480" class="name" text-anchor="start">Dashboards, MES</text>
 <text x="1024" y="501" class="small" text-anchor="start">luisteren via MQTT</text>
 <text x="348" y="814" class="head" text-anchor="start">DATABASES</text>
-<text x="348" y="834" class="small" text-anchor="start">plc, script, scherm en ide lezen conf-1</text>
+<text x="348" y="834" class="small" text-anchor="start">plc, script, hmi en ide lezen conf-1</text>
 <rect x="350" y="640" width="250" height="84" rx="8" class="box"/>
 <text x="364" y="666" class="name" text-anchor="start">conf-1a / conf-1b</text>
 <text x="364" y="687" class="small" text-anchor="start">configuratie, gebruikers,</text>
@@ -142,7 +142,7 @@ text { font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-
 <text x="724" y="799" class="small" text-anchor="start">uren, KPI&#x27;s, ploegen</text>
 <text x="724" y="817" class="opt" text-anchor="start">optioneel</text>
 <rect x="30" y="640" width="210" height="84" rx="8" class="optional"/>
-<text x="44" y="666" class="name" text-anchor="start">stem-1</text>
+<text x="44" y="666" class="name" text-anchor="start">witness-1</text>
 <text x="44" y="687" class="small" text-anchor="start">derde stem: wie is actief?</text>
 <text x="44" y="705" class="opt" text-anchor="start">alleen met conf-1b</text>
 <rect x="1010" y="640" width="200" height="196" rx="8" class="outside"/>
